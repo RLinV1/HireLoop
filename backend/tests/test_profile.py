@@ -29,7 +29,7 @@ def _profile(**fields) -> Applicant_Profile:
     # in on its own.
     return Applicant_Profile(
         id=APPLICANT, email="signin@example.com", full_name="Jake Ryan",
-        job_alerts_enabled=False, **fields
+        job_alerts_enabled=False, follow_up_days=14, **fields
     )
 
 
@@ -201,12 +201,22 @@ async def test_the_home_location_saves_reads_back_and_clears(database):
             assert (res.json()["phone_country"], res.json()["work_location"]) == ("+44", "New York, NY")
             got = (await c.get(url)).json()
             assert (got["phone_country"], got["work_location"]) == ("+44", "New York, NY")
+            assert got["follow_up_days"] == 14
+            assert (await c.patch(url, json={"follow_up_days": 0})).json()["follow_up_days"] == 0
             assert (await c.patch(url, json={"phone_country": "+0"})).status_code == 422
             assert (await c.patch(url, json={"work_location": "x" * 101})).status_code == 422
             res = await c.patch(url, json={"phone_country": "", "work_location": None})
             assert (res.json()["phone_country"], res.json()["work_location"]) == (None, None)
     finally:
         app.dependency_overrides.pop(get_current_account, None)
+
+
+@pytest.mark.parametrize("days", [None, -1, 61, "soon"])
+def test_follow_up_days_are_0_to_60_and_never_null(days):
+    assert ApplicantProfileUpdate(follow_up_days=0).follow_up_days == 0
+    assert ApplicantProfileUpdate(follow_up_days=60).follow_up_days == 60
+    with pytest.raises(ValidationError):
+        ApplicantProfileUpdate.model_validate({"follow_up_days": days})
 
 
 def test_job_alerts_take_true_or_false_but_never_null():

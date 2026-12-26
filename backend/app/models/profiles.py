@@ -4,7 +4,7 @@ hold model schema for profile table
 import datetime
 import uuid
 
-from sqlalchemy import DateTime, ForeignKey, String, text
+from sqlalchemy import DateTime, ForeignKey, SmallInteger, String, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -85,6 +85,7 @@ class Applicant_Profile(Profile):
     # came back None after an ORM-constructed Applicant_Profile() until
     # `default=False` was added.
     job_alerts_enabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    follow_up_days: Mapped[int] = mapped_column(SmallInteger, default=14, server_default=text("14"))
 
     @property
     def email_for_employers(self) -> str:

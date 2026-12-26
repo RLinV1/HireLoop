@@ -645,6 +645,24 @@ async def test_the_list_carries_the_postings_closing_date(student, database):
     assert (await _listed(client, me, job))["closes_at"].startswith("2026-12-01T23:59")
 
 
+async def test_a_dismissed_follow_up_keeps_the_day_it_was_dismissed(student, database):
+    client, me = student
+    job = await _applied(client, database)
+    assert (await _listed(client, me, job))["follow_up_dismissed_at"] is None
+
+    url = f"/applicants/{me}/applications/{job}/follow-up/dismiss"
+    assert (await client.post(url)).status_code == 204
+    first = (await _listed(client, me, job))["follow_up_dismissed_at"]
+    assert first is not None
+    assert (await client.post(url)).status_code == 204
+    assert (await _listed(client, me, job))["follow_up_dismissed_at"] == first
+    assert (await _row(database, me, job))[0] == "applied"
+
+    other = await _seed_posting(database)
+    missing = f"/applicants/{me}/applications/{other}/follow-up/dismiss"
+    assert (await client.post(missing)).status_code == 404
+
+
 async def test_apply_by_for_a_job_with_no_application_is_404(student, database):
     client, me = student
     job = await _seed_posting(database)

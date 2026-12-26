@@ -128,6 +128,7 @@ export type Application = {
   savedOn: string;
   /** When it was sent, or null while it is only saved. */
   appliedOn: string | null;
+  followUpDismissed?: boolean;
   /** The student's own day to apply by, a bare date (KAN-429); null while
    *  none is set. */
   applyBy?: string | null;
