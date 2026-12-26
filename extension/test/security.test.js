@@ -138,14 +138,14 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}
   }
   let context;
   const importScripts = (...names) => {
-    for (const name of names) vm.runInContext(fs.readFileSync(path.join(SRC, name), "utf8"), context, { filename: name });
+    for (const name of names) vm.runInContext(fs.readFileSync(path.join(SRC, name), "utf8"), context, { filename: path.join(SRC, name) });
   };
   context = vm.createContext({
     chrome, importScripts, fetch, indexedDB: fakeIndexedDB(), Response,
     // timers: false drops the worker's later page checks, so the test ends at once.
     setTimeout: timers ? setTimeout : () => 0, clearTimeout, URL, URLSearchParams, btoa, console, crypto, TextEncoder,
   });
-  vm.runInContext(BACKGROUND, context, { filename: "background.js" });
+  vm.runInContext(BACKGROUND, context, { filename: path.join(SRC, "background.js") });
   return { listener: listeners.message, listeners, fetches, injected, removed, tabMessages, created, panelOptions, reloads, disk, unreadable, chrome };
 }
 
