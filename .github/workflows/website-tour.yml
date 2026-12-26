@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 60
     env:
       COMPOSE: docker compose -f selfhost/docker-compose.yml
-      TOUR_ADMIN: tour-admin@example.com
+      TOUR_ADMINS: tour-admin-1@example.com,tour-admin-2@example.com
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,7 +43,7 @@ jobs:
         env:
           AUTH_AUTOCONFIRM: "true"
           COMPANY_LOGOS: "0"
-          HIRELOOP_ADMINS: ${{ env.TOUR_ADMIN }}
+          HIRELOOP_ADMINS: ${{ env.TOUR_ADMINS }}
           SCOUT_BASE_URL: http://172.17.0.1:18901/v1
           SCOUT_MODEL: stand-in
           SCOUT_API_KEY: stand-in

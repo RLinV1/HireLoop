@@ -55,8 +55,8 @@ test("the admin pages are not there for anyone else", async ({ page, problems, a
   expect(problems).toEqual([]);
 });
 
-test("the admin pages open for an admin", async ({ page, problems }) => {
-  const admin = await new Account(process.env.TOUR_ADMIN).create();
+test("the admin pages open for an admin", async ({ page, problems }, info) => {
+  const admin = await new Account(process.env.TOUR_ADMINS.split(",")[info.retry]).create();
   await signIn(page, admin);
   for (const address of [
     "/admin/scrape-health",

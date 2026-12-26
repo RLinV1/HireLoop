@@ -104,7 +104,7 @@ export class Account {
       name: "Acmeworks letter",
       text: "Dear Hiring Manager,\n\nI build Python services.\n\nSincerely,\nRiley Tester",
     });
-    await this.mine("POST", "/site-accounts", {
+    await this.call("POST", "/site-accounts", {
       site: "https://acme.wd5.myworkdayjobs.com/careers",
       label: "Acme",
       login: this.email,

@@ -14,6 +14,7 @@ export default defineConfig({
     actionTimeout: 10_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    permissions: ["clipboard-read", "clipboard-write"],
     contextOptions: { reducedMotion: "no-preference" },
   },
   projects: [
