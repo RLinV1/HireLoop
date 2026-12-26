@@ -4,6 +4,83 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.18.0](https://github.com/RLinV1/HireLoop/compare/v0.17.0...v0.18.0) (2026-12-26)
+
+
+### Features
+
+* **admin:** add stats charts and a feedback form ([#424](https://github.com/RLinV1/HireLoop/issues/424)) ([29b7d22](https://github.com/RLinV1/HireLoop/commit/29b7d228a098a58fd65c60d7d4f8562252551ea2))
+* **admin:** add the Admin page and an invite-only waitlist ([#406](https://github.com/RLinV1/HireLoop/issues/406)) ([112ff1d](https://github.com/RLinV1/HireLoop/commit/112ff1d3147004191853d01e10806195c84d0080))
+* **admin:** fold long waitlist and feedback messages ([#428](https://github.com/RLinV1/HireLoop/issues/428)) ([75326ea](https://github.com/RLinV1/HireLoop/commit/75326eae2bc61d3a2bde038515dfb56971adb064))
+* **admin:** show who is online and what gets filled ([#421](https://github.com/RLinV1/HireLoop/issues/421)) ([810e261](https://github.com/RLinV1/HireLoop/commit/810e26176074aed41ce163af5d725000e66277d0))
+* **applications:** suggest a follow-up when an application goes quiet ([#389](https://github.com/RLinV1/HireLoop/issues/389)) ([e0249db](https://github.com/RLinV1/HireLoop/commit/e0249dbedef6e91e0531389ad17f5c20345ef3e0))
+* **apps:** allow plain http to single-word home server names ([#372](https://github.com/RLinV1/HireLoop/issues/372)) ([106a8b0](https://github.com/RLinV1/HireLoop/commit/106a8b04656efbeb252dd6c0dc07368370343930))
+* **apps:** say when swipes from before a restart were sent ([#381](https://github.com/RLinV1/HireLoop/issues/381)) ([a1f4117](https://github.com/RLinV1/HireLoop/commit/a1f411717caa81be274506bb30769f80bae04ac2))
+* **auth:** add GitHub and LinkedIn sign-in ([#412](https://github.com/RLinV1/HireLoop/issues/412)) ([b6ddae3](https://github.com/RLinV1/HireLoop/commit/b6ddae31eddd5a53555ab9ea80de8a9ab8214223))
+* **auth:** make sign-up invite-only and ready for Cloudflare ([#393](https://github.com/RLinV1/HireLoop/issues/393)) ([45353fc](https://github.com/RLinV1/HireLoop/commit/45353fce3b15cd1f9491a67394a97d91bcfbf360))
+* **auto-apply:** look for new matches when you come back to swipe ([#382](https://github.com/RLinV1/HireLoop/issues/382)) ([1793c23](https://github.com/RLinV1/HireLoop/commit/1793c23edd6d434807dc9dd89d15952f5e0f31a1))
+* **companies:** follow a company and hear about its new jobs ([#368](https://github.com/RLinV1/HireLoop/issues/368)) ([8d55d52](https://github.com/RLinV1/HireLoop/commit/8d55d5232d9486b2102abe3069e46a208c4a3c80))
+* **desktop:** sign in with Google, LinkedIn or GitHub through the browser ([#419](https://github.com/RLinV1/HireLoop/issues/419)) ([2662f2a](https://github.com/RLinV1/HireLoop/commit/2662f2a9e13a37401f35db4098b79d714832c993))
+* **extension:** answer where you will work from with your saved work location ([#370](https://github.com/RLinV1/HireLoop/issues/370)) ([b7dc48e](https://github.com/RLinV1/HireLoop/commit/b7dc48ec6850d2c16f3d4cd84a564940876f18b0))
+* **extension:** create accounts for you, with a setting to turn it off ([#385](https://github.com/RLinV1/HireLoop/issues/385)) ([bba1687](https://github.com/RLinV1/HireLoop/commit/bba168717bb9e28f95829d8ad895dcac34546d1c))
+* **extension:** sign in through the website with Google, LinkedIn or GitHub ([#416](https://github.com/RLinV1/HireLoop/issues/416)) ([c4151d5](https://github.com/RLinV1/HireLoop/commit/c4151d5899019268a4ecce16992b12030d73f32a))
+* **frontend:** fill Home, give Experiences its own row and separate the tabs ([#415](https://github.com/RLinV1/HireLoop/issues/415)) ([74f2031](https://github.com/RLinV1/HireLoop/commit/74f20312b2aba239b3937d23c95314265e4ef21d))
+* **frontend:** make Swipe a deck of job cards with the key facts ([#417](https://github.com/RLinV1/HireLoop/issues/417)) ([8e5f1b1](https://github.com/RLinV1/HireLoop/commit/8e5f1b10c9572408bd960b3a9b5f56195258f393))
+* **frontend:** move Application Info under Documents ([#420](https://github.com/RLinV1/HireLoop/issues/420)) ([a86bdf8](https://github.com/RLinV1/HireLoop/commit/a86bdf843c5136e498ba14dbc90bd6178988aeb1))
+* **frontend:** recommend the desktop app on Home and give it a page ([#425](https://github.com/RLinV1/HireLoop/issues/425)) ([d2e477f](https://github.com/RLinV1/HireLoop/commit/d2e477fa6b31a167abc7d5a3586abb031030df84))
+* **frontend:** shorter sidebar and a one-screen Home with your profile ([#374](https://github.com/RLinV1/HireLoop/issues/374)) ([5c6e7da](https://github.com/RLinV1/HireLoop/commit/5c6e7da32caea675249a0a918aa592a5be9617ce))
+* **jobs:** hide a company you don't want to see ([#387](https://github.com/RLinV1/HireLoop/issues/387)) ([fb41483](https://github.com/RLinV1/HireLoop/commit/fb414839238ed95e023cd078b4ca979e0264a051))
+* **jobs:** link Jobright jobs to the employer, drop copies and date them truly ([#322](https://github.com/RLinV1/HireLoop/issues/322)) ([336ed9b](https://github.com/RLinV1/HireLoop/commit/336ed9be0fad58cb78d7c017bc47f0df6be45f7a))
+* **jobs:** say when a job was listed again ([#386](https://github.com/RLinV1/HireLoop/issues/386)) ([f91600c](https://github.com/RLinV1/HireLoop/commit/f91600c446ba67ad90547c60e426998a05eb1c66))
+* **jobs:** show similar jobs on a job's page ([#369](https://github.com/RLinV1/HireLoop/issues/369)) ([c460cbb](https://github.com/RLinV1/HireLoop/commit/c460cbb1e6cb217fa7d64365bb34a25bc7aef6df))
+* **mobile:** sign in to the phone apps through the website ([#418](https://github.com/RLinV1/HireLoop/issues/418)) ([90468d2](https://github.com/RLinV1/HireLoop/commit/90468d2d17911f4997663be4dfea33170a76aa34))
+* **profile:** pick your phone's country from a list ([#383](https://github.com/RLinV1/HireLoop/issues/383)) ([d1ba39f](https://github.com/RLinV1/HireLoop/commit/d1ba39f9bcc598c0b4f97c4510e68a9388aede22))
+* **profile:** save a phone country code and a work location for forms ([#339](https://github.com/RLinV1/HireLoop/issues/339)) ([40515ed](https://github.com/RLinV1/HireLoop/commit/40515edc89222857e6a02e07bcb724ab6c830f8d))
+* **resumes:** show which resume gets replies ([#367](https://github.com/RLinV1/HireLoop/issues/367)) ([9acb93a](https://github.com/RLinV1/HireLoop/commit/9acb93acab43f8ae387d5698ee2753d93ff2158e))
+* **scraper:** read Amazon, ByteDance and Intuit job boards and date TikTok jobs ([#343](https://github.com/RLinV1/HireLoop/issues/343)) ([f936537](https://github.com/RLinV1/HireLoop/commit/f936537c6c703fb7661fee437c6cb1b64b1d88b9))
+* **scraper:** read BAE Systems, General Atomics and Teradyne job boards ([#323](https://github.com/RLinV1/HireLoop/issues/323)) ([f3c993d](https://github.com/RLinV1/HireLoop/commit/f3c993da7f985dfa86a95af491ece17258fcd21a))
+* **skills:** show the skills your saved jobs ask for most ([#388](https://github.com/RLinV1/HireLoop/issues/388)) ([c5c2bef](https://github.com/RLinV1/HireLoop/commit/c5c2befcfcdd4c82a224ccc277f9476a4951f9ac))
+* **tracker:** export applications as a CSV file ([#363](https://github.com/RLinV1/HireLoop/issues/363)) ([d528dc9](https://github.com/RLinV1/HireLoop/commit/d528dc9d4ff4c63f7d50fc742ffc9a84e49cb859))
+* **tracker:** prepare for an interview from the posting and your own experiences ([#390](https://github.com/RLinV1/HireLoop/issues/390)) ([8280c30](https://github.com/RLinV1/HireLoop/commit/8280c30c905a10d2b8881ffeb313b84b84d597cc))
+* **tracker:** suggest stage changes from your own Gmail ([#392](https://github.com/RLinV1/HireLoop/issues/392)) ([2b8c415](https://github.com/RLinV1/HireLoop/commit/2b8c415fca768629540656733229b7c677f945e4))
+
+
+### Fixes
+
+* **android:** keep unsent swipes and Undo when the app is killed, drop overtaken Auto Apply reads ([#338](https://github.com/RLinV1/HireLoop/issues/338)) ([28b6a81](https://github.com/RLinV1/HireLoop/commit/28b6a81c3d40367ee947aade9a490fba0aa73128))
+* **api:** stop a crafted email or resume from stalling the server ([#407](https://github.com/RLinV1/HireLoop/issues/407)) ([73008c5](https://github.com/RLinV1/HireLoop/commit/73008c5f9eeb7010133109d86eb1a93d1d17cc4a))
+* **applications:** start queued jobs from their row and track Apply Now ([#373](https://github.com/RLinV1/HireLoop/issues/373)) ([a72ec0c](https://github.com/RLinV1/HireLoop/commit/a72ec0c3b0955b6435dc01a91a6d22fcda15e5eb))
+* **apps:** never let a saved swipe undo a later change ([#379](https://github.com/RLinV1/HireLoop/issues/379)) ([09dd655](https://github.com/RLinV1/HireLoop/commit/09dd655e6bb0256fb7f0a142b368fdb53e191303))
+* **apps:** stop offering an undo saved over a day ago ([#380](https://github.com/RLinV1/HireLoop/issues/380)) ([189accb](https://github.com/RLinV1/HireLoop/commit/189accb1212ae152b4d90c4662d96b470aee7e00))
+* **deps:** patch the packages the coverage tool brings in ([#410](https://github.com/RLinV1/HireLoop/issues/410)) ([cd3b9cc](https://github.com/RLinV1/HireLoop/commit/cd3b9cc2579d57d8c1108814e899111b7369af10))
+* **desktop:** open email links in the mail app ([#371](https://github.com/RLinV1/HireLoop/issues/371)) ([9ea316b](https://github.com/RLinV1/HireLoop/commit/9ea316b45ac2876c23b67dae6bd6e3d009e8f76c))
+* **desktop:** retry sooner after a failed look, end the session on Change Server ([#346](https://github.com/RLinV1/HireLoop/issues/346)) ([10ae38d](https://github.com/RLinV1/HireLoop/commit/10ae38d8ad96af2569014bbd1a2b49ce61d443d4))
+* **extension:** always tick terms boxes, on account pages too ([#384](https://github.com/RLinV1/HireLoop/issues/384)) ([62005a4](https://github.com/RLinV1/HireLoop/commit/62005a4f6d880f4eaee355c15feebcb9c6fb62cf))
+* **extension:** ask for drafts that fit small boxes and say when one was cut ([#378](https://github.com/RLinV1/HireLoop/issues/378)) ([ba8a96c](https://github.com/RLinV1/HireLoop/commit/ba8a96c4a70853b10c730f4c9ffd0e98ea8db19f))
+* **extension:** leave the code off the phone when the page already picked it ([#377](https://github.com/RLinV1/HireLoop/issues/377)) ([66edca9](https://github.com/RLinV1/HireLoop/commit/66edca9a500c0349c1fd74e89960ebeb1effa23d))
+* **extension:** restart after an update instead of filling with mixed files ([#376](https://github.com/RLinV1/HireLoop/issues/376)) ([86798f5](https://github.com/RLinV1/HireLoop/commit/86798f520e405073ff2139fb18d2d1de3010b70a))
+* **extension:** say a box's limit, send the phone code once and search code lists by country ([#345](https://github.com/RLinV1/HireLoop/issues/345)) ([d2f21c7](https://github.com/RLinV1/HireLoop/commit/d2f21c784b672da117f859c40699b3b8cd06fb1e))
+* **frontend:** give setup's links page its own heading ([#422](https://github.com/RLinV1/HireLoop/issues/422)) ([eec8bf4](https://github.com/RLinV1/HireLoop/commit/eec8bf4210139df220f81e831d3aa59e43e19761))
+* **frontend:** keep keyboard focus on Swipe and announce status messages ([#427](https://github.com/RLinV1/HireLoop/issues/427)) ([2ebaeaa](https://github.com/RLinV1/HireLoop/commit/2ebaeaa1ae787af6e5f1cace9ad5a7db5de576f1))
+* **frontend:** start light and keep onboarding light ([#413](https://github.com/RLinV1/HireLoop/issues/413)) ([d6b63af](https://github.com/RLinV1/HireLoop/commit/d6b63afd984e4d33d6bea7076113a0dafd209f21))
+* **frontend:** swipe a card when the drag starts on its logo ([#411](https://github.com/RLinV1/HireLoop/issues/411)) ([d791439](https://github.com/RLinV1/HireLoop/commit/d791439ffa19b39c5dd6649f55a3059adf4cd7b2))
+* **frontend:** widen the waitlist popup and match the bot check to the page ([#423](https://github.com/RLinV1/HireLoop/issues/423)) ([a816b82](https://github.com/RLinV1/HireLoop/commit/a816b823f8f77610da33c69ece408cb7b8990c82))
+* **infra:** keep Ollama off the live hosts ([#405](https://github.com/RLinV1/HireLoop/issues/405)) ([6b6496e](https://github.com/RLinV1/HireLoop/commit/6b6496eca4d88c182494f779aae299739493063c))
+* **ios:** refill after late swipes and keep unsent swipes and Undo across a kill ([#337](https://github.com/RLinV1/HireLoop/issues/337)) ([a36ec69](https://github.com/RLinV1/HireLoop/commit/a36ec69c38768302a5f54643b7619a51007d02af))
+* **jobs:** give stored iCIMS jobs their real titles and roles ([#361](https://github.com/RLinV1/HireLoop/issues/361)) ([635c930](https://github.com/RLinV1/HireLoop/commit/635c930f41006a2127bab7257948646a4acdfc95))
+* **jobs:** make the daily digest follow Job Preferences ([#344](https://github.com/RLinV1/HireLoop/issues/344)) ([e38e267](https://github.com/RLinV1/HireLoop/commit/e38e2678742ecbe1fae9b55964c260da0e60fe41))
+* **jobs:** read a US town as its state, not a city abroad ([#359](https://github.com/RLinV1/HireLoop/issues/359)) ([ee4f352](https://github.com/RLinV1/HireLoop/commit/ee4f3521aa81520a68bb56b112a3174748194513))
+* limit password guessing on the website and make dark mode readable ([#320](https://github.com/RLinV1/HireLoop/issues/320)) ([7b91cad](https://github.com/RLinV1/HireLoop/commit/7b91cad674b64b9cc017ce08b0acdad8e007181c))
+* **onboarding:** keep an upload as it is and require a location ([#414](https://github.com/RLinV1/HireLoop/issues/414)) ([0e9c146](https://github.com/RLinV1/HireLoop/commit/0e9c1463e3c283dcbf199219269a1aeb687e5dd4))
+* **onboarding:** keep the saved resume across a reload ([#360](https://github.com/RLinV1/HireLoop/issues/360)) ([59ed574](https://github.com/RLinV1/HireLoop/commit/59ed574736cb6cf9c3b69da19e9b26634d88420a))
+* **scraper:** match robots.txt the standard way ([#362](https://github.com/RLinV1/HireLoop/issues/362)) ([3d01e32](https://github.com/RLinV1/HireLoop/commit/3d01e32066b1441536db2d0c5725534b753ca3a0))
+* **web:** keep the Swipe deck going while swipes are still saving ([#340](https://github.com/RLinV1/HireLoop/issues/340)) ([7aa05d1](https://github.com/RLinV1/HireLoop/commit/7aa05d1ad2613c2e6fcc3bf6cd789e5135cc5a85))
+
+
+### Speed
+
+* **auto-apply:** count the queue without loading its jobs ([#375](https://github.com/RLinV1/HireLoop/issues/375)) ([434c86e](https://github.com/RLinV1/HireLoop/commit/434c86e0ab7929306f3af526dff5fb29f126ccf0))
+
 ## [0.17.0](https://github.com/RLinV1/HireLoop/compare/v0.16.0...v0.17.0) (2026-12-25)
 
 
