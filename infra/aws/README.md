@@ -156,9 +156,10 @@ Also pick how sign-up email is sent. Mailpit is not reachable from the
 internet, so new accounts cannot open their confirmation link there. Set up
 real SMTP as `selfhost/README.md` ("Email") describes.
 
-Set `AUTH_AUTOCONFIRM=false` in that `.env`. The example file has it `true`, for
-a private machine: left on a public site, anyone can make an account under
-someone else's email address.
+New accounts always need the emailed link here: the host's Compose file sets
+`AUTH_AUTOCONFIRM=false` whatever the `.env` says, so sign-up does not work
+until SMTP does. To choose who may sign up, set `SIGNUP_ALLOWED_EMAILS`
+("Who can sign up").
 
 The host's Compose file sets `HIRELOOP_HOSTED=true` for the API and the jobs
 service (`host/docker-compose.aws.yml`), because this is how the live
@@ -344,9 +345,13 @@ yourself:
 
 ## Who can sign up
 
-Anyone who can open the site can make an account. GoTrue's sign-up switch
+Anyone who can open the site can make an account, unless you set
+`SIGNUP_ALLOWED_EMAILS` in the `.env`: the emails that may sign up, separated
+by commas (`@example.com` invites a whole domain). GoTrue's own sign-up switch
 must stay on, because turning it off also blocks the first Google sign-in
-(`docs/auth.md`). To keep the instance to yourself, set
+(`docs/auth.md`). For Cloudflare in front, follow `infra/gcp/README.md`
+("Cloudflare in front") with `https_ingress_cidrs`. To keep the instance to
+yourself at the network level, set
 `https_ingress_cidrs` in `terraform.tfvars` to your own address, for example
 `["203.0.113.7/32"]`, and apply. Port 80 stays open so Let's Encrypt can
 renew certificates; it only redirects. If your address changes, update the

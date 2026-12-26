@@ -57,7 +57,8 @@ It starts HireLoop the way a new user does (`README.md`):
 1. `selfhost/supabase/generate-keys.sh` writes `selfhost/.env` from
    `.env.example`.
 2. `docker compose config` checks the Compose file, and `docker compose build`
-   builds the api and web images.
+   builds the api and web images. Before the build it validates both live
+   hosts' Caddyfiles, which no other check reads before a deploy.
 3. `docker compose up -d --wait --scale ollama=0` starts every service but
    Ollama and waits for each health check. Ollama is left out because nothing
    asks it until a user turns Local AI on, and its image is several GB.
