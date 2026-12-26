@@ -100,6 +100,11 @@ export function Header() {
                 </li>
               )}
               <li>
+                <Link href={site.demo.href} className={NAV_ITEM}>
+                  {site.demo.label}
+                </Link>
+              </li>
+              <li>
                 <Link href={site.download.href} className={NAV_ITEM}>
                   {site.download.label}
                 </Link>
@@ -189,6 +194,14 @@ export function Header() {
               </Link>
             </li>
           )}
+          <li>
+            <Link
+              href={site.demo.href}
+              className="text-ink hover:bg-surface block rounded-lg px-3 py-2.5 font-medium"
+            >
+              {site.demo.label}
+            </Link>
+          </li>
           <li>
             <Link
               href={site.download.href}

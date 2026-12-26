@@ -9,16 +9,15 @@ import { SHARE_DEFAULTS, SHARE_IMAGE } from "@/lib/share-card";
 import { PrimaryButton, SecondaryButton } from "./buttons";
 import { ClosingCta } from "./closing-cta";
 import { ClosingOrbit } from "./closing-orbit";
-import { getStarted, hero, homeDescription, site, testimonial } from "./data";
+import { getStarted, hero, homeDescription, site } from "./data";
 import { DraftLines } from "./draft-lines";
-import { GrowIn } from "./grow-in";
-import { CONTAINER, PANEL, PANEL_INSET, studioGround, TYPE } from "./layout-parts";
-import { LogoStrip } from "./logo-strip";
-import { ExtensionSection, FourStops, ProblemSection, SelfHostSection } from "./loop-sections";
+import { CONTAINER, studioGround, TYPE } from "./layout-parts";
+import { ExtensionSection, SelfHostSection } from "./loop-sections";
+import { Reviews } from "./reviews";
+import { ProcessSection, ProductSections } from "./row-sections";
 import { SessionSwap } from "./session-swap";
 import { SignUpSwap } from "./sign-up-swap";
 import { EmailSignUpLink, SocialSignUpButton } from "./social-sign-up";
-import { Testimonial } from "./testimonial";
 import { TheLoop } from "./the-loop";
 import { ApprovedLink, WaitlistButton } from "./waitlist-button";
 
@@ -149,15 +148,11 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Real employers, drifting: logo-strip.tsx. The page's one word on
-          where the jobs come from: a hiring-systems section at the foot
-          said it again and went (the team's call, 2026-11-23). */}
-      <LogoStrip />
-
       {/* The Orbit revamp's sections (loop-sections.tsx): the problem
           against the loop, the four stops, the extension, self-hosting. */}
-      <ProblemSection />
-      <FourStops />
+      <ProcessSection />
+      <ProductSections />
+      <Reviews />
       <ExtensionSection />
       <SelfHostSection />
 
@@ -174,18 +169,6 @@ export default function LandingPage() {
           backdrop={<ClosingOrbit />}
         />
       </div>
-
-      {/* Testimonial, read word by word: testimonial.tsx. Hidden until a
-          real quote replaces the placeholder (`testimonial.show`). */}
-      {testimonial.show && (
-        <section className={cn(PANEL_INSET, "mt-2 sm:mt-6")}>
-          <GrowIn className={cn(PANEL, "bg-surface py-20 sm:py-28")}>
-            <div className={CONTAINER}>
-              <Testimonial />
-            </div>
-          </GrowIn>
-        </section>
-      )}
     </main>
   );
 }
