@@ -1,3 +1,4 @@
+import { mergeProcessCovs } from "@bcoe/v8-coverage";
 import { test as base, expect } from "@playwright/test";
 import MCR from "monocart-coverage-reports";
 
@@ -9,6 +10,30 @@ const RESUME = `<h1>Riley Tester</h1><p>riley@example.com | 631-555-0100 | New Y
 <h2>Experience</h2><p><b>Software Engineer</b>, Northwind Labs, Jun 2025 - Present</p>
 <ul><li>Built Python services on PostgreSQL</li><li>Cut deploy time by 80% with Docker</li></ul>
 <h2>Skills</h2><p>Python, Kotlin, PostgreSQL, Docker</p>`;
+
+async function keepCoverage(page) {
+  const sources = new Map();
+  let kept = [];
+  const start = () => page.coverage.startJSCoverage({ resetOnNavigation: false });
+  const save = async () => {
+    const result = await page.coverage.stopJSCoverage();
+    for (const one of result) sources.set(one.url, one.source);
+    kept = mergeProcessCovs([{ result: kept }, { result }]).result;
+  };
+  for (const name of ["goto", "reload"]) {
+    const load = page[name].bind(page);
+    page[name] = async (...args) => {
+      await save();
+      await start();
+      return load(...args);
+    };
+  }
+  await start();
+  return async () => {
+    await save();
+    return kept.map((one) => ({ ...one, source: sources.get(one.url) }));
+  };
+}
 
 export const test = base.extend({
   resumeFile: [
@@ -42,10 +67,10 @@ export const test = base.extend({
       if (response.status() >= 500 && response.url().startsWith(baseURL))
         problems.push(`${response.request().method()} ${response.url()}: ${response.status()}`);
     });
-    await page.coverage.startJSCoverage({ resetOnNavigation: false });
+    const covered = await keepCoverage(page);
     await provide(problems);
-    const covered = await page.coverage.stopJSCoverage();
-    if (covered.length > 0) await new MCR(REPORT).add(covered);
+    const all = await covered();
+    if (all.length > 0) await new MCR(REPORT).add(all);
   },
 
   account: async ({ resumeFile }, provide) => {

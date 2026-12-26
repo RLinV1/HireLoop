@@ -24,7 +24,7 @@ jobs:
   tour:
     name: Website tour (every page, 80% coverage)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       COMPOSE: docker compose -f selfhost/docker-compose.yml
       TOUR_ADMINS: tour-admin-1@example.com,tour-admin-2@example.com

@@ -2,8 +2,8 @@ import { explore } from "./explore.mjs";
 import { expect, signIn, test } from "./fixtures.mjs";
 import { LONG, OF_THE_ACCOUNT, PUBLIC, SIGNED_IN } from "./pages.mjs";
 
-const BUDGET = 120_000;
-const LONG_BUDGET = 240_000;
+const BUDGET = 75_000;
+const LONG_BUDGET = 150_000;
 
 async function visit(page, address, problems) {
   const answer = await page.goto(address, { waitUntil: "load" }).catch((error) => {

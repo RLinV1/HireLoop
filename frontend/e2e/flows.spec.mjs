@@ -60,7 +60,7 @@ test("a skill is added in a group, and the groups can be arranged", async ({
   const dialog = page.getByRole("dialog").first();
   await dialog.getByPlaceholder("Python").fill("Terraform");
   await dialog.getByPlaceholder("Languages").fill("Tools");
-  await dialog.getByRole("button", { name: "Add Skill" }).click();
+  await dialog.locator("button[type=submit]", { hasText: "Add Skill" }).click();
   await expect(dialog.getByText("Terraform").first()).toBeVisible();
   const skills = await account.mine("GET", "/bank");
   expect(JSON.stringify(skills)).toContain("Terraform");
@@ -164,6 +164,10 @@ test("a new student goes through setup with a resume", async ({ page, problems, 
       break;
     }
     const before = await title.innerText();
+    if (before === "Where do you live?") {
+      await page.locator("main input").first().fill("New York, NY");
+      await page.keyboard.press("Escape");
+    }
     await press("Continue");
     await expect(title).not.toHaveText(before);
   }

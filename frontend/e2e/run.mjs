@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import MCR from "monocart-coverage-reports";
 
+import { startFailing } from "./failing.mjs";
 import { startModel } from "./model.mjs";
 import { REPORT, ROOT, strip } from "./report-options.mjs";
 
@@ -53,15 +54,24 @@ let failed = await ended(
 );
 if (!only) {
   const model = await startModel(18901);
-  const site = start(["node_modules/next/dist/bin/next", "start", "-p", "3000"], {
-    NODE_V8_COVERAGE: SERVER,
-  });
-  const stopped = ended(site);
-  await answering("http://localhost:3000/login");
+  const noSaves = await startFailing(18902, { reads: true });
+  const noReads = await startFailing(18903, { reads: false });
+  const serve = (port, env) =>
+    start(["node_modules/next/dist/bin/next", "start", "-p", port], {
+      NODE_V8_COVERAGE: SERVER,
+      ...env,
+    });
+  const sites = [
+    serve("3000"),
+    serve("3001", { API_URL: "http://127.0.0.1:18902" }),
+    serve("3002", { API_URL: "http://127.0.0.1:18903" }),
+  ];
+  const stopped = Promise.all(sites.map(ended));
+  for (const port of [3000, 3001, 3002]) await answering(`http://localhost:${port}/login`);
   failed += await ended(start(["node_modules/@playwright/test/cli.js", "test"]));
-  site.kill("SIGTERM");
+  for (const site of sites) site.kill("SIGTERM");
   await stopped;
-  model.close();
+  for (const server of [model, noSaves, noReads]) server.close();
 }
 const report = new MCR(REPORT);
 await addUnitTests(report);
