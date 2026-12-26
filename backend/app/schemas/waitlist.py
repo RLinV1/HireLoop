@@ -25,6 +25,10 @@ class WaitlistToken(BaseModel):
     token: Annotated[str, StringConstraints(min_length=20, max_length=100, pattern=r"^[\w-]+$")]
 
 
+class WaitlistAnswer(BaseModel):
+    next: Literal["confirm", "kept", "listed"]
+
+
 class WaitlistMode(BaseModel):
     invite_only: bool
 

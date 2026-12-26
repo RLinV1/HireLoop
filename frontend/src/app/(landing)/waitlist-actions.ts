@@ -6,7 +6,14 @@ import { browserAddressHeader } from "@/lib/browser-address";
 
 import { waitlistRequest } from "./waitlist-request";
 
-export type WaitlistState = { sent: boolean; error: string | null; email: string; reason: string };
+export type WaitlistState = {
+  sent: false | "confirm" | "kept" | "listed";
+  error: string | null;
+  email: string;
+  reason: string;
+};
+
+const SENT = ["confirm", "kept", "listed"] as const;
 
 export async function joinWaitlist(_: WaitlistState, form: FormData): Promise<WaitlistState> {
   const typed = {
@@ -21,7 +28,11 @@ export async function joinWaitlist(_: WaitlistState, form: FormData): Promise<Wa
       body: JSON.stringify(body),
       headers: await browserAddressHeader(),
     });
-    if (response.ok) return { ...typed, sent: true, error: null };
+    if (response.ok) {
+      const answer = (await response.json()) as { next?: string };
+      const sent = SENT.find((next) => next === answer.next) ?? "confirm";
+      return { ...typed, sent, error: null };
+    }
     return { ...typed, sent: false, error: await extractErrorMessage(response) };
   } catch {
     return { ...typed, sent: false, error: API_UNREACHABLE };

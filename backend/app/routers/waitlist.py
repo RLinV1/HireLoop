@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.client_address import relayed_address
 from app.config import get_settings
-from app.db import get_session
+from app.db import get_session, get_sessionmaker
 from app.models.waitlist import Waitlist_Entry
 from app.queries.waitlist import (
     count_mailed,
@@ -19,7 +19,12 @@ from app.queries.waitlist import (
     is_approved,
     is_settled,
 )
-from app.schemas.waitlist import WaitlistMode, WaitlistRequest, WaitlistToken
+from app.schemas.waitlist import (
+    WaitlistAnswer,
+    WaitlistMode,
+    WaitlistRequest,
+    WaitlistToken,
+)
 from app.services.rate_limit import FailedAttempts
 from app.services.turnstile import verify_turnstile
 from app.services.waitlist_email import send_confirm_email
@@ -43,13 +48,13 @@ async def waitlist_mode() -> WaitlistMode:
     return WaitlistMode(invite_only=get_settings().invite_only)
 
 
-@router.post("/waitlist", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/waitlist", status_code=status.HTTP_202_ACCEPTED, response_model=WaitlistAnswer)
 async def join_waitlist(
     body: WaitlistRequest,
     request: Request,
     tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_session),
-) -> dict:
+) -> WaitlistAnswer:
     if not get_settings().invite_only:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Anyone can sign up here. There is no waitlist.")
     _forget_yesterday(datetime.datetime.now(datetime.UTC).date())
@@ -60,15 +65,17 @@ async def join_waitlist(
     networks.begin(network)
     await verify_turnstile(body.captcha_token)
     await hold_waitlist(db)
+    now = datetime.datetime.now(datetime.UTC)
+    everyone, one = await count_mailed(db, now - datetime.timedelta(days=1), body.email)
+    mailing = bool(get_settings().smtp_host)
+    answer = WaitlistAnswer(next="listed" if not mailing else "confirm" if everyone < MAILS_PER_DAY else "kept")
     if await is_settled(db, body.email):
-        return {}
-    if not get_settings().smtp_host:
+        return answer
+    if not mailing:
         await drop_others(db, body.email, None)
         db.add(Waitlist_Entry(email=body.email, reason=body.reason))
         await db.commit()
-        return {}
-    now = datetime.datetime.now(datetime.UTC)
-    everyone, one = await count_mailed(db, now - datetime.timedelta(days=1), body.email)
+        return answer
     mail = everyone < MAILS_PER_DAY and one < MAILS_PER_EMAIL
     token = secrets.token_urlsafe(32)
     db.add(Waitlist_Entry(
@@ -82,15 +89,27 @@ async def join_waitlist(
     await forget_unconfirmed(db, now - CONFIRM_WITHIN, UNCONFIRMED_KEPT)
     await db.commit()
     if mail:
-        tasks.add_task(send_confirm_email, body.email, token)
-    return {}
+        tasks.add_task(_mail_link, body.email, token)
+    return answer
+
+
+async def _mail_link(email: str, token: str) -> None:
+    if await send_confirm_email(email, token):
+        return
+    async with get_sessionmaker()() as db:
+        entry = await find_by_token(db, _hash(token), datetime.datetime.now(datetime.UTC) - CONFIRM_WITHIN)
+        if entry is not None:
+            entry.mailed_at = None
+            await db.commit()
 
 
 @router.post("/waitlist/confirm", status_code=status.HTTP_204_NO_CONTENT)
 async def confirm_request(body: WaitlistToken, db: AsyncSession = Depends(get_session)) -> None:
-    await hold_waitlist(db)
     since = datetime.datetime.now(datetime.UTC) - CONFIRM_WITHIN
     entry = await find_by_token(db, _hash(body.token), since)
+    if entry is not None:
+        await hold_waitlist(db)
+        entry = await find_by_token(db, _hash(body.token), since)
     if entry is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "This link was already used or has expired. Join the waitlist again."

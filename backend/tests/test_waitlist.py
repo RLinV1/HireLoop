@@ -348,8 +348,11 @@ async def test_a_flood_clears_old_unconfirmed_requests_and_shuts_no_one_out(
         body = {"email": f"p{n}@example.com", "reason": "Hi"}
         assert (await _join(body, ip=f"198.51.{n}.4")).status_code == 202
     assert len(confirm_mail) == 1
+    known = await _join(ip="198.51.200.4")
+    unknown = await _join({"email": "new@example.com", "reason": "Hi"}, ip="198.51.201.4")
+    assert known.json() == unknown.json() == {"next": "kept"}
     assert [(row[0], row[2]) for row in await _rows(database)] == [
-        ("nina@example.com", "waiting"), ("p2@example.com", "unconfirmed"), ("p3@example.com", "unconfirmed")
+        ("new@example.com", "unconfirmed"), ("nina@example.com", "waiting"), ("p3@example.com", "unconfirmed")
     ]
 
 
@@ -361,3 +364,18 @@ async def test_an_unconfirmed_request_can_be_approved_or_removed(database, as_ow
     assert (await _decide(by_email["sam@example.com"], "decline")).status_code == 200
     assert mail == ["nina@example.com"]
     assert [(row[0], row[2]) for row in await _rows(database)] == [("nina@example.com", "approved")]
+
+
+async def test_a_link_that_never_left_does_not_count(database, monkeypatch):
+    async def fails(to, token):
+        return False
+
+    monkeypatch.setattr(get_settings(), "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(waitlist, "send_confirm_email", fails)
+    assert (await _join()).json() == {"next": "confirm"}
+    async with database() as s:
+        assert await s.scalar(text("SELECT count(*) FROM waitlist_entries WHERE mailed_at IS NOT NULL")) == 0
+
+
+async def test_with_no_mail_server_a_request_waits_at_once(database):
+    assert (await _join()).json() == {"next": "listed"}

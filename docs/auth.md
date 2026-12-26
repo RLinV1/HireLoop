@@ -142,7 +142,8 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
   7 days), so no one joins as someone else and a mail scanner that opens links
   confirms nothing. The API keeps the token's hash only. At most 50 of these
   emails go out a day, three to one address, to protect the mail server's own
-  limit. Past that a request is kept with no email, and an admin can still
+  limit. With the bundled Mailpit they reach no real inbox, so set real SMTP
+  before you share an invite-only site. Past 50 a request is kept with no email, and an admin can still
   approve it. Past 5,000 unconfirmed requests the oldest go, so a flood never
   closes the form. With no `SMTP_HOST`,
   requests go straight to Waiting. An admin approves it on `/admin?tab=waitlist`: that commits first, so the person can

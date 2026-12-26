@@ -23,6 +23,18 @@ import { REASON_MAX } from "./waitlist-request";
 
 const INITIAL_STATE: WaitlistState = { sent: false, error: null, email: "", reason: "" };
 
+const SENT = {
+  confirm: {
+    title: "Check Your Email",
+    text: "Open the link we sent you to finish joining. If nothing comes in a few minutes, look in your spam folder.",
+  },
+  kept: {
+    title: "We Have Your Request",
+    text: "We can't email a confirm link today, but your request is saved.",
+  },
+  listed: { title: "You're on the List", text: "We'll email you when you're in." },
+} as const;
+
 export function WaitlistButton({
   size = "md",
   arrow = true,
@@ -70,11 +82,8 @@ function WaitlistForm({ onDone }: { onDone: () => void }) {
     return (
       <>
         <DialogHeader>
-          <DialogTitle>Check Your Email</DialogTitle>
-          <DialogDescription role="status">
-            Open the link we sent to {state.email.trim()} to finish joining. If nothing comes in a
-            few minutes, look in your spam folder.
-          </DialogDescription>
+          <DialogTitle>{SENT[state.sent].title}</DialogTitle>
+          <DialogDescription role="status">{SENT[state.sent].text}</DialogDescription>
         </DialogHeader>
         <Button size="lg" onClick={onDone}>
           Done

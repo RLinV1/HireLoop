@@ -27,7 +27,9 @@ async def is_settled(db: AsyncSession, email: str) -> bool:
 
 async def forget_unconfirmed(db: AsyncSession, before: datetime.datetime, keep: int) -> None:
     unconfirmed = Waitlist_Entry.status == "unconfirmed"
-    newest = select(Waitlist_Entry.id).where(unconfirmed).order_by(Waitlist_Entry.created_at.desc()).limit(keep)
+    newest = select(Waitlist_Entry.id).where(unconfirmed).order_by(
+        Waitlist_Entry.mailed_at.is_(None), Waitlist_Entry.created_at.desc()
+    ).limit(keep)
     await db.execute(
         delete(Waitlist_Entry).where(
             unconfirmed, or_(Waitlist_Entry.created_at < before, Waitlist_Entry.id.not_in(newest))
@@ -50,7 +52,7 @@ async def find_by_token(db: AsyncSession, token_hash: str, since: datetime.datet
             Waitlist_Entry.token_hash == token_hash,
             Waitlist_Entry.status == "unconfirmed",
             Waitlist_Entry.created_at >= since,
-        )
+        ).execution_options(populate_existing=True)
     )
 
 

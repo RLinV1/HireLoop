@@ -46,31 +46,31 @@ def _deliver(message: EmailMessage) -> None:
 
 
 async def send_approval_email(to: str) -> bool:
-    return await _send(_message(
+    return await _send(
         to,
         "You're off the HireLoop waitlist",
         "Your request to use HireLoop was approved. Create your account with this email address.",
         "Create your account",
         "/signup",
-    ))
+    )
 
 
 async def send_confirm_email(to: str, token: str) -> bool:
-    return await _send(_message(
+    return await _send(
         to,
         "Confirm your place on the HireLoop waitlist",
         "Someone asked to join the HireLoop waitlist with this email address. If it wasn't you, ignore this email.",
         "Join the waitlist",
         f"/waitlist?token={token}",
-    ))
+    )
 
 
-async def _send(message: EmailMessage) -> bool:
+async def _send(to: str, subject: str, text: str, action: str, path: str) -> bool:
     if not get_settings().smtp_host:
         logger.info("Waitlist email skipped: SMTP_HOST is not set")
         return False
     try:
-        await asyncio.to_thread(_deliver, message)
+        await asyncio.to_thread(_deliver, _message(to, subject, text, action, path))
     except (smtplib.SMTPException, OSError, ValueError) as exc:
         logger.warning("Waitlist email failed: %s", type(exc).__name__)
         return False
