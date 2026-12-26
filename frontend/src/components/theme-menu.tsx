@@ -74,7 +74,10 @@ export function ThemeMenu() {
         <span className="text-ink-meta ml-auto pl-3">{LABELS[theme]}</span>
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="min-w-32">
-        <DropdownMenuRadioGroup value={theme} onValueChange={(to) => setTheme(parseTheme(to))}>
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(to) => setTheme(parseTheme(to) ?? theme)}
+        >
           {(Object.keys(LABELS) as Theme[]).map((value) => (
             <DropdownMenuRadioItem key={value} value={value} closeOnClick>
               {LABELS[value]}
