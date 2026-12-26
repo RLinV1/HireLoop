@@ -85,7 +85,8 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
 - Against a real stack (`e2e/stack.spec.ts`,
   `.github/workflows/desktop-stack.yml`): the Compose stack seeded by
   `android/e2e/seed.py`. It signs in on the website's own page, checks the
-  tray's counts against the API and keeps pictures of the main pages, light
+  tray's counts against the API, checks that after Change Server the old
+  refresh token is refused (and another device's still works), and keeps pictures of the main pages, light
   and dark. With `HIRELOOP_E2E_API` set, `npx playwright test` runs only
   these; without it, only the stand-in's. To run them yourself: start and
   seed the stack as the workflow does, then
