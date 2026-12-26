@@ -25,13 +25,13 @@ function findControls() {
   ].filter(shown);
   const layer = layers.at(-1);
   const wanted =
-    "button,input,textarea,select,summary,[contenteditable=true],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=combobox],[role=button]";
+    "button,input,textarea,select,summary,[contenteditable]:not([contenteditable=false]),[role=tab],[role=switch],[role=checkbox],[role=radio],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=combobox],[role=button]";
   const heading =
     layer?.getAttribute("aria-label") ?? layer?.querySelector("h1,h2,h3")?.textContent ?? "";
   return [...(layer ?? document).querySelectorAll(wanted)]
     .filter((one) => shown(one) && !one.disabled && one.getAttribute("aria-disabled") !== "true")
     .map((one, at) => {
-      one.setAttribute("data-tour", String(at));
+      one.setAttribute("data-pressed-at", String(at));
       const name =
         one.getAttribute("aria-label") ||
         one.innerText ||
@@ -46,7 +46,7 @@ function findControls() {
         label,
         type: one.type ?? "",
         text: one.matches(
-          "textarea,[contenteditable=true],input:not([type=checkbox],[type=radio],[type=file],[type=submit],[type=button],[type=range],[type=color])",
+          "textarea,[contenteditable]:not([contenteditable=false]),input:not([type=checkbox],[type=radio],[type=file],[type=submit],[type=button],[type=range],[type=color])",
         ),
         file: one.type === "file",
         select: one.tagName === "SELECT",
@@ -78,7 +78,7 @@ export async function explore(page, address, { budget }) {
     stuck = 0;
     seen.add(next.key);
     pressed.push(next.label || next.key);
-    const control = page.locator(`[data-tour="${next.at}"]`).first();
+    const control = page.locator(`[data-pressed-at="${next.at}"]`).first();
     try {
       if (next.select) await control.selectOption({ index: 1 }, { timeout: 1000 });
       else if (next.text) await control.fill(VALUES[next.type] ?? "Python", { timeout: 1000 });

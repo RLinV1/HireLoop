@@ -45,7 +45,7 @@ export const test = base.extend({
     await page.coverage.startJSCoverage({ resetOnNavigation: false });
     await provide(problems);
     const covered = await page.coverage.stopJSCoverage();
-    await new MCR(REPORT).add(covered);
+    if (covered.length > 0) await new MCR(REPORT).add(covered);
   },
 
   account: async ({ resumeFile }, provide) => {

@@ -26,7 +26,7 @@ const ENTRIES = [
     bullets: ["Wrote a REST API in Python with 95% test coverage"],
   },
   {
-    section: "project",
+    section: "projects",
     title: "Trail Finder",
     start_month: "2024-01",
     end_month: "2024-05",

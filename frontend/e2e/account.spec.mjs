@@ -21,9 +21,10 @@ test("a wrong password is refused and the right one signs in", async ({
   expect(problems).toEqual([]);
 });
 
-test("a signed-out visitor is asked to sign in", async ({ page, problems }) => {
+test("a signed-out visitor is sent to the sign-in page", async ({ page, problems }) => {
   await page.goto("/resumes");
-  await expect(page.getByRole("link", { name: /sign in|log in/i }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+  expect(at(page)).toBe("/login");
   expect(problems).toEqual([]);
 });
 
