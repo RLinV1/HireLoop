@@ -481,7 +481,7 @@ export function OnboardingForm({
         : // An upload's header may have filled the fields; a built resume's
           // has nothing to fill them with.
           (page === "Contact" || page === "Links") && contactFilled
-          ? { ...QUESTIONS.Contact, line: CONTACT_FILLED }
+          ? { ...QUESTIONS[page], line: CONTACT_FILLED }
           : QUESTIONS[page];
 
   // EACH NEW QUESTION TAKES FOCUS, so a screen reader reads it out. The
