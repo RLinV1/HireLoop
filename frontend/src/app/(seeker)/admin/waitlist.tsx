@@ -17,6 +17,7 @@ import {
 } from "@/lib/admin-accounts";
 
 import { LocalDate } from "../local-time";
+import { LongText } from "./long-text";
 
 const LABEL = {
   waiting: "Waiting",
@@ -95,9 +96,7 @@ function Request({ entry }: { entry: WaitlistEntry }) {
             <LocalDate at={entry.created_at} />
           </span>
         </p>
-        <p className="text-label text-ink-muted max-h-40 overflow-y-auto font-normal break-words whitespace-pre-line">
-          {entry.reason}
-        </p>
+        <LongText text={entry.reason} className="text-label font-normal" />
       </div>
       <div className="ml-auto flex items-center gap-2">
         {entry.status === "approved" && (
