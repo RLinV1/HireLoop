@@ -29,10 +29,16 @@ export function TabRow({
     const box = row.current;
     const tab = box?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!box || !tab) return;
-    const frame = box.getBoundingClientRect();
-    const at = tab.getBoundingClientRect();
-    if (at.left < frame.left) box.scrollLeft -= frame.left - at.left + 16;
-    else if (at.right > frame.right) box.scrollLeft += at.right - frame.right + 16;
+    const show = () => {
+      const frame = box.getBoundingClientRect();
+      const at = tab.getBoundingClientRect();
+      if (at.left < frame.left) box.scrollLeft -= frame.left - at.left + 16;
+      else if (at.right > frame.right) box.scrollLeft += at.right - frame.right + 16;
+    };
+    const sized = new ResizeObserver(show);
+    sized.observe(box);
+    sized.observe(tab);
+    return () => sized.disconnect();
   }, [value]);
 
   return (

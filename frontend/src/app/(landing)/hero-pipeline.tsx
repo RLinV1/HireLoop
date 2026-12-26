@@ -140,10 +140,7 @@ function MatchScene() {
         </div>
         <div className="mt-[0.85em] flex items-center gap-[0.35em]">
           <MatchGlyph score={score} className="pipe-anim pipe-pop-b size-[0.95em]" />
-          <span
-            className="pipe-anim pipe-pop-b text-[0.7em] font-semibold"
-            style={{ color: matchColor(score) }}
-          >
+          <span className="pipe-anim pipe-pop-b text-[0.7em] font-semibold">
             {matchTier(score)}
           </span>
           <span className="ml-auto text-[0.74em] font-semibold tabular-nums">{score}%</span>

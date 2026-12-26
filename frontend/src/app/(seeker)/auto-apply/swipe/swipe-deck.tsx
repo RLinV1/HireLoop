@@ -69,6 +69,7 @@ export function SwipeDeck({
   const saving = useRef(0);
   const start = useRef<number | null>(null);
   const swiped = useRef(new Set<string>());
+  const deck = useRef<HTMLElement>(null);
 
   const restore = useCallback((job: JobListing) => {
     swiped.current.delete(job.id);
@@ -125,6 +126,8 @@ export function SwipeDeck({
       const job = cards[0];
       if (!job || swiped.current.has(job.id)) return;
       swiped.current.add(job.id);
+      if (deck.current?.querySelector("article")?.parentElement?.contains(document.activeElement))
+        deck.current.focus({ preventScroll: true });
       start.current = null;
       setCards((now) => now.slice(1));
       setMessage(null);
@@ -217,12 +220,17 @@ export function SwipeDeck({
 
   return (
     <section
+      ref={deck}
+      tabIndex={-1}
       aria-label="Swipe"
-      className="@container/swipe flex w-full flex-col items-center gap-3 overflow-x-clip"
+      className="@container/swipe flex w-full flex-col items-center gap-3 overflow-x-clip outline-none"
     >
       <p aria-live="polite" className="text-note text-ink-meta text-center">
         {line}
         {queued > 0 && ` ${queued} queued this visit.`}
+      </p>
+      <p role="status" className="sr-only">
+        {top && top.id !== initial[0]?.id && `Now showing ${top.title} at ${top.company}.`}
       </p>
       {stack.length > 0 ? (
         <div className="relative isolate mb-6 h-[clamp(20rem,100dvh-21rem,52rem)] w-full max-w-6xl">
