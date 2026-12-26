@@ -752,7 +752,9 @@ without a decision, and do not delete them in passing:
 
 - **`/apply-app` routes** (`routers/apply_app.py`, `routers/apply_reports.py`,
   `services/app_sign_in.py`, `app/apply_prompts/`): the server side of a
-  desktop app that is not part of this repo. `app/apply_prompts/answering/`
+  desktop app that is not part of this repo. Two routes are live: `/apply-app/sign-in`
+  and `/apply-app/session` sign the extension in through the website
+  (`docs/auth.md`). `app/apply_prompts/answering/`
   holds the answering prompts (also read by the auto-apply drafting), whose
   files are runtime prompts: edit them only to change what the model is told.
 - **Extension rules and fill reports** (`routers/extension_rules.py`,
