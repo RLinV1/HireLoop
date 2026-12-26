@@ -37,3 +37,4 @@ class WaitlistEntry(BaseModel):
 class WaitlistPage(BaseModel):
     entries: list[WaitlistEntry]
     counts: dict[WaitlistStatus, int]
+    page_size: int

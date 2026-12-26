@@ -135,8 +135,9 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
 - **The waitlist.** While `SIGNUP_ALLOWED_EMAILS` is set, the marketing pages
   show Join the Waitlist in place of the sign-up buttons
   (`GET /waitlist` says which; an unreadable answer shows sign-up). A request
-  is an email and a reason (`POST /waitlist`, five a day for one sender, 200 a
-  day in all, the same answer for an email already on the list). An admin
+  is an email and a reason (`POST /waitlist`, five a day for one
+  address or IPv6 /64, 20 for one network (IPv4 /24, IPv6 /48) and 5,000 in
+  all, so a flood from one network cannot shut others out; the same answer for an email already on the list). An admin
   approves it on `/admin?tab=waitlist`: that commits first, so the person can
   sign up at once, then sends one email through `SMTP_*`
   (`services/approval_email.py`). A failed email shows as Email Not Sent with

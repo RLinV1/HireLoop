@@ -116,6 +116,26 @@ async def test_who_may_delete_whom(people, erased, who, target, status):
     assert erased == ([people.ids[target]] if status == 204 else [])
 
 
+async def test_no_one_becomes_an_admin_while_being_deleted(people, monkeypatch):
+    import asyncio
+
+    order = []
+
+    async def erase(account_id):
+        promotion = asyncio.create_task(_set(people, "sam", True))
+        promotion.add_done_callback(lambda _: order.append("promoted"))
+        await asyncio.sleep(0.3)
+        order.append("erased")
+        waiting.append(promotion)
+
+    waiting = []
+    monkeypatch.setattr("app.routers.admin_accounts.erase_account", erase)
+    people.as_("owner")
+    assert (await _call("DELETE", f"/admin/users/{people.ids['sam']}")).status_code == 204
+    await asyncio.gather(*waiting)
+    assert order == ["erased", "promoted"]
+
+
 async def test_an_unknown_user_is_not_found(people, erased):
     people.as_("owner")
     assert (await _call("DELETE", f"/admin/users/{uuid.uuid4()}")).status_code == 404

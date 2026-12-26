@@ -115,7 +115,7 @@ When `SIGNUP_ALLOWED_EMAILS` is set, HireLoop SHALL make an account only for an 
 - **THEN** the account is created with no change to the settings and no restart
 
 ### Requirement: An invite-only HireLoop has a waitlist
-On an invite-only HireLoop the marketing pages SHALL offer Join the Waitlist to a signed-out visitor in place of the sign-up buttons, and a way to create an account for someone already approved. The form SHALL ask for an email and a reason. Its answer SHALL be the same whether or not the email is already known, and repeated requests SHALL be limited. On a HireLoop open to everyone the sign-up buttons SHALL stay.
+On an invite-only HireLoop the marketing pages SHALL offer Join the Waitlist to a signed-out visitor in place of the sign-up buttons, and a way to create an account for someone already approved. The form SHALL ask for an email and a reason. Its answer SHALL be the same whether or not the email is already known, and requests SHALL be limited for each address and each network, so a flood from one network does not stop requests from others. On a HireLoop open to everyone the sign-up buttons SHALL stay.
 
 #### Scenario: A visitor joins
 - **WHEN** a signed-out visitor sends an email and a reason

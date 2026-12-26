@@ -72,5 +72,9 @@ async def count_users(db: AsyncSession, owners: list[str]) -> tuple[int, int]:
     return users, admins
 
 
+async def hold_account(db: AsyncSession, account_id: uuid.UUID) -> None:
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"admin-account:{account_id}", 0))))
+
+
 async def get_user(db: AsyncSession, account_id: uuid.UUID) -> Applicant_Profile | None:
     return await db.scalar(select(Applicant_Profile).where(Applicant_Profile.id == account_id))

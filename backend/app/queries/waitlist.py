@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.profiles import Applicant_Profile
 from app.models.waitlist import Waitlist_Entry
 
-PAGE_SIZE = 200
+PAGE_SIZE = 50
 
 WITHOUT_ACCOUNT = ~exists().where(func.lower(Applicant_Profile.email) == Waitlist_Entry.email)
 
@@ -33,13 +33,14 @@ async def drop_request(db: AsyncSession, email: str) -> None:
     await db.execute(delete(Waitlist_Entry).where(Waitlist_Entry.email == email.lower()))
 
 
-async def list_entries(db: AsyncSession, status: str) -> list[Waitlist_Entry]:
+async def list_entries(db: AsyncSession, status: str, page: int) -> list[Waitlist_Entry]:
     order = Waitlist_Entry.created_at if status == "waiting" else Waitlist_Entry.decided_at.desc()
     return list(await db.scalars(
         select(Waitlist_Entry)
         .where(Waitlist_Entry.status == status, WITHOUT_ACCOUNT)
         .order_by(order, Waitlist_Entry.id)
         .limit(PAGE_SIZE)
+        .offset((page - 1) * PAGE_SIZE)
     ))
 
 

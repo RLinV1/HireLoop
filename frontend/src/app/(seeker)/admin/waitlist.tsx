@@ -25,7 +25,11 @@ const EMPTY = {
   declined: "You have declined no one.",
 } as const;
 
-export function Waitlist({ entries, counts, status }: WaitlistPage & { status: WaitlistStatus }) {
+export function Waitlist({
+  entries,
+  counts,
+  status,
+}: Pick<WaitlistPage, "entries" | "counts"> & { status: WaitlistStatus }) {
   return (
     <>
       <nav aria-label="Waitlist Requests" className="mb-3 flex flex-wrap gap-2">

@@ -25,7 +25,11 @@ export type WaitlistEntry = {
   created_at: string;
   emailed_at: string | null;
 };
-export type WaitlistPage = { entries: WaitlistEntry[]; counts: Record<WaitlistStatus, number> };
+export type WaitlistPage = {
+  entries: WaitlistEntry[];
+  counts: Record<WaitlistStatus, number>;
+  page_size: number;
+};
 
 export const ADMIN_TABS = ["users", "waitlist", "admins", "health"] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];

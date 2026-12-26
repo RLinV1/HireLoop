@@ -71,6 +71,7 @@ def _shown(row, owners: list[str], sign_in: SignIn) -> AdminUser:
 
 
 async def _target(db: AsyncSession, account_id: uuid.UUID) -> Applicant_Profile:
+    await accounts.hold_account(db, account_id)
     target = await accounts.get_user(db, account_id)
     if target is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That account is gone.")
@@ -104,7 +105,6 @@ async def delete_user(
     if target.is_admin and not is_owner(admin):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the main admin can delete another admin.")
     email = target.email
-    await db.rollback()
     await erase_account(account_id)
     await waitlist.drop_request(db, email)
     await db.commit()
@@ -114,13 +114,15 @@ async def delete_user(
 @router.get("/waitlist", response_model=WaitlistPage)
 async def list_waitlist(
     show: WaitlistStatus = Query("waiting", alias="status"),
+    page: int = Query(1, ge=1, le=10_000),
     _admin: AuthenticatedAccount = Depends(get_admin),
     db: AsyncSession = Depends(get_session),
 ) -> WaitlistPage:
-    entries = await waitlist.list_entries(db, show)
+    entries = await waitlist.list_entries(db, show, page)
     return WaitlistPage(
         entries=[WaitlistEntry.model_validate(entry) for entry in entries],
         counts=await waitlist.count_by_status(db),
+        page_size=waitlist.PAGE_SIZE,
     )
 
 

@@ -5,7 +5,6 @@ import {
   type AdminQuery,
   type AdminUsers,
   type WaitlistPage,
-  type WaitlistStatus,
 } from "@/lib/admin-accounts";
 import { readAdmin, type Read } from "@/lib/fill-report-queries";
 
@@ -20,6 +19,6 @@ export function getAdminUsers({ q, page, tab }: AdminQuery): Promise<Read<AdminU
   return readAdmin(`/admin/users?${params}`);
 }
 
-export function getWaitlist(status: WaitlistStatus): Promise<Read<WaitlistPage>> {
-  return readAdmin(`/admin/waitlist?status=${status}`);
+export function getWaitlist({ status, page }: AdminQuery): Promise<Read<WaitlistPage>> {
+  return readAdmin(`/admin/waitlist?status=${status}&page=${page}`);
 }

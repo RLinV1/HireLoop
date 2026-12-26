@@ -91,7 +91,22 @@ async function UsersTab({ query, me }: { query: AdminQuery; me: AuthenticatedAcc
 }
 
 async function WaitlistTab({ query }: { query: AdminQuery }) {
-  const { data, status } = await getWaitlist(query.status);
+  const { data, status } = await getWaitlist(query);
   if (!data) refuse(status);
-  return <Waitlist key={query.status} {...data} status={query.status} />;
+  const pages = Math.max(1, Math.ceil(data.counts[query.status] / data.page_size));
+  if (query.page > pages) redirect(adminHref({ ...query, page: pages }));
+
+  return (
+    <>
+      <Waitlist
+        key={query.status}
+        entries={data.entries}
+        counts={data.counts}
+        status={query.status}
+      />
+      {pages > 1 && (
+        <PageLinks page={query.page} pages={pages} href={(page) => adminHref({ ...query, page })} />
+      )}
+    </>
+  );
 }

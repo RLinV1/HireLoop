@@ -19,10 +19,12 @@ NINA = {"email": "Nina@Example.com", "reason": "  Applying to a lot of roles.  "
 @pytest.fixture(autouse=True)
 def invite_only(monkeypatch):
     waitlist.senders.reset()
+    waitlist.networks.reset()
     monkeypatch.setattr(get_settings(), "signup_allowed_emails", OWNER)
     monkeypatch.setattr(get_settings(), "hireloop_admins", OWNER)
     yield
     waitlist.senders.reset()
+    waitlist.networks.reset()
 
 
 @pytest.fixture
@@ -97,6 +99,40 @@ async def test_one_sender_is_capped(database):
         assert (await _join({"email": f"p{n}@example.com", "reason": "Hi"})).status_code == 202
     assert (await _join({"email": "late@example.com", "reason": "Hi"})).status_code == 429
     assert (await _join({"email": "late@example.com", "reason": "Hi"}, ip="203.0.113.8")).status_code == 202
+
+
+async def test_a_network_is_capped_but_no_one_else_is(database, monkeypatch):
+    monkeypatch.setattr(waitlist.networks, "limit", 3)
+    for n in range(3):
+        body = {"email": f"p{n}@example.com", "reason": "Hi"}
+        assert (await _join(body, ip=f"203.0.113.{n}")).status_code == 202
+    late = {"email": "late@example.com", "reason": "Hi"}
+    assert (await _join(late, ip="203.0.113.99")).status_code == 429
+    assert (await _join(late, ip="198.51.100.4")).status_code == 202
+
+
+@pytest.mark.parametrize(("one", "other", "same_sender", "same_network"), [
+    ("203.0.113.7", "203.0.113.8", False, True),
+    ("203.0.113.7", "203.0.114.7", False, False),
+    ("::ffff:203.0.113.7", "203.0.113.7", True, True),
+    ("2001:db8:1:2::1", "2001:db8:1:2:ffff::9", True, True),
+    ("2001:db8:1:2::1", "2001:db8:1:3::1", False, True),
+    ("2001:db8:1:2::1", "2001:db8:2:2::1", False, False),
+    ("not an address", "not an address", True, True),
+])
+def test_addresses_one_person_can_hold_count_together(one, other, same_sender, same_network):
+    a, b = waitlist._keys(one), waitlist._keys(other)
+    assert (a[0] == b[0], a[1] == b[1]) == (same_sender, same_network)
+
+
+async def test_the_waitlist_has_pages(database, as_owner, monkeypatch):
+    monkeypatch.setattr("app.queries.waitlist.PAGE_SIZE", 1)
+    await _join({"email": "first@example.com", "reason": "Hi"})
+    await _join({"email": "second@example.com", "reason": "Hi"})
+    async with _api() as api:
+        page = (await api.get("/admin/waitlist", params={"page": 2})).json()
+    assert [entry["email"] for entry in page["entries"]] == ["second@example.com"]
+    assert (page["counts"]["waiting"], page["page_size"]) == (2, 1)
 
 
 async def test_everyone_together_is_capped(database, monkeypatch):
@@ -234,6 +270,7 @@ async def test_a_deleted_person_needs_a_new_approval(database, as_owner, mail, m
 
 async def test_yesterdays_senders_are_forgotten(monkeypatch):
     waitlist.senders.begin("someone")
+    waitlist.networks.begin("somewhere")
     monkeypatch.setattr(waitlist, "_senders_day", None)
     waitlist._forget_yesterday(waitlist.datetime.date(2026, 12, 25))
-    assert waitlist.senders._seen == {}
+    assert (waitlist.senders._seen, waitlist.networks._seen) == ({}, {})
