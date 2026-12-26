@@ -32,7 +32,7 @@ import { INBOX_LIVE } from "./inbox/live";
  * count (./queue-badge.tsx, 2026-11-09), the queue's one status outside its
  * page; the Inbox's count was taken out as out of place, but a queue's is a
  * count of work waiting on the seeker's own pipeline. The desktop app's
- * download page is a tab of Auto Apply (/auto-apply/desktop, 2026-11-23),
+ * download page is /desktop, which Home recommends (2026-12-26),
  * not a row: it was the Auto Apply Desktop row right under this one
  * (KAN-835), a page read one time among the places a student works in.
  *
