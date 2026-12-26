@@ -20,6 +20,7 @@ export const PUBLIC = [
   "/uninstalled",
   "/extension-setup",
   "/app-sign-in",
+  "/waitlist",
 ];
 
 export const SIGNED_IN = [

@@ -58,6 +58,23 @@ test("the admin pages are not there for anyone else", async ({ page, problems, a
 test("the admin pages open for an admin", async ({ page, problems }, info) => {
   const admin = await new Account(process.env.TOUR_ADMINS.split(",")[info.retry]).create();
   await signIn(page, admin);
+  const other = await new Account().create();
+  await page.goto(`/admin?q=${encodeURIComponent(other.email)}`);
+  const row = page.getByRole("row").filter({ hasText: other.email });
+  await row.getByRole("button", { name: /^Details for/ }).click();
+  await page.getByRole("button", { name: "Make Admin" }).click();
+  await page.getByRole("button", { name: "Revoke Admin" }).click();
+  await expect(page.getByRole("button", { name: "Make Admin" })).toBeEnabled();
+  await page.getByRole("button", { name: "Delete Account" }).click();
+  const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+  await expect(dialog).toContainText(other.email);
+  await dialog.getByRole("button", { name: "Delete Account" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(other.call("POST", "/autofill/session", other)).rejects.toThrow("401");
+  for (const tab of ["admins", "waitlist", "health"]) {
+    await page.goto(`/admin?tab=${tab}`);
+    await expect(page.getByRole("navigation", { name: "Admin", exact: true }), tab).toBeVisible();
+  }
   for (const address of [
     "/admin/scrape-health",
     "/admin/resume-reading",
