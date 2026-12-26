@@ -37,6 +37,7 @@ from app.db import get_session
 from app.models.dto import profile_status
 from app.models.profiles import Applicant_Profile, Company_Membership
 from app.queries.accounts import copy_sign_in_email
+from app.queries.waitlist import drop_request
 from app.schemas.auth import AccountType, AuthenticatedAccount, VerifiedIdentity
 from app.security import decode_access_token
 
@@ -123,6 +124,7 @@ async def get_current_account(
     if isinstance(email, str) and email.lower() != account.email.lower():
         try:
             await copy_sign_in_email(db, account_id, account_type, email.lower())
+            await drop_request(db, account.email)
             await db.commit()
             account = account.model_copy(update={"email": email.lower()})
         except IntegrityError:

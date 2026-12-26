@@ -26,6 +26,7 @@ import asyncio
 import logging
 import uuid
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -147,6 +148,11 @@ async def signup(
 
     await verify_turnstile(body.captcha_token)
     await _require_invite(db, body.email)
+    settings = get_settings()
+    if settings.auth_autoconfirm and body.email.lower() in settings.admins:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Create this account before you add its email to HIRELOOP_ADMINS."
+        )
 
     supabase = get_supabase()
     # AUTH_AUTOCONFIRM (self-hosting with no email): the account is confirmed
@@ -462,4 +468,7 @@ async def erase_account(account_id: uuid.UUID) -> None:
         if exc.code == "user_not_found":
             return
         logger.error("Supabase Auth rejected deleting %s: %s (%s)", account_id, exc.message, exc.code)
+        raise _delete_failed() from exc
+    except httpx.HTTPError as exc:
+        logger.exception("Supabase Auth gave no answer to deleting %s", account_id)
         raise _delete_failed() from exc

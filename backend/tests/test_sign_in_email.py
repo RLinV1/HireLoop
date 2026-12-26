@@ -63,3 +63,18 @@ async def test_an_email_another_row_holds_keeps_the_old_copy(database, monkeypat
     assert res.status_code == 200
     assert res.json()["email"] == "old@example.com"
     assert await _stored(database, applicant_id) == "old@example.com"
+
+
+async def test_a_changed_email_leaves_no_approval_behind(database, monkeypatch):
+    applicant_id = uuid.uuid4()
+    await _seed(database, applicant_id, "old@example.com")
+    async with database() as s:
+        await s.execute(
+            text("INSERT INTO waitlist_entries (email, reason, status) VALUES ('old@example.com', 'Hi', 'approved')")
+        )
+        await s.commit()
+
+    assert (await _me(monkeypatch, applicant_id, "new@example.com")).status_code == 200
+
+    async with database() as s:
+        assert await s.scalar(text("SELECT count(*) FROM waitlist_entries")) == 0

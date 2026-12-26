@@ -170,7 +170,13 @@ async def test_the_counts_are_each_users_own(database, people):
     async with database() as s:
         for stage in ("saved", "queued", "applied", "interviewing"):
             job = uuid.uuid4()
-            await s.execute(text("INSERT INTO job_postings (id, title, status, company_name) VALUES (:j, 'Role', 'published', 'Acme')"), {"j": job})
+            await s.execute(
+                text(
+                    "INSERT INTO job_postings (id, title, status, company_name, apply_url, experience_level)"
+                    " VALUES (:j, 'Role', 'published', 'Acme', :url, 'student')"
+                ),
+                {"j": job, "url": f"https://example.com/{job}"},
+            )
             await s.execute(
                 text("INSERT INTO job_applications (applicant_id, job_id, stage) VALUES (:a, :j, :s)"),
                 {"a": people.ids["sam"], "j": job, "s": stage},
@@ -196,9 +202,13 @@ async def test_me_says_who_is_an_admin(people, who, admin, owner):
     assert (body["is_admin"], body["is_owner"]) == (admin, owner)
 
 
-async def test_a_promoted_admin_is_never_capped(database, people):
-    from app.services.daily_caps import _is_admin as uncapped
-
-    async with database() as db:
-        assert await uncapped(db, people.ids["maya"]) is True
-        assert await uncapped(db, people.ids["sam"]) is False
+@pytest.mark.parametrize("path", [
+    "/admin/fill-reports",
+    "/admin/fill-health",
+    "/admin/scrape-health",
+    "/admin/resume-reading",
+    "/admin/apply-reports",
+])
+async def test_app_health_and_reports_are_the_owners_alone(people, path):
+    people.as_("maya")
+    assert (await _call("GET", path)).status_code == 403

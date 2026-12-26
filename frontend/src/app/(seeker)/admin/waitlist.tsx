@@ -83,7 +83,7 @@ function Request({ entry }: { entry: WaitlistEntry }) {
             <LocalDate at={entry.created_at} />
           </span>
         </p>
-        <p className="text-label text-ink-muted font-normal break-words whitespace-pre-line">
+        <p className="text-label text-ink-muted max-h-40 overflow-y-auto font-normal break-words whitespace-pre-line">
           {entry.reason}
         </p>
       </div>

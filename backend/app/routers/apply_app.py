@@ -173,7 +173,7 @@ from workit_scout.llm import (
 from app.apply_prompts import KINDS, Built, Kind, guides, said
 from app.config import get_settings
 from app.db import get_session, get_supabase
-from app.deps import get_current_account, is_admin, listed
+from app.deps import get_current_account, is_owner, listed
 from app.models.profiles import Applicant_Profile
 from app.queries import answer_banks, model_usage, writing
 from app.queries.autofill_answers import merge_answers
@@ -512,7 +512,7 @@ async def sign_in(
     except app_sign_in.TooMany as e:
         raise _refused(status.HTTP_429_TOO_MANY_REQUESTS, "Too many sign-ins this hour. Try again later.",
                        e.wait) from None
-    return SignInCode(code=code, expires_in=int(app_sign_in.CODE_TTL.total_seconds()), paste=is_admin(account))
+    return SignInCode(code=code, expires_in=int(app_sign_in.CODE_TTL.total_seconds()), paste=is_owner(account))
 
 
 @router.post("/session")

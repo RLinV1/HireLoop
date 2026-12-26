@@ -8,8 +8,8 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
 ## Rules
 
 - **Protected routes depend on `get_current_account`** (`app/deps.py`).
-  Company-scoped ones use `get_company_member`, admin ones `get_admin`,
-  and the ones only the main admin may call `get_owner`.
+  Company-scoped ones use `get_company_member`, admin ones `get_owner`;
+  `get_admin` also lets in promoted admins, for users and the waitlist only.
   Identity comes from the token, never from a path parameter or body field.
   A path with an `applicant_id` is checked against the token's account before
   anything else runs (`assert_applicant_owns`, `owned_applicant`).

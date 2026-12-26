@@ -306,7 +306,10 @@ reverse proxy that handles HTTPS in front of both.
    ```
 
    With nginx, use one `server` block per hostname with `proxy_pass`, the
-   `Host` and `X-Forwarded-*` headers, and `client_max_body_size 10m;`. On
+   `Host` and `X-Forwarded-*` headers, and `client_max_body_size 10m;`. Set
+   `proxy_set_header X-Forwarded-For $remote_addr;`, not
+   `$proxy_add_x_forwarded_for`: the appended form lets a visitor pick the
+   address that the waitlist's limits count. On
    the Supabase hostname, pass only `/storage/v1/` and the four Auth paths
    above (`location = /auth/v1/verify` and so on) and answer 404 for the
    rest. A proxy that passes all of `/auth/v1` lets anyone call sign-up and

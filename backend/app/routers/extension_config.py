@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auto_apply.hosts import JOB_SYSTEMS, SYSTEM_URL_PATTERNS
 from app.auto_apply.queries import fetch_disabled_job_systems
 from app.db import get_session
-from app.deps import get_admin
+from app.deps import get_owner
 from app.queries import disabled_job_systems
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.extension_config import DisabledJobSystem, ExtensionConfig
@@ -51,7 +51,7 @@ async def extension_config(db: AsyncSession = Depends(get_session)) -> Extension
 @router.put("/admin/disabled-job-systems/{job_system}", response_model=ExtensionConfig)
 async def disable_job_system(
     job_system: str,
-    admin: AuthenticatedAccount = Depends(get_admin),
+    admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> ExtensionConfig:
     """Turns a job system off."""
@@ -63,7 +63,7 @@ async def disable_job_system(
 @router.delete("/admin/disabled-job-systems/{job_system}", response_model=ExtensionConfig)
 async def enable_job_system(
     job_system: str,
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> ExtensionConfig:
     """Turns a job system back on."""

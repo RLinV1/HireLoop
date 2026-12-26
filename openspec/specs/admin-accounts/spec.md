@@ -7,7 +7,7 @@ Who runs a HireLoop: the main admins set in its settings, the admins they make, 
 ## Requirements
 
 ### Requirement: Owners and admins
-The accounts on `HIRELOOP_ADMINS` SHALL be owners. An owner SHALL be able to make any other user an admin and to revoke an admin, with effect on that user's next request. An admin who is not an owner SHALL NOT make or revoke admins. No one SHALL revoke or delete an owner through the admin page.
+The accounts on `HIRELOOP_ADMINS` SHALL be owners. An owner SHALL be able to make any other user an admin and to revoke an admin, with effect on that user's next request. An admin who is not an owner SHALL NOT make or revoke admins. No one SHALL revoke or delete an owner through the admin page. App health and the error reports SHALL be the owners' alone.
 
 #### Scenario: An owner makes an admin
 - **WHEN** an owner presses Make Admin on a user
@@ -16,6 +16,10 @@ The accounts on `HIRELOOP_ADMINS` SHALL be owners. An owner SHALL be able to mak
 #### Scenario: A promoted admin tries to make an admin
 - **WHEN** an admin who is not an owner asks the API to make or revoke an admin
 - **THEN** the API refuses and nothing changes
+
+#### Scenario: A promoted admin asks for the error reports
+- **WHEN** an admin who is not an owner asks the API for app health or a report
+- **THEN** the API refuses and the Admin page shows no App Health tab
 
 #### Scenario: Someone who is not an admin
 - **WHEN** any other user opens the admin page

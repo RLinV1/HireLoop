@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.db import get_session
+from app.db import get_session, get_sessionmaker
 from app.deps import get_admin, get_owner, is_owner, listed
 from app.models.profiles import Applicant_Profile
 from app.models.waitlist import Waitlist_Entry
@@ -104,10 +104,10 @@ async def delete_user(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Delete your own account in Settings.")
     if target.is_admin and not is_owner(admin):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the main admin can delete another admin.")
-    email = target.email
+    async with get_sessionmaker()() as now:
+        await waitlist.drop_request(now, target.email)
+        await now.commit()
     await erase_account(account_id)
-    await waitlist.drop_request(db, email)
-    await db.commit()
     logger.info("Admin %s deleted account %s", admin.id, account_id)
 
 

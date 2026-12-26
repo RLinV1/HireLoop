@@ -26,6 +26,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   ]);
   if (!counts) refuse(status);
   if (!account) refuse(401);
+  if (query.tab === "health" && !account.is_owner) redirect(adminHref({}));
 
   return (
     <div className={cn("max-w-app mx-auto w-full flex-1 py-5", SEEKER_GUTTER)}>
@@ -48,7 +49,9 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             count: counts.admins,
             href: adminHref({ tab: "admins" }),
           },
-          { value: "health", label: "App Health", href: adminHref({ tab: "health" }) },
+          ...(account.is_owner
+            ? [{ value: "health", label: "App Health", href: adminHref({ tab: "health" }) }]
+            : []),
         ]}
       />
       {query.tab === "waitlist" ? (

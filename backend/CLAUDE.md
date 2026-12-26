@@ -103,7 +103,10 @@ are read from the environment where they are used (`OLLAMA_URL` in
   delete them in the app. They alone make and revoke the other admins, whose
   mark is `applicant_profiles.is_admin`. `get_admin` lets both in; a route
   only a main admin may call uses `get_owner`. Admins other than the main one
-  may delete users, never another admin (`routers/admin_accounts.py`). Fix
+  get the Users and Waitlist routes (`routers/admin_accounts.py`) and may
+  delete users, never another admin. App health, fill and apply reports and
+  the job-system switch take `get_owner`: reports hold people's emails and
+  files. The daily caps skip main admins only. Fix
   report alert emails still go to `HIRELOOP_ADMINS` only.
 - **The extension:** `MIN_EXTENSION_VERSION` (default `0.0.0`, refuses
   nothing).
@@ -288,7 +291,8 @@ what the account may do. It never hashes a password or signs a token. Read
   `_require_invite` (`routers/auth.py`) first, or `SIGNUP_ALLOWED_EMAILS` has
   a hole (`docs/auth.md`). It lets in an email on that list or one approved on
   the waitlist. Keep the approval after the sign-up: signing up again is the
-  only way to a second confirmation email. Deleting the account drops it.
+  only way to a second confirmation email. Deleting the
+  account or changing its email drops it.
 - **One place verifies a token:** `get_current_account` in `app/deps.py`. It
   reads `Authorization: Bearer` (never a cookie) and checks the signature
   against the Auth service's JWKS. Only ES256 and RS256 are accepted. The

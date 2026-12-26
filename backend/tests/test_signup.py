@@ -139,6 +139,16 @@ async def test_autoconfirm_confirms_the_account_and_sends_no_email(database, mon
     assert fake.deleted == []
 
 
+async def test_an_unproved_email_never_becomes_the_main_admin(monkeypatch):
+    monkeypatch.setattr(get_settings(), "auth_autoconfirm", True)
+    monkeypatch.setattr(get_settings(), "hireloop_admins", BODY["email"].upper())
+    fake = FakeSupabase()
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
+
+    assert (await _post()).status_code == 403
+    assert fake.created == []
+
+
 async def test_autoconfirm_still_gives_a_taken_email_the_same_answer(monkeypatch):
     monkeypatch.setattr(get_settings(), "auth_autoconfirm", True)
     fake = FakeSupabase(taken=True)

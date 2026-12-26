@@ -489,7 +489,7 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 `(seeker)/admin/` is the Admin page (profile menu > Admin): Users, Waitlist,
 Admins and App Health, one `?tab=` each, in the app's own shell. What each
 admin may do to whom is `rightsOver` (`lib/admin-accounts.ts`); the API checks
-it again. App Health links to the older pages below.
+it again. App Health, for the main admin only, links to the older pages below.
 
 `app/admin/` holds operator pages behind the admin account type (scrape
 health, resume readings). The API decides who may read them. The Next side
