@@ -54,6 +54,7 @@ scripts with `npm --prefix frontend run <script>`.
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run format` / `format:check` | Prettier |
 | `npm test` | Node's test runner, pure modules only |
+| `npm run test:coverage` | The website tour in a real browser, with the 80% floor. Needs the Compose stack and a `HIRELOOP_COVERAGE=1` build, so let CI run it (`../docs/ci.md`) |
 | `npm run clean` | Removes build output (`scripts/clean.mjs`) |
 | `npm run favicon` | Rebuilds the favicon and the extension icons from `public/hireloop-icon.svg` (`scripts/make-favicon.mjs`) |
 
@@ -69,7 +70,8 @@ Notes the scripts do not say:
 - **`typecheck` runs `next typegen` first.** `LayoutProps` and `PageProps`
   are generated route types that a fresh clone lacks. Bare `tsc` fails.
 - **Tests are Node's own runner**, for pure modules only. There is no
-  component or browser runner. `npm test` passes
+  component runner; the browser tests are the website tour, `e2e/`, where a new
+  page goes in `pages.mjs`. `npm test` passes
   `--experimental-strip-types` itself, because Node 22 before 22.18 does not
   strip types. A test sits beside its module as `<name>.test.ts` and imports
   it with the `.ts` extension. So the module under test must use relative

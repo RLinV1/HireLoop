@@ -12,8 +12,11 @@ const PAGES = [
   "/profile",
 ];
 
-for (const address of [...PAGES, ...Object.values(OF_THE_ACCOUNT)])
-  test(`on a phone: ${address}`, async ({ page, problems, account }) => {
+for (const [name, address] of [
+  ...PAGES.map((one) => [one, one]),
+  ...Object.entries(OF_THE_ACCOUNT),
+])
+  test(`on a phone: ${name}`, async ({ page, problems, account }) => {
     const where = typeof address === "string" ? address : address(account);
     await signIn(page, account);
     const answer = await page.goto(where, { waitUntil: "load" });

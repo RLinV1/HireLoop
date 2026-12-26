@@ -83,7 +83,7 @@ test("the admin pages open for an admin", async ({ page, problems }, info) => {
   await dialog.getByRole("button", { name: "Delete Account" }).click();
   await expect(row).toHaveCount(0);
   await expect(other.call("POST", "/autofill/session", other)).rejects.toThrow("401");
-  for (const tab of ["admins", "waitlist", "health"]) {
+  for (const tab of ["admins", "waitlist", "stats", "feedback", "health"]) {
     await page.goto(`/admin?tab=${tab}`);
     await expect(page.getByRole("navigation", { name: "Admin", exact: true }), tab).toBeVisible();
   }

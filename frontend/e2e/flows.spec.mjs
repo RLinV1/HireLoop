@@ -32,7 +32,7 @@ test("the swipe page queues, skips and takes back", async ({ page, problems, acc
   const before = await queued();
   await page.goto("/auto-apply/swipe");
   const deck = page.getByRole("region", { name: "Swipe" });
-  const top = () => deck.locator("article,[aria-label*=' at ']").first();
+  const top = () => deck.getByRole("article");
   const first = await top().getAttribute("aria-label");
   await deck.getByRole("button", { name: "Queue" }).click();
   await expect.poll(() => top().getAttribute("aria-label")).not.toBe(first);
@@ -383,7 +383,13 @@ test("a skill group is edited from the resume's page", async ({ page, problems, 
   await dialog.getByLabel("Group Name").fill("Platform");
   await dialog.getByLabel("Group Name").press("Enter");
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByText("Platform", { exact: true }).first()).toBeAttached();
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await lines.first().hover({ force: true });
+    await expect(
+      page.getByRole("button", { name: "Platform: move, or open its menu" }),
+    ).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
   expect(problems).toEqual([]);
 });
 
@@ -430,7 +436,10 @@ test("a section of the user's own is added, renamed and deleted", async ({
   await card.getByRole("radio").last().check({ force: true });
   await card.getByRole("button", { name: "Add Section", exact: true }).click();
   await expect(card).toHaveCount(0);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   const more = page.locator("[id^=bank-][id$=-more]").last();
   await more.click();
   await page.getByRole("menuitem", { name: "Rename Section" }).click();
