@@ -109,7 +109,14 @@ export class Account {
       label: "Acme",
       login: this.email,
     });
+    await this.mine("PUT", "/auto-apply/settings", {
+      submit_for_me: true,
+      tick_terms: true,
+      swipe_deck: true,
+      create_account_for_me: true,
+    });
     const matches = await this.mine("GET", "/auto-apply/matches?size=50");
+    this.company = (await this.call("GET", "/companies?q=Acmeworks")).companies[0].key;
     this.jobs = matches.map((one) => one.id);
     const stages = ["applied", "interviewing", "rejected", "offer"];
     for (const [at, stage] of stages.entries()) {

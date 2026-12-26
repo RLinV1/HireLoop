@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   testMatch: ["tour.spec.mjs", "account.spec.mjs"],
-  timeout: 180_000,
+  timeout: 300_000,
   workers: 3,
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,

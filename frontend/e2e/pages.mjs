@@ -27,6 +27,7 @@ export const SIGNED_IN = [
   "/jobs",
   "/search?q=engineer",
   "/applications",
+  "/applications?view=board",
   "/calendar",
   "/companies",
   "/cover-letters",
@@ -57,9 +58,12 @@ export const SIGNED_IN = [
   "/extension-setup",
 ];
 
+export const LONG = /\/(resumes|tailor)|experiences|\/jobs/;
+
 export const OF_THE_ACCOUNT = {
   "a job": (account) => `/jobs/${account.jobs[5]}`,
   "tailoring a resume to a job": (account) => `/jobs/${account.jobs[5]}/tailor`,
+  "a company": (account) => `/companies/${account.company}`,
   "an application": (account) => `/applications/${account.jobs[0]}`,
   "an interviewing application": (account) => `/applications/${account.jobs[1]}`,
   "the resume editor": (account) => `/resumes/${account.resume}`,

@@ -11,6 +11,8 @@ const VALUES = {
 };
 
 function findControls() {
+  for (const old of document.querySelectorAll("[data-pressed-at]"))
+    old.removeAttribute("data-pressed-at");
   const shown = (element) => {
     const box = element.getBoundingClientRect();
     return (

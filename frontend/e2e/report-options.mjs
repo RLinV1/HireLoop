@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +21,10 @@ export const REPORT = {
   entryFilter: (entry) => /\/_next\/static\/|\/\.next\/server\/|(^|\/)src\//.test(entry.url),
   sourcePath: inSrc,
   sourceFilter: (file) =>
-    /^src\/.+\.tsx?$/.test(file) && !/\.(test|d)\.tsx?$/.test(file) && !NOT_ON_THE_SITE.test(file),
+    /^src\/.+\.tsx?$/.test(file) &&
+    existsSync(path.join(ROOT, file)) &&
+    !/\.(test|d)\.tsx?$/.test(file) &&
+    !NOT_ON_THE_SITE.test(file),
   all: {
     dir: [path.join(ROOT, "src")],
     filter: (file) => /\.tsx?$/.test(file),

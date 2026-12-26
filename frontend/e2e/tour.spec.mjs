@@ -1,8 +1,9 @@
 import { explore } from "./explore.mjs";
 import { expect, signIn, test } from "./fixtures.mjs";
-import { OF_THE_ACCOUNT, PUBLIC, SIGNED_IN } from "./pages.mjs";
+import { LONG, OF_THE_ACCOUNT, PUBLIC, SIGNED_IN } from "./pages.mjs";
 
 const BUDGET = 75_000;
+const LONG_BUDGET = 180_000;
 
 async function visit(page, address, problems) {
   const answer = await page.goto(address, { waitUntil: "load" });
@@ -16,7 +17,7 @@ async function visit(page, address, problems) {
     }
     window.scrollTo(0, 0);
   });
-  await explore(page, address, { budget: BUDGET });
+  await explore(page, address, { budget: LONG.test(address) ? LONG_BUDGET : BUDGET });
   expect(problems).toEqual([]);
 }
 
