@@ -521,7 +521,7 @@ async def app_session(body: SessionTrade, db: AsyncSession = Depends(get_session
         return AppSession(**await app_sign_in.trade(db, body.code, body.verifier, _now()))
     except app_sign_in.Over:
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            "That sign-in is over. Sign in again from HireLoop Auto Apply.") from None
+                            "That sign-in is over. Start it again.") from None
     except app_sign_in.NoSession:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "HireLoop could not sign the app in. Try again.") from None
 

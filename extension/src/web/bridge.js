@@ -2,7 +2,7 @@
 // request on its own window, this script hands it to the service worker,
 // and posts the answer back. The worker answers only the web app's own
 // origin (the address the server names), and only Auto Apply's few
-// messages (src/background.js, `fromWebApp`). Nothing from the applicant's
+// messages and a website sign-in's one-time code (src/background.js, `fromWebApp`). Nothing from the applicant's
 // profile ever crosses here. Registered on the web app's host only.
 (function () {
   "use strict";

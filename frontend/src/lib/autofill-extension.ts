@@ -28,10 +28,12 @@ function sendToExtension(message: {
   jobId?: string;
   jobIds?: string[];
   urls?: string[];
+  code?: string;
 }): Promise<unknown> {
   if (typeof window === "undefined") return Promise.resolve(undefined);
   const id = `hl-${Date.now()}-${++lastId}`;
-  const wait = message.type === "run/open" ? SLOW_ANSWER_MS : ANSWER_MS;
+  const wait =
+    message.type === "run/open" || message.type === "signedIn" ? SLOW_ANSWER_MS : ANSWER_MS;
   return new Promise((resolve) => {
     let done = false;
     // A bridge that is there answers ping-like messages at once; one that
@@ -330,4 +332,11 @@ export async function practiceStatus(): Promise<Record<string, PracticeState>> {
     { ok: true; jobs: { jobId: string; state: PracticeState }[] } | { ok: false } | undefined;
   if (!r?.ok) return {};
   return Object.fromEntries(r.jobs.map((j) => [j.jobId, j.state]));
+}
+
+export async function signExtensionIn(code: string): Promise<string | null> {
+  const answer = (await sendToExtension({ type: "signedIn", code })) as
+    { ok?: boolean; error?: string } | undefined;
+  if (answer?.ok) return null;
+  return answer?.error ?? "The HireLoop extension didn't answer. Start again from its panel.";
 }

@@ -102,6 +102,7 @@ class AppSession(BaseModel):
     access_token: str
     refresh_token: str
     expires_at: int
+    email: str | None = None
 
 
 class WebViewCode(BaseModel):

@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
 import { getAccessToken } from "@/lib/session";
-import { signInNext } from "@/lib/sign-in-next";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+import { loginPath, readChallenge, readTarget } from "./target";
 
 export type AppSignInState = { code: string | null; paste: boolean; error: string | null };
 
@@ -54,11 +55,8 @@ export async function startAppSignIn(
  * which comes back to this connect page with the same challenge.
  */
 export async function switchAccount(formData: FormData): Promise<void> {
-  const challenge = String(formData.get("challenge") ?? "");
+  const challenge = readChallenge(formData.get("challenge"));
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut({ scope: "local" });
-  const back = /^[A-Za-z0-9_-]{43}$/.test(challenge)
-    ? signInNext(`/app-sign-in?challenge=${challenge}`)
-    : null;
-  redirect(back ? `/login?next=${encodeURIComponent(back)}` : "/login");
+  redirect(challenge ? loginPath(challenge, readTarget(formData.get("app"))) : "/login");
 }

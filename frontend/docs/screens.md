@@ -14,7 +14,7 @@ Terms: a **hiring system** (Greenhouse, Workday, an ATS) hosts **company job boa
 | Admin | `/admin`, `/admin/scrape-health`, `/admin/resume-reading` |
 | Dev only | `/design-kit/*` (the design kit, see `design.md`) |
 
-Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pricing, blog, demo, `docs/mcp`, help-center, privacy, terms, download), the `/auto-apply/desktop` tab, `/app-sign-in`, `/uninstalled`, `/dev/app-host`, `/admin/fill-health` and `/admin/fill-reports`. They come from the upstream code. They are not part of HireLoop's self-hosted product. Do not extend them. Leave them alone or delete them in a cleanup of their own.
+Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pricing, blog, demo, `docs/mcp`, help-center, privacy, terms, download), the `/auto-apply/desktop` tab, `/uninstalled`, `/dev/app-host`, `/admin/fill-health` and `/admin/fill-reports`. They come from the upstream code. They are not part of HireLoop's self-hosted product. Do not extend them. Leave them alone or delete them in a cleanup of their own.
 
 `src/proxy.ts` sends `/company` and `/onboarding/company` to `/coming-soon` while the business side is hidden. Delete the page and the redirect together if the business side ships.
 
