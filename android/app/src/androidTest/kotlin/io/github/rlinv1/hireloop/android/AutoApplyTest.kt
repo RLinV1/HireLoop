@@ -49,24 +49,23 @@ class AutoApplyTest {
     }
 
     @Test
-    fun tickTermsBoxesSavesToTheServerOrTheTabSaysTheServerIsOlder() {
+    fun submitForMeSavesToTheServerOrTheTabSaysTheServerIsOlder() {
         val before = kept()
         E2e.launch().use {
             compose.signIn()
             compose.onNode(tab("Auto Apply")).performClick()
             if (before == null) {
                 compose.waitFor("the older server's sentence") { compose.exists(hasText(OLD_SERVER)) }
-                assertFalse("No switches to flip", compose.exists(hasTestTag("switch:tick-terms")))
+                assertFalse("No switches to flip", compose.exists(hasTestTag("switch:submit-for-me")))
                 return@use
             }
             try {
-                compose.waitFor("the switches") { compose.exists(hasTestTag("switch:tick-terms") and isEnabled()) }
-                compose.onNodeWithTag("switch:tick-terms").performClick()
-                compose.waitFor("the save to reach the server") { kept()?.tickTerms == !before.tickTerms }
-                compose.waitFor("the switch to settle") { compose.exists(hasTestTag("switch:tick-terms") and isEnabled()) }
-                val switch = compose.onNodeWithTag("switch:tick-terms")
-                if (before.tickTerms) switch.assertIsOff() else switch.assertIsOn()
-                assertEquals("Submit for me left alone", before.submitForMe, kept()?.submitForMe)
+                compose.waitFor("the switches") { compose.exists(hasTestTag("switch:submit-for-me") and isEnabled()) }
+                compose.onNodeWithTag("switch:submit-for-me").performClick()
+                compose.waitFor("the save to reach the server") { kept()?.submitForMe == !before.submitForMe }
+                compose.waitFor("the switch to settle") { compose.exists(hasTestTag("switch:submit-for-me") and isEnabled()) }
+                val switch = compose.onNodeWithTag("switch:submit-for-me")
+                if (before.submitForMe) switch.assertIsOff() else switch.assertIsOn()
             } finally {
                 runBlocking { server.api.saveAutoApplySettings(server.id, before) }
             }

@@ -180,12 +180,12 @@ export default async function AutoApplyPage() {
 /**
  * One line over the queue on what Auto Apply does for the student with
  * their Settings > Auto Apply choices, which are on until they turn them
- * off (2026-12-23), with a link to change them. Nothing when both are off.
+ * off (2026-12-23), with a link to change them. Nothing when all are off.
  */
 function AutoApplyLine({ settings }: { settings: AutoApplySettings }) {
   const does = [
     settings.submit_for_me && "submits the forms it fills completely",
-    settings.tick_terms && "ticks their terms and privacy boxes",
+    settings.create_account_for_me && "makes the accounts job sites ask for",
   ].filter(Boolean);
   if (!does.length) return null;
   return (

@@ -249,7 +249,6 @@ final class HireLoopUITests: XCTestCase {
         let submit = app.switches["switch-submit-for-me"]
         XCTAssertTrue(submit.waitForExistence(timeout: 10))
         XCTAssertEqual(submit.value as? String, "1", "Submit for me is on until turned off")
-        XCTAssertEqual(app.switches["switch-tick-terms"].value as? String, "1")
         let inner = submit.switches.firstMatch
         if inner.exists { inner.tap() } else { submit.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
         var saved: [String: Bool] = [:]
@@ -261,7 +260,7 @@ final class HireLoopUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.25)
         }
         XCTAssertEqual(saved["submit_for_me"], false, "Submit for me saved off")
-        XCTAssertEqual(saved["tick_terms"], true, "Tick terms boxes kept")
+        XCTAssertEqual(saved["tick_terms"], true, "terms boxes stay on")
         XCTAssertEqual(saved["swipe_deck"], false, "the website's Swipe choice kept")
         XCTAssertEqual(state["auto_apply_saves"] as? Int, 1, "one tap, one save")
         expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: submit)

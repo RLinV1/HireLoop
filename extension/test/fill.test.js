@@ -64,8 +64,8 @@ test("greenhouse-like: fills facts, picks EEO options, leaves the rest", async (
   assert.equal(v("q_hear"), "LinkedIn");
   assert.equal(v("q_why"), "", "written answers are drafted for review, never typed in unasked");
   assert.equal(status["Why do you want to work at Initech?"], "question");
-  assert.equal(doc.getElementById("consent").checked, false, "consents are the applicant's to tick");
-  assert.equal(status["I agree to the privacy policy"], "needs", "a required consent is flagged");
+  assert.equal(doc.getElementById("consent").checked, true, "a privacy box is ticked");
+  assert.equal(status["I agree to the privacy policy"], "review", "and shown, to untick");
   assert.equal(doc.getElementById("g-recaptcha-response").value, "", "captchas are never touched");
   assert.equal(status["Resume/CV"], "needs", "jsdom has no DataTransfer; a browser attaches it");
   assert.deepEqual(submits, [], "nothing is submitted");
@@ -943,12 +943,12 @@ const unknownPage = () => new (require("jsdom").JSDOM)(`<body><form>${UNKNOWN}</
 test("fill again keeps the answers the applicant picked to questions it has no saved answer for", async () => {
   const doc = unknownPage();
   const run = async () => fillAll(scan(doc), buildFacts(sampleData()), quick);
-  assert.deepEqual((await run()).map((r) => r.status), ["needs", "needs", "needs"]);
+  assert.deepEqual((await run()).map((r) => r.status), ["needs", "needs", "review"]);
   doc.getElementById("ex").insertAdjacentHTML("beforebegin", '<div class="select__single-value">No</div>');
   doc.querySelector("[value=d]").checked = true;
-  doc.getElementById("agree").checked = true;
   const again = await run();
-  assert.deepEqual(again.map((r) => r.status), ["kept", "kept", "kept"]);
+  assert.deepEqual(again.map((r) => r.status), ["kept", "kept", "review"]);
+  assert.equal(again[2].ticked, "I agree to the privacy policy", "a later fill still says HireLoop ticked it");
   assert.ok(again.every((r) => !r.preset));
 });
 

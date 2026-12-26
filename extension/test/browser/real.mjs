@@ -211,10 +211,10 @@ await check("greenhouse-like: every saved fact filled, EEO picked, resume attach
   });
   assert.deepEqual(await fileOf(page, "#resume"), RESUME);
   assert.equal(await fileOf(page, "#cover_letter"), null, "the cover letter input gets no resume");
-  assert.equal(await checked(page, "#consent"), false);
-  assert.equal(await mark(page, "#consent"), "needs");
+  assert.equal(await checked(page, "#consent"), true);
+  assert.equal(await mark(page, "#consent"), "review");
   assert.equal(await mark(page, "#q_why"), "question");
-  assert.match(await panelText(page), /Needs you \(1\)/);
+  assert.doesNotMatch(await panelText(page), /Needs you \(/);
   noSubmits();
 });
 
@@ -300,7 +300,7 @@ await check("React + react-select: React state updated, follow-up question answe
     location: "Stony Brook, New York, United States", resume: "Jordan_Rivera_Resume.pdf",
     q_linkedin: PERSON.linkedin, q_website: PERSON.portfolio,
     q_auth: "1", q_adult: "1", q_sponsor: "0", q_heard: "1", q_start: "06/07/2027",
-    gender: "2", hispanic_ethnicity: "1", veteran_status: "1", disability_status: "3",
+    gender: "2", hispanic_ethnicity: "1", veteran_status: "1", disability_status: "3", gdpr: true,
   });
   assert.deepEqual(await fileOf(page, "#resume"), RESUME);
   for (const id of ["q_prior", "q_salary"]) assert.equal(await mark(page, `#${id}`), "needs", id);
@@ -422,9 +422,8 @@ await check("workday multi-step: each step filled after the applicant moves on; 
   assert.equal(await page.textContent("#ethnicityDropdown"), "Hispanic or Latino (United States of America)");
   assert.equal(await page.textContent("#gender"), "Female");
   assert.equal(await page.textContent("#veteranStatus"), "I am not a veteran");
-  assert.equal(await checked(page, "#agreementCheckbox"), false);
-  assert.equal(await mark(page, "#agreementCheckbox"), "needs");
-  await page.check("#agreementCheckbox");
+  assert.equal(await checked(page, "#agreementCheckbox"), true);
+  assert.equal(await mark(page, "#agreementCheckbox"), "review");
   await next(4);
 
   await fill(page);
@@ -633,7 +632,7 @@ await check("Tick terms boxes: the privacy and data-processing boxes are ticked 
 });
 
 // ---------- job site accounts ----------
-// Tick terms boxes stays on from here: a job site's account form keeps its terms box the applicant's.
+// A job site's account form gets its terms box ticked too.
 
 let siteAccount = null;
 
@@ -649,7 +648,7 @@ await check("create account: email and a new strong password, saved encrypted be
   assert.match(password, /[A-Z]/);
   assert.match(password, /[0-9]/);
   assert.match(password, /[!@#$%*\-_+=?]/);
-  assert.equal(await checked(page, "#wd-terms"), false);
+  assert.equal(await checked(page, "#wd-terms"), true);
   assert.equal(await val(page, "#wd-captcha"), "");
   const text = await panelText(page);
   assert.ok(text.includes("Create account") && text.includes("Create Account button"), text.slice(0, 300));
