@@ -1,3 +1,4 @@
+import { GithubLogoIcon } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 
 import { cn } from "@/lib/cn";
@@ -7,6 +8,12 @@ import { BUTTON_SHAPE, BUTTON_SIZES } from "./buttons";
 import { site } from "./data";
 import { OAuthForm, OAuthSubmit } from "./oauth-form";
 import { OrWhenProviders, ProviderGate } from "./provider-gate";
+
+const NAMES: Record<OAuthProvider, string> = {
+  google: "Google",
+  linkedin_oidc: "LinkedIn",
+  github: "GitHub",
+};
 
 /**
  * The way in for a student with neither account, under every pair of
@@ -66,8 +73,7 @@ export function SocialSignUpButton({
    *  screens do, on the server); otherwise the button asks after it loads. */
   known?: boolean;
 }) {
-  const google = provider === "google";
-  const name = google ? "Google" : "LinkedIn";
+  const name = NAMES[provider];
   const button = (
     <OAuthForm
       action={signInWithOAuth.bind(null, provider, next)}
@@ -82,7 +88,7 @@ export function SocialSignUpButton({
           "font-google w-full gap-2.5 bg-[#F2F2F2] px-3 text-sm/5 font-medium text-[#1F1F1F] transition-colors hover:bg-[#E8E8E8] disabled:cursor-progress disabled:hover:bg-[#F2F2F2]",
         )}
         icon={
-          google ? (
+          provider === "google" ? (
             <svg viewBox="0 0 48 48" className="size-5 shrink-0" aria-hidden="true">
               <path
                 fill="#EA4335"
@@ -101,6 +107,8 @@ export function SocialSignUpButton({
                 d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
               />
             </svg>
+          ) : provider === "github" ? (
+            <GithubLogoIcon weight="fill" className="size-5 shrink-0" aria-hidden />
           ) : (
             <svg viewBox="0 0 24 24" className="size-5 shrink-0" aria-hidden="true">
               {/* White under the mark, so its "in" reads white on the dark

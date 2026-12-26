@@ -13,10 +13,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * Supabase deprecated the old scope-based LinkedIn provider in favor of
  * LinkedIn's own "Sign In with LinkedIn using OpenID Connect" product.
  */
-export type OAuthProvider = "google" | "linkedin_oidc";
+export type OAuthProvider = "google" | "linkedin_oidc" | "github";
 
 /**
- * Starts a Google or LinkedIn sign-in from /login or /signup. Shared by
+ * Starts a Google, LinkedIn or GitHub sign-in from /login or /signup. Shared by
  * both screens' buttons rather than living beside either — same reasoning
  * as src/lib/resume-actions.ts and src/lib/job-actions.ts.
  *
@@ -31,7 +31,7 @@ export async function signInWithOAuth(provider: OAuthProvider, next: string | nu
   const back = signInNext(next);
   // Google goes through HireLoop's own callback, so its account chooser names
   // workitjobs.ai rather than the Supabase project (lib/google-oauth.ts).
-  // Supabase's OAuth below stays for LinkedIn, and for Google on a clone
+  // Supabase's OAuth below stays for LinkedIn and GitHub, and for Google on a clone
   // with no GOOGLE_CLIENT_SECRET.
   if (provider === "google") {
     const googleUrl = await startGoogleFlow("sign-in", back);

@@ -35,10 +35,10 @@ After sign-up on a stack that sends a confirmation email, HireLoop SHALL tell th
 - **THEN** the page says "Sign In to Continue", says to use the existing account's password and links to sign-in
 
 ### Requirement: A sign-in provider's button is shown only when it can work
-HireLoop SHALL draw the Google and LinkedIn buttons only for a provider that is switched on: Google when HireLoop's own Google callback is set up or the auth service has it on, LinkedIn when the auth service has it on. When the auth service's settings cannot be read, it SHALL draw both.
+HireLoop SHALL draw the Google, LinkedIn and GitHub buttons on /login and /signup only for a provider that is switched on: Google when HireLoop's own Google callback is set up or the auth service has it on, LinkedIn and GitHub when the auth service has them on. When the auth service's settings cannot be read, it SHALL draw all three.
 
 #### Scenario: Both providers are off
-- **WHEN** the auth service reports Google and LinkedIn off and no own Google callback is set up
+- **WHEN** the auth service reports Google, LinkedIn and GitHub off and no own Google callback is set up
 - **THEN** /login and /signup show only the email form, with no gap and no "or sign in with email" line
 
 #### Scenario: One provider is on
@@ -47,7 +47,11 @@ HireLoop SHALL draw the Google and LinkedIn buttons only for a provider that is 
 
 #### Scenario: The settings cannot be read
 - **WHEN** the auth service does not answer within 2 seconds
-- **THEN** both buttons are drawn and the email form works as before
+- **THEN** all three buttons are drawn and the email form works as before
+
+#### Scenario: Only GitHub is on
+- **WHEN** the auth service reports only GitHub on
+- **THEN** /login and /signup draw the GitHub button alone, above the email divider
 
 ### Requirement: Marketing pages and Settings follow the same rule
 The marketing sign-up buttons SHALL be removed once the server says their provider cannot work, and Settings > Security SHALL list a provider only when it can work or is already connected. Only which buttons to show SHALL reach the browser.
