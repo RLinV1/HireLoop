@@ -20,7 +20,10 @@ async function visit(page, address, problems) {
     }
     window.scrollTo(0, 0);
   });
-  await explore(page, address, { budget: LONG.test(address) ? LONG_BUDGET : BUDGET });
+  await explore(page, address, {
+    budget: LONG.test(address) ? LONG_BUDGET : BUDGET,
+    shell: address === "/home",
+  });
   expect(problems).toEqual([]);
 }
 

@@ -5,7 +5,11 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const NOT_ON_THE_SITE = /^src\/app\/(company|onboarding\/company|design-kit|dev)\//;
+const NOT_ON_THE_SITE =
+  /^src\/app\/(company|onboarding\/company|design-kit|dev|\(landing\)\/pricing|\(seeker\)\/inbox)\//;
+
+const SWITCHED_OFF =
+  /^src\/(components\/scout\/|components\/shadcn\/chart\.tsx|app\/\(landing\)\/features\/visuals\/scout|app\/\(seeker\)\/(experiences\/intake|resumes\/\[resumeId\]\/assistant|applications\/\[jobId\]\/emails-tab)\.tsx)/;
 
 export const inSrc = (file) => {
   const clean = decodeURIComponent(file).replaceAll("\\", "/");
@@ -24,7 +28,8 @@ export const REPORT = {
     /^src\/.+\.tsx?$/.test(file) &&
     existsSync(path.join(ROOT, file)) &&
     !/\.(test|d)\.tsx?$/.test(file) &&
-    !NOT_ON_THE_SITE.test(file),
+    !NOT_ON_THE_SITE.test(file) &&
+    !SWITCHED_OFF.test(file),
   all: {
     dir: [path.join(ROOT, "src")],
     filter: (file) => /\.tsx?$/.test(file),

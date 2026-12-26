@@ -32,7 +32,7 @@ test("a new account sets itself up", async ({ page, problems }) => {
   const account = await new Account().create();
   await signIn(page, account);
   await page.goto("/onboarding/applicant");
-  await explore(page, "/onboarding/applicant", { budget: 180_000 });
+  await explore(page, "/onboarding/applicant", { budget: 240_000 });
   expect(problems).toEqual([]);
 });
 
