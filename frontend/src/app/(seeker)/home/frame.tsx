@@ -55,7 +55,7 @@ export function HomeFrame({
 
       <div className="grid grid-cols-2 gap-4 @4xl/main:grid-cols-4">{tiles}</div>
 
-      <div className="grid items-start gap-4 @4xl/main:grid-cols-[minmax(0,1fr)_17rem] @6xl/main:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid gap-4 @max-4xl/main:items-start @4xl/main:flex-1 @4xl/main:grid-cols-[minmax(0,1fr)_17rem] @6xl/main:grid-cols-[minmax(0,1fr)_21rem]">
         {topMatches}
         <div className="flex min-w-0 flex-col gap-4">
           {profile}

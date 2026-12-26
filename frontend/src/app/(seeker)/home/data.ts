@@ -49,8 +49,9 @@ export type HomeStat = {
  *  merged into Excellent Match from 80 (2026-11-10): the count is the same. */
 const EXCELLENT_MATCH = 80;
 
-/** How many jobs Top Matches lists (./top-matches.tsx). */
-export const TOP_MATCHES_SHOWN = 5;
+/** How many jobs Top Matches reads: five always show, and each one past
+ *  that only where the window has the height for it (./top-matches-frame.ts). */
+export const TOP_MATCHES_SHOWN = 8;
 
 /**
  * Home's matches, read once per render: the numbers' Excellent Matches and Top

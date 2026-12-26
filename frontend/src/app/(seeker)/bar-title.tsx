@@ -16,7 +16,7 @@ const TITLES = [
   ["/applications", "Tracker"],
   ["/resumes", "Documents"],
   ["/cover-letters", "Documents"],
-  ["/experiences", "Documents"],
+  ["/experiences", "Experiences"],
   ["/calendar", "Calendar"],
   ["/profile", "Profile"],
   ["/inbox", "Inbox"],

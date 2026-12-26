@@ -85,6 +85,14 @@ export const DocumentsGlyph = glyph(
   </>,
 );
 
+export const ExperiencesGlyph = glyph(
+  "Experiences",
+  <>
+    <path d="M12 3a6 6 0 1 1 0 12a6 6 0 0 1 0-12zM8.4 14l-1.4 7 5-2.7 5 2.7-1.4-7" />
+    <circle cx={12} cy={9} r={1.8} fill={ACCENT} stroke="none" />
+  </>,
+);
+
 export const PasswordsGlyph = glyph(
   "Passwords",
   <>
