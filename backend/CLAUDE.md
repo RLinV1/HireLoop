@@ -280,6 +280,9 @@ what the account may do. It never hashes a password or signs a token. Read
   `AUTH_AUTOCONFIRM=true` (self-hosting with no mail server) the account is
   confirmed at once. Anyone who can reach the form then gets an account with
   an email they never proved, so leave it off where Auth can send mail.
+- **Invite-only sign-up.** A new way to make an account calls
+  `_require_invite` (`routers/auth.py`) first, or `SIGNUP_ALLOWED_EMAILS` has
+  a hole (`docs/auth.md`).
 - **One place verifies a token:** `get_current_account` in `app/deps.py`. It
   reads `Authorization: Bearer` (never a cookie) and checks the signature
   against the Auth service's JWKS. Only ES256 and RS256 are accepted. The

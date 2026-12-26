@@ -122,6 +122,15 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
   and sign-in verify a Cloudflare Turnstile token server-side. If it is empty,
   verification is skipped and the widget renders nothing. An empty secret must
   never block signup (it once did).
+- **Invite-only sign-up.** `SIGNUP_ALLOWED_EMAILS` lists the emails that may
+  make an account (`@example.com` for a domain; empty means everyone).
+  `signup()` and `complete_oauth_account_type()` both check it and answer 403
+  before anything is made, so a Google sign-in cannot go around it. Someone
+  can tell that an email is not invited, never that it is registered. An
+  account that exists keeps working after its email leaves the list.
+- **The live hosts always confirm by email.** Their Compose files fix
+  `AUTH_AUTOCONFIRM` to `"false"`: `generate-keys.sh` copies `true` from
+  `.env.example`, which would have let anyone use an address that isn't theirs.
 - **Password length** is 8 or more, in `SignupRequest.password` and the form's
   `PASSWORD_MIN_LENGTH`. Keep both in step with GoTrue's own minimum.
 

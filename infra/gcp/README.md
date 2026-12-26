@@ -177,9 +177,10 @@ Also pick how sign-up email is sent. Mailpit is not reachable from the
 internet, so new accounts cannot open their confirmation link there. Set up
 real SMTP as `selfhost/README.md` ("Email") describes.
 
-Set `AUTH_AUTOCONFIRM=false` in that `.env`. The example file has it `true`, for
-a private machine: left on a public site, anyone can make an account under
-someone else's email address.
+New accounts always need the emailed link here: the host's Compose file sets
+`AUTH_AUTOCONFIRM=false` whatever the `.env` says, so sign-up does not work
+until SMTP does. To choose who may sign up, set `SIGNUP_ALLOWED_EMAILS`
+("Who can sign up").
 
 The host's Compose file sets `HIRELOOP_HOSTED=true` for the API and the jobs
 service (`host/docker-compose.gcp.yml`), because this is how the live
@@ -379,9 +380,13 @@ again sooner, pick another `name`.
 
 ## Who can sign up
 
-Anyone who can open the site can make an account. GoTrue's sign-up switch
-must stay on, because turning it off also blocks the first Google sign-in
-(`docs/auth.md`). To keep the instance to yourself, set
+Anyone who can open the site can make an account, unless you set
+`SIGNUP_ALLOWED_EMAILS` in the `.env`: the emails that may sign up, separated
+by commas (`@example.com` invites a whole domain). The API checks it for email
+and Google sign-up alike. Taking an email off the list does not close an
+account that exists. GoTrue's own sign-up switch must stay on, because turning
+it off also blocks the first Google sign-in (`docs/auth.md`). To keep the
+instance to yourself at the network level, set
 `https_source_ranges` in `terraform.tfvars` to your own address, for example
 `["203.0.113.7/32"]`, and apply. Port 80 stays open so Let's Encrypt can
 renew certificates; it only redirects. If your address changes, update the
@@ -391,3 +396,30 @@ For an instance open to others, use real SMTP, so each account has to
 confirm its email. Leave both `TURNSTILE_` keys empty for now: the Deploy
 workflow builds the web image with no Turnstile site key, so a secret key on
 the API alone would refuse every sign-up.
+
+## Cloudflare in front (optional)
+
+Cloudflare's proxy hides the VM's address and filters traffic, and Cloudflare
+Access can ask for an emailed code before the site opens. Caddy already takes
+the visitor's address from Cloudflare (`host/Caddyfile`), and believes that
+header only from Cloudflare's own ranges.
+
+1. Add the domain to Cloudflare and point its nameservers there. Create the
+   three A records as **DNS only** and run the first deploy, so Caddy gets its
+   certificates.
+2. Set SSL/TLS to **Full (strict)**. Leave "Always Use HTTPS" off: Caddy
+   redirects by itself, and Let's Encrypt needs plain HTTP to renew.
+3. Turn the proxy on for the three records.
+4. Let only Cloudflare reach port 443: set `https_source_ranges` to the IPv4
+   ranges at https://www.cloudflare.com/ips-v4 and apply. Do this after step 3,
+   or the site stops answering.
+5. For Access, protect the app's hostname only. The extension and the Claude
+   connection call `api.`, and email links open `supabase.`; neither can pass
+   Access's sign-in page. `SIGNUP_ALLOWED_EMAILS` covers those. Add a second
+   Access application for `/.well-known/acme-challenge/` on the app's hostname
+   with a **Bypass** policy, or its certificate cannot renew.
+
+With Access on, the deploy's check of `/login` sees Access's redirect, so it no
+longer proves the web app is up. The container health checks still do.
+When Cloudflare changes its ranges, update both Caddyfiles and
+`https_source_ranges`.

@@ -236,6 +236,16 @@ jobs:
         run: sh selfhost/supabase/generate-keys.sh
       - name: The Compose file is valid
         run: $COMPOSE config --quiet
+      - name: The live hosts' Caddyfiles are valid
+        run: |
+          for cloud in aws gcp; do
+            docker run --rm \
+              -e HIRELOOP_SITE_HOST=jobs.example.com \
+              -e HIRELOOP_API_HOST=api.jobs.example.com \
+              -e HIRELOOP_SUPABASE_HOST=supabase.jobs.example.com \
+              -v "$PWD/infra/$cloud/host/Caddyfile:/etc/caddy/Caddyfile:ro" \
+              caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile
+          done
       - name: Build the api and web images
         run: $COMPOSE build
       - name: Start the stack

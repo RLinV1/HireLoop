@@ -66,6 +66,19 @@ def _email_taken() -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists.")
 
 
+def _require_invite(email: str) -> None:
+    invited = get_settings().signup_allowed_emails.lower()
+    if not invited.strip():
+        return
+    email = email.lower()
+    domain = "@" + email.rpartition("@")[2]
+    if not {email, domain} & {entry.strip() for entry in invited.split(",")}:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "This HireLoop is invite-only. Ask its owner to add your email.",
+        )
+
+
 def _signup_error(exc: AuthError) -> HTTPException:
     """Turns a Supabase Auth failure into what the signup form shows. A taken
     address and a weak password are the user's to fix, so their message goes
@@ -154,6 +167,7 @@ async def signup(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Company signup is not available yet.")
 
     await _verify_turnstile(body.captcha_token)
+    _require_invite(body.email)
 
     supabase = get_supabase()
     # AUTH_AUTOCONFIRM (self-hosting with no email): the account is confirmed
@@ -316,8 +330,6 @@ async def complete_oauth_account_type(
     if body.account_type is AccountType.COMPANY:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Company signup is not available yet.")
 
-    supabase = get_supabase()
-
     if identity.account_type is not None:
         # Already completed — a repeat visit to the screen, two tabs racing.
         # Hand back what's there instead of erroring a second time.
@@ -326,6 +338,9 @@ async def complete_oauth_account_type(
             return existing
         # account_type is set but the profile row isn't — a previous attempt
         # crashed between the two writes below. Fall through and retry.
+
+    _require_invite(identity.email)
+    supabase = get_supabase()
 
     try:
         await asyncio.to_thread(

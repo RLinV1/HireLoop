@@ -284,6 +284,7 @@ services:
       # serves it from the database (app/services/company_logos.py). 0 reads none.
       COMPANY_LOGOS: ${COMPANY_LOGOS:-1}
       AUTH_AUTOCONFIRM: ${AUTH_AUTOCONFIRM:-true}
+      SIGNUP_ALLOWED_EMAILS: ${SIGNUP_ALLOWED_EMAILS:-}
       WEB_URL: ${SITE_URL:-http://localhost:3000}
       CONNECTOR_WEB_URL: ${SITE_URL:-http://localhost:3000}
       CONNECTOR_API_URL: ${API_PUBLIC_URL:-http://localhost:8000}

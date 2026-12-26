@@ -14,7 +14,9 @@ from sqlalchemy import text
 from supabase_auth.errors import AuthApiError
 
 from app.config import get_settings
+from app.deps import get_verified_identity
 from app.main import app
+from app.schemas.auth import VerifiedIdentity
 
 pytestmark = pytest.mark.anyio
 
@@ -166,3 +168,42 @@ async def test_an_empty_turnstile_secret_skips_the_captcha(database, monkeypatch
     monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
 
     assert (await _post()).status_code == 201
+
+
+@pytest.mark.parametrize("invited", ["sam.signup@example.com", " SAM.Signup@Example.com , other@example.com", "@example.com"])
+async def test_an_invited_email_can_sign_up(database, monkeypatch, invited):
+    monkeypatch.setattr(get_settings(), "signup_allowed_emails", invited)
+    fake = FakeSupabase(user_id=await _auth_user(database))
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
+
+    assert (await _post()).status_code == 201
+
+
+@pytest.mark.parametrize("invited", ["other@example.com", "@ample.com", "signup@example.com", "@", " , "])
+async def test_an_email_that_is_not_invited_makes_no_account(monkeypatch, invited):
+    monkeypatch.setattr(get_settings(), "signup_allowed_emails", invited)
+    fake = FakeSupabase(taken=True)
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
+
+    res = await _post()
+
+    assert res.status_code == 403
+    assert "invite-only" in res.json()["detail"]
+    assert fake.created == []
+    assert fake.sent == []
+
+
+async def test_a_google_sign_in_that_is_not_invited_gets_no_account(monkeypatch):
+    monkeypatch.setattr(get_settings(), "signup_allowed_emails", "other@example.com")
+    identity = VerifiedIdentity(id=uuid.uuid4(), email=BODY["email"], account_type=None, full_name="Sam Lee")
+    monkeypatch.setitem(app.dependency_overrides, get_verified_identity, lambda: identity)
+
+    def unreachable():
+        raise AssertionError("no account may be made")
+
+    monkeypatch.setattr("app.routers.auth.get_supabase", unreachable)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.post("/auth/oauth/account-type", json={"accountType": "applicant"})
+
+    assert res.status_code == 403

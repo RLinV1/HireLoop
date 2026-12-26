@@ -95,7 +95,7 @@ export async function finishOAuthSignIn(
       return failAfterSession(
         supabase,
         origin,
-        "account_type_failed",
+        finished.status === 403 ? "not_invited" : "account_type_failed",
         `${finished.status} ${body}`.trim(),
       );
     }

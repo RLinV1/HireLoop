@@ -37,7 +37,7 @@ services:
     pull_policy: missing
     environment:
       CONNECTOR_LOOPBACK_REDIRECTS: "false"
-      AUTH_AUTOCONFIRM: ${AUTH_AUTOCONFIRM:-false}
+      AUTH_AUTOCONFIRM: "false"
       HIRELOOP_HOSTED: "true"
 
   jobs:

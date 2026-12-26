@@ -35,7 +35,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // email link was bad, expired or used, and to `oauth` when a Google or
   // LinkedIn sign-in failed (lib/oauth-actions.ts, auth/callback): the
   // marketing pages' sign-up buttons land a visitor here then (KAN-581).
-  const { next, error } = await searchParams;
+  const { next, error, reason } = await searchParams;
   const badLink = error === "confirm_failed" || error === "invalid_link";
   const oauthFailed = error === "oauth";
   const providers = await signInProviders();
@@ -73,7 +73,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           className="text-label text-danger bg-danger-tint rounded-control mt-4 flex items-start gap-2 px-3 py-2"
         >
           <WarningCircleIcon className="mt-px size-4 shrink-0" aria-hidden />
-          {failureMessage(providers)}
+          {reason === "not_invited"
+            ? "This HireLoop is invite-only. Ask its owner to add your email."
+            : failureMessage(providers)}
         </p>
       )}
 

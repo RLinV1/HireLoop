@@ -96,6 +96,8 @@ class Settings(BaseSettings):
     # Auth can send mail.
     auth_autoconfirm: bool = False
 
+    signup_allowed_emails: str = ""
+
     # Cloudflare Turnstile secret key for bot protection on signup.
     # None = skip verification (local dev without Turnstile).
     turnstile_secret_key: str | None = None
