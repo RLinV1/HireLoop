@@ -66,6 +66,12 @@ if (!only) {
 const report = new MCR(REPORT);
 await addUnitTests(report);
 if (!only) await report.addFromDir(SERVER);
-const { summary } = await report.generate();
-console.log(`Website line coverage: ${summary.lines.pct}% (at least ${LOWEST}% needed)`);
-process.exit(failed > 0 || summary.lines.pct < LOWEST ? 1 : 0);
+await report.generate();
+const files = JSON.parse(
+  readFileSync(path.join(REPORT.outputDir, "coverage-summary.json"), "utf8"),
+);
+const ours = Object.entries(files).filter(([file]) => file.startsWith("src/"));
+const lines = (what) => ours.reduce((sum, [, one]) => sum + one.lines[what], 0);
+const percent = (100 * lines("covered")) / lines("total");
+console.log(`Website line coverage: ${percent.toFixed(2)}% (at least ${LOWEST}% needed)`);
+process.exit(failed > 0 || !(percent >= LOWEST) ? 1 : 0);

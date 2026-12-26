@@ -48,9 +48,9 @@ const ENTRIES = [
 ];
 
 export class Account {
-  constructor(email) {
+  constructor(email, password) {
     this.email = email ?? `tour-${randomBytes(6).toString("hex")}@example.com`;
-    this.password = `Tour-${randomBytes(12).toString("hex")}`;
+    this.password = password ?? `Tour-${randomBytes(12).toString("hex")}`;
   }
 
   async call(method, path, body) {
@@ -83,6 +83,10 @@ export class Account {
       accountType: "applicant",
     });
     this.id = made.id;
+    return this.signIn();
+  }
+
+  async signIn() {
     const session = await this.call("POST", "/autofill/session", {
       email: this.email,
       password: this.password,
@@ -123,6 +127,15 @@ export class Account {
       await this.mine("POST", "/applications", { job_id: this.jobs[at] });
       await this.mine("PUT", `/applications/${this.jobs[at]}/stage`, { stage });
     }
+    for (const at of [4, 6, 7]) await this.mine("POST", "/applications", { job_id: this.jobs[at] });
+    const waiting = `/applications/${this.jobs[4]}`;
+    await this.mine("PUT", `${waiting}/questions`, {
+      questions: [
+        { name: "why", label: "Why do you want to work here?", required: true, max_length: 2000 },
+        { name: "proud", label: "Which project are you proud of?", required: true },
+      ],
+    });
+    await this.mine("PUT", `${waiting}/fill`, { state: "needs_you", ticked: ["Privacy Policy"] });
     return this;
   }
 }

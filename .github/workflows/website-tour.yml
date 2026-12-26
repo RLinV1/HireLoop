@@ -43,7 +43,6 @@ jobs:
         env:
           AUTH_AUTOCONFIRM: "true"
           COMPANY_LOGOS: "0"
-          HIRELOOP_ADMINS: ${{ env.TOUR_ADMINS }}
           SCOUT_BASE_URL: http://172.17.0.1:18901/v1
           SCOUT_MODEL: stand-in
           SCOUT_API_KEY: stand-in
@@ -51,6 +50,11 @@ jobs:
           $COMPOSE build api
           $COMPOSE up -d --wait --wait-timeout 600 --scale ollama=0 --scale jobs=0 --scale web=0
           python3 android/e2e/seed.py --api http://127.0.0.1:8000
+          password="Tour-$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "TOUR_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+          TOUR_ADMIN_PASSWORD="$password" node frontend/e2e/make-admins.mjs
+          HIRELOOP_ADMINS="$TOUR_ADMINS" $COMPOSE up -d --wait --no-deps api
       - name: Install and build the website
         working-directory: frontend
         env:
@@ -79,7 +83,8 @@ jobs:
         with:
           name: website-tour
           path: |
-            frontend/coverage/report/coverage-summary.json
+            frontend/coverage/report/coverage-*.json
+            frontend/coverage/pressed.txt
             frontend/test-results/
           retention-days: 7
           if-no-files-found: ignore

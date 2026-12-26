@@ -60,6 +60,7 @@ export async function signIn(page, account) {
   await page.fill("#password", account.password);
   await page.press("#password", "Enter");
   await expect.poll(() => new URL(page.url()).pathname, { timeout: 20_000 }).not.toBe("/login");
+  await page.waitForLoadState("load");
 }
 
 export { expect };

@@ -32,9 +32,18 @@ test("a new account sets itself up", async ({ page, problems }) => {
   const account = await new Account().create();
   await signIn(page, account);
   await page.goto("/onboarding/applicant");
-  await explore(page, "/onboarding/applicant", { budget: 120_000 });
+  await explore(page, "/onboarding/applicant", { budget: 180_000 });
   expect(problems).toEqual([]);
 });
+
+for (const step of ["resume", "contact", "extension", "practice"])
+  test(`setup opened at ${step}`, async ({ page, problems, account }) => {
+    await signIn(page, account);
+    const address = `/onboarding/applicant?step=${step}`;
+    await page.goto(address);
+    await explore(page, address, { budget: 90_000 });
+    expect(problems).toEqual([]);
+  });
 
 test("an account can be deleted, and then can't sign in", async ({ page, problems, account }) => {
   await signIn(page, account);
@@ -56,7 +65,10 @@ test("the admin pages are not there for anyone else", async ({ page, problems, a
 });
 
 test("the admin pages open for an admin", async ({ page, problems }, info) => {
-  const admin = await new Account(process.env.TOUR_ADMINS.split(",")[info.retry]).create();
+  const admin = await new Account(
+    process.env.TOUR_ADMINS.split(",")[info.retry],
+    process.env.TOUR_ADMIN_PASSWORD,
+  ).signIn();
   await signIn(page, admin);
   const other = await new Account().create();
   await page.goto(`/admin?q=${encodeURIComponent(other.email)}`);

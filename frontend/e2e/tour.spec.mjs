@@ -2,11 +2,14 @@ import { explore } from "./explore.mjs";
 import { expect, signIn, test } from "./fixtures.mjs";
 import { LONG, OF_THE_ACCOUNT, PUBLIC, SIGNED_IN } from "./pages.mjs";
 
-const BUDGET = 75_000;
-const LONG_BUDGET = 180_000;
+const BUDGET = 120_000;
+const LONG_BUDGET = 240_000;
 
 async function visit(page, address, problems) {
-  const answer = await page.goto(address, { waitUntil: "load" });
+  const answer = await page.goto(address, { waitUntil: "load" }).catch((error) => {
+    if (!/interrupted by another navigation|ERR_ABORTED/.test(error.message)) throw error;
+    return page.reload({ waitUntil: "load" });
+  });
   expect(answer.status(), address).toBeLessThan(400);
   await page.waitForTimeout(800);
   await expect(page.getByText("Something Went Wrong")).toHaveCount(0);

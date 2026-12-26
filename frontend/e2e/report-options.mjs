@@ -17,7 +17,7 @@ export const REPORT = {
   name: "HireLoop website",
   outputDir: path.join(ROOT, "coverage", "report"),
   logging: "error",
-  reports: [["json-summary"], ["console-summary"]],
+  reports: [["json-summary"], ["json"]],
   entryFilter: (entry) => /\/_next\/static\/|\/\.next\/server\/|(^|\/)src\//.test(entry.url),
   sourcePath: inSrc,
   sourceFilter: (file) =>

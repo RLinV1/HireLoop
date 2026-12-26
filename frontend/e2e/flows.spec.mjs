@@ -24,6 +24,11 @@ test("a card dragged on the board moves the application's stage", async ({
 
 test("the swipe page queues, skips and takes back", async ({ page, problems, account }) => {
   await signIn(page, account);
+  const queued = async () => {
+    const all = await account.mine("GET", "/applications");
+    return all.filter((one) => one.stage === "queued").length;
+  };
+  const before = await queued();
   await page.goto("/auto-apply/swipe");
   const deck = page.getByRole("region", { name: "Swipe" });
   const top = () => deck.locator("article,[aria-label*=' at ']").first();
@@ -39,12 +44,7 @@ test("the swipe page queues, skips and takes back", async ({ page, problems, acc
   await page.mouse.down();
   await page.mouse.move(box.x + 400, box.y + 60, { steps: 8 });
   await page.mouse.up();
-  await expect
-    .poll(async () => {
-      const all = await account.mine("GET", "/applications");
-      return all.filter((one) => one.stage === "queued").length;
-    })
-    .toBe(1);
+  await expect.poll(queued).toBe(before + 1);
   expect(problems).toEqual([]);
 });
 

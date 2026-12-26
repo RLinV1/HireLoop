@@ -1,3 +1,5 @@
+import { appendFileSync, mkdirSync } from "node:fs";
+
 const LEAVE_ALONE = /sign out|log out|delete (my )?account/i;
 
 const VALUES = {
@@ -30,6 +32,7 @@ function findControls() {
     "button,input,textarea,select,summary,[contenteditable]:not([contenteditable=false]),[role=tab],[role=switch],[role=checkbox],[role=radio],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=combobox],[role=button]";
   const heading =
     layer?.getAttribute("aria-label") ?? layer?.querySelector("h1,h2,h3")?.textContent ?? "";
+  const step = document.querySelector("h1")?.textContent.trim().slice(0, 60) ?? "";
   return [...(layer ?? document).querySelectorAll(wanted)]
     .filter((one) => shown(one) && !one.disabled && one.getAttribute("aria-disabled") !== "true")
     .map((one, at) => {
@@ -52,9 +55,12 @@ function findControls() {
         ),
         file: one.type === "file",
         select: one.tagName === "SELECT",
-        key: [layer ? `in ${heading.trim().slice(0, 40)}` : "page", one.tagName, role, label].join(
-          "|",
-        ),
+        key: [
+          layer ? `in ${heading.trim().slice(0, 40)}` : `on ${step}`,
+          one.tagName,
+          role,
+          label,
+        ].join("|"),
       };
     });
 }
@@ -95,5 +101,11 @@ export async function explore(page, address, { budget }) {
     }
     await page.waitForTimeout(120);
   }
+  mkdirSync("coverage", { recursive: true });
+  const seconds = Math.round((Date.now() - started) / 1000);
+  appendFileSync(
+    "coverage/pressed.txt",
+    `${address} ${seconds}s ${stuck < 3 ? "out of time" : "done"} ${pressed.length}: ${pressed.join(" | ").replace(/\s+/g, " ")}\n`,
+  );
   return pressed;
 }
