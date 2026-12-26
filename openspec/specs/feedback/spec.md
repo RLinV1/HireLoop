@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change admin-stats-feedback. Update Purpose after archive.
+How people tell the admins what is wrong or missing in HireLoop, and how the admins read it.
 
 ## Requirements
 
