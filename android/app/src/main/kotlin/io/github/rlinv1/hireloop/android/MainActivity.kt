@@ -1,5 +1,6 @@
 package io.github.rlinv1.hireloop.android
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,10 +13,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) model.finishWebsiteSignIn(intent?.dataString)
         setContent {
             HireLoopTheme {
                 HireLoopApp(model)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        model.finishWebsiteSignIn(intent.dataString)
     }
 }

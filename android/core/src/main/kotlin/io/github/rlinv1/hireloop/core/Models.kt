@@ -12,6 +12,9 @@ data class Session(
     val email: String? = null,
 )
 
+@Serializable
+data class WebViewCode(val code: String)
+
 /** GET /auth/me. An applicant's id is also their applicant id in every /applicants/{id} route. */
 @Serializable
 data class Account(

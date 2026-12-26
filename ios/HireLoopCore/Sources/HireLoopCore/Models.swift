@@ -1,5 +1,7 @@
 import Foundation
 
+struct WebViewCode: Decodable { let code: String }
+
 /// Tokens from POST /autofill/session, as the extension keeps them. `expiresAt` is Unix seconds.
 public struct Session: Codable, Equatable, Sendable {
     public var accessToken: String
