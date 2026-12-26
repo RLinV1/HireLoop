@@ -1,7 +1,8 @@
-import { GearIcon, QuestionIcon, UserIcon } from "@phosphor-icons/react/ssr";
+import { GearIcon, QuestionIcon, ShieldIcon, UserIcon } from "@phosphor-icons/react/ssr";
 
 import { signOut } from "@/app/actions";
 import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
+import { getAdminCounts } from "@/lib/admin-account-queries";
 import { getAvatar } from "@/lib/avatar-actions";
 import { getCurrentAccount, getSessionUser } from "@/lib/session";
 
@@ -88,16 +89,28 @@ export async function SeekerAccount() {
     );
   }
 
+  const items = account.is_admin ? [...MENU_ITEMS, await adminItem()] : MENU_ITEMS;
+
   return (
     <AccountMenu
       name={account.full_name}
       email={account.email}
       src={avatar.url}
-      items={MENU_ITEMS}
+      items={items}
       onSignOut={signOut}
       footer={<VersionNote />}
     >
       <AccountChip name={account.full_name} email={account.email} src={avatar.url} />
     </AccountMenu>
   );
+}
+
+async function adminItem(): Promise<AccountMenuItem> {
+  const counts = await getAdminCounts().catch(() => null);
+  return {
+    href: "/admin",
+    label: "Admin",
+    icon: <ShieldIcon aria-hidden className="size-4" />,
+    count: counts?.data?.waiting,
+  };
 }

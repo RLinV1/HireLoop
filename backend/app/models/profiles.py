@@ -86,6 +86,7 @@ class Applicant_Profile(Profile):
     # `default=False` was added.
     job_alerts_enabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     follow_up_days: Mapped[int] = mapped_column(SmallInteger, default=14, server_default=text("14"))
+    is_admin: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
     @property
     def email_for_employers(self) -> str:

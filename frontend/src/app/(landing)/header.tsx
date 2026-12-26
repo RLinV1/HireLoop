@@ -17,6 +17,8 @@ import { NavMenu, NavMenuGroup } from "./nav-menu";
 import { PRICING_LIVE } from "./pricing/live";
 import { RESOURCES_IN_NAV, resourcePages, type Resource } from "./resources/catalog";
 import { SessionSwap } from "./session-swap";
+import { SignUpSwap } from "./sign-up-swap";
+import { WaitlistButton } from "./waitlist-button";
 
 /**
  * The header is the drafting grid's top row (2026-11-21, the user's ask:
@@ -114,18 +116,32 @@ export function Header() {
                     <SecondaryButton href={site.login.href}>{site.login.label}</SecondaryButton>
                   </div>
                   <div className="hidden sm:block">
-                    <PrimaryButton href={site.primaryCta.href}>
-                      {site.primaryCta.label}
-                    </PrimaryButton>
+                    <SignUpSwap
+                      open={
+                        <PrimaryButton href={site.primaryCta.href}>
+                          {site.primaryCta.label}
+                        </PrimaryButton>
+                      }
+                      inviteOnly={<WaitlistButton />}
+                    />
                   </div>
                   {/* On a phone too, shortened to fit beside the logo and the menu:
                       with only the menu there, the sign-up was two taps away
                       (KAN-368). 44px tall, like the menu button, for a thumb
                       (KAN-580). */}
                   <div className="sm:hidden">
-                    <PrimaryButton href={site.primaryCta.href} arrow={false} className="h-11 px-3">
-                      Get started
-                    </PrimaryButton>
+                    <SignUpSwap
+                      open={
+                        <PrimaryButton
+                          href={site.primaryCta.href}
+                          arrow={false}
+                          className="h-11 px-3"
+                        >
+                          Get started
+                        </PrimaryButton>
+                      }
+                      inviteOnly={<WaitlistButton arrow={false} className="h-11 px-3" />}
+                    />
                   </div>
                 </>
               }
@@ -185,9 +201,14 @@ export function Header() {
         <SessionSwap
           signedOut={
             <>
-              <PrimaryButton href={site.primaryCta.href} size="lg" className="mt-4 w-full">
-                {site.primaryCta.label}
-              </PrimaryButton>
+              <SignUpSwap
+                open={
+                  <PrimaryButton href={site.primaryCta.href} size="lg" className="mt-4 w-full">
+                    {site.primaryCta.label}
+                  </PrimaryButton>
+                }
+                inviteOnly={<WaitlistButton size="lg" className="mt-4 w-full" />}
+              />
               <SecondaryButton href={site.login.href} size="lg" className="mt-2 w-full">
                 {site.login.label}
               </SecondaryButton>

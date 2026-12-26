@@ -31,6 +31,8 @@ import {
   studioGround,
   TYPE,
 } from "../layout-parts";
+import { SignUpSwap } from "../sign-up-swap";
+import { WaitlistButton } from "../waitlist-button";
 
 export const metadata: Metadata = {
   title: "Download",
@@ -162,9 +164,14 @@ export default function DownloadPage() {
                 <DownloadButton href={download} />
               ) : (
                 <div className="flex flex-col flex-wrap items-center justify-center gap-3 sm:flex-row">
-                  <PrimaryButton href={site.primaryCta.href} size="lg">
-                    {site.primaryCta.label}
-                  </PrimaryButton>
+                  <SignUpSwap
+                    open={
+                      <PrimaryButton href={site.primaryCta.href} size="lg">
+                        {site.primaryCta.label}
+                      </PrimaryButton>
+                    }
+                    inviteOnly={<WaitlistButton size="lg" />}
+                  />
                   <SecondaryButton href={EXTENSION_INSTALL_URL} size="lg">
                     Add to Chrome
                   </SecondaryButton>

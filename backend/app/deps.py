@@ -37,6 +37,7 @@ from app.db import get_session
 from app.models.dto import profile_status
 from app.models.profiles import Applicant_Profile, Company_Membership
 from app.queries.accounts import copy_sign_in_email
+from app.queries.waitlist import drop_request
 from app.schemas.auth import AccountType, AuthenticatedAccount, VerifiedIdentity
 from app.security import decode_access_token
 
@@ -84,6 +85,7 @@ async def load_account(
         onboarding_completed=account.onboarding_completed_at is not None,
         company_id=account.company_id if isinstance(account, Company_Membership) else None,
         membership_status=account.status if isinstance(account, Company_Membership) else None,
+        is_admin=isinstance(account, Applicant_Profile) and account.is_admin,
     )
 
 
@@ -122,6 +124,7 @@ async def get_current_account(
     if isinstance(email, str) and email.lower() != account.email.lower():
         try:
             await copy_sign_in_email(db, account_id, account_type, email.lower())
+            await drop_request(db, account.email)
             await db.commit()
             account = account.model_copy(update={"email": email.lower()})
         except IntegrityError:
@@ -279,28 +282,38 @@ async def get_company_member(
     return account
 
 
-def listed(account: AuthenticatedAccount, entries: list[str]) -> bool:
+def listed(account: AuthenticatedAccount | Applicant_Profile, entries: list[str]) -> bool:
     '''whether the account's email or id is among `entries`, a list setting from app/config.py
     (`admins`, `developers`)'''
     allowed = set(entries)
     return str(account.email).lower() in allowed or str(account.id).lower() in allowed
 
 
-def is_admin(account: AuthenticatedAccount) -> bool:
-    '''whether the account is one of HireLoop's admins: on HIRELOOP_ADMINS (app/config.py)'''
+def is_owner(account: AuthenticatedAccount) -> bool:
     return listed(account, get_settings().admins)
+
+
+def is_admin(account: AuthenticatedAccount) -> bool:
+    '''whether the account is one of HireLoop's admins: an owner on HIRELOOP_ADMINS (app/config.py), or one an owner made'''
+    return account.is_admin or is_owner(account)
 
 
 async def get_admin(
     account: AuthenticatedAccount = Depends(get_current_account),
 ) -> AuthenticatedAccount:
     '''
-    for HireLoop's own admin routes (fix reports, KAN-369): the caller must be
-    on HIRELOOP_ADMINS. The email is the profile row's, which
+    for HireLoop's own admin routes: the caller must be on HIRELOOP_ADMINS or
+    made an admin by an owner. The email is the profile row's, which
     get_current_account keeps equal to the verified token's sign-in email,
     and signup requires a confirmed email, so no one can claim one they
     don't hold.
     '''
     if not is_admin(account):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only HireLoop's admins can do this.")
+    return account
+
+
+async def get_owner(account: AuthenticatedAccount = Depends(get_admin)) -> AuthenticatedAccount:
+    if not is_owner(account):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the main admin can do this.")
     return account

@@ -106,6 +106,8 @@ class AuthenticatedAccount(BaseModel):
     account_type: AccountType
     onboarding_completed: bool
     company_id: UUID | None = None
+    is_admin: bool = False
+    is_owner: bool = False
     # For get_company_member, so it needn't load the membership row a second
     # time. exclude=True keeps it out of /auth/me's response: it decides
     # access, and the frontend has no use for it.

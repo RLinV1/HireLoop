@@ -32,7 +32,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.deps import get_admin, get_current_account, is_admin
+from app.deps import get_current_account, get_owner, is_owner
 from app.models.fill_reports import Fill_Report
 from app.queries.fill_reports import (
     get_report,
@@ -126,7 +126,7 @@ async def one_fill_report(
 ) -> FillReportDetail:
     row = await get_report(db, report_id)
     # Another student's report is "not found", never "forbidden": its id says nothing.
-    if row is None or (row.account_id != account.id and not is_admin(account)):
+    if row is None or (row.account_id != account.id and not is_owner(account)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such report.")
     return _detail(row)
 
@@ -139,7 +139,7 @@ async def all_fill_reports(
     signature: str | None = Query(default=None, max_length=80),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> FillReportList:
     rows, total = await list_reports(
@@ -153,7 +153,7 @@ async def fill_report_groups(
     job_system: str | None = Query(default=None, max_length=24),
     status_: Status | None = Query(default=None, alias="status"),
     engine_version: str | None = Query(default=None, max_length=64),
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> FillReportGroups:
     return FillReportGroups(groups=await list_groups(db, job_system=job_system, status=status_, engine_version=engine_version))
@@ -162,7 +162,7 @@ async def fill_report_groups(
 @router.get("/admin/fill-reports/{report_id}", response_model=FillReportDetail)
 async def admin_fill_report(
     report_id: uuid.UUID,
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> FillReportDetail:
     return _detail(await _found(db, report_id))
@@ -172,7 +172,7 @@ async def admin_fill_report(
 async def triage_fill_report(
     report_id: uuid.UUID,
     body: FillReportTriage,
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> FillReportDetail:
     row = await triage_report(db, report_id, body.model_dump(exclude_unset=True))
@@ -184,7 +184,7 @@ async def triage_fill_report(
 @router.get("/admin/fill-reports/{report_id}/brief")
 async def fill_report_brief(
     report_id: uuid.UUID,
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> Response:
     """The fix brief, Markdown for a coding agent (docs/fill-reports.md)."""
@@ -195,7 +195,7 @@ async def fill_report_brief(
 @router.get("/admin/fill-reports/{report_id}/fixture")
 async def fill_report_fixture(
     report_id: uuid.UUID,
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> Response:
     row = await _found(db, report_id)

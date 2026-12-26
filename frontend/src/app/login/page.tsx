@@ -73,9 +73,17 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           className="text-label text-danger bg-danger-tint rounded-control mt-4 flex items-start gap-2 px-3 py-2"
         >
           <WarningCircleIcon className="mt-px size-4 shrink-0" aria-hidden />
-          {reason === "not_invited"
-            ? "This HireLoop is invite-only. Ask its owner to add your email."
-            : failureMessage(providers)}
+          {reason === "not_invited" ? (
+            <span>
+              This HireLoop is invite-only, and that email isn&apos;t approved yet.{" "}
+              <TextLink href="/" className="underline">
+                Join the waitlist on the home page
+              </TextLink>
+              .
+            </span>
+          ) : (
+            failureMessage(providers)
+          )}
         </p>
       )}
 

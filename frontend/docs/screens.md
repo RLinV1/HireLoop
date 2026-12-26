@@ -11,7 +11,7 @@ Terms: a **hiring system** (Greenhouse, Workday, an ATS) hosts **company job boa
 | Seeker shell `(seeker)` | `/home`, `/jobs`, `/search`, `/jobs/[jobId]`, `/jobs/[jobId]/tailor`, `/applications`, `/applications/[jobId]`, `/calendar` (hidden, see Calendar), `/auto-apply` (the queue), `/auto-apply/info/[section]`, `/auto-apply/answers`, `/experiences`, `/resumes`, `/resumes/[resumeId]`, `/resumes/uploaded/[id]`, `/cover-letters`, `/profile`, `/passwords`, `/settings/*`, `/help`, `/inbox` |
 | Auth, outside both shells | `/login`, `/login/reset-password`, `/login/new-password`, `/signup`, `/signup/choose-account-type`, `/signup/check-email`, `/onboarding/applicant`, `/connect/claude`, `/extension-setup` |
 | Company shell | `/company/*` (see "Company screens"), `/coming-soon` while it is hidden |
-| Admin | `/admin/scrape-health`, `/admin/resume-reading` |
+| Admin | `/admin`, `/admin/scrape-health`, `/admin/resume-reading` |
 | Dev only | `/design-kit/*` (the design kit, see `design.md`) |
 
 Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pricing, blog, demo, `docs/mcp`, help-center, privacy, terms, download), the `/auto-apply/desktop` tab, `/app-sign-in`, `/uninstalled`, `/dev/app-host`, `/admin/fill-health` and `/admin/fill-reports`. They come from the upstream code. They are not part of HireLoop's self-hosted product. Do not extend them. Leave them alone or delete them in a cleanup of their own.
@@ -269,6 +269,8 @@ The business side is hidden behind `/coming-soon`. The code exists: `/company` (
 - There is no audit log. A log of system activity belongs under `/admin`.
 
 ## Admin screens (`/admin/*`)
+
+**Admin** (`/admin`, from the profile menu) lists the users with search, the waitlist (Waiting, Approved, Declined) and the admins, and links to the pages below. A row opens to its details with Make Admin or Revoke Admin (main admin only) and Delete Account, which asks in a dialog.
 
 For accounts the API marks as admins. **Scrape Health** shows the scraper's runs by day and the failed reads by reason, for the period the title row sets (held in the address). **Resume Reading** shows, for each uploaded resume, whether a model or the rule-based parser read it, and answers first whether models are reading at all.
 

@@ -34,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db import get_session
-from app.deps import get_admin
+from app.deps import get_owner
 from app.queries.resume_readings import reading_health
 from app.schemas.auth import AuthenticatedAccount
 from app.services.reading_scores import last_run
@@ -105,7 +105,7 @@ class ReadingHealth(BaseModel):
 @router.get("/admin/resume-reading", response_model=ReadingHealth)
 async def admin_resume_reading(
     days: int = Query(default=14, ge=1, le=90),
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> ReadingHealth:
     settings = get_settings()

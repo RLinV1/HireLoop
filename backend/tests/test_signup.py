@@ -139,6 +139,16 @@ async def test_autoconfirm_confirms_the_account_and_sends_no_email(database, mon
     assert fake.deleted == []
 
 
+async def test_an_unproved_email_never_becomes_the_main_admin(monkeypatch):
+    monkeypatch.setattr(get_settings(), "auth_autoconfirm", True)
+    monkeypatch.setattr(get_settings(), "hireloop_admins", BODY["email"].upper())
+    fake = FakeSupabase()
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
+
+    assert (await _post()).status_code == 403
+    assert fake.created == []
+
+
 async def test_autoconfirm_still_gives_a_taken_email_the_same_answer(monkeypatch):
     monkeypatch.setattr(get_settings(), "auth_autoconfirm", True)
     fake = FakeSupabase(taken=True)
@@ -183,6 +193,7 @@ async def test_an_invited_email_can_sign_up(database, monkeypatch, invited):
 @pytest.mark.parametrize("invited", ["other@example.com", "@ample.com", "signup@example.com", "@", " , "])
 async def test_an_email_that_is_not_invited_makes_no_account(monkeypatch, invited):
     monkeypatch.setattr(get_settings(), "signup_allowed_emails", invited)
+    monkeypatch.setattr("app.routers.auth.is_approved", _not_approved)
     fake = FakeSupabase(taken=True)
     monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
 
@@ -194,8 +205,30 @@ async def test_an_email_that_is_not_invited_makes_no_account(monkeypatch, invite
     assert fake.sent == []
 
 
+async def _not_approved(*_):
+    return False
+
+
+async def test_an_approved_person_can_ask_for_the_confirmation_email_again(database, monkeypatch):
+    monkeypatch.setattr(get_settings(), "signup_allowed_emails", "other@example.com")
+    async with database() as s:
+        await s.execute(
+            text("INSERT INTO waitlist_entries (email, reason, status) VALUES (:e, 'Hi', 'approved')"), {"e": BODY["email"]}
+        )
+        await s.commit()
+    fake = FakeSupabase(user_id=await _auth_user(database))
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
+
+    assert (await _post()).status_code == 201
+    again = FakeSupabase(taken=True)
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: again)
+    assert (await _post()).status_code == 201
+    assert len(again.sent) == 1
+
+
 async def _refused_google_sign_in(monkeypatch, account, delete_error=None):
     monkeypatch.setattr(get_settings(), "signup_allowed_emails", "other@example.com")
+    monkeypatch.setattr("app.routers.auth.is_approved", _not_approved)
     identity = VerifiedIdentity(id=uuid.uuid4(), email=BODY["email"], account_type=None, full_name="Sam Lee")
     monkeypatch.setitem(app.dependency_overrides, get_verified_identity, lambda: identity)
     monkeypatch.setitem(app.dependency_overrides, get_session, lambda: None)
