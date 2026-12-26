@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 
-import { TabLinks } from "@/components/ui/tabs";
 import { PAGE_SEARCH } from "@/components/ui/search-field";
+
+import { DocumentTabs } from "./document-tabs";
 
 export type ResumesView = "resumes" | "cover-letters" | "experiences";
 
 /**
- * The header of Documents' two tabs (/resumes and /cover-letters), and of
+ * The header of Documents' Resumes and Cover Letters (Application Info, its
+ * third tab, draws the tabs alone: ./document-tabs.tsx), and of
  * Experiences, its own sidebar row, which has no tabs: a row of tabs over the view's search on the left and its
  * actions on the right. On a phone the
  * search takes a line of its own. The section's title is in the top bar
@@ -27,17 +29,7 @@ export function ResumesHeader({
 }) {
   return (
     <header className="flex flex-col gap-4">
-      {view !== "experiences" && (
-        <TabLinks
-          ruled
-          label="Documents"
-          value={view}
-          options={[
-            { value: "resumes", label: "Resumes", href: "/resumes" },
-            { value: "cover-letters", label: "Cover Letters", href: "/cover-letters" },
-          ]}
-        />
-      )}
+      {view !== "experiences" && <DocumentTabs view={view} />}
       {(search || action) && (
         <div className="flex flex-wrap items-center gap-3">
           {search}
