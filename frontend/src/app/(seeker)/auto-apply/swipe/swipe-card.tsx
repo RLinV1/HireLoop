@@ -1,5 +1,5 @@
 import {
-  ArrowSquareOutIcon,
+  ArrowsOutIcon,
   BriefcaseIcon,
   BuildingsIcon,
   CalendarBlankIcon,
@@ -11,11 +11,20 @@ import {
   MapPinIcon,
   MoneyIcon,
 } from "@phosphor-icons/react/ssr";
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 
 import { CompanyLogo } from "@/components/company-logo";
-import IntentLink from "@/components/intent-link";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/shadcn/dialog";
 import { Skeleton } from "@/components/shadcn/skeleton";
+import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { jobLogo } from "@/lib/job-logo";
 import { matchTier } from "@/lib/match";
@@ -45,7 +54,11 @@ export function SwipeCard({
   className,
   ...props
 }: ComponentProps<"article"> & { job: JobListing; queueStamp: number; skipStamp: number }) {
+  const [open, setOpen] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const posting = usePosting(job.id);
   const pay = cardPay(job);
+  const facts = cardFacts(job);
   const reasons = (job.highlights ?? []).slice(0, 4);
   return (
     <article
@@ -88,7 +101,7 @@ export function SwipeCard({
             <p className="text-note text-ink-meta">Pay Not Listed</p>
           )}
           <ul className="flex flex-wrap gap-1.5">
-            {cardFacts(job).map(({ kind, label }) => {
+            {facts.map(({ kind, label }) => {
               const Icon = ICON[kind];
               return (
                 <li
@@ -135,18 +148,50 @@ export function SwipeCard({
             </div>
           )}
         </div>
-        <Posting job={job} pay={pay} />
+        <div
+          role="region"
+          aria-label="Job Description"
+          tabIndex={0}
+          className="border-border-subtle focus-visible:ring-brand-ring touch-pan-y border-t p-5 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @3xl/swipe:min-h-0 @3xl/swipe:overflow-y-auto @3xl/swipe:border-t-0 @3xl/swipe:border-l @3xl/swipe:px-8 @3xl/swipe:py-6 [&>div]:mt-0 [&>div>:first-child]:mt-0"
+        >
+          <PostingText job={job} pay={pay} posting={posting} />
+        </div>
       </div>
-      <IntentLink
-        href={`/jobs/${encodeURIComponent(job.id)}`}
-        target="_blank"
-        rel="noopener"
-        draggable={false}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
         className="text-label text-brand border-border-subtle focus-visible:ring-brand-ring flex shrink-0 cursor-pointer items-center justify-center gap-1.5 border-t py-3 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
       >
         View Full Job
-        <ArrowSquareOutIcon aria-hidden className="size-4" />
-      </IntentLink>
+        <ArrowsOutIcon aria-hidden className="size-4" />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-3xl" initialFocus={body}>
+          <DialogHeader>
+            <DialogTitle>{job.title}</DialogTitle>
+            <DialogDescription>
+              {[job.company, pay, ...facts.map((fact) => fact.label)].filter(Boolean).join(" · ")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody
+            ref={body}
+            tabIndex={0}
+            className="outline-none [&>div]:mt-0 [&>div>:first-child]:mt-0"
+          >
+            <PostingText job={job} pay={pay} posting={posting} />
+          </DialogBody>
+          <DialogFooter>
+            <ButtonLink
+              variant="secondary"
+              href={`/jobs/${encodeURIComponent(job.id)}`}
+              target="_blank"
+              rel="noopener"
+            >
+              Open Job Page
+            </ButtonLink>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <span
         aria-hidden="true"
         style={{ opacity: queueStamp }}
@@ -165,45 +210,56 @@ export function SwipeCard({
   );
 }
 
-function Posting({ job, pay }: { job: JobListing; pay: string | null }) {
-  const [posting, setPosting] = useState<Awaited<ReturnType<typeof swipeDescription>> | null>(null);
+type Posting = Awaited<ReturnType<typeof swipeDescription>>;
+
+function usePosting(jobId: string): Posting | null {
+  const [posting, setPosting] = useState<Posting | null>(null);
   useEffect(() => {
     let shown = true;
-    swipeDescription(job.id)
+    swipeDescription(jobId)
       .catch(() => ({ text: null, error: "Could not reach the server." }))
       .then((read) => shown && setPosting(read));
     return () => {
       shown = false;
     };
-  }, [job.id]);
+  }, [jobId]);
+  return posting;
+}
+
+function PostingText({
+  job,
+  pay,
+  posting,
+}: {
+  job: JobListing;
+  pay: string | null;
+  posting: Posting | null;
+}) {
+  if (posting == null) {
+    return (
+      <div aria-hidden="true" className="flex flex-col gap-3">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-11/12" />
+        <Skeleton className="h-4 w-4/5" />
+      </div>
+    );
+  }
+  if (posting.text) {
+    return (
+      <JobDescription
+        text={posting.text}
+        company={job.company}
+        applyUrl={job.apply_url}
+        pay={pay}
+      />
+    );
+  }
   return (
-    <div
-      role="region"
-      aria-label="Job Description"
-      tabIndex={0}
-      className="border-border-subtle focus-visible:ring-brand-ring touch-pan-y border-t p-5 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @3xl/swipe:min-h-0 @3xl/swipe:overflow-y-auto @3xl/swipe:border-t-0 @3xl/swipe:border-l @3xl/swipe:px-8 @3xl/swipe:py-6 [&>div]:mt-0 [&>div>:first-child]:mt-0"
-    >
-      {posting == null ? (
-        <div aria-hidden="true" className="flex flex-col gap-3">
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-11/12" />
-          <Skeleton className="h-4 w-4/5" />
-        </div>
-      ) : posting.text ? (
-        <JobDescription
-          text={posting.text}
-          company={job.company}
-          applyUrl={job.apply_url}
-          pay={pay}
-        />
-      ) : (
-        <p className="text-body text-ink-meta">
-          {posting.error
-            ? "We couldn't load this job's description. View Full Job opens it."
-            : "This posting has no description here. View Full Job opens it."}
-        </p>
-      )}
-    </div>
+    <p className="text-body text-ink-meta">
+      {posting.error
+        ? "We couldn't load this job's description."
+        : "This posting has no description here."}
+    </p>
   );
 }

@@ -168,7 +168,10 @@ export function SwipeDeck({
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
-      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))
+      if (
+        target &&
+        (target.isContentEditable || target.closest("input, textarea, select, [role=dialog]"))
+      )
         return;
       const way = keyWay(event);
       if (way) swipe(way);
@@ -179,7 +182,8 @@ export function SwipeDeck({
 
   function onPointerDown(event: PointerEvent<HTMLElement>) {
     const target = event.target as Element;
-    if (event.button !== 0 || target.closest("a, summary, button")) return;
+    if (event.button !== 0 || target.closest("a, summary, button, [role=dialog]")) return;
+    if (!event.currentTarget.contains(target)) return;
     if (event.clientX > target.getBoundingClientRect().left + target.clientWidth) return;
     start.current = event.clientX;
     event.currentTarget.setPointerCapture(event.pointerId);
