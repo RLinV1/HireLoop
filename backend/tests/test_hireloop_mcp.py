@@ -92,7 +92,8 @@ async def test_a_personal_token_reaches_the_server_and_lists_hireloop_tools(runn
     token = await _token(applicant)
     res = await _call(token, "tools/list")
     names = {t["name"] for t in res.json()["result"]["tools"]}
-    assert {"get_my_profile", "get_pending_questions", "save_question_answers", "save_cover_letter"} <= names
+    assert {"get_my_profile", "get_pending_questions", "save_question_answers", "save_cover_letter",
+            "get_interviews", "save_interview_prep"} <= names
     prompts = await _call(token, "prompts/list")
     assert "answer_my_hireloop_questions" in {p["name"] for p in prompts.json()["result"]["prompts"]}
 

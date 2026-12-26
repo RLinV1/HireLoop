@@ -12,7 +12,7 @@ stack is still possible through `SCOUT_*`, see `../scout/CLAUDE.md`.
 | | Local Model (Ollama) | My Claude (MCP) |
 |---|---|---|
 | What runs it | The stack's Ollama | The user's Claude Desktop or Claude Code, on their own plan |
-| Covers | Every AI feature: resume reading, job keywords, ATS score, Scout, Tailor, drafted answers | Tailor Resume, and written answers the user asks for with **Autofill with HireLoop AI** in the extension, and cover letters |
+| Covers | Every AI feature: resume reading, job keywords, ATS score, Scout, Tailor, drafted answers | Tailor Resume, and written answers the user asks for with **Autofill with HireLoop AI** in the extension, cover letters and interview prep |
 | Needs | Enough memory for the model | Claude open, a personal token (`claude-mcp.md`) |
 | Privacy | Nothing leaves the machine | The profile, questions and the resume being tailored go to the user's own Claude |
 
@@ -83,11 +83,28 @@ with the provider's server-side fallback when it declines) and
 doesn't pass these two to the `api` service, so to change one, add it to that
 service's environment. Identity details are removed
 before the question goes out, as for any model. The code is
-`services/ai_keys.py`; `routers/autofill.py`'s `_drafter()` picks where a
+`services/ai_keys.py`; `routers/autofill.py`'s `pick_drafter()` picks where a
 draft comes from. HireLoop stays free: it never pays for a user's model.
 
 Back up `SITE_ACCOUNTS_KEY` with the database: a lost or changed key leaves
 saved API keys unreadable (the draft says so and asks for the key again).
+
+## Interview prep
+
+`POST /applicants/{id}/applications/{job_id}/interview-prep`
+(`services/interview_prep.py`) writes the prep page of an application in
+Interviewing. The user's own API key writes it, else the stack's model
+(counted with drafted answers), else, with My Claude picked or on the live
+site, their Claude does over MCP (`get_interviews`, `save_interview_prep`).
+
+The model never writes about the user. It gets the experience bank with a
+handle on each entry and bullet and answers with handles, and HireLoop shows
+the bank's own text. An unknown handle is dropped, a quote is shown only when
+the posting holds it, and a question that names a number or a name found in
+neither the posting nor the bank is dropped (`auto_apply/truth.py`). Keep it
+that way: a story in the model's words could claim what the user never did.
+`job_applications.interview_prep` keeps ids, not text, so an edited
+experience shows as it is now.
 
 ## The local model
 

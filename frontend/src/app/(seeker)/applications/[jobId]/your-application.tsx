@@ -349,7 +349,13 @@ function sentTitle(stage: StageKey, answers: SentAnswers) {
     : "What You Sent";
 }
 
-function AnswerList({ answers, labelled = false }: { answers: SentAnswer[]; labelled?: boolean }) {
+export function AnswerList({
+  answers,
+  labelled = false,
+}: {
+  answers: SentAnswer[];
+  labelled?: boolean;
+}) {
   return (
     <dl className="divide-border-subtle mt-2 flex flex-col divide-y">
       {answers.map((a, n) => (

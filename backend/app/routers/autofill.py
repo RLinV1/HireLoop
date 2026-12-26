@@ -363,7 +363,7 @@ def _with_contact(view: ApplicantProfileResponse, contact: Contact) -> tuple[App
     return view.model_copy(update=update), taken
 
 
-async def _drafter(session: AsyncSession, applicant_id: uuid.UUID, llm: LLM) -> tuple[Any, bool]:
+async def pick_drafter(session: AsyncSession, applicant_id: uuid.UUID, llm: LLM) -> tuple[Any, bool]:
     """Who drafts this applicant's answer, and whether it counts against the
     daily cap. Their own API key comes first: they chose it, and it is theirs
     to spend. Then the stack's model, counted, where the site runs one (a
@@ -395,7 +395,7 @@ async def draft(
 ) -> DraftReply:
     applicant_id = _applicant(account)
     left = await uses_left(session, applicant_id, Feature.AUTOFILL)
-    drafter, counted = await _drafter(session, applicant_id, llm)
+    drafter, counted = await pick_drafter(session, applicant_id, llm)
     if counted and left <= 0:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, AI.spent)
     profile = await session.get(Applicant_Profile, applicant_id)

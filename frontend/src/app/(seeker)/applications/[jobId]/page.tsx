@@ -6,10 +6,12 @@ import type { JobPosting } from "@/components/job-detail/data";
 import { JobDetailHeader } from "@/components/job-detail/job-detail-header";
 import { ExternalLinkIcon } from "@/components/icons";
 import { buttonClasses } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { Section } from "@/components/ui/section";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { getInterviewPrep } from "@/lib/interview-prep-actions";
 import { getApplicantSession } from "@/lib/session";
 
 import { hasApplied } from "../../applied";
@@ -33,9 +35,11 @@ import { getJobListing } from "../../jobs/listings";
 import type { Application } from "../../tracker";
 import { getEmailsOnce, getNow, getTracker } from "../data";
 import { EmailsTab } from "./emails-tab";
+import { InterviewPrepTab } from "./interview-prep";
+import { splitAnswers } from "./key-answers";
 import { noDescription } from "./no-description";
 import { ApplicationTabs, TabPanes } from "./tab-panes";
-import { YourApplication, type SentAnswer, type SentAnswers } from "./your-application";
+import { AnswerList, YourApplication, type SentAnswer, type SentAnswers } from "./your-application";
 
 /**
  * The tab's title, "<role> at <company>", from the job posting's own read,
@@ -181,6 +185,9 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
 
   const app = applications.find((a) => a.id === jobId);
   if (!app) notFound();
+  const interviewing = app.stage === "interviewing";
+  const prep = interviewing ? (await getInterviewPrep(jobId)).data : null;
+  const written = answers && answers !== "failed" ? splitAnswers(answers.answers).rest : [];
   const base = `/applications/${encodeURIComponent(jobId)}`;
   const missing = noDescription(app);
   // A saved or queued job with an open posting still has something to do:
@@ -194,7 +201,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
     <div className={cn(JOB_PAGE_WIDTH, SEEKER_GUTTER)}>
       <JobActionBar
         back={<BackToApplications className="group/back" />}
-        tabs={<ApplicationTabs base={base} />}
+        tabs={<ApplicationTabs base={base} prep={interviewing} />}
       >
         {actionable && <JobViewActions view={view} job={job} />}
         {continueHref && (
@@ -247,6 +254,19 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
             now={getNow()}
             matchAbove={job != null && view.match != null}
           />
+        }
+        prep={
+          interviewing ? (
+            <InterviewPrepTab jobId={app.id} company={app.company} initial={prep}>
+              {written.length > 0 && (
+                <Section title="What You Told Them">
+                  <Card padding="lg" className="mt-3">
+                    <AnswerList answers={written} />
+                  </Card>
+                </Section>
+              )}
+            </InterviewPrepTab>
+          ) : null
         }
         emails={
           INBOX_LIVE && (

@@ -56,6 +56,7 @@ FEATURES = [
     ("assistant", "ask", {"large"}),
     # The browser form helper's drafted answers to written questions.
     ("autofill", "draft", {"large"}),
+    ("interview_prep", "write_prep", {"large"}),
     # A drafted first note to a possible connection (docs/connections.md).
     ("connections", "draft_note", {"large"}),
     # Possible connections' live web search: only a model that searches.

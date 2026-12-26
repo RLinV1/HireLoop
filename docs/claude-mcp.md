@@ -22,6 +22,8 @@ API key saved in Settings > AI Models is used first. The live site
 | `save_cover_letter` | write | A cover letter for that form's job. It is also saved to the Cover Letters page. |
 | `get_pending_tailoring` | read | Tailor runs you started on the Jobs page with My Claude as your writer: the instructions, the posting and your resume's bullets by handle. Runs older than 24 hours drop off. |
 | `save_tailored_resume` | write | Claude's rewordings and skill placements for one run. HireLoop checks each against your resume (the truth rule), drops any that adds a fact or loses a number, and saves the job's tailored resume. |
+| `get_interviews` | read | Your applications in Interviewing: each job's posting, your experience by handle, and how to prepare. |
+| `save_interview_prep` | write | Likely questions for one of them, each with the handles of your experiences that answer it. HireLoop shows your own words, never Claude's. |
 
 The prompt **Answer my HireLoop questions** (`answer_my_hireloop_questions`)
 tells Claude how to work through them: facts only from your profile, the
