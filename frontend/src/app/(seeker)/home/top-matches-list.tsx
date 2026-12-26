@@ -16,7 +16,7 @@ import { SaveJobButton } from "../jobs/save-job-button";
 import { readStageChanges, subscribeStageChanges } from "../jobs/shown-list";
 import { SectionHeader } from "./section-header";
 import { TopMatchLink } from "./top-match-link";
-import { LIST, TOP_MATCHES_LINK } from "./top-matches-frame";
+import { LIST, rowClasses, TOP_MATCHES_LINK } from "./top-matches-frame";
 import type { LogoSrc } from "@/lib/job-logo";
 
 /** One Top Matches row, as ./top-matches.tsx reads it: plain data, so it can
@@ -105,7 +105,7 @@ export function TopMatchesList({
           <li
             key={row.id}
             style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
-            className="animate-rise flex shrink-0"
+            className={cn("animate-rise shrink-0", rowClasses(i))}
           >
             <TopMatchRowView row={row} canMarkApplied={canMarkApplied} />
           </li>

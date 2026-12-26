@@ -55,14 +55,11 @@ import { INBOX_LIVE } from "./inbox/live";
  *
  * Documents sits right after the Tracker, beside the work it feeds: every
  * application goes out with a resume, and every resume is made from the
- * experiences. It is one row for its three tabs, Resumes (/resumes, with
- * the resume editor under it), Cover Letters (/cover-letters) and
- * Experiences (/experiences), lit on each (`also`). Jobs is one row for
- * Jobs and Companies in the same way. The user asked for fewer rows
- * (2026-12-25). Resumes and Experiences were two
- * rows (Experience Bank, My Resumes) until KAN-249, one row behind a
- * switcher (Resumes & Experiences) until KAN-766, and two rows again
- * until 2026-12-25.
+ * experiences. It is one row for its two tabs, Resumes (/resumes, with
+ * the resume editor under it) and Cover Letters (/cover-letters), lit on
+ * each (`also`). Jobs is one row for Jobs and Companies in the same way.
+ * Experiences is its own row under Documents: it was a tab there for a day
+ * (2026-12-25), and the user asked for the row back (2026-12-26).
  *
  * The rows themselves are `seekerRail` in ../../shared-ui/shell.tsx, so
  * HireLoop Auto Apply's window draws the same rail (KAN-944, D36).

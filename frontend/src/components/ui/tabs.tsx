@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "@/components/intent-link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { isPlainClick, useShallowPush } from "@/components/shallow-routing";
 import { cn } from "@/lib/cn";
@@ -61,8 +61,9 @@ export function TabLinks({
   options: TabLink[];
   value: string;
   shallow?: boolean;
-  /** A rule under the row, the open tab's underline on it: for a row of
-   *  tabs heading a page (Documents), not tabs inside a bar. */
+  /** A rule under the row, the open tab's underline on it, and a short
+   *  divider between tabs: for a row of tabs heading a page (Documents),
+   *  not tabs inside a bar. */
   ruled?: boolean;
   className?: string;
 }) {
@@ -80,32 +81,40 @@ export function TabLinks({
   return (
     <nav
       aria-label={label}
-      className={cn("flex items-center gap-7", ruled && "border-border-subtle border-b", className)}
+      className={cn(
+        "flex items-center",
+        ruled ? "border-border-surface gap-5 border-b" : "gap-7",
+        className,
+      )}
     >
-      {options.map((option) => {
+      {options.map((option, i) => {
         const open = option.value === shown;
         return (
-          <Link
-            key={option.value}
-            href={option.href}
-            aria-current={option.value === value ? "page" : undefined}
-            prefetch={shallow ? false : undefined}
-            onClick={(event) => {
-              if (!isPlainClick(event)) return;
-              setPending(option.value);
-              if (shallow) {
-                event.preventDefault();
-                push(option.href);
-              }
-            }}
-            className={cn(
-              tabClasses(open, ruled),
-              option.count !== undefined && "inline-flex items-center gap-1.5",
+          <Fragment key={option.value}>
+            {ruled && i > 0 && (
+              <span aria-hidden="true" className="bg-border-surface h-5 w-px shrink-0" />
             )}
-          >
-            <TabLabel label={option.label} />
-            {option.count !== undefined && <CountPill count={option.count} />}
-          </Link>
+            <Link
+              href={option.href}
+              aria-current={option.value === value ? "page" : undefined}
+              prefetch={shallow ? false : undefined}
+              onClick={(event) => {
+                if (!isPlainClick(event)) return;
+                setPending(option.value);
+                if (shallow) {
+                  event.preventDefault();
+                  push(option.href);
+                }
+              }}
+              className={cn(
+                tabClasses(open, ruled),
+                option.count !== undefined && "inline-flex items-center gap-1.5",
+              )}
+            >
+              <TabLabel label={option.label} />
+              {option.count !== undefined && <CountPill count={option.count} />}
+            </Link>
+          </Fragment>
         );
       })}
     </nav>

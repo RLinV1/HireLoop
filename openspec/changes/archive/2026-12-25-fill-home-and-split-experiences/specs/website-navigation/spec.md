@@ -1,0 +1,40 @@
+## MODIFIED Requirements
+
+### Requirement: The sidebar has one row per section
+
+The signed-in web app's sidebar SHALL show Home, Jobs, Auto Apply, Tracker, Documents, Experiences and Passwords. Jobs and Companies SHALL be tabs of one section, and Resumes and Cover Letters SHALL be tabs of Documents. Each page SHALL keep its own address.
+
+#### Scenario: Opening Companies
+
+- **WHEN** the user opens Jobs and presses the Companies tab
+- **THEN** the companies list opens at `/companies` and the sidebar's Jobs row stays lit
+
+#### Scenario: Opening Experiences
+
+- **WHEN** the user presses Experiences in the sidebar
+- **THEN** the experiences open at `/experiences` and the sidebar's Experiences row is lit
+
+### Requirement: Home fits one screen on a computer
+
+On a page area at least 1280 pixels wide and 800 pixels tall, Home SHALL show its numbers, top matches, profile and activity without scrolling. On a taller one it SHALL show more top matches, up to eight, where they fit.
+
+#### Scenario: A computer window
+
+- **WHEN** an applicant with five matches opens Home in a 1280 by 800 page area
+- **THEN** every part of Home is visible without scrolling
+
+#### Scenario: A tall window
+
+- **WHEN** an applicant with eight matches opens Home in a window 1000 pixels tall
+- **THEN** all eight show and the page still does not scroll
+
+## ADDED Requirements
+
+### Requirement: Tabs that head a page look like separate tabs
+
+A row of tabs that heads a page SHALL show a divider between tabs, a line under the row, and a bar under the open tab, with nothing covering them.
+
+#### Scenario: The Jobs page
+
+- **WHEN** the user opens Jobs
+- **THEN** Jobs and Companies show with a divider between them and a bar under Jobs

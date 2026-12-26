@@ -80,7 +80,9 @@ export function JobsListFrame({
     // far apart (2026-11-09).
     <div className={cn("max-w-feed mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
       {extras}
-      <JobsTabs view="jobs" className="mb-4" />
+      {/* mb-6: FeedHeader takes 24px back (-mt-6), and with less its ground
+          covered the tabs' underline and rule. */}
+      <JobsTabs view="jobs" className="mb-6" />
       {/* One transition for a filter change, so the feed dims the moment the
           row starts it (./feed-transition). */}
       <FeedTransition>
