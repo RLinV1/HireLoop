@@ -211,3 +211,7 @@ export function startStep(
   if (page >= SETUP_PAGES.length && !(saved || finished)) return 0;
   return page;
 }
+
+export function livesSomewhere(location: string | null): boolean {
+  return Boolean(location?.trim());
+}

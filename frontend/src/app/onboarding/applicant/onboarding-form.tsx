@@ -14,7 +14,6 @@ import { ChoiceTile } from "@/components/ui/choice-tile";
 import type { TailorSource } from "@/lib/tailor-actions";
 import { cn } from "@/lib/cn";
 import { getProfile, updateProfile } from "@/lib/profile-actions";
-import { startFromResume } from "@/lib/built-resume-actions";
 import { webLink } from "@/lib/profile-links";
 import {
   previewPrimaryResume,
@@ -62,6 +61,7 @@ import {
 } from "./role-step";
 import { Showcase } from "./showcase";
 import {
+  livesSomewhere,
   PAGE_SLUGS,
   pageOf,
   progress,
@@ -268,16 +268,11 @@ const MADE = {
     title: "Here's your resume",
     line: "A short walkthrough shows you around. You can change it any time in Documents.",
   },
-  /** An upload's editable copy (2026-11-18). */
-  copied: {
-    title: "Here's your resume",
-    line: "HireLoop made an editable copy of your upload. A short walkthrough shows you around.",
-  },
   toured: {
     title: "Here's your resume",
     line: "You can change it any time in Documents.",
   },
-  /** The file alone, when no copy could be made. */
+  /** An upload stays the file alone (2026-12-26). */
   uploaded: {
     title: "Here's your resume",
     line: "This is the file you uploaded. Your experience is saved, so HireLoop can match jobs and tailor from it.",
@@ -467,7 +462,9 @@ export function OnboardingForm({
           ? extension?.installed === true
           : page === "Claude"
             ? claude === true
-            : !missing[page];
+            : page === "Contact"
+              ? livesSomewhere(contact.location)
+              : !missing[page];
 
   // The resume page asks its second question once a reading is on screen.
   const reviewing = page === "Resume" && preview != null && !preview.duplicate_of;
@@ -476,9 +473,7 @@ export function OnboardingForm({
       ? MADE.uploaded
       : toured
         ? MADE.toured
-        : resumePlan === "upload"
-          ? MADE.copied
-          : MADE.built
+        : MADE.built
     : reviewing
       ? REVIEW
       : page === "Resume" && !choosing
@@ -654,19 +649,13 @@ export function OnboardingForm({
       setToured(false);
       const uploadedId = saved?.id ?? duplicateOf;
       if (uploadedId) await fillEmptyProfile(uploadedId);
-      // AN UPLOAD OPENS AS AN EDITABLE COPY (2026-11-18): Documents' Start
-      // From This Resume, so an uploader meets the editor and its Getting
-      // Started too, its chapters counted from what the upload held. It
-      // showed the file alone, read-only, until then. The file is the
-      // fallback when no copy can be made (an upload HireLoop read nothing from)
-      if (uploadedId) {
-        const copy = await startFromResume({ uploaded_resume_id: uploadedId });
-        setMade(copy.data ? { built_resume_id: copy.data.id } : { uploaded_resume_id: uploadedId });
-      }
+      // AN UPLOAD STAYS THE FILE ALONE (Raymond, 2026-12-26), with no copy
+      // and no editor: the student just checked its reading, so setup goes on.
+      if (uploadedId) setMade({ uploaded_resume_id: uploadedId });
       pickResume(null);
       setBusy(null);
-      if (uploadedId) showMade();
-      else goTo(AUTHORIZATION_PAGE);
+      setReplacing(false);
+      goTo(AUTHORIZATION_PAGE);
     } catch {
       fail("Could not reach the server. Check your connection and try again.");
     }
@@ -680,7 +669,8 @@ export function OnboardingForm({
       setMade({ uploaded_resume_id: preview.duplicate_of.resume_id });
       void fillEmptyProfile(preview.duplicate_of.resume_id);
       pickResume(null);
-      showMade();
+      setReplacing(false);
+      goTo(AUTHORIZATION_PAGE);
     } else if (preview) saveResume();
     else if (resume) readResume();
     else {
@@ -714,6 +704,10 @@ export function OnboardingForm({
       return setError(
         `Pick ${missing[unanswered]} or choose Not Sure Yet first, then finish on the last page.`,
       );
+    }
+    if (!livesSomewhere(contact.location)) {
+      goTo(pageOf("Contact"));
+      return setError("Enter your city and state first, then finish on the last page.");
     }
     // A link that is no web address is refused here, by the API's own rule
     // (lib/profile-links), before anything saves.
@@ -868,9 +862,11 @@ export function OnboardingForm({
             : "Choose a resume file to read it, or decide later."
           : page === "Extension"
             ? "Add the HireLoop extension to continue, or skip setup."
-            : missing[page]
-              ? `Pick ${missing[page]} to continue, or choose Not Sure Yet.`
-              : null;
+            : page === "Contact"
+              ? "Enter your city and state to continue."
+              : missing[page]
+                ? `Pick ${missing[page]} to continue, or choose Not Sure Yet.`
+                : null;
 
   function fail(message: string) {
     setBusy(null);

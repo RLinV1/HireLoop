@@ -4,7 +4,7 @@ A guided path down the editor for a new user. Code: `src/app/(seeker)/resumes/[r
 
 ## Where it runs
 
-- Onboarding runs it on the resume it just made. An upload opens as an editable copy first.
+- Onboarding runs it on the resume it just made. An upload keeps its file and opens no editor (2026-12-26).
 - The toolbar's ? (Take the Tour) runs it on any built resume. Never on Tailor's review.
 - From 64rem only (`useTourFits`). The phone editor says to open the panel instead.
 
