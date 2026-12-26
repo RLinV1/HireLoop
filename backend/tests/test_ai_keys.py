@@ -223,3 +223,74 @@ def test_openai_drafts_through_the_stacks_own_model_seam(monkeypatch):
 )
 def test_only_models_that_take_it_ask_for_the_server_side_fallback(model, falls_back):
     assert bool(ai_keys._fallbacks(model)) is falls_back
+
+
+# ------------------------------------------------------------- web search
+
+FIND = [{"role": "system", "content": "Find people."}, {"role": "user", "content": "COMPANY: Acme"}]
+
+
+def _searched(text: str, stop_reason: str = "end_turn", content=None) -> dict:
+    results = [{"type": "web_search_result", "url": "https://acme.com/team", "title": "Team",
+                "encrypted_content": "abc", "page_age": None}]
+    return {**_message(text, stop_reason), "content": [
+        {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search", "input": {"query": "acme"}},
+        {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1",
+         "content": results if content is None else content},
+        {"type": "text", "text": text},
+    ]}
+
+
+async def test_an_anthropic_key_searches_and_goes_on_after_a_pause(monkeypatch):
+    _settings(monkeypatch)
+    replies = iter([_searched("", "pause_turn"), _message('{"people": []}')])
+    seen = _provider(monkeypatch, lambda r: (200, next(replies)))
+    answer = await ai_keys.search_web("anthropic", ANTHROPIC_KEY, FIND, identity=Identity())
+    assert answer == ai_keys.WebAnswer('{"people": []}', ["https://acme.com/team"])
+    first, second = (json.loads(r.content) for r in seen)
+    assert first["tools"][0]["type"] == "web_search_20260318"
+    assert first["tools"][0]["max_uses"] == ai_keys.SEARCHES
+    assert [m["role"] for m in second["messages"]] == ["user", "assistant"]
+
+
+async def test_a_failed_search_inside_an_answer_adds_no_pages(monkeypatch):
+    _settings(monkeypatch)
+    error = {"type": "web_search_tool_result_error", "error_code": "unavailable"}
+    _provider(monkeypatch, lambda r: (200, _searched("{}", content=error)))
+    answer = await ai_keys.search_web("anthropic", ANTHROPIC_KEY, FIND, identity=Identity())
+    assert answer.pages == []
+
+
+async def test_a_search_that_never_ends_stops(monkeypatch):
+    _settings(monkeypatch)
+    seen = _provider(monkeypatch, lambda r: (200, _searched("", "pause_turn")))
+    with pytest.raises(ai_keys.DraftFailed):
+        await ai_keys.search_web("anthropic", ANTHROPIC_KEY, FIND, identity=Identity())
+    assert len(seen) == ai_keys.RESUMES + 1
+
+
+async def test_an_openai_key_searches_with_its_sources(monkeypatch):
+    _settings(monkeypatch)
+    seen = _provider(monkeypatch, lambda r: (200, {
+        "id": "resp_1", "object": "response", "created_at": 0, "model": "gpt-5-mini", "status": "completed",
+        "parallel_tool_calls": True, "tool_choice": "required", "tools": [], "output": [
+            {"type": "web_search_call", "id": "ws_1", "status": "completed", "action": {
+                "type": "search", "query": "acme", "sources": [{"type": "url", "url": "https://acme.com/team"}]}},
+            {"type": "message", "id": "msg_1", "role": "assistant", "status": "completed",
+             "content": [{"type": "output_text", "text": "{}", "annotations": []}]},
+        ]}))
+    answer = await ai_keys.search_web("openai", OPENAI_KEY, FIND, identity=Identity())
+    assert answer == ai_keys.WebAnswer("{}", ["https://acme.com/team"])
+    sent = json.loads(seen[0].content)
+    assert sent["tools"] == [{"type": "web_search"}]
+    assert sent["store"] is False
+
+
+@pytest.mark.parametrize("code", [400, 401, 429, 500])
+async def test_a_refused_search_says_what_to_do(monkeypatch, code):
+    _settings(monkeypatch)
+    _provider(monkeypatch, lambda r: (code, {"type": "error", "error": {"type": "x", "message": "secret detail"}}))
+    for provider, key in (("anthropic", ANTHROPIC_KEY), ("openai", OPENAI_KEY)):
+        with pytest.raises(ai_keys.DraftFailed) as failed:
+            await ai_keys.search_web(provider, key, FIND, identity=Identity())
+        assert "secret detail" not in str(failed.value)

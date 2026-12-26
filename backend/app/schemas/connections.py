@@ -1,6 +1,7 @@
 """Possible connections for one job (services/connections.py,
 docs/connections.md)."""
 
+import datetime
 import uuid
 from typing import Annotated, Literal
 
@@ -35,6 +36,17 @@ class SearchLinkOut(BaseModel):
     url: str
 
 
+class FoundPersonOut(BaseModel):
+    """Someone a web search found, with the page that names them. Kept for
+    the applicant who asked; HireLoop never opens the page."""
+
+    name: str
+    title: str
+    kind: Kind
+    why: str
+    source_url: str
+
+
 class Connections(BaseModel):
     company: str
     title: str
@@ -45,12 +57,16 @@ class Connections(BaseModel):
     searches: list[SearchLinkOut] = []
     # The saved posting the answer used, when there was one.
     job_posting_id: uuid.UUID | None = None
-    # Whether a live web search model is set, so the page offers
-    # "Search the web" (POST /connections/search).
+    # Whether this applicant can search the web for people (POST
+    # /connections/search): their own API key, or the stack's search model.
     web_search: bool = False
     known: list[KnownPersonOut] = []
     known_total: int = 0
     can_import: bool = False
+    found: list[FoundPersonOut] = []
+    found_at: datetime.datetime | None = None
+    claude_prompt: str | None = None
+    company_domain: str | None = None
 
 
 class NoteRequest(BaseModel):
@@ -86,17 +102,6 @@ class WebSearchRequest(BaseModel):
     job_posting_id: uuid.UUID | None = None
     company: Line | None = None
     title: Line | None = None
-
-
-class FoundPersonOut(BaseModel):
-    """Someone the web search found, with the page that names them. Shown
-    once; HireLoop keeps no copy and never opens the page."""
-
-    name: str
-    title: str
-    kind: Kind
-    why: str
-    source_url: str
 
 
 class WebSearchReply(BaseModel):
