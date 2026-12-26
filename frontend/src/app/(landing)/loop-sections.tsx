@@ -201,7 +201,7 @@ export function SelfHostSection() {
         )}
       >
         <div className={cn(CONTAINER, "grid gap-10 lg:grid-cols-2 lg:items-center")}>
-          <div>
+          <div className="min-w-0">
             <h2 id="selfhost-title" className={cn(TYPE.chapter, "text-white")}>
               Runs on your machine. Answers to no one else.
             </h2>
