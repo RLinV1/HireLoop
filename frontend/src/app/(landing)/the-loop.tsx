@@ -276,7 +276,7 @@ function Track({ f }: { f: Frame }) {
       </defs>
       <g transform={`translate(${OX} 0)`}>
         <path d={PATH} fill="none" stroke="var(--color-ink)" strokeOpacity=".12" strokeWidth="22" />
-        <path d={PATH} fill="none" stroke="white" strokeWidth="20" />
+        <path d={PATH} fill="none" stroke="var(--color-panel)" strokeWidth="20" />
         <path
           d={PATH}
           fill="none"
@@ -327,7 +327,7 @@ function Card({ on, children }: { on: boolean; children: ReactNode }) {
   return (
     <div
       className={cn(
-        "border-border text-ink rounded-2xl border bg-white p-3.5 text-[13px] leading-snug transition-shadow duration-300",
+        "border-border text-ink bg-panel rounded-2xl border p-3.5 text-[13px] leading-snug transition-shadow duration-300",
         on
           ? "shadow-[0_0_0_3px_var(--color-brand),0_18px_40px_-14px_rgb(75_61_245/.45)]"
           : "shadow-[0_1px_2px_rgb(14_19_32/.05),0_18px_36px_-18px_rgb(14_19_32/.28)]",
@@ -359,7 +359,7 @@ function CardHead({
   return (
     <div className="mb-2.5 flex items-center gap-2 text-[12.5px] font-semibold">
       <span
-        className="grid size-6 flex-none place-items-center rounded-[7px] [--glyph-accent:var(--color-ink)]"
+        className="grid size-6 flex-none place-items-center rounded-[7px] text-[#0e1320] [--glyph-accent:#0e1320]"
         style={{ background: BLEND[stop] }}
       >
         {icon}
@@ -466,7 +466,7 @@ function ApplyCard({ f }: { f: Frame }) {
             key={label}
             className={cn(
               "my-1.5 flex h-7 items-center gap-2 rounded-lg border px-2 text-xs",
-              done ? "border-[#9be8cb] bg-[#effcf6]" : "border-border",
+              done ? "border-positive/50 bg-positive-tint" : "border-border",
             )}
           >
             <span className="text-ink-meta w-[52px] flex-none text-[11px]">{label}</span>
@@ -505,18 +505,18 @@ function TrackerCard({ f }: { f: Frame }) {
       <CardHead stop="tracker" n="04" icon={<TrackerGlyph className="size-[15px]" />}>
         Tracker
       </CardHead>
-      {row(f.prev2, "Interview", "bg-[#fff4dc] text-[#9a5f00]")}
-      {row(f.prev, "Applied", "bg-[#e3f8ef] text-[#0b6e4f]")}
+      {row(f.prev2, "Interview", "bg-warning-tint text-warning")}
+      {row(f.prev, "Applied", "bg-positive-tint text-positive-ink")}
       {t <= 0.02 ? (
         <div className="border-border-subtle flex items-center gap-2 border-t py-1.5">
-          <span className="h-[18px] flex-1 rounded-md border border-dashed border-[#d5d9e1]" />
+          <span className="border-border-strong h-[18px] flex-1 rounded-md border border-dashed" />
           <span className="bg-well text-ink-meta rounded-full px-[7px] py-0.5 text-[10.5px] font-semibold">
             Next
           </span>
         </div>
       ) : (
         <div style={{ opacity: t, transform: `translateY(${(1 - t) * 8}px)` }}>
-          {row(f.job, "Applied", "bg-[#e3f8ef] text-[#0b6e4f]")}
+          {row(f.job, "Applied", "bg-positive-tint text-positive-ink")}
         </div>
       )}
     </>
@@ -529,7 +529,7 @@ function NowApplying({ f }: { f: Frame }) {
       <p className="text-ink-meta mb-2.5 font-mono text-[11px] tracking-[0.14em] uppercase">
         Now applying
       </p>
-      <div className="border-border inline-flex max-w-full items-center gap-2.5 rounded-[14px] border bg-white py-2 pr-3.5 pl-2">
+      <div className="border-border bg-panel inline-flex max-w-full items-center gap-2.5 rounded-[14px] border py-2 pr-3.5 pl-2">
         <span
           className="grid size-6 flex-none place-items-center rounded-[7px] text-xs font-bold"
           style={{ background: f.job.tile, color: f.job.ink }}

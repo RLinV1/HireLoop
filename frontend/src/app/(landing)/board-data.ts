@@ -103,7 +103,7 @@ export const stages: Stage[] = [
     cardLabel: "Applied",
     chipClass: "bg-landing-brand-100 text-landing-brand-800",
     icon: PaperPlaneTiltIcon,
-    iconClass: "text-landing-brand-600",
+    iconClass: "text-brand",
     color: "var(--color-brand)",
     ink: "var(--color-brand-ink)",
     jobs: [
@@ -147,9 +147,9 @@ export const stages: Stage[] = [
     description: "See every round and prep for the next one.",
     soon: true,
     cardLabel: "Interview",
-    chipClass: "bg-amber-100 text-amber-800",
+    chipClass: "bg-warning-tint text-warning",
     icon: ChatsIcon,
-    iconClass: "text-amber-700",
+    iconClass: "text-warning",
     color: "var(--color-warning-fill)",
     ink: "var(--color-warning)",
     jobs: [
@@ -193,9 +193,9 @@ export const stages: Stage[] = [
     description: "Compare offers before the deadline to accept.",
     soon: true,
     cardLabel: "Job Offer",
-    chipClass: "bg-emerald-100 text-emerald-800",
+    chipClass: "bg-positive-tint text-positive-ink",
     icon: HandshakeIcon,
-    iconClass: "text-emerald-700",
+    iconClass: "text-positive-ink",
     color: "var(--color-positive)",
     ink: "var(--color-positive-ink)",
     jobs: [

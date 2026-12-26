@@ -119,7 +119,7 @@ function Board({ phase }: { phase: Phase }) {
                 transition={{ delay: 1.4, duration: 0.3 }}
               >
                 {/* On a white pill, as Resumes' "Experience bank" line. */}
-                <span className="rounded-full bg-white/85 px-2 py-0.5 whitespace-nowrap">
+                <span className="bg-panel/85 rounded-full px-2 py-0.5 whitespace-nowrap">
                   Read from your experience bank
                 </span>
               </motion.p>
@@ -311,7 +311,7 @@ function JobCard({
     <motion.div
       layout="position"
       className={cn(
-        "relative overflow-hidden rounded-xl bg-white px-2.5 py-2 shadow-[0_10px_24px_-16px_rgb(16_48_94/0.5)] ring-1 transition-shadow duration-500",
+        "bg-panel relative overflow-hidden rounded-xl px-2.5 py-2 shadow-[0_10px_24px_-16px_rgb(16_48_94/0.5)] ring-1 transition-shadow duration-500",
         first ? "ring-brand/50 ring-2" : "ring-slate-900/5",
       )}
       initial={{ opacity: 0, y: 10 }}
@@ -325,7 +325,7 @@ function JobCard({
       }}
     >
       <div className="flex items-center gap-2">
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white ring-1 ring-slate-900/5">
+        <span className="bg-panel grid size-7 shrink-0 place-items-center rounded-lg ring-1 ring-slate-900/5">
           <Image
             src={`https://www.google.com/s2/favicons?domain=${job.domain}&sz=64`}
             alt=""

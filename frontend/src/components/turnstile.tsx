@@ -3,8 +3,9 @@
 import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useDark } from "@/components/theme-menu";
 import { cn } from "@/lib/cn";
-import { checkTheme, type TurnstileAction } from "@/lib/turnstile-answer";
+import { type TurnstileAction } from "@/lib/turnstile-answer";
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -35,6 +36,7 @@ export function Turnstile({
   resetKey?: unknown;
   quiet?: boolean;
 }) {
+  const dark = useDark();
   const [shown, setShown] = useState(!quiet);
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -44,7 +46,7 @@ export function Turnstile({
     widgetIdRef.current = window.turnstile.render(containerRef.current, {
       sitekey: SITE_KEY,
       action,
-      theme: checkTheme(getComputedStyle(document.documentElement).colorScheme),
+      theme: dark ? "dark" : "light",
       size: "flexible",
       appearance: quiet ? "interaction-only" : "always",
       "before-interactive-callback": () => setShown(true),
@@ -58,7 +60,7 @@ export function Turnstile({
         void token;
       },
     });
-  }, [action, form, quiet]);
+  }, [action, dark, form, quiet]);
 
   useEffect(() => {
     // If the script loaded before this component mounted.

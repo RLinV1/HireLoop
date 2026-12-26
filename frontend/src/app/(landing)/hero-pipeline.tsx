@@ -75,7 +75,7 @@ function Card({ className, children }: { className?: string; children?: ReactNod
   return (
     <div
       className={cn(
-        "absolute rounded-[0.75em] bg-white shadow-[var(--mk-shadow-float)]",
+        "bg-panel absolute rounded-[0.75em] shadow-[var(--mk-shadow-float)]",
         className,
       )}
     >
@@ -111,7 +111,7 @@ function ResumeScene() {
           <span
             key={keyword}
             className={cn(
-              "pipe-anim flex items-center gap-[0.3em] rounded-full bg-white px-[0.6em] py-[0.3em] shadow-[var(--mk-shadow-float)]",
+              "pipe-anim bg-panel flex items-center gap-[0.3em] rounded-full px-[0.6em] py-[0.3em] shadow-[var(--mk-shadow-float)]",
               i === 0 ? "pipe-pop-a" : "pipe-pop-b",
             )}
           >
@@ -129,7 +129,7 @@ function MatchScene() {
   const { title, company, domain, score } = followedJob;
   return (
     <>
-      <Card className="inset-x-[2.2em] top-[2em] h-[4em] bg-white/55 shadow-none" />
+      <Card className="bg-panel/55 inset-x-[2.2em] top-[2em] h-[4em] shadow-none" />
       <Card className="inset-x-[1.2em] top-[3em] p-[0.8em]">
         <div className="flex items-center gap-[0.55em]">
           <FaviconLogo domain={domain} eager className="size-[1.9em] rounded-[0.45em]" />
@@ -178,7 +178,7 @@ function ApplyScene() {
       {field("pipe-grow-a", "pipe-pop-a", "w-3/5")}
       {field("pipe-grow-b", "pipe-pop-b", "w-2/5")}
       <div className="relative mt-[0.8em]">
-        <span className="bg-ink inline-flex h-[1.7em] items-center rounded-[0.45em] px-[0.9em] text-white">
+        <span className="bg-inverse text-on-inverse inline-flex h-[1.7em] items-center rounded-[0.45em] px-[0.9em]">
           <span className="text-[0.68em] font-semibold">Submit</span>
         </span>
         <CursorIcon

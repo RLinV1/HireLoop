@@ -17,10 +17,7 @@ import { SmoothScroll } from "./smooth-scroll";
  */
 export default function LandingLayout({ children }: LayoutProps<"/">) {
   return (
-    // data-light-only: the landing palette is drawn for white only, so the
-    // dark theme steps aside while this page is on screen (../theme-dark.css).
     <div
-      data-light-only
       className={cn(
         "landing flex flex-1 flex-col overflow-x-clip",
         googleSans.variable,

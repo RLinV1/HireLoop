@@ -8,6 +8,7 @@ import { statesNarrowCountries, type FeedFilters } from "@/app/(seeker)/jobs/fil
 import type { PickOption } from "@/components/filter-controls";
 import { ArrowLeftIcon } from "@/components/icons";
 import { Logo } from "@/components/logo";
+import { ThemeButton } from "@/components/theme-button";
 import { Button } from "@/components/ui/button";
 import { ChoiceCard } from "@/components/ui/choice-card";
 import { ChoiceTile } from "@/components/ui/choice-tile";
@@ -946,7 +947,7 @@ export function OnboardingForm({
     // Scout's panel (sliding in from past the window's edge) widened the
     // page, and the Header row's scroll into view then slid the whole
     // screen 358px left (2026-11-18)
-    <main data-light-only className="flex min-h-svh flex-1 overflow-x-clip lg:h-svh lg:flex-none">
+    <main className="flex min-h-svh flex-1 overflow-x-clip lg:h-svh lg:flex-none">
       <div
         ref={column}
         data-panel-scroll
@@ -961,6 +962,7 @@ export function OnboardingForm({
             tight, so the pages fit 1366 x 680 without a scroll. */}
         <div className={cn("short:lg:h-16 flex h-16 shrink-0 items-center lg:h-20", GUTTER)}>
           <Logo size="card" />
+          <ThemeButton className="ml-auto" />
         </div>
 
         <div className={cn("flex flex-1 flex-col", GUTTER)}>
