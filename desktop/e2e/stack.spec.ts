@@ -116,3 +116,39 @@ test("the window shows the website's own pages, light and dark", async () => {
     }
   }
 });
+
+test("Change Server ends the session at the server, and only that one", async () => {
+  const refresh = (token: string) =>
+    fetch(`${API}/autofill/session/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: token }),
+    });
+  const other = await direct.call("POST", "/autofill/session", { email: EMAIL, password: PASSWORD });
+  const mine = await refreshToken();
+  expect(mine).not.toBe(other.refresh_token);
+
+  await app.evaluate(({ Menu }) => {
+    const file = Menu.getApplicationMenu()!.items.find((i) => i.label === "File")!;
+    file.submenu!.items.find((i) => i.label === "Change Server…")!.click();
+  });
+  await expect(page.locator("#address")).toBeVisible({ timeout: 15_000 });
+
+  expect((await refresh(mine)).status).toBe(401);
+  expect((await refresh(other.refresh_token)).status).toBe(200);
+});
+
+async function refreshToken(): Promise<string> {
+  const all = await app.evaluate(({ webContents }, web) => {
+    const view = webContents.getAllWebContents().find((contents) => contents.getURL().startsWith(web))!;
+    return view.session.cookies.get({});
+  }, WEB);
+  const cookies = all
+    .filter(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+  const value = cookies.map((cookie) => decodeURIComponent(cookie.value)).join("");
+  expect(value.startsWith("base64-")).toBe(true);
+  const session = JSON.parse(Buffer.from(value.slice("base64-".length), "base64url").toString("utf8"));
+  expect(session.refresh_token).toBeTruthy();
+  return session.refresh_token;
+}
