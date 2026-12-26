@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.applications import Job_Application
 from app.models.built_resume import Built_Resume
+from app.models.daily_counts import ACTIVE, Daily_Count
 from app.models.dto import APPLIED_STAGES, BEFORE_APPLIED, application_stage
 from app.models.fill_events import Fill_Event
 from app.models.profiles import Applicant_Profile
@@ -74,27 +75,56 @@ async def count_users(db: AsyncSession, owners: list[str]) -> tuple[int, int]:
     return users, admins
 
 
-async def count_activity(db: AsyncSession) -> dict[str, int]:
-    now = datetime.datetime.now(datetime.UTC)
-    day, week, month = (now - datetime.timedelta(days=days) for days in (1, 7, 30))
-    seen = Applicant_Profile.last_seen_at
-
-    def total(model, *where):
-        return select(func.count()).select_from(model).where(*where).scalar_subquery()
-
+async def count_now(db: AsyncSession) -> dict[str, int]:
+    since = datetime.datetime.now(datetime.UTC) - datetime.timedelta(minutes=5)
+    online = select(func.count()).where(Applicant_Profile.last_seen_at >= since)
+    in_progress = select(func.count()).where(Job_Application.stage.in_(IN_PROGRESS_STAGES))
     found = await db.execute(
-        select(
-            func.count().filter(seen >= now - datetime.timedelta(minutes=5)).label("online"),
-            func.count().filter(seen >= day).label("active_today"),
-            func.count().filter(Applicant_Profile.created_at >= week).label("new_users"),
-            total(Fill_Event, Fill_Event.created_at >= month, Fill_Event.final_step.is_not(False))
-            .label("forms_filled"),
-            total(Job_Application, Job_Application.stage.not_in(BEFORE_APPLIED), Job_Application.applied_at >= month)
-            .label("applications_sent"),
-            total(Job_Application, Job_Application.stage.in_(IN_PROGRESS_STAGES)).label("in_progress"),
-        ).select_from(Applicant_Profile)
+        select(online.scalar_subquery().label("online"), in_progress.scalar_subquery().label("in_progress"))
     )
     return dict(found.one()._mapping)
+
+
+async def read_stats(db: AsyncSession, days: int) -> tuple[list[dict], list[dict]]:
+    today = datetime.datetime.now(datetime.UTC).date()
+    first = today - datetime.timedelta(days=days - 1)
+    since = datetime.datetime.combine(first, datetime.time.min, datetime.UTC)
+    fills = (
+        func.count().filter(Fill_Event.final_step.is_not(False)).label("applications_filled"),
+        func.count().filter(Fill_Event.failed > 0).label("pages_with_failures"),
+        func.sum(Fill_Event.filled).label("fields_filled"),
+        func.sum(Fill_Event.failed).label("fields_failed"),
+        func.sum(Fill_Event.needs_you).label("fields_need_you"),
+    )
+
+    def utc_day(column):
+        return func.date(func.timezone("UTC", column)).label("day")
+
+    joined = utc_day(Applicant_Profile.created_at)
+    sent = utc_day(Job_Application.applied_at)
+    filled = utc_day(Fill_Event.created_at)
+    by_day = {
+        first + datetime.timedelta(days=ago): {"day": first + datetime.timedelta(days=ago)} for ago in range(days)
+    }
+    for query in (
+        select(Daily_Count.day, func.count().label("active_users"))
+        .where(Daily_Count.kind == ACTIVE, Daily_Count.day >= first).group_by(Daily_Count.day),
+        select(joined, func.count().label("new_users"))
+        .where(Applicant_Profile.created_at >= since).group_by(joined),
+        select(sent, func.count().label("applications_sent"))
+        .where(Job_Application.stage.not_in(BEFORE_APPLIED), Job_Application.applied_at >= since).group_by(sent),
+        select(filled, *fills).where(Fill_Event.created_at >= since).group_by(filled),
+    ):
+        for row in await db.execute(query):
+            if row.day in by_day:
+                by_day[row.day].update(row._mapping)
+    systems = await db.execute(
+        select(Fill_Event.job_system, *fills)
+        .where(Fill_Event.created_at >= since)
+        .group_by(Fill_Event.job_system)
+        .order_by(fills[0].desc(), Fill_Event.job_system)
+    )
+    return list(by_day.values()), [dict(row._mapping) for row in systems]
 
 
 async def hold_account(db: AsyncSession, account_id: uuid.UUID) -> None:

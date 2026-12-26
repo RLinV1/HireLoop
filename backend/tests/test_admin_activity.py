@@ -7,7 +7,6 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import text
 
 from app import deps
-from app.models.fill_events import Fill_Event
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from tests.test_admin_accounts import _call, people  # noqa: F401
 
@@ -117,52 +116,3 @@ async def test_a_request_writes_last_seen_at_most_once_a_minute(database, people
     stale = await _row(database, sam)
     await _me()
     assert (await _row(database, sam)).last_seen_at > stale.last_seen_at
-
-
-async def test_the_activity_totals(database, people):  # noqa: F811
-    for name, ago in (("owner", 0), ("maya", 4), ("ivan", 60), ("sam", 2 * 24 * 60)):
-        await _seen(database, people.ids[name], datetime.timedelta(minutes=ago))
-    now = datetime.datetime.now(datetime.UTC)
-    async with database() as s:
-        await s.execute(
-            text("UPDATE applicant_profiles SET created_at = now() - interval '8 days' WHERE id = :id"),
-            {"id": people.ids["leo"]},
-        )
-        for days, final_step in ((0, None), (0, False), (0, True), (31, None)):
-            s.add(Fill_Event(
-                created_at=now - datetime.timedelta(days=days), job_system="workday", engine_version="1",
-                extension_version="1", mode="single", fields=1, filled=1, guessed=0, needs_you=0, failed=0,
-                errors={}, duration_ms=1, final_step=final_step,
-            ))
-        jobs = (
-            ("sam", "applied", 0), ("sam", "interviewing", 2), ("sam", "rejected", 40), ("sam", "offer", None),
-            ("sam", "saved", None), ("sam", "queued", None), ("leo", "needs_you", None), ("leo", "in_progress", None),
-        )
-        for name, stage, days in jobs:
-            job = uuid.uuid4()
-            await s.execute(
-                text(
-                    "INSERT INTO job_postings (id, title, status, company_name, apply_url, experience_level)"
-                    " VALUES (:j, 'Role', 'published', 'Acme', :url, 'student')"
-                ),
-                {"j": job, "url": f"https://example.com/{job}"},
-            )
-            await s.execute(
-                text("INSERT INTO job_applications (applicant_id, job_id, stage, applied_at) VALUES (:a, :j, :s, :at)"),
-                {
-                    "a": people.ids[name], "j": job, "s": stage,
-                    "at": None if days is None else now - datetime.timedelta(days=days),
-                },
-            )
-        await s.commit()
-
-    people.as_("maya")
-    assert (await _call("GET", "/admin/activity")).json() == {
-        "online": 2, "active_today": 3, "new_users": 4, "forms_filled": 2, "applications_sent": 2,
-        "in_progress": 3,
-    }
-
-
-async def test_only_admins_read_the_activity(people):  # noqa: F811
-    people.as_("sam")
-    assert (await _call("GET", "/admin/activity")).status_code == 403

@@ -103,7 +103,8 @@ are read from the environment where they are used (`OLLAMA_URL` in
   delete them in the app. They alone make and revoke the other admins, whose
   mark is `applicant_profiles.is_admin`. `get_admin` lets both in; a route
   only a main admin may call uses `get_owner`. Admins other than the main one
-  get the Users, Waitlist and activity totals routes (`routers/admin_accounts.py`) and may
+  get the Users, Waitlist, Stats and Feedback routes (`routers/admin_accounts.py`,
+  `routers/feedback.py`) and may
   delete users, never another admin. App health, fill and apply reports and
   the job-system switch take `get_owner`: reports hold people's emails and
   files. The daily caps skip main admins only. Fix
