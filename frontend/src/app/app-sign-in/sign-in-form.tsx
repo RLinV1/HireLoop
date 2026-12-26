@@ -6,16 +6,13 @@ import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { BUTTON_SHAPE, BUTTON_SIZES } from "@/app/(landing)/buttons";
 import { AuthSubmit } from "@/components/auth-submit";
 import { Notice } from "@/components/ui/notice";
+import { signExtensionIn } from "@/lib/autofill-extension";
 import { cn } from "@/lib/cn";
 
 import { startAppSignIn, type AppSignInState } from "./actions";
+import { appLink, TARGET_NAMES, type SignInTarget } from "./target";
 
 const INITIAL_STATE: AppSignInState = { code: null, paste: false, error: null };
-
-/** The app's own link, which macOS opens in HireLoop Auto Apply (D12). */
-function appLink(code: string): string {
-  return `workit-auto-apply://signed-in?code=${encodeURIComponent(code)}`;
-}
 
 /** The frame's second button (the consent page's Deny): a soft grey fill. */
 const SECONDARY = cn(
@@ -27,7 +24,7 @@ const SECONDARY = cn(
 /**
  * Connect asks for the code; then the page opens the app's link, with no
  * code on screen and no link to copy, so nobody can talk a student into
- * sending one (docs/auth.md). Open HireLoop Auto Apply opens it again, a click
+ * sending one (docs/auth.md). Open HireLoop opens it again, a click
  * of its own for a browser that wants one. Only for HireLoop's admins (the
  * API's `paste`) and only when the app asked for one (`wantsCode`: the
  * page's `code=1`, which the app sends where no link can reach it), the
@@ -36,10 +33,12 @@ const SECONDARY = cn(
  */
 export function SignInForm({
   challenge,
+  target,
   wantsCode = false,
   notYou,
 }: {
   challenge: string;
+  target: SignInTarget;
   wantsCode?: boolean;
   /** "Not you? Use another account" (page.tsx), shown only before Connect: once the app holds this
    *  account's session, signing the browser out changes nothing, and under the status it read as clutter. */
@@ -47,11 +46,28 @@ export function SignInForm({
 }) {
   const [state, formAction, pending] = useActionState(startAppSignIn, INITIAL_STATE);
   const [said, setSaid] = useState<string | null>(null);
-  const paste = state.paste && wantsCode;
+  const [handed, setHanded] = useState<{ error: string | null } | null>(null);
+  const name = TARGET_NAMES[target];
+  const paste = state.paste && wantsCode && target === "app";
 
   useEffect(() => {
-    if (state.code && !paste) window.location.assign(appLink(state.code));
-  }, [state.code, paste]);
+    if (!state.code || paste) return;
+    if (target === "app") return window.location.assign(appLink(state.code));
+    void signExtensionIn(state.code).then((error) => setHanded({ error }));
+  }, [state.code, paste, target]);
+
+  if (state.code && target === "extension")
+    return (
+      <div className="mt-6" role="status">
+        {!handed && <p className="text-body text-ink">Connecting…</p>}
+        {handed && !handed.error && (
+          <Notice Icon={CheckCircleIcon} tone="done">
+            Connected. You can close this tab.
+          </Notice>
+        )}
+        {handed?.error && <p className="text-label text-danger">{handed.error}</p>}
+      </div>
+    );
 
   if (state.code) {
     const code = state.code;
@@ -61,7 +77,7 @@ export function SignInForm({
         className={SECONDARY}
         onClick={() => window.location.assign(appLink(code))}
       >
-        Open HireLoop Auto Apply
+        Open HireLoop
       </button>
     );
     // Connected: Connect's own click opened the app's link (a browser opens another app only from a click on
@@ -74,7 +90,7 @@ export function SignInForm({
       return (
         <div className="mt-6 flex flex-col gap-3">
           <Notice Icon={CheckCircleIcon} tone="done">
-            Connected. Go back to HireLoop Auto Apply.
+            Connected. Go back to the app.
           </Notice>
           {open}
         </div>
@@ -83,7 +99,7 @@ export function SignInForm({
       <div className="mt-6 flex flex-col gap-2.5">
         {open}
         <p className="text-note text-ink-meta mt-2">
-          Paste this code into HireLoop Auto Apply on this computer. It works once, for 5 minutes.
+          Paste this code into HireLoop on this computer. It works once, for 5 minutes.
         </p>
         <code className="text-label text-ink bg-surface-tint rounded-control px-3 py-2 break-all">
           {code}
@@ -110,6 +126,7 @@ export function SignInForm({
   return (
     <form action={formAction} className="mt-6 flex flex-col gap-2.5">
       <input type="hidden" name="challenge" value={challenge} />
+      <input type="hidden" name="app" value={target} />
       {state.error && (
         <p
           role="alert"
@@ -122,7 +139,7 @@ export function SignInForm({
       <AuthSubmit pending={pending}>{pending ? "Connecting…" : "Connect"}</AuthSubmit>
       {/* The page hands this account to whatever opened it: a link someone sent must not. */}
       <p className="text-note text-ink-meta mt-1">
-        Didn&apos;t start this in the app? Close this page.
+        Didn&apos;t start this in the {name}? Close this page.
       </p>
       {notYou}
     </form>

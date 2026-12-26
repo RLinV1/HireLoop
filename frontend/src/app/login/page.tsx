@@ -4,6 +4,7 @@ import { connection } from "next/server";
 
 import { AccountTypeSwitcher } from "@/components/account-type-switcher";
 import { AuthAlternatives } from "@/components/auth-alternatives";
+import { TARGET_NAMES, targetOfNext } from "@/app/app-sign-in/target";
 import { AuthCard } from "@/components/auth-card";
 import { TextLink } from "@/components/ui/text-link";
 import { redirectIfSignedIn } from "@/lib/session";
@@ -39,14 +40,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const badLink = error === "confirm_failed" || error === "invalid_link";
   const oauthFailed = error === "oauth";
   const providers = await signInProviders();
+  const connecting = targetOfNext(next);
 
   return (
     <AuthCard
       title="Welcome Back"
       subtitle={
         // From the desktop app's connect page: say what this sign-in is for (KAN-934).
-        typeof next === "string" && next.startsWith("/app-sign-in?")
-          ? "Sign in to connect HireLoop Auto Apply"
+        connecting
+          ? `Sign in to connect the ${TARGET_NAMES[connecting]}`
           : "Sign in to find your next career move"
       }
       footer={

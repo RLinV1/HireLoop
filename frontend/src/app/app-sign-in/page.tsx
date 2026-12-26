@@ -7,51 +7,44 @@ import { getSessionUser } from "@/lib/session";
 
 import { switchAccount } from "./actions";
 import { SignInForm } from "./sign-in-form";
+import { loginPath, readChallenge, readTarget, TARGET_NAMES } from "./target";
 
 export const metadata: Metadata = {
-  title: "Connect HireLoop Auto Apply",
-  description: "Connect the HireLoop Auto Apply desktop app to your HireLoop account.",
+  title: "Connect HireLoop",
+  description: "Sign the HireLoop app or extension in with your HireLoop account.",
 };
 
-/** RFC 7636's S256 challenge: base64url with no padding, 43 characters. */
-const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
-
 /**
- * HireLoop Auto Apply's sign-in, worded as connecting the app to the account
- * the student already has, in as few words as the step needs: the title, the
- * account it connects, one button and one safety line (KAN-934; the app's own
- * screen says the same). In the auth screens' frame (layout.tsx). The desktop
- * app opens this page in the default browser with its PKCE challenge
- * (KAN-723, W5 of docs/desktop_application_auto_apply.md, D12). Signed out,
- * the student signs in first and comes back (/login's `next`). Connect asks
- * the API for a one-time code bound to the challenge
- * (backend app/services/app_sign_in.py) and gives it to the app: its
- * workit-auto-apply:// link, or the student copies it into the app. Only the
- * app that made the challenge can trade the code.
+ * Signs the HireLoop apps and the extension in with the account this browser
+ * has, however it signed in (docs/auth.md, "Signing the apps and the extension
+ * in"). Signed out, the visitor signs in first and comes back (/login's
+ * `next`). Connect asks the API for a one-time code bound to the challenge
+ * (backend app/services/app_sign_in.py) and gives it to the extension through
+ * its bridge, or to an app through its hireloop:// link. Only the one that made
+ * the challenge can trade the code.
  */
 export default async function AppSignInPage({ searchParams }: PageProps<"/app-sign-in">) {
   // Request time: it reads the session.
   await connection();
-  const { challenge: raw, code } = await searchParams;
-  const challenge = typeof raw === "string" && CHALLENGE.test(raw) ? raw : null;
+  const { challenge: raw, code, app } = await searchParams;
+  const challenge = readChallenge(raw);
+  const target = readTarget(app);
+  const name = TARGET_NAMES[target];
 
   const user = await getSessionUser();
-  if (!user && challenge)
-    redirect(`/login?next=${encodeURIComponent(`/app-sign-in?challenge=${challenge}`)}`);
+  if (!user && challenge) redirect(loginPath(challenge, target));
 
   if (!challenge || !user)
     return (
       <AuthCard
-        title="Connect HireLoop Auto Apply"
-        subtitle={
-          <span role="alert">This link is broken. Start again from HireLoop Auto Apply.</span>
-        }
+        title={`Connect the ${name}`}
+        subtitle={<span role="alert">This link is broken. Start again from the {name}.</span>}
       />
     );
 
   return (
     <AuthCard
-      title="Connect HireLoop Auto Apply"
+      title={`Connect the ${name}`}
       subtitle={
         user.email ? (
           <>
@@ -67,6 +60,7 @@ export default async function AppSignInPage({ searchParams }: PageProps<"/app-si
           and comes back here (actions.ts); the form shows it before Connect only. */}
       <SignInForm
         challenge={challenge}
+        target={target}
         wantsCode={code === "1"}
         notYou={
           <span className="text-note text-ink-meta">

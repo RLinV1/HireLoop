@@ -207,7 +207,7 @@ async def _new_session(applicant_id: uuid.UUID) -> dict:
         raise NoSession
     return {"access_token": session["access_token"], "refresh_token": session["refresh_token"],
             "expires_at": session.get("expires_at") or int(datetime.datetime.now(datetime.UTC).timestamp())
-            + int(session["expires_in"])}
+            + int(session["expires_in"]), "email": user.email}
 
 
 async def _verify(token_hash: str) -> dict | None:

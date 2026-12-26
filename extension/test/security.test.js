@@ -779,3 +779,55 @@ test("Restart HireLoop keeps the queue and works from the panel only", async () 
   assert.deepEqual({ state: kept.state, jobId: kept.jobId, url: kept.url }, queueTabs[3]);
   assert.equal((await next.chrome.storage.local.get("carried")).carried, undefined);
 });
+
+const WEB = "https://app.hire.example";
+const CODE = "c".repeat(43);
+const TOKENS = { access_token: "a", refresh_token: "r", expires_at: Date.now() / 1000 + 3600, email: "sam@example.com" };
+const webApp = (message, origin = WEB) => [{ type: "webApp", message }, { ...page(`${origin}/app-sign-in`), origin }];
+
+async function startedSignIn(options = {}) {
+  const w = worker({ session: {}, local: { webUrl: WEB, email: "" }, answers: { "/apply-app/session": TOKENS }, ...options });
+  const answer = await send(w, { type: "browserSignIn" }, POPUP);
+  return { w, answer };
+}
+
+test("signing in on the website opens it with a challenge, and the code signs the extension in once", async () => {
+  const { w, answer } = await startedSignIn();
+  assert.equal(answer.ok, true, answer.error);
+  const opened = new URL(w.created[0]);
+  assert.equal(opened.origin + opened.pathname, `${WEB}/app-sign-in`);
+  assert.equal(opened.searchParams.get("app"), "extension");
+
+  const done = await send(w, ...webApp({ type: "signedIn", code: CODE }));
+  assert.equal(done.data.ok, true, done.data.error);
+  const trade = w.fetches.find((f) => f.url === `${SERVER}/apply-app/session`);
+  assert.equal(trade.body.code, CODE);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(trade.body.verifier));
+  assert.equal(opened.searchParams.get("challenge"), Buffer.from(digest).toString("base64url"));
+  assert.ok(!w.created[0].includes(trade.body.verifier));
+  const after = await send(w, { type: "status" }, POPUP);
+  assert.deepEqual([after.data.signedIn, after.data.email], [true, "sam@example.com"]);
+
+  const again = await send(w, ...webApp({ type: "signedIn", code: CODE }));
+  assert.equal(again.data.ok, false);
+  assert.equal(w.fetches.filter((f) => f.url.endsWith("/apply-app/session")).length, 1);
+});
+
+test("a code nobody asked for, or from another site, signs no one in", async () => {
+  const idle = worker({ session: {}, local: { webUrl: WEB } });
+  assert.equal((await send(idle, ...webApp({ type: "signedIn", code: CODE }))).data.ok, false);
+  assert.deepEqual(idle.fetches, []);
+  const { w } = await startedSignIn();
+  assert.equal((await send(w, ...webApp({ type: "signedIn", code: CODE }, "https://evil.example"))).ok, false);
+  assert.equal((await send(w, ...webApp({ type: "signedIn", code: "short" }))).data.ok, false);
+  assert.deepEqual(w.fetches, []);
+});
+
+test("a page can't start the website sign-in, and it needs the website's permission", async () => {
+  const w = worker({ session: {}, local: { webUrl: WEB } });
+  assert.equal((await send(w, { type: "browserSignIn" }, page("https://jobs.acme.example/apply"))).ok, false);
+  assert.deepEqual(w.created, []);
+  const refused = await startedSignIn({ permitted: false });
+  assert.equal(refused.answer.ok, false);
+  assert.deepEqual(refused.w.created, []);
+});
