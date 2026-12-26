@@ -20,6 +20,18 @@ export function throwWay(dragged: number): Way | null {
   return null;
 }
 
+type SwipeKey = Pick<
+  KeyboardEvent,
+  "key" | "repeat" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey"
+>;
+
+export function keyWay(event: SwipeKey): Way | null {
+  if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
+  if (event.key === "ArrowRight") return "right";
+  if (event.key === "ArrowLeft") return "left";
+  return null;
+}
+
 export type FactKind =
   "place" | "style" | "type" | "start" | "years" | "level" | "visa" | "posted" | "site";
 

@@ -15,6 +15,14 @@ The user found the old card boring, with no key information.
 - The round buttons are plain buttons: `ui/button.tsx` does not allow a call
   site to change a button's size or shape.
 
+- The card spans the page, since the user found too much white space around a
+  narrow one. The room goes to the posting's own description, drawn by the job
+  page's `JobDescription`.
+- Alt+Left (the browser's Back) and a held arrow key used to skip jobs; now
+  only a plain key press swipes.
+
 ## What is left
-Not seen in a browser. Check the fit at 1280x800 and on a phone, the drag
-and fly-off, and the dark theme.
+Seen with sample jobs in a static page at 1280x800, 390x844 and 375x667, not
+in the running app. The drag and fly-off were not tried by hand. The phone
+apps' own cards do not show the visa, years and level facts or the
+description yet.

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { JobListing } from "../../jobs/listings.ts";
-import { cardFacts, cardPay, THROW, throwWay } from "./card.ts";
+import { cardFacts, cardPay, keyWay, THROW, throwWay } from "./card.ts";
 
 const bare: JobListing = {
   id: "a",
@@ -93,4 +93,20 @@ test("a drag throws only past the threshold, to the side it went", () => {
   assert.equal(throwWay(THROW), null);
   assert.equal(throwWay(-THROW), null);
   assert.equal(throwWay(0), null);
+});
+
+test("a plain arrow key swipes once; a held key or a shortcut never does", () => {
+  const key = {
+    key: "ArrowLeft",
+    repeat: false,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+  };
+  assert.equal(keyWay(key), "left");
+  assert.equal(keyWay({ ...key, key: "ArrowRight" }), "right");
+  assert.equal(keyWay({ ...key, key: "ArrowDown" }), null);
+  for (const held of ["repeat", "altKey", "ctrlKey", "metaKey", "shiftKey"])
+    assert.equal(keyWay({ ...key, [held]: true }), null, held);
 });

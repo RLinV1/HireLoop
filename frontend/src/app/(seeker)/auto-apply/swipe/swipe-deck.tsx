@@ -21,7 +21,7 @@ import {
 
 import type { JobListing } from "../../jobs/listings";
 import { getSwipeMatches, swipePass, swipeQueue, swipeUnpass, swipeUnqueue } from "./actions";
-import { THROW, throwWay, type Way } from "./card";
+import { keyWay, THROW, throwWay, type Way } from "./card";
 import { whenBack } from "./check-again";
 import { refillFrom } from "./refill";
 import { SwipeCard } from "./swipe-card";
@@ -170,20 +170,24 @@ export function SwipeDeck({
       const target = event.target as HTMLElement | null;
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))
         return;
-      if (event.key === "ArrowRight") swipe("right");
-      else if (event.key === "ArrowLeft") swipe("left");
+      const way = keyWay(event);
+      if (way) swipe(way);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [swipe]);
 
   function onPointerDown(event: PointerEvent<HTMLElement>) {
-    if (event.button !== 0 || (event.target as Element).closest("a")) return;
+    const target = event.target as Element;
+    if (event.button !== 0 || target.closest("a, summary, button")) return;
+    if (event.clientX > target.getBoundingClientRect().left + target.clientWidth) return;
     start.current = event.clientX;
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onPointerMove(event: PointerEvent<HTMLElement>) {
-    if (start.current != null) setDrag(event.clientX - start.current);
+    if (start.current == null) return;
+    if (event.buttons === 0) return onPointerCancel();
+    setDrag(event.clientX - start.current);
   }
   function onPointerUp(event: PointerEvent<HTMLElement>) {
     if (start.current == null) return;
@@ -208,10 +212,16 @@ export function SwipeDeck({
     .concat(gone.map(({ job, way }) => ({ job, depth: 0, way })));
 
   return (
-    <section aria-label="Swipe" className="flex w-full flex-col items-center gap-3 overflow-x-clip">
-      <p className="text-note text-ink-meta text-center">{line}</p>
+    <section
+      aria-label="Swipe"
+      className="@container/swipe flex w-full flex-col items-center gap-3 overflow-x-clip"
+    >
+      <p aria-live="polite" className="text-note text-ink-meta text-center">
+        {line}
+        {queued > 0 && ` ${queued} queued this visit.`}
+      </p>
       {stack.length > 0 ? (
-        <div className="relative isolate mb-6 h-[clamp(20rem,100dvh-23rem,36rem)] w-full max-w-[26rem]">
+        <div className="relative isolate mb-6 h-[clamp(20rem,100dvh-21rem,52rem)] w-full max-w-6xl">
           {stack.map(({ job, depth, way }) => {
             const front = depth === 0 && way === null;
             const moved = way ? (way === "right" ? THROW : -THROW) : front ? drag : 0;
@@ -301,9 +311,6 @@ export function SwipeDeck({
           circle="size-16 border-positive-ink text-positive-ink"
         />
       </div>
-      <p aria-live="polite" className="text-note text-ink-meta">
-        {queued > 0 ? `${queued} queued this visit` : "\u00a0"}
-      </p>
     </section>
   );
 }

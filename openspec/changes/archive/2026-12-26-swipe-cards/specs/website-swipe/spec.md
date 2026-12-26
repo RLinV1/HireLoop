@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Cards show the job's key facts
-A Swipe card SHALL show the company, title, match score when there is one, pay, each fact the posting states, up to four reasons it fits, and a link to the full posting. It SHALL NOT draw a fact the posting does not state, except that missing pay reads Pay Not Listed.
+A Swipe card SHALL show the company, title, match score when there is one, pay, each fact the posting states, up to four reasons it fits, the posting's description, and a link to the full posting. It SHALL NOT draw a fact the posting does not state, except that missing pay reads Pay Not Listed.
 
 #### Scenario: Pay stated
 - **WHEN** a posting states its pay
@@ -10,6 +10,14 @@ A Swipe card SHALL show the company, title, match score when there is one, pay, 
 #### Scenario: No facts stated
 - **WHEN** a posting states no pay or other facts
 - **THEN** the card shows Pay Not Listed and no empty chips
+
+#### Scenario: Wide window
+- **WHEN** the Swipe page is shown on a wide window
+- **THEN** the card spans the page, with the facts beside the description
+
+#### Scenario: Description unavailable
+- **WHEN** the description is missing or cannot be read
+- **THEN** the card says so and can still be swiped
 
 #### Scenario: Opening the posting
 - **WHEN** the student presses View Full Job
@@ -21,6 +29,10 @@ A drag past the threshold, the Queue or Skip button, or an arrow key SHALL swipe
 #### Scenario: Short drag
 - **WHEN** the student drags a card a little and lets go
 - **THEN** the card returns and nothing is queued or skipped
+
+#### Scenario: Keyboard shortcut
+- **WHEN** the student presses an arrow key with a modifier, or holds it down
+- **THEN** no further card is swiped
 
 #### Scenario: Fast second swipe
 - **WHEN** the student swipes again while the last card is still leaving
