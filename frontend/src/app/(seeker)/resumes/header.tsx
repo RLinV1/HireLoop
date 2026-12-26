@@ -6,17 +6,15 @@ import { PAGE_SEARCH } from "@/components/ui/search-field";
 export type ResumesView = "resumes" | "cover-letters" | "experiences";
 
 /**
- * The header of Documents' three tabs (/resumes, /cover-letters and
- * /experiences): a row of tabs over the view's search on the left and its
+ * The header of Documents' two tabs (/resumes and /cover-letters), and of
+ * Experiences, its own sidebar row, which has no tabs: a row of tabs over the view's search on the left and its
  * actions on the right. On a phone the
  * search takes a line of its own. The section's title is in the top bar
  * (../bar-title.tsx). The tabs are plain links between two routes, not a
  * shallow move, since each reads its own data on the server.
  *
  * Resumes and Experiences were two pages until KAN-249, then two views of
- * one page behind a switcher (Resumes & Experiences) until KAN-766, then a
- * sidebar row of its own until 2026-12-25, when the user asked for a shorter
- * sidebar.
+ * one page behind a switcher (Resumes & Experiences) until KAN-766.
  */
 export function ResumesHeader({
   view,
@@ -29,16 +27,17 @@ export function ResumesHeader({
 }) {
   return (
     <header className="flex flex-col gap-4">
-      <TabLinks
-        ruled
-        label="Documents"
-        value={view}
-        options={[
-          { value: "resumes", label: "Resumes", href: "/resumes" },
-          { value: "cover-letters", label: "Cover Letters", href: "/cover-letters" },
-          { value: "experiences", label: "Experiences", href: "/experiences" },
-        ]}
-      />
+      {view !== "experiences" && (
+        <TabLinks
+          ruled
+          label="Documents"
+          value={view}
+          options={[
+            { value: "resumes", label: "Resumes", href: "/resumes" },
+            { value: "cover-letters", label: "Cover Letters", href: "/cover-letters" },
+          ]}
+        />
+      )}
       {(search || action) && (
         <div className="flex flex-wrap items-center gap-3">
           {search}

@@ -107,15 +107,24 @@ Auth fetches them from the gateway over HTTP, because GoTrue only takes
 template URLs. This is separate from the API's job-alert email, which uses
 AWS SES and is off while `SES_FROM_EMAIL` is empty.
 
-## Google sign-in (optional)
+## Google, LinkedIn and GitHub sign-in (optional)
 
-Off by default. It is the one setting here that talks to a third party. Set
-`GOOGLE_AUTH_ENABLED=true`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
-`selfhost/.env` (see `docs/auth.md`).
+Off by default. These are the only settings here that talk to a third party.
+For each one, make an app with that provider, give it the redirect address
+`<SUPABASE_PUBLIC_URL>/auth/v1/callback`, and set its three values in
+`selfhost/.env` (see `docs/auth.md`):
 
-The sign-in pages draw a provider's button only when it is on. With Google
-off and no LinkedIn setting (the Compose file has none), `/login` and `/signup`
-show only the email form. The web app learns this from Auth's public
+| Provider | Where to make the app | Settings |
+| --- | --- | --- |
+| Google | Google Cloud console, Google Auth Platform, a Web application client | `GOOGLE_AUTH_ENABLED=true`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| LinkedIn | LinkedIn Developers, an app with "Sign In with LinkedIn using OpenID Connect" | `LINKEDIN_AUTH_ENABLED=true`, `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` |
+| GitHub | GitHub, Settings, Developer settings, OAuth Apps | `GITHUB_AUTH_ENABLED=true`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+
+If other people can reach your instance, set `AUTH_AUTOCONFIRM=false` too.
+Otherwise an email the provider has not verified counts as confirmed.
+
+The sign-in pages draw a provider's button only when it is on. With all
+three off, `/login` and `/signup` show only the email form. The web app learns this from Auth's public
 `/auth/v1/settings`.
 
 ## Known limits

@@ -77,6 +77,7 @@ const PROVIDERS: Record<string, string> = {
   email: "email",
   google: "Google",
   linkedin_oidc: "LinkedIn",
+  github: "GitHub",
 };
 
 export function signInNames(providers: string[]): string {

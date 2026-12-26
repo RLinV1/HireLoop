@@ -63,12 +63,12 @@ Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pr
 
 ## Home (`/home`)
 
-Sign-in lands here. On a computer it fits one screen without scrolling (the user asked, 2026-12-25): a row of short number tiles, then Top Matches beside the profile and Activity. Keep a new part inside that height. Narrower pages stack.
+Sign-in lands here. On a computer it fits one screen without scrolling (the user asked, 2026-12-25): a row of short number tiles, then Top Matches beside the profile and Activity. Keep a new part inside that height. A taller window is filled: Top Matches shows a sixth, seventh and eighth row where each fits, and both columns stretch to the page's foot (`home/top-matches-frame.ts`). Narrower pages stack.
 
 - The bar title is the greeting ("Good Evening, Alex", from the user's clock; `(seeker)/greeting.tsx`). Below sm it is "Hi, Alex" with the full line as its `title`.
 - A range switch (`home/range-switch.tsx`, shallow) sets the span the numbers cover. The numbers count the user's applications and matches. **Excellent Matches** counts scores of 80 and up.
 - **A follow-up suggestion** shares the range switch's row, one application at a time, so it adds no height (`applications/follow-ups.tsx`, below).
-- **Top Matches** lists the five best-scoring open jobs (View All opens the rest) (`GET /jobs/recommended/{id}/home`), best first, with no score floor: a thin bank can score every job Weak, and the best weak ones are still where to start. Each row is the compact card's content in a row: logo, title, company in ink, then grey facts (place, work style, type, pay, only where the posting states them) and age. The match is the ring pill with its tier ("81% Excellent Match").
+- **Top Matches** lists the five best-scoring open jobs, up to eight on a tall window (View All opens the rest) (`GET /jobs/recommended/{id}/home`), best first, with no score floor: a thin bank can score every job Weak, and the best weak ones are still where to start. Each row is the compact card's content in a row: logo, title, company in ink, then grey facts (place, work style, type, pay, only where the posting states them) and age. The match is the ring pill with its tier ("81% Excellent Match").
 - **Profile** (`home/profile-card.tsx`) shows the photo, name, headline, email, phone, location and one link, each missing one as an Add link, with **Edit** opening `/profile`. The sidebar has no Profile row: Home is lit there, and the account menu opens it too.
 - **Activity** is a daily streak: a heat grid over the range. A filled day opens that day's applications.
 - Next Up, Up Next and Waiting are archived. Their code stays (`next-up-hero.tsx`, `up-next.tsx`, `waiting.tsx`); a note in `home/page.tsx` says how to bring them back.
@@ -159,7 +159,7 @@ The experience bank. It is the only place resume facts are edited. Every resume,
 
 ## Documents: Resumes (`/resumes`) and Cover Letters (`/cover-letters`)
 
-Documents is one sidebar row with three tabs, **Resumes**, **Cover Letters** and **Experiences**, under a shared header (`resumes/header.tsx`). The bar title is "Documents" on all three. Jobs is one row the same way, with the tabs **Jobs** and **Companies** (`jobs/jobs-tabs.tsx`). The user asked for a shorter sidebar (2026-12-25).
+Documents is one sidebar row with two tabs, **Resumes** and **Cover Letters**, under a shared header (`resumes/header.tsx`). The bar title is "Documents" on both. **Experiences** is its own row under it, with the same header and no tabs (Raymond asked for the row back, 2026-12-26). Jobs is one row the same way, with the tabs **Jobs** and **Companies** (`jobs/jobs-tabs.tsx`). The user asked for a shorter sidebar (2026-12-25). A row of tabs heading a page has a rule under it and a short divider between tabs (`TabLinks`, `ruled`). Leave 24px under it when a `FeedHeader` follows: its ground takes 24px back, and with 16px it hid the underline.
 
 ### Resumes
 
@@ -222,8 +222,9 @@ A wizard of one-question pages, outside both shells. A 50/50 screen: the questio
 - **A skip means the user is unsure, not done.** Every question page has **Not Sure Yet** (`UNSURE_PAGES`). It clears the answer, which on the Jobs page means every option.
 - Every page has an address, `?step=<slug>`. A progress bar and the buttons sit in the footer. Dropdowns never run under the footer.
 - **The preferences are the Jobs page's filters**, so what onboarding saves is what the Jobs page opens on.
-- **Resume step**: asks "Do you have a resume?" first. An upload is scanned whole and the reading is drawn as the Experiences page draws a bank. The user confirms the reading before it saves (ADR 0005). On a built resume the editor's walkthrough opens.
+- **Resume step**: asks "Do you have a resume?" first. An upload is scanned whole and the reading is drawn as the Experiences page draws a bank. The user confirms the reading before it saves (ADR 0005). An upload stays the file alone and goes on to the next question, with no copy and no editor (Raymond, 2026-12-26). On a built resume the editor's walkthrough opens.
 - **A saved resume is not asked for again**: the step opens on the account's newest upload or untailored built resume (`saved-resume.ts`, read on the server, so a reload keeps it), with Replace Resume. Before a save, "Yes, I have one" is kept in the tab's draft (`draft.ts`).
+- **"Where do you live?" needs an answer** (`livesSomewhere`), since applications ask for it: Continue stays off while it is empty, and Find Jobs sends the user back to it. Once a resume filled the fields, Contact and Links say so under their own headings, never each other's.
 - The voluntary self-identification is not asked here. It lives on My Profile.
 - The last page's **Find Jobs** saves the answers, then opens `/jobs`.
 

@@ -259,7 +259,7 @@ export function Streak({
       padding="lg"
       ref={rootRef}
       aria-labelledby="streak"
-      className={cn("@container/streak", className)}
+      className={cn("@container/streak flex flex-1 flex-col", className)}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SectionHeader id="streak" title="Activity" />
@@ -275,7 +275,7 @@ export function Streak({
           heat map's height, then the numbers, with the stage laid over the
           top. In 3D the stage grows over the numbers as they fade, so the
           section never changes height. */}
-      <div className="relative mt-3">
+      <div className="relative mt-3 flex flex-1 flex-col">
         <div aria-hidden="true" style={{ height: "var(--streak-h2, 68px)" }} />
 
         {!drawn && (
@@ -285,7 +285,7 @@ export function Streak({
         <div
           aria-hidden={!showRow}
           inert={!showRow}
-          className="ease-glide grid grid-cols-2 gap-x-3 gap-y-2 pt-3 transition-opacity"
+          className="ease-glide grid flex-1 grid-cols-2 content-evenly gap-x-3 gap-y-2 pt-3 transition-opacity"
           style={{
             opacity: showRow ? 1 : 0,
             // Out at once, ahead of the rising bars; back only once the
@@ -404,15 +404,15 @@ export function StreakSkeleton({ className }: { className?: string }) {
       padding="lg"
       aria-label="Activity"
       aria-busy="true"
-      className={cn("@container/streak", className)}
+      className={cn("@container/streak flex flex-1 flex-col", className)}
     >
       <div aria-hidden="true" className="flex flex-wrap items-center justify-between gap-3">
         <Skeleton className="h-4 w-20" />
         <Skeleton className="h-9 w-20 rounded-full" />
       </div>
-      <div aria-hidden="true" className="mt-3">
+      <div aria-hidden="true" className="mt-3 flex flex-1 flex-col">
         <Skeleton className="h-[68px] w-full" />
-        <div className="grid grid-cols-2 gap-x-3 gap-y-2 pt-3">
+        <div className="grid flex-1 grid-cols-2 content-evenly gap-x-3 gap-y-2 pt-3">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-9" />
           ))}

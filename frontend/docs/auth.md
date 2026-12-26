@@ -83,16 +83,16 @@ Both are optional and need provider credentials on your own Supabase
 
 - **A button shows only when it can work.** `lib/sign-in-providers-server.ts`
   reads the auth service's public `GET /auth/v1/settings` (2 s limit, kept 60
-  s) and `lib/sign-in-providers.ts` turns it into two flags. Google is on when
+  s) and `lib/sign-in-providers.ts` turns it into three flags. Google is on when
   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set or the service has
-  Google on; LinkedIn when the service has `linkedin_oidc` on. Unreadable
-  settings show both buttons (kept 10 s), so one failed request never removes
+  Google on; LinkedIn and GitHub when the service has `linkedin_oidc` or
+  `github` on. Unreadable settings show every button (kept 10 s), so one failed request never removes
   them from the live site; a dead button then ends on `/login?error=oauth`.
-  With neither, `/login` and `/signup` draw only the email form (no divider).
+  With none, `/login` and `/signup` draw only the email form (no divider).
   The prerendered marketing pages ask `GET /api/sign-in-providers` after
   loading (`(landing)/provider-gate.tsx`) and drop a button the server says is
   off. Settings > Security lists a provider that can work or is connected.
-  The failure message names only the providers shown. Only the two flags reach
+  The failure message names only the providers shown. Only the flags reach
   the browser.
 - `lib/oauth-actions.ts` calls Supabase's `signInWithOAuth()` with
   `skipBrowserRedirect: true` and redirects to the URL it returns, because a

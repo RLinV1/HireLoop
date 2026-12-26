@@ -35,6 +35,7 @@ export const ICON_WEIGHTS = {
     "Cursor",
     "CursorClick",
     "FileMagnifyingGlass",
+    "GithubLogo",
     "HandPointing",
     "Heartbeat",
     "Pause",

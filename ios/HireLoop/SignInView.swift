@@ -46,7 +46,7 @@ struct SignInView: View {
                         .onSubmit(submit)
                         .accessibilityIdentifier("password-field")
                 } footer: {
-                    Text("Use an applicant account. If you signed up with Google, set a password in the web app first.")
+                    Text("Use an applicant account. If you signed up with Google, LinkedIn or GitHub, set a password in the web app first.")
                 }
                 if let error = model.signInError {
                     Section {

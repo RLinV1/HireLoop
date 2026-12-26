@@ -8,11 +8,12 @@ import { listingFacts } from "../jobs/listing-card";
 import { drawnAt, isApplicant, type JobListing } from "../jobs/listings";
 import { getMatches, TOP_MATCHES_SHOWN } from "./data";
 import { SectionHeader } from "./section-header";
-import { LIST, TOP_MATCHES_LINK } from "./top-matches-frame";
+import { LIST, rowClasses, TOP_MATCHES_LINK } from "./top-matches-frame";
 import { TopMatchesList, type TopMatchRow } from "./top-matches-list";
 import { jobLogo } from "@/lib/job-logo";
 import { siteLabel } from "@/lib/job-source";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/cn";
 
 /**
  * Top Matches, under the headline numbers (KAN-342): the seeker's best-scoring
@@ -124,7 +125,13 @@ export async function TopMatches({
   });
 
   return (
-    <Card as="section" tone="tile" padding="lg" aria-labelledby="top-matches" className={className}>
+    <Card
+      as="section"
+      tone="tile"
+      padding="lg"
+      aria-labelledby="top-matches"
+      className={cn("flex flex-col", className)}
+    >
       <TopMatchesList rows={top.map(toRow)} canMarkApplied={canMarkApplied} drawnAt={at} />
     </Card>
   );
@@ -163,7 +170,7 @@ export function TopMatchesSkeleton({ className }: { className?: string }) {
       padding="lg"
       aria-label="Top Matches"
       aria-busy="true"
-      className={className}
+      className={cn("flex flex-col", className)}
     >
       {/* The heading's lines and View All, each a bar. */}
       <div aria-hidden="true" className="flex flex-wrap items-start justify-between gap-3">
@@ -180,7 +187,10 @@ export function TopMatchesSkeleton({ className }: { className?: string }) {
         {Array.from({ length: TOP_MATCHES_SHOWN }, (_, i) => (
           <li
             key={i}
-            className="bg-well rounded-card flex shrink-0 flex-col gap-3 p-3 @xl/main:flex-row @xl/main:items-center"
+            className={cn(
+              "bg-well rounded-card shrink-0 flex-col gap-3 p-3 @xl/main:flex-row @xl/main:items-center",
+              rowClasses(i),
+            )}
           >
             <span className="flex min-w-0 flex-1 items-center gap-3">
               <span className="bg-panel rounded-control size-10 shrink-0 animate-pulse" />
