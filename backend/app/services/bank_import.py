@@ -955,7 +955,7 @@ async def read_resume(raw_text: str | None, llm: LLM | None = None, identity: Id
     the text backs. Never raises: an
     upload never fails because of its reading. The reading says why the
     parser's was saved (`reason`), which changes nothing it saves."""
-    entries, skills = read(raw_text)
+    entries, skills = await asyncio.to_thread(read, raw_text)
     if not raw_text:
         return Reading(entries, skills, reason="no_text")
     if llm is None or identity is None:

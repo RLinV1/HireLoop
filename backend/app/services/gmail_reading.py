@@ -3,7 +3,6 @@ import base64
 import binascii
 import contextlib
 import datetime
-import html
 import logging
 import re
 import uuid
@@ -31,6 +30,7 @@ from app.models.gmail_connection import GmailConnection
 from app.models.jobs import Job_Post
 from app.queries.tracker import NewEvent, file_email
 from app.services import gmail
+from app.services.page_fetch import text_of
 from app.services.postings import typed_logo, typed_text
 
 logger = logging.getLogger(__name__)
@@ -42,6 +42,7 @@ FIRST_LOOK = datetime.timedelta(days=30)
 OVERLAP = datetime.timedelta(hours=1)
 MOST_MESSAGES = 200
 SENTENCE_MAX = 300
+HTML_MAX = 500_000
 HIRING_SYSTEMS = (
     "greenhouse.io", "greenhouse-mail.io", "lever.co", "ashbyhq.com", "myworkday.com", "workablemail.com",
     "smartrecruiters.com", "icims.com", "jobvite.com", "bamboohr.com", "rippling.com",
@@ -170,9 +171,8 @@ def parse(message: dict) -> Email | None:
         return None
     body = _text(payload, "text/plain")
     if not body.strip():
-        markup = re.sub(r"<(style|script|head)\b.*?</\1>", " ", _text(payload, "text/html"), flags=re.DOTALL | re.IGNORECASE)
-        markup = re.sub(r"</(p|div|tr|li|h\d)>|<br\s*/?>", "\n\n", markup, flags=re.IGNORECASE)
-        body = html.unescape(re.sub(r"<[^>]*>", " ", markup))
+        markup = " ".join(_text(payload, "text/html")[:HTML_MAX].split())
+        body = text_of(markup).replace("\n", "\n\n")
     return Email(
         id=message["id"], sender=headers.get("from", ""), subject=headers.get("subject", ""), body=body[:50_000],
         at=datetime.datetime.fromtimestamp(int(message["internalDate"]) / 1000, datetime.UTC))
@@ -202,7 +202,8 @@ async def _new_messages(access: str, since: datetime.datetime, known: set[str]) 
             params = params | {"pageToken": page["nextPageToken"]}
         for one in reversed(ids[:MOST_MESSAGES]):
             if one not in known:
-                message = parse(await _get(client, f"{MESSAGES_URL}/{one}", access, {"format": "full"}))
+                message = await asyncio.to_thread(
+                    parse, await _get(client, f"{MESSAGES_URL}/{one}", access, {"format": "full"}))
                 if message is not None:
                     yield message
 

@@ -146,3 +146,13 @@ def test_the_api_image_never_trusts_every_forwarder():
     passed = re.search(r"FORWARDED_ALLOW_IPS:\s*(\S+)", _service("api"))
     if passed:
         assert "*" not in passed.group(1)
+
+
+def test_every_action_is_pinned_to_a_commit():
+    unpinned = [
+        f"{path.name}: {used}"
+        for path in sorted((REPO / ".github" / "workflows").glob("*.yml"))
+        for used in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", path.read_text(encoding="utf-8"), re.MULTILINE)
+        if not used.startswith("./") and not re.search(r"@[0-9a-f]{40}$", used)
+    ]
+    assert unpinned == []

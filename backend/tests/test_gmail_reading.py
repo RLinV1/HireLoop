@@ -116,7 +116,7 @@ def test_an_email_is_read_from_its_plain_text_or_html():
                                                   "parts": [html, plain]}})
     assert (one.sender, one.subject, one.body) == ("a@b.com", "Hi", "We received your application.")
     two = gmail_reading.parse(base | {"payload": html | {"headers": headers}})
-    assert " ".join(two.body.split()) == "We received your application ."
+    assert " ".join(two.body.split()) == "We received your application."
     assert gmail_reading.parse({"id": "m1"}) is None
 
 
