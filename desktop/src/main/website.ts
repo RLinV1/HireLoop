@@ -13,6 +13,7 @@
 
 import { BrowserWindow, Menu, WebContentsView, session, shell, type Session as ElectronSession } from "electron";
 import { isMailLink, isWebAddress, sameSite } from "../core/web-address.ts";
+import { isProviderSignIn } from "../core/web-sign-in.ts";
 import type { WebStatus } from "../shared/ipc.ts";
 import { canKeep } from "./keeps-secrets.ts";
 
@@ -22,11 +23,18 @@ export class Website {
   private readonly win: BrowserWindow;
   private readonly report: (s: WebStatus) => void;
   private readonly moved: (url: string) => void;
+  private readonly signInOutside: (address: string) => void;
 
-  constructor(win: BrowserWindow, report: (s: WebStatus) => void, moved: (url: string) => void) {
+  constructor(
+    win: BrowserWindow,
+    report: (s: WebStatus) => void,
+    moved: (url: string) => void,
+    signInOutside: (address: string) => void,
+  ) {
     this.win = win;
     this.report = report;
     this.moved = moved;
+    this.signInOutside = signInOutside;
     win.on("resize", () => this.layout());
   }
 
@@ -68,6 +76,11 @@ export class Website {
     this.set({ phase: "none", address: null });
   }
 
+  go(page: string) {
+    if (this.view && this.status.address)
+      void this.view.webContents.loadURL(`${this.status.address}${page}`).catch(() => {});
+  }
+
   reload() {
     if (this.view) this.view.webContents.reload();
     else if (this.status.address) this.open(this.status.address);
@@ -102,7 +115,8 @@ export class Website {
     this.view = view;
     const wc = view.webContents;
     const leave = (url: string) => {
-      if (isWebAddress(url) || isMailLink(url)) void shell.openExternal(url);
+      if (isProviderSignIn(url)) this.signInOutside(address);
+      else if (isWebAddress(url) || isMailLink(url)) void shell.openExternal(url);
     };
     wc.setWindowOpenHandler(({ url }) => {
       if (sameSite(url, address)) void wc.loadURL(url);

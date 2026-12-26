@@ -67,9 +67,8 @@ macOS 12 or newer; Windows 10 or newer; Linux on x64.
    `http://192.168.1.20:3000` for a server on your home network, or your
    `https://` address. Plain `http://` works only for this computer and
    private addresses.
-2. Sign in on HireLoop's own page with your email and password. Signing in
-   with Google opens your browser instead, so set a password in the web app
-   first.
+2. Sign in on HireLoop's own page. Google, LinkedIn and GitHub open your
+   browser: sign in there, press **Connect**, and the app signs in too.
 
 If you used an older version of the app, you may need to enter the address
 and sign in once more. That version asked for the API's address (port 8000);

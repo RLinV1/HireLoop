@@ -6,13 +6,13 @@ import { SESSION_COOKIE } from "@/lib/supabase/cookies";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import {
-  CODE,
   PAGE,
   REFERRER_POLICY,
   inAppNext,
   loadNoPageStarted,
   pagePolicy,
   postedByThePage,
+  tradeFor,
 } from "./hand-over";
 
 /**
@@ -33,6 +33,12 @@ import {
  *    can't download the Fill engine (D28). It signs out any session this
  *    browser held, writes the new one into the sb-* cookies, and sends the
  *    web view to the page asked for.
+ *
+ * The desktop app (desktop/) holds no session of its own: it opens this page
+ * with the code its sign-in in the browser gave it and that sign-in's
+ * verifier, and the pair is traded at POST /apply-app/session instead. Only
+ * a request from Electron may, so a link in an email can't sign a browser in
+ * to someone else's account.
  *
  * A hand-over that fails goes to /login?error=app_session, which the app
  * catches as it catches any move to /login. Nothing here logs the code.
@@ -67,13 +73,14 @@ export async function POST(request: NextRequest) {
   const form = await request.formData().catch(() => null);
   const code = String(form?.get("code") ?? "");
   const next = inAppNext(form?.get("next"));
-  if (!CODE.test(code)) return failed(origin, "no code");
+  const trade = tradeFor(code, String(form?.get("verifier") ?? ""), request.headers);
+  if (!trade) return failed(origin, "no code");
 
   let session: { access_token: string; refresh_token: string };
   try {
-    const res = await apiFetch("/apply-app/web-view-session", {
+    const res = await apiFetch(trade.path, {
       method: "POST",
-      body: JSON.stringify({ code }),
+      body: JSON.stringify(trade.body),
     });
     if (!res.ok) return failed(origin, `the API answered ${res.status}`);
     session = (await res.json()) as typeof session;
