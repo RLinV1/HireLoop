@@ -105,8 +105,9 @@ when the screens change.
   `AppModel` keeps them in the settings (`savedDeck`, job postings only, no
   token) with the server and applicant they belong to. The next sign-in to
   that account sends the unsent swipes, in order, in one turn of the write
-  lock before its first deal, and offers Undo at once, for a day after the
-  last change (#350); any other account
+  lock before its first deal, says "Sent 2 swipes from before." (#348,
+  counting only the ones it sent; nothing when it sent none), and offers Undo
+  at once, for a day after the last change (#350); any other account
   gets nothing. A job that has an application by then keeps it (#349): the
   swipe had arrived, or the user changed the job on the website since. A job
   taken off the queue there has none, so its swipe is sent again. A saved swipe that still can't reach the server puts its
