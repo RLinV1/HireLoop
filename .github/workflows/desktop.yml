@@ -90,7 +90,10 @@ jobs:
         run: npx playwright test
       - name: End-to-end tests (virtual display)
         if: runner.os == 'Linux'
-        run: xvfb-run -a npx playwright test
+        run: xvfb-run -a npm run test:coverage
+      - name: Build without the coverage maps
+        if: runner.os == 'Linux'
+        run: npm run build
       - name: Package (unsigned)
         run: npx electron-builder ${{ matrix.package }} --publish never
       - name: Start the packaged app

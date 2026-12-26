@@ -15,7 +15,7 @@ const src = path.join(root, "src");
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(path.join(dist, "renderer"), { recursive: true });
 
-const common = { bundle: true, sourcemap: false, legalComments: "none", logLevel: "warning" };
+const common = { bundle: true, sourcemap: process.env.HIRELOOP_COVERAGE ? "inline" : false, legalComments: "none", logLevel: "warning" };
 
 await build({
   ...common,
