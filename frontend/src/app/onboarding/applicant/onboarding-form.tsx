@@ -950,7 +950,7 @@ export function OnboardingForm({
     // Scout's panel (sliding in from past the window's edge) widened the
     // page, and the Header row's scroll into view then slid the whole
     // screen 358px left (2026-11-18)
-    <main className="flex min-h-svh flex-1 overflow-x-clip lg:h-svh lg:flex-none">
+    <main data-light-only className="flex min-h-svh flex-1 overflow-x-clip lg:h-svh lg:flex-none">
       <div
         ref={column}
         data-panel-scroll

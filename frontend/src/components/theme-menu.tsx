@@ -10,7 +10,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@/components/shadcn/dropdown-menu";
-import { THEME_KEY, type Theme, isDark, parseTheme } from "@/lib/theme";
+import { THEME_KEY, type Theme, defaultTheme, isDark, parseTheme } from "@/lib/theme";
 
 /**
  * Appearance in the account menu (2026-12-23): System, Light or Dark. The
@@ -25,9 +25,9 @@ const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function read(): Theme {
   try {
-    return parseTheme(localStorage.getItem(THEME_KEY));
+    return parseTheme(localStorage.getItem(THEME_KEY)) ?? defaultTheme(navigator.userAgent);
   } catch {
-    return "system";
+    return defaultTheme(navigator.userAgent);
   }
 }
 
@@ -45,8 +45,7 @@ function subscribe(onChange: () => void) {
 
 export function setTheme(theme: Theme) {
   try {
-    if (theme === "system") localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, theme);
+    localStorage.setItem(THEME_KEY, theme);
   } catch {
     // Storage blocked: the pick lasts until the page is reloaded.
   }
@@ -56,7 +55,7 @@ export function setTheme(theme: Theme) {
 }
 
 export function useTheme(): Theme {
-  return useSyncExternalStore(subscribe, read, () => "system");
+  return useSyncExternalStore(subscribe, read, () => "light");
 }
 
 export function ThemeMenu() {

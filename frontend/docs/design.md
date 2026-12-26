@@ -128,10 +128,10 @@ Colour carries meaning, so each hue has one job.
 
 ## Light and dark
 
-The site has a dark theme (2026-12-23). The student picks System, Light or Dark under Appearance in the account menu (`components/theme-menu.tsx`), kept in this browser's localStorage; System follows the computer. `lib/theme.ts` puts `.dark` on `<html>` before the first paint, and `src/app/theme-dark.css` gives every colour token a dark value with the same role, so a page drawn with the tokens needs nothing more.
+The site has a dark theme (2026-12-23). The student picks System, Light or Dark under Appearance in the account menu (`components/theme-menu.tsx`), kept in this browser's localStorage; System follows the computer. With no pick a browser draws Light (Raymond, 2026-12-26: onboarding turned dark on a dark computer right after a white sign-up page). Inside HireLoop's apps no pick means System, because their own screens and the desktop app's View > Appearance follow the device (`defaultTheme` in `lib/theme.ts` knows them by user agent). `lib/theme.ts` puts `.dark` on `<html>` before the first paint, and `src/app/theme-dark.css` gives every colour token a dark value with the same role, so a page drawn with the tokens needs nothing more.
 
 - **Draw with tokens, never `bg-white`, `text-black` or a slate step.** A raw colour stays light in the dark theme. White stays only where white is the point: the resume paper and its PDF pages, a company's logo tile, the white label on a brand fill.
-- **The marketing pages and the sign-in grid stay light.** Their palette (`landing.css`, `GridFrame`) was drawn for white, so their root carries `data-light-only` and the dark tokens step aside while one is on screen.
+- **The marketing pages, the sign-in grid and onboarding stay light.** Onboarding follows sign-up, so it matches it. Their palette (`landing.css`, `GridFrame`) was drawn for white, so their root carries `data-light-only` and the dark tokens step aside while one is on screen.
 - **Contrast holds in both.** In the dark palette a text role holds 4.5:1 on `--color-panel`, and a fill that carries white words (brand, danger, the Positive button's green) holds 3:1. A token used both as words and as a white-labelled fill (`--color-brand`, `--color-positive-ink`) takes a middle value that meets both.
 - **A canvas reads its colours from the tokens,** so it repaints when the class changes (Home's streak skyline watches `<html>`).
 

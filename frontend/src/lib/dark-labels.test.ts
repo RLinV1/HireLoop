@@ -45,3 +45,11 @@ test("the check finds the pairing it is for", () => {
   assert.ok(!FLIPPING_FILL.test('"bg-ink/5 bg-ink-faint hover:bg-ink"'));
   assert.ok(!FIXED_WHITE.test('"text-white/80 hover:text-white"'));
 });
+
+test("onboarding stays light, like the sign-in pages before it", () => {
+  const form = readFileSync(
+    new URL("../app/onboarding/applicant/onboarding-form.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(form, /<main\s+data-light-only/);
+});
