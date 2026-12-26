@@ -385,7 +385,9 @@ Anyone who can open the site can make an account, unless you set
 `SIGNUP_ALLOWED_EMAILS` in the `.env`: the emails that may sign up, separated
 by commas (`@example.com` invites a whole domain). The API checks it for email
 and Google sign-up alike. Taking an email off the list does not close an
-account that exists. GoTrue's own sign-up switch must stay on, because turning
+account that exists. With the list set, the home page shows a waitlist, and an
+admin (`HIRELOOP_ADMINS`, or someone they made one) approves people on the
+Admin page, which lets them sign up at once with no new deploy. GoTrue's own sign-up switch must stay on, because turning
 it off also blocks the first Google sign-in (`docs/auth.md`). To keep the
 instance to yourself at the network level, set
 `https_source_ranges` in `terraform.tfvars` to your own address, for example

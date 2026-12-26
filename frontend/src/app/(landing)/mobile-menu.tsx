@@ -29,7 +29,7 @@ export function MobileMenu({
   }, [pathname]);
 
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
-    if ((event.target as Element).closest("a")) hide(event.currentTarget);
+    if ((event.target as Element).closest("a, [data-closes-menu]")) hide(event.currentTarget);
   };
 
   return (

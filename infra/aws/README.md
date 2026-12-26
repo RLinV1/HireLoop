@@ -348,7 +348,9 @@ yourself:
 
 Anyone who can open the site can make an account, unless you set
 `SIGNUP_ALLOWED_EMAILS` in the `.env`: the emails that may sign up, separated
-by commas (`@example.com` invites a whole domain). GoTrue's own sign-up switch
+by commas (`@example.com` invites a whole domain). With the list set, the home
+page shows a waitlist, and an admin approves people on the Admin page
+(`HIRELOOP_ADMINS`), with no new deploy. GoTrue's own sign-up switch
 must stay on, because turning it off also blocks the first Google sign-in
 (`docs/auth.md`). For Cloudflare in front, follow `infra/gcp/README.md`
 ("Cloudflare in front") with `https_ingress_cidrs`. To keep the instance to

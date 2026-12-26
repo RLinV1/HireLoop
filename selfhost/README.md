@@ -225,7 +225,8 @@ Two separate systems send mail.
   reaches a real inbox. This is fine for a single machine.
 - **Your own SMTP server:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
   `SMTP_PASS`, `SMTP_ADMIN_EMAIL` and `SMTP_SENDER_NAME`, then run
-  `up -d auth`.
+  `up -d auth api`. The API uses the same server to tell people on the
+  waitlist that they were approved.
 - **No email:** set `SMTP_HOST=` and `AUTH_AUTOCONFIRM=true`, then
   `up -d auth api`. New accounts are confirmed as they are made. Password
   reset will not work. Use this only on a private machine, because anyone who

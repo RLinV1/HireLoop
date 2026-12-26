@@ -20,6 +20,7 @@ from app.config import get_settings
 from app.connector.server import ROUTES as CONNECTOR_ROUTES
 from app.connector.server import connector
 from app.db import get_sessionmaker
+from app.routers.admin_accounts import router as admin_accounts_router
 from app.routers.ai_settings import router as ai_settings_router
 from app.routers.app_contract import router as app_contract_router
 from app.routers.applications import router as applications_router
@@ -74,6 +75,7 @@ from app.routers.site_accounts import router as site_accounts_router
 from app.routers.tailor import router as tailor_router
 from app.routers.tracker import router as tracker_router
 from app.routers.uninstall_answers import router as uninstall_answers_router
+from app.routers.waitlist import router as waitlist_router
 from app.routers.writing_samples import router as writing_samples_router
 from app.schemas.extension_config import version_key
 from app.services import daily_caps, gmail_reading, local_models, rules_table
@@ -190,6 +192,8 @@ app.include_router(tracker_router)
 app.include_router(interview_prep_router)
 app.include_router(sent_applications_router)
 app.include_router(uninstall_answers_router)
+app.include_router(waitlist_router)
+app.include_router(admin_accounts_router)
 app.include_router(apply_app_router)
 app.include_router(apply_reports_router)
 app.include_router(education_router)

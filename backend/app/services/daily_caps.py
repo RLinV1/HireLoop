@@ -99,15 +99,17 @@ async def take_daily(db: AsyncSession, account_id: uuid.UUID, kind: Capped) -> N
 
 
 async def _is_admin(db: AsyncSession, account_id: uuid.UUID) -> bool:
-    """Whether the account is on HIRELOOP_ADMINS, by its id or its sign-in email (as deps.is_admin)."""
-    admins = set(get_settings().admins)
-    if not admins:
-        return False
-    if str(account_id).lower() in admins:
+    """Whether the account is an admin, by its profile row's flag or HIRELOOP_ADMINS (as deps.is_admin)."""
+    owners = set(get_settings().admins)
+    if str(account_id).lower() in owners:
         return True
     # The profile row's sign-in email, which get_current_account keeps equal to the token's (as deps.is_admin reads).
-    for profile in (Applicant_Profile, Company_Membership):
-        email = await db.scalar(select(profile.email).where(profile.id == account_id))
-        if email:
-            return str(email).lower() in admins
-    return False
+    profile = (
+        await db.execute(
+            select(Applicant_Profile.email, Applicant_Profile.is_admin).where(Applicant_Profile.id == account_id)
+        )
+    ).one_or_none()
+    if profile:
+        return profile.is_admin or str(profile.email).lower() in owners
+    email = await db.scalar(select(Company_Membership.email).where(Company_Membership.id == account_id))
+    return bool(email) and str(email).lower() in owners

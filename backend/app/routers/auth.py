@@ -26,7 +26,6 @@ import asyncio
 import logging
 import uuid
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,9 +33,16 @@ from supabase_auth.errors import AuthError
 
 from app.config import get_settings
 from app.db import get_session, get_supabase
-from app.deps import get_current_account, get_verified_identity, load_account
+from app.deps import (
+    get_current_account,
+    get_verified_identity,
+    is_admin,
+    is_owner,
+    load_account,
+)
 from app.models.dto import company_role, profile_status
 from app.models.profiles import Applicant_Profile, Company_Membership, Company_Profile
+from app.queries.waitlist import is_approved, use_approval
 from app.schemas.auth import (
     AccountType,
     AccountTypeSelection,
@@ -48,6 +54,7 @@ from app.schemas.auth import (
     VerifiedIdentity,
 )
 from app.services.names import name_columns
+from app.services.turnstile import verify_turnstile
 
 logger = logging.getLogger(__name__)
 
@@ -66,16 +73,17 @@ def _email_taken() -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists.")
 
 
-def _require_invite(email: str) -> None:
-    invited = get_settings().signup_allowed_emails.lower()
-    if not invited.strip():
+async def _require_invite(db: AsyncSession, email: str) -> None:
+    settings = get_settings()
+    if not settings.invite_only:
         return
     email = email.lower()
     domain = "@" + email.rpartition("@")[2]
-    if not {email, domain} & {entry.strip() for entry in invited.split(",")}:
+    invited = {entry.strip() for entry in settings.signup_allowed_emails.lower().split(",")}
+    if not {email, domain} & invited and not await is_approved(db, email):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
-            "This HireLoop is invite-only. Ask its owner to add your email.",
+            "This HireLoop is invite-only. Join the waitlist on the home page, or use the email that was approved.",
         )
 
 
@@ -91,35 +99,6 @@ def _signup_error(exc: AuthError) -> HTTPException:
 
     logger.error("Supabase Auth rejected signup: %s (%s)", exc.message, exc.code)
     return HTTPException(status.HTTP_502_BAD_GATEWAY, "Couldn't create the account. Please try again.")
-
-
-TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
-
-
-async def _verify_turnstile(token: str | None) -> None:
-    """Verify a Turnstile token server-side. Skips when no secret is configured
-    (local dev). Raises 400 when the token is missing or invalid."""
-    secret = get_settings().turnstile_secret_key
-    # Empty counts as unset: .env.example and selfhost/.env leave it empty.
-    if not secret:
-        return
-    if not token:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "CAPTCHA verification required.")
-    try:
-        async with httpx.AsyncClient(timeout=5) as client:
-            resp = await client.post(
-                TURNSTILE_VERIFY_URL,
-                data={"secret": secret, "response": token},
-            )
-        result = resp.json()
-    except (httpx.HTTPError, ValueError) as exc:
-        logger.error("Turnstile verification request failed: %s", exc)
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "CAPTCHA verification is temporarily unavailable. Please try again.",
-        ) from exc
-    if not result.get("success"):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "CAPTCHA verification failed.")
 
 
 async def _send_confirmation(supabase, email: str) -> None:
@@ -166,8 +145,8 @@ async def signup(
     if account_type is AccountType.COMPANY:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Company signup is not available yet.")
 
-    await _verify_turnstile(body.captcha_token)
-    _require_invite(body.email)
+    await verify_turnstile(body.captcha_token)
+    await _require_invite(db, body.email)
 
     supabase = get_supabase()
     # AUTH_AUTOCONFIRM (self-hosting with no email): the account is confirmed
@@ -271,6 +250,9 @@ async def signup(
                 "Couldn't send the confirmation email. Please try again.",
             ) from exc
 
+    await use_approval(db, body.email)
+    await db.commit()
+
     return SignedUpAccount(
         id=profile.id,
         email=profile.email,
@@ -287,7 +269,7 @@ async def me(account: AuthenticatedAccount = Depends(get_current_account)) -> Au
     '''
     after front end signs in with supabase, this function returns the user information
     '''
-    return account
+    return account.model_copy(update={"is_admin": is_admin(account), "is_owner": is_owner(account)})
 
 
 @router.get("/oauth/status", response_model=OAuthStatus)
@@ -341,7 +323,7 @@ async def complete_oauth_account_type(
 
     supabase = get_supabase()
     try:
-        _require_invite(identity.email)
+        await _require_invite(db, identity.email)
     except HTTPException:
         if identity.account_type is None and await load_account(db, identity.id, body.account_type) is None:
             try:
@@ -385,6 +367,7 @@ async def complete_oauth_account_type(
                 status=profile_status.active,
             )
         db.add(profile)
+        await use_approval(db, identity.email)
         await db.commit()
     except Exception as exc:
         await db.rollback()
@@ -460,18 +443,22 @@ async def delete_account(identity: VerifiedIdentity = Depends(get_verified_ident
     if identity.account_type is AccountType.COMPANY:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Company accounts can't be deleted yet.")
 
+    await erase_account(identity.id)
+
+
+async def erase_account(account_id: uuid.UUID) -> None:
     try:
-        await _remove_account_files(identity.id)
+        await _remove_account_files(account_id)
     except Exception as exc:
-        logger.exception("Couldn't remove the Storage files of account %s", identity.id)
+        logger.exception("Couldn't remove the Storage files of account %s", account_id)
         raise _delete_failed() from exc
 
     try:
-        await asyncio.to_thread(get_supabase().auth.admin.delete_user, str(identity.id))
+        await asyncio.to_thread(get_supabase().auth.admin.delete_user, str(account_id))
     except AuthError as exc:
         # Gone already: a retry after the delete went through but its answer
         # was lost.
         if exc.code == "user_not_found":
             return
-        logger.error("Supabase Auth rejected deleting %s: %s (%s)", identity.id, exc.message, exc.code)
+        logger.error("Supabase Auth rejected deleting %s: %s (%s)", account_id, exc.message, exc.code)
         raise _delete_failed() from exc

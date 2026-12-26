@@ -10,6 +10,8 @@ import { backdrop } from "../features/catalog";
 import { FeatureIcon } from "../features/feature-icon";
 import { CONTAINER, HERO_PILL, PANEL, PANEL_INSET, SectionHeading, TYPE } from "../layout-parts";
 import type { Resource } from "./catalog";
+import { SignUpSwap } from "../sign-up-swap";
+import { WaitlistButton } from "../waitlist-button";
 
 /** The brand violet over its tint, like the Pricing page's panels. */
 const GROUND = backdrop({
@@ -53,9 +55,14 @@ export function ComingSoonPage({ resource }: { resource: Resource }) {
               {soon.summary}
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <PrimaryButton href={site.primaryCta.href} size="lg">
-                {site.primaryCta.label}
-              </PrimaryButton>
+              <SignUpSwap
+                open={
+                  <PrimaryButton href={site.primaryCta.href} size="lg">
+                    {site.primaryCta.label}
+                  </PrimaryButton>
+                }
+                inviteOnly={<WaitlistButton size="lg" />}
+              />
               <SecondaryButton href={soon.meanwhile.href} size="lg">
                 {soon.meanwhile.label}
               </SecondaryButton>

@@ -6,13 +6,14 @@ import { useState } from "react";
 import { isPlainClick, useShallowPush } from "@/components/shallow-routing";
 import { cn } from "@/lib/cn";
 
+import { CountPill } from "../../shared-ui/count-pill.tsx";
 import { TabLabel, tabClasses } from "../../shared-ui/tabs.tsx";
 
 // The shared tabs (KAN-944, ../../shared-ui/tabs.tsx, which HireLoop Auto Apply's window draws too), and here
 // its Next.js link: a shared part takes nothing of Next's (../../shared-ui/CLAUDE.md).
 export * from "../../shared-ui/tabs.tsx";
 
-export type TabLink = { value: string; label: string; href: string };
+export type TabLink = { value: string; label: string; href: string; count?: number };
 
 /**
  * Tabs that move between different content on one subject (KAN-766): a
@@ -97,9 +98,13 @@ export function TabLinks({
                 push(option.href);
               }
             }}
-            className={tabClasses(open, ruled)}
+            className={cn(
+              tabClasses(open, ruled),
+              option.count !== undefined && "inline-flex items-center gap-1.5",
+            )}
           >
             <TabLabel label={option.label} />
+            {option.count !== undefined && <CountPill count={option.count} />}
           </Link>
         );
       })}

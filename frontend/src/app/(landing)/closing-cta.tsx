@@ -5,7 +5,9 @@ import { cn } from "@/lib/cn";
 import { PrimaryButton } from "./buttons";
 import { CONTAINER, PANEL, PANEL_INSET, TYPE } from "./layout-parts";
 import { SessionSwap } from "./session-swap";
+import { SignUpSwap } from "./sign-up-swap";
 import { EmailSignUpLink, SocialSignUpButton } from "./social-sign-up";
+import { ApprovedLink, WaitlistButton } from "./waitlist-button";
 
 /**
  * The closing call to action a marketing page ends on, just above the
@@ -49,10 +51,15 @@ export function ClosingCta({
           <div className="mt-8 flex flex-col flex-wrap items-center justify-center gap-3 sm:flex-row">
             <SessionSwap
               signedOut={
-                <>
-                  <SocialSignUpButton provider="google" />
-                  <SocialSignUpButton provider="linkedin_oidc" />
-                </>
+                <SignUpSwap
+                  open={
+                    <>
+                      <SocialSignUpButton provider="google" />
+                      <SocialSignUpButton provider="linkedin_oidc" />
+                    </>
+                  }
+                  inviteOnly={<WaitlistButton size="lg" />}
+                />
               }
               signedIn={
                 <PrimaryButton href="/go-home" prefetch={false} size="lg">
@@ -63,7 +70,7 @@ export function ClosingCta({
             <SessionSwap
               signedOut={
                 <div className="w-full text-center sm:basis-full">
-                  <EmailSignUpLink />
+                  <SignUpSwap open={<EmailSignUpLink />} inviteOnly={<ApprovedLink />} />
                 </div>
               }
               signedIn={null}

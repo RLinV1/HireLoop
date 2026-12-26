@@ -132,6 +132,16 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
   account type. Someone
   can tell that an email is not invited, never that it is registered. An
   account that exists keeps working after its email leaves the list.
+- **The waitlist.** While `SIGNUP_ALLOWED_EMAILS` is set, the marketing pages
+  show Join the Waitlist in place of the sign-up buttons
+  (`GET /waitlist` says which; an unreadable answer shows sign-up). A request
+  is an email and a reason (`POST /waitlist`, five a day for one sender, 200 a
+  day in all, the same answer for an email already on the list). An admin
+  approves it on `/admin?tab=waitlist`: that commits first, so the person can
+  sign up at once, then sends one email through `SMTP_*`
+  (`services/approval_email.py`). A failed email shows as Email Not Sent with
+  Send Again. The sign-up uses the approval up: the row is deleted, so a person
+  whose account is deleted later needs a new approval.
 - **The live hosts always confirm by email.** Their Compose files fix
   `AUTH_AUTOCONFIRM` to `"false"`: `generate-keys.sh` copies `true` from
   `.env.example`, which would have let anyone use an address that isn't theirs.

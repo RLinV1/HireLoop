@@ -183,6 +183,7 @@ async def test_an_invited_email_can_sign_up(database, monkeypatch, invited):
 @pytest.mark.parametrize("invited", ["other@example.com", "@ample.com", "signup@example.com", "@", " , "])
 async def test_an_email_that_is_not_invited_makes_no_account(monkeypatch, invited):
     monkeypatch.setattr(get_settings(), "signup_allowed_emails", invited)
+    monkeypatch.setattr("app.routers.auth.is_approved", _not_approved)
     fake = FakeSupabase(taken=True)
     monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
 
@@ -194,8 +195,29 @@ async def test_an_email_that_is_not_invited_makes_no_account(monkeypatch, invite
     assert fake.sent == []
 
 
+async def _not_approved(*_):
+    return False
+
+
+async def test_a_sign_up_uses_its_approval(database, monkeypatch):
+    monkeypatch.setattr(get_settings(), "signup_allowed_emails", "other@example.com")
+    async with database() as s:
+        await s.execute(
+            text("INSERT INTO waitlist_entries (email, reason, status) VALUES (:e, 'Hi', 'approved')"), {"e": BODY["email"]}
+        )
+        await s.commit()
+    fake = FakeSupabase(user_id=await _auth_user(database))
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
+
+    assert (await _post()).status_code == 201
+
+    async with database() as s:
+        assert await s.scalar(text("SELECT count(*) FROM waitlist_entries")) == 0
+
+
 async def _refused_google_sign_in(monkeypatch, account, delete_error=None):
     monkeypatch.setattr(get_settings(), "signup_allowed_emails", "other@example.com")
+    monkeypatch.setattr("app.routers.auth.is_approved", _not_approved)
     identity = VerifiedIdentity(id=uuid.uuid4(), email=BODY["email"], account_type=None, full_name="Sam Lee")
     monkeypatch.setitem(app.dependency_overrides, get_verified_identity, lambda: identity)
     monkeypatch.setitem(app.dependency_overrides, get_session, lambda: None)

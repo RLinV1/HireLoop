@@ -1,0 +1,25 @@
+# Admin page and waitlist
+
+## What changed
+- `/admin`, from the profile menu: Users, Waitlist, Admins and App Health.
+- An invite-only site shows Join the Waitlist in place of its sign-up buttons.
+- Approving a request lets that email sign up at once and sends one email.
+
+## Decisions and why
+- `HIRELOOP_ADMINS` holds the main admins. Only they make, revoke or delete an
+  admin; the admins they make handle users and the waitlist (Raymond,
+  2026-12-25).
+- `SIGNUP_ALLOWED_EMAILS` still turns invite-only on. An open site shows its
+  normal sign-up buttons and has no waitlist.
+- The sign-up deletes its waitlist row, so the list holds only people without
+  an account and the app keeps no reason longer than it needs.
+- Approval emails use `SMTP_*`, the server Auth already uses, not SES, so
+  setting SMTP does not turn job alerts on.
+
+## Left to do
+- The live site needs the main admin's email in `HIRELOOP_ADMINS`.
+- Not seen in a running app: this machine runs no local servers for now.
+
+## Pick up
+`backend/app/routers/admin_accounts.py`, `backend/app/routers/waitlist.py`,
+`frontend/src/app/(seeker)/admin/`, `frontend/src/app/(landing)/waitlist-button.tsx`.

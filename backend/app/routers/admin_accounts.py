@@ -1,0 +1,164 @@
+import datetime
+import logging
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.db import get_session
+from app.deps import get_admin, get_owner, is_owner, listed
+from app.models.profiles import Applicant_Profile
+from app.queries import admin_accounts as accounts
+from app.queries import waitlist
+from app.routers.auth import erase_account
+from app.schemas.admin_accounts import AdminCounts, AdminFlag, AdminUser, AdminUsers
+from app.schemas.auth import AuthenticatedAccount
+from app.schemas.waitlist import WaitlistEntry, WaitlistPage, WaitlistStatus
+from app.services.approval_email import send_approval_email
+from app.services.sign_ins import SignIn, last_sign_ins
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/admin", tags=["admin-accounts"])
+
+RESEND_AFTER = datetime.timedelta(minutes=1)
+
+
+@router.get("/counts", response_model=AdminCounts)
+async def admin_counts(
+    _admin: AuthenticatedAccount = Depends(get_admin),
+    db: AsyncSession = Depends(get_session),
+) -> AdminCounts:
+    users, admins = await accounts.count_users(db, get_settings().admins)
+    return AdminCounts(users=users, admins=admins, waiting=(await waitlist.count_by_status(db))["waiting"])
+
+
+@router.get("/users", response_model=AdminUsers)
+async def list_users(
+    q: str = Query("", max_length=100, pattern=r"^[^\x00]*$"),
+    admins: bool = False,
+    page: int = Query(1, ge=1, le=10_000),
+    _admin: AuthenticatedAccount = Depends(get_admin),
+    db: AsyncSession = Depends(get_session),
+) -> AdminUsers:
+    owners = get_settings().admins
+    rows, total = await accounts.list_users(db, owners, q.strip(), admins, page)
+    sign_ins = await last_sign_ins([row.id for row in rows])
+    return AdminUsers(
+        users=[_shown(row, owners, sign_ins.get(row.id, SignIn(None, []))) for row in rows],
+        total=total,
+        page_size=accounts.PAGE_SIZE,
+    )
+
+
+def _shown(row, owners: list[str], sign_in: SignIn) -> AdminUser:
+    return AdminUser(
+        id=row.id,
+        email=row.email,
+        full_name=row.full_name,
+        role="owner" if listed(row, owners) else "admin" if row.is_admin else "user",
+        joined_at=row.created_at,
+        last_sign_in_at=sign_in.at,
+        signs_in_with=sign_in.providers,
+        onboarding_completed=row.onboarding_completed_at is not None,
+        saved=row.saved,
+        in_progress=row.in_progress,
+        applied=row.applied,
+        resumes=row.resumes,
+    )
+
+
+async def _target(db: AsyncSession, account_id: uuid.UUID) -> Applicant_Profile:
+    target = await accounts.get_user(db, account_id)
+    if target is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That account is gone.")
+    if listed(target, get_settings().admins):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "No one can change the main admin here.")
+    return target
+
+
+@router.put("/users/{account_id}/admin", status_code=status.HTTP_204_NO_CONTENT)
+async def set_admin(
+    account_id: uuid.UUID,
+    body: AdminFlag,
+    owner: AuthenticatedAccount = Depends(get_owner),
+    db: AsyncSession = Depends(get_session),
+) -> None:
+    target = await _target(db, account_id)
+    target.is_admin = body.is_admin
+    await db.commit()
+    logger.info("Admin %s set is_admin=%s on %s", owner.id, body.is_admin, account_id)
+
+
+@router.delete("/users/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_user(
+    account_id: uuid.UUID,
+    admin: AuthenticatedAccount = Depends(get_admin),
+    db: AsyncSession = Depends(get_session),
+) -> None:
+    target = await _target(db, account_id)
+    if account_id == admin.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Delete your own account in Settings.")
+    if target.is_admin and not is_owner(admin):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the main admin can delete another admin.")
+    await db.rollback()
+    await erase_account(account_id)
+    logger.info("Admin %s deleted account %s", admin.id, account_id)
+
+
+@router.get("/waitlist", response_model=WaitlistPage)
+async def list_waitlist(
+    show: WaitlistStatus = Query("waiting", alias="status"),
+    _admin: AuthenticatedAccount = Depends(get_admin),
+    db: AsyncSession = Depends(get_session),
+) -> WaitlistPage:
+    entries = await waitlist.list_entries(db, show)
+    return WaitlistPage(
+        entries=[WaitlistEntry.model_validate(entry) for entry in entries],
+        counts=await waitlist.count_by_status(db),
+    )
+
+
+@router.post("/waitlist/{entry_id}/approve", response_model=WaitlistEntry)
+async def approve_request(
+    entry_id: uuid.UUID,
+    admin: AuthenticatedAccount = Depends(get_admin),
+    db: AsyncSession = Depends(get_session),
+) -> WaitlistEntry:
+    entry = await _decide(db, entry_id, "approved", admin)
+    now = datetime.datetime.now(datetime.UTC)
+    if entry.emailed_at and now - entry.emailed_at < RESEND_AFTER:
+        return entry
+    if await send_approval_email(entry.email):
+        row = await waitlist.lock_entry(db, entry_id)
+        if row is not None:
+            row.emailed_at = now
+            await db.commit()
+        entry.emailed_at = now
+    return entry
+
+
+@router.post("/waitlist/{entry_id}/decline", response_model=WaitlistEntry)
+async def decline_request(
+    entry_id: uuid.UUID,
+    admin: AuthenticatedAccount = Depends(get_admin),
+    db: AsyncSession = Depends(get_session),
+) -> WaitlistEntry:
+    return await _decide(db, entry_id, "declined", admin)
+
+
+async def _decide(
+    db: AsyncSession, entry_id: uuid.UUID, decision: WaitlistStatus, admin: AuthenticatedAccount
+) -> WaitlistEntry:
+    entry = await waitlist.lock_entry(db, entry_id)
+    if entry is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That request is gone.")
+    if entry.status != decision:
+        entry.status = decision
+        entry.decided_at = datetime.datetime.now(datetime.UTC)
+        entry.decided_by = admin.id
+        entry.emailed_at = None
+    decided = WaitlistEntry.model_validate(entry)
+    await db.commit()
+    return decided
