@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.deps import get_admin, get_owner, is_owner, listed
 from app.models.profiles import Applicant_Profile
+from app.models.waitlist import Waitlist_Entry
 from app.queries import admin_accounts as accounts
 from app.queries import waitlist
 from app.routers.auth import erase_account
@@ -102,8 +103,11 @@ async def delete_user(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Delete your own account in Settings.")
     if target.is_admin and not is_owner(admin):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the main admin can delete another admin.")
+    email = target.email
     await db.rollback()
     await erase_account(account_id)
+    await waitlist.drop_request(db, email)
+    await db.commit()
     logger.info("Admin %s deleted account %s", admin.id, account_id)
 
 
@@ -129,14 +133,18 @@ async def approve_request(
     entry = await _decide(db, entry_id, "approved", admin)
     now = datetime.datetime.now(datetime.UTC)
     if entry.emailed_at and now - entry.emailed_at < RESEND_AFTER:
-        return entry
-    if await send_approval_email(entry.email):
-        row = await waitlist.lock_entry(db, entry_id)
-        if row is not None:
-            row.emailed_at = now
-            await db.commit()
-        entry.emailed_at = now
-    return entry
+        await db.commit()
+        return WaitlistEntry.model_validate(entry)
+    entry.emailed_at = now
+    approved = WaitlistEntry.model_validate(entry)
+    await db.commit()
+    if await send_approval_email(approved.email):
+        return approved
+    entry = await waitlist.lock_entry(db, entry_id)
+    if entry is not None and entry.emailed_at == now:
+        entry.emailed_at = None
+    await db.commit()
+    return approved.model_copy(update={"emailed_at": None})
 
 
 @router.post("/waitlist/{entry_id}/decline", response_model=WaitlistEntry)
@@ -145,12 +153,14 @@ async def decline_request(
     admin: AuthenticatedAccount = Depends(get_admin),
     db: AsyncSession = Depends(get_session),
 ) -> WaitlistEntry:
-    return await _decide(db, entry_id, "declined", admin)
+    entry = WaitlistEntry.model_validate(await _decide(db, entry_id, "declined", admin))
+    await db.commit()
+    return entry
 
 
 async def _decide(
     db: AsyncSession, entry_id: uuid.UUID, decision: WaitlistStatus, admin: AuthenticatedAccount
-) -> WaitlistEntry:
+) -> Waitlist_Entry:
     entry = await waitlist.lock_entry(db, entry_id)
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That request is gone.")
@@ -159,6 +169,4 @@ async def _decide(
         entry.decided_at = datetime.datetime.now(datetime.UTC)
         entry.decided_by = admin.id
         entry.emailed_at = None
-    decided = WaitlistEntry.model_validate(entry)
-    await db.commit()
-    return decided
+    return entry

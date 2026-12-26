@@ -11,5 +11,5 @@
 
 ## 3. Finish
 
-- [ ] 3.1 Phone and desktop apps checked
-- [ ] 3.2 Docs, session note and security review
+- [x] 3.1 Phone and desktop apps checked
+- [x] 3.2 Docs, session note and security review

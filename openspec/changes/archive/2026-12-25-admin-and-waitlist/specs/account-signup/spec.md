@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Sign-up can be invite-only
-When `SIGNUP_ALLOWED_EMAILS` is set, HireLoop SHALL make an account only for an email on that list, at a listed `@domain` or approved from the waitlist, ignoring letter case, for email and provider sign-up alike. When it is empty, anyone SHALL be able to sign up. An account that already exists SHALL keep working. The sign-up that an approval allows SHALL use up that approval.
+When `SIGNUP_ALLOWED_EMAILS` is set, HireLoop SHALL make an account only for an email on that list, at a listed `@domain` or approved from the waitlist, ignoring letter case, for email and provider sign-up alike. When it is empty, anyone SHALL be able to sign up. An account that already exists SHALL keep working. An approval SHALL last until that person's account is deleted, so signing up again sends a new confirmation email, and SHALL leave the waitlist page once they have an account.
 
 #### Scenario: An invited email
 - **WHEN** someone signs up with an email on the list

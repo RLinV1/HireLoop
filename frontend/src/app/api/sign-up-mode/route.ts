@@ -11,7 +11,10 @@ let kept: { at: number; inviteOnly: boolean } | null = null;
 async function inviteOnly(): Promise<boolean> {
   if (kept && Date.now() - kept.at < KEEP_MS) return kept.inviteOnly;
   try {
-    const response = await apiFetch("/waitlist", { method: "GET" });
+    const response = await apiFetch("/waitlist", {
+      method: "GET",
+      signal: AbortSignal.timeout(2000),
+    });
     if (response.ok) {
       const body = (await response.json()) as { invite_only?: boolean };
       kept = { at: Date.now(), inviteOnly: body.invite_only === true };

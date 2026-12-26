@@ -199,7 +199,7 @@ async def _not_approved(*_):
     return False
 
 
-async def test_a_sign_up_uses_its_approval(database, monkeypatch):
+async def test_an_approved_person_can_ask_for_the_confirmation_email_again(database, monkeypatch):
     monkeypatch.setattr(get_settings(), "signup_allowed_emails", "other@example.com")
     async with database() as s:
         await s.execute(
@@ -210,9 +210,10 @@ async def test_a_sign_up_uses_its_approval(database, monkeypatch):
     monkeypatch.setattr("app.routers.auth.get_supabase", lambda: fake)
 
     assert (await _post()).status_code == 201
-
-    async with database() as s:
-        assert await s.scalar(text("SELECT count(*) FROM waitlist_entries")) == 0
+    again = FakeSupabase(taken=True)
+    monkeypatch.setattr("app.routers.auth.get_supabase", lambda: again)
+    assert (await _post()).status_code == 201
+    assert len(again.sent) == 1
 
 
 async def _refused_google_sign_in(monkeypatch, account, delete_error=None):

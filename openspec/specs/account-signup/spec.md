@@ -92,20 +92,43 @@ Every password box SHALL have a button that shows the password and hides it agai
 - **THEN** the box shows the password, the button's name becomes "Hide password", and pressing it again hides the password
 
 ### Requirement: Sign-up can be invite-only
-When `SIGNUP_ALLOWED_EMAILS` is set, HireLoop SHALL make an account only for an email on that list or at a listed `@domain`, ignoring letter case, for email and provider sign-up alike. When it is empty, anyone SHALL be able to sign up. An account that already exists SHALL keep working.
+When `SIGNUP_ALLOWED_EMAILS` is set, HireLoop SHALL make an account only for an email on that list, at a listed `@domain` or approved from the waitlist, ignoring letter case, for email and provider sign-up alike. When it is empty, anyone SHALL be able to sign up. An account that already exists SHALL keep working. An approval SHALL last until that person's account is deleted, so signing up again sends a new confirmation email, and SHALL leave the waitlist page once they have an account.
 
 #### Scenario: An invited email
 - **WHEN** someone signs up with an email on the list
 - **THEN** the account is created as usual
 
 #### Scenario: An email that is not invited
-- **WHEN** someone signs up with an email that is not on the list
+- **WHEN** someone signs up with an email that is neither on the list nor approved
 - **THEN** no account is made, no email is sent and the form says the HireLoop is invite-only
 
 #### Scenario: A provider sign-in that is not invited
-- **WHEN** someone who is not on the list signs in with Google for the first time
+- **WHEN** someone who is not on the list or approved signs in with Google for the first time
 - **THEN** they are signed out and /login says the HireLoop is invite-only
 
 #### Scenario: Invited after being refused
 - **WHEN** someone refused with Google is added to the list and signs up with email
 - **THEN** the account is created as for anyone else
+
+#### Scenario: Approved from the waitlist
+- **WHEN** an admin approves a waitlist request and that person signs up
+- **THEN** the account is created with no change to the settings and no restart
+
+### Requirement: An invite-only HireLoop has a waitlist
+On an invite-only HireLoop the marketing pages SHALL offer Join the Waitlist to a signed-out visitor in place of the sign-up buttons, and a way to create an account for someone already approved. The form SHALL ask for an email and a reason. Its answer SHALL be the same whether or not the email is already known, and repeated requests SHALL be limited. On a HireLoop open to everyone the sign-up buttons SHALL stay.
+
+#### Scenario: A visitor joins
+- **WHEN** a signed-out visitor sends an email and a reason
+- **THEN** the form says they are on the list and the request waits for an admin
+
+#### Scenario: The email already asked
+- **WHEN** the same email is sent again with another reason
+- **THEN** the answer is the same and the first request is unchanged
+
+#### Scenario: A signed-in visitor
+- **WHEN** a signed-in user opens the home page
+- **THEN** it shows Open HireLoop and no waitlist button
+
+#### Scenario: Sign-up is open to everyone
+- **WHEN** `SIGNUP_ALLOWED_EMAILS` is empty
+- **THEN** the pages show the sign-up buttons and the API takes no waitlist request

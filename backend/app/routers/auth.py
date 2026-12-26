@@ -42,7 +42,7 @@ from app.deps import (
 )
 from app.models.dto import company_role, profile_status
 from app.models.profiles import Applicant_Profile, Company_Membership, Company_Profile
-from app.queries.waitlist import is_approved, use_approval
+from app.queries.waitlist import drop_request, is_approved
 from app.schemas.auth import (
     AccountType,
     AccountTypeSelection,
@@ -250,9 +250,6 @@ async def signup(
                 "Couldn't send the confirmation email. Please try again.",
             ) from exc
 
-    await use_approval(db, body.email)
-    await db.commit()
-
     return SignedUpAccount(
         id=profile.id,
         email=profile.email,
@@ -367,7 +364,6 @@ async def complete_oauth_account_type(
                 status=profile_status.active,
             )
         db.add(profile)
-        await use_approval(db, identity.email)
         await db.commit()
     except Exception as exc:
         await db.rollback()
@@ -431,7 +427,10 @@ async def _remove_account_files(account_id: uuid.UUID) -> None:
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_account(identity: VerifiedIdentity = Depends(get_verified_identity)) -> None:
+async def delete_account(
+    identity: VerifiedIdentity = Depends(get_verified_identity),
+    db: AsyncSession = Depends(get_session),
+) -> None:
     '''
     Deletes the signed-in applicant's account for good: its files, then
     the auth user, which takes the profile row and everything under it
@@ -444,6 +443,8 @@ async def delete_account(identity: VerifiedIdentity = Depends(get_verified_ident
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Company accounts can't be deleted yet.")
 
     await erase_account(identity.id)
+    await drop_request(db, identity.email)
+    await db.commit()
 
 
 async def erase_account(account_id: uuid.UUID) -> None:

@@ -140,8 +140,10 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
   approves it on `/admin?tab=waitlist`: that commits first, so the person can
   sign up at once, then sends one email through `SMTP_*`
   (`services/approval_email.py`). A failed email shows as Email Not Sent with
-  Send Again. The sign-up uses the approval up: the row is deleted, so a person
-  whose account is deleted later needs a new approval.
+  Send Again. The approval outlives the sign-up, because signing up again is how
+  someone gets a second confirmation email; the Admin page hides people who
+  have an account. Deleting the account deletes the row, so that person needs
+  a new approval.
 - **The live hosts always confirm by email.** Their Compose files fix
   `AUTH_AUTOCONFIRM` to `"false"`: `generate-keys.sh` copies `true` from
   `.env.example`, which would have let anyone use an address that isn't theirs.

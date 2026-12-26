@@ -287,7 +287,8 @@ what the account may do. It never hashes a password or signs a token. Read
 - **Invite-only sign-up.** A new way to make an account calls
   `_require_invite` (`routers/auth.py`) first, or `SIGNUP_ALLOWED_EMAILS` has
   a hole (`docs/auth.md`). It lets in an email on that list or one approved on
-  the waitlist, and calls `use_approval` once the account exists.
+  the waitlist. Keep the approval after the sign-up: signing up again is the
+  only way to a second confirmation email. Deleting the account drops it.
 - **One place verifies a token:** `get_current_account` in `app/deps.py`. It
   reads `Authorization: Bearer` (never a cookie) and checks the signature
   against the Auth service's JWKS. Only ES256 and RS256 are accepted. The

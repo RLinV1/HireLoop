@@ -177,3 +177,63 @@ async def test_a_declined_email_can_be_approved_later(database, as_owner, mail):
 
 async def test_an_unknown_request_is_not_found(database, as_owner, mail):
     assert (await _decide({"id": uuid.uuid4()}, "approve")).status_code == 404
+
+
+async def test_a_second_approval_while_the_email_is_sending_sends_nothing(database, as_owner, monkeypatch):
+    sent = []
+    await _join()
+    [entry] = (await _entries())["entries"]
+
+    async def slow(to):
+        sent.append(to)
+        if len(sent) == 1:
+            assert (await _decide(entry, "approve")).status_code == 200
+        return True
+
+    monkeypatch.setattr(admin_accounts, "send_approval_email", slow)
+    await _decide(entry, "approve")
+    assert sent == ["nina@example.com"]
+
+
+async def test_someone_with_an_account_leaves_the_waitlist(database, as_owner, mail):
+    await _join()
+    [entry] = (await _entries())["entries"]
+    await _decide(entry, "approve")
+    nina = uuid.uuid4()
+    async with database() as s:
+        await s.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": nina})
+        await s.execute(
+            text("INSERT INTO applicant_profiles (id, email, full_name) VALUES (:id, 'nina@example.com', 'Nina')"),
+            {"id": nina},
+        )
+        await s.commit()
+    page = await _entries("approved")
+    assert (page["entries"], page["counts"]["approved"]) == ([], 0)
+
+
+async def test_a_deleted_person_needs_a_new_approval(database, as_owner, mail, monkeypatch):
+    async def erased(account_id):
+        return None
+
+    monkeypatch.setattr(admin_accounts, "erase_account", erased)
+    await _join()
+    [entry] = (await _entries())["entries"]
+    await _decide(entry, "approve")
+    nina = uuid.uuid4()
+    async with database() as s:
+        await s.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": nina})
+        await s.execute(
+            text("INSERT INTO applicant_profiles (id, email, full_name) VALUES (:id, 'nina@example.com', 'Nina')"),
+            {"id": nina},
+        )
+        await s.commit()
+    async with _api() as api:
+        assert (await api.delete(f"/admin/users/{nina}")).status_code == 204
+    assert await _rows(database) == []
+
+
+async def test_yesterdays_senders_are_forgotten(monkeypatch):
+    waitlist.senders.begin("someone")
+    monkeypatch.setattr(waitlist, "_senders_day", None)
+    waitlist._forget_yesterday(waitlist.datetime.date(2026, 12, 25))
+    assert waitlist.senders._seen == {}

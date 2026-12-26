@@ -11,8 +11,9 @@
   2026-12-25).
 - `SIGNUP_ALLOWED_EMAILS` still turns invite-only on. An open site shows its
   normal sign-up buttons and has no waitlist.
-- The sign-up deletes its waitlist row, so the list holds only people without
-  an account and the app keeps no reason longer than it needs.
+- The approval stays after the sign-up, because a lost confirmation email is
+  asked for by signing up again. The list hides people with an account, and
+  deleting an account deletes its row.
 - Approval emails use `SMTP_*`, the server Auth already uses, not SES, so
   setting SMTP does not turn job alerts on.
 

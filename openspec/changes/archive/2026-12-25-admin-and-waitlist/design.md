@@ -10,9 +10,10 @@ the only invite list. Both need a restart to change.
   every request, so a revoke works at once.
 - **The API enforces every rule.** The page hides a button the caller may not
   use, and the API refuses the same call.
-- **An approval is spent by the sign-up it allows.** The row is deleted when
-  the account is made. A deleted account therefore cannot sign up again without
-  a new approval, and HireLoop keeps no request from someone who has left.
+- **An approval lasts until the account is deleted.** Signing up again is the
+  only way to a second confirmation email, so spending the approval at sign-up
+  would lock out someone whose email got lost. The page hides people who have
+  an account. Deleting the account deletes the request with it.
 - **The public form never says whether an email is known.** A repeated email
   gets the same answer and does not change the first request.
 - **The approval commits before the email.** A mail failure leaves the person
