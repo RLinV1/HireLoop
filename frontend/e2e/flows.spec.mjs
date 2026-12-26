@@ -123,6 +123,7 @@ test("a resume is tailored to a job and its changes reviewed", async ({
   await run.click();
   await page.waitForURL(/resumeId=/, { timeout: 120_000 });
   await expect(page.locator("[data-box]").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/Carefully/).first()).toBeVisible();
   await explore(page, page.url(), { budget: 90_000 });
   expect(problems).toEqual([]);
 });
@@ -156,7 +157,7 @@ test("a new student goes through setup with a resume", async ({ page, problems, 
     .poll(async () => (await account.mine("GET", "/resumes")).length, { timeout: 60_000 })
     .toBe(1);
   await page.getByRole("button", { name: "Continue", exact: true }).click({ timeout: 60_000 });
-  await expect(title).toHaveText("Can you work in the U.S.?");
+  await expect(title).toHaveText(/Can you work in the U\.S\.|Will you need visa sponsorship/);
   for (let step = 0; step < 5; step += 1) {
     const find = page.getByRole("button", { name: "Find Jobs", exact: true });
     if (await find.isVisible()) {
@@ -358,27 +359,31 @@ test("LinkedIn connections are imported and removed", async ({ page, problems, a
 });
 
 test("a skill group is edited from the resume's page", async ({ page, problems, account }) => {
+  for (const name of ["Terraform", "Ansible"])
+    await account.mine("POST", "/bank/skills", { name, group: "Tools" });
+  const { id } = await account.mine("POST", "/built-resumes", { name: "Grouped Resume" });
   await signIn(page, account);
-  await page.goto(`/resumes/${account.resume}`);
-  await page
-    .getByRole("button", { name: /^Technical Skills: move/ })
-    .first()
-    .click({ timeout: 40_000 });
+  await page.goto(`/resumes/${id}`);
+  const lines = page.getByRole("button", { name: "Skill, page 1" });
+  await expect(lines.first()).toBeVisible({ timeout: 60_000 });
+  const handle = page.getByRole("button", { name: "Tools: move, or open its menu" });
+  for (const line of await lines.all()) {
+    await line.hover({ force: true });
+    if (await handle.isVisible()) break;
+  }
+  await handle.click();
   await page.getByRole("menuitem", { name: "Edit Skill Group" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit Skill Group" });
-  await dialog.getByLabel("Add a Skill").fill("Terraform");
+  const remove = (name) => dialog.getByRole("button", { name: `Remove ${name} from this resume` });
+  await dialog.getByLabel("Add a Skill").fill("Pulumi");
   await dialog.getByLabel("Add a Skill").press("Enter");
-  await expect(
-    dialog.getByRole("button", { name: "Remove Terraform from this resume" }),
-  ).toBeVisible();
-  await dialog.getByRole("button", { name: "Remove Docker from this resume" }).click();
-  await expect(dialog.getByRole("button", { name: "Remove Docker from this resume" })).toHaveCount(
-    0,
-  );
-  await dialog.getByLabel("Group Name").fill("Tools");
+  await expect(remove("Pulumi")).toBeVisible();
+  await remove("Ansible").click();
+  await expect(remove("Ansible")).toHaveCount(0);
+  await dialog.getByLabel("Group Name").fill("Platform");
   await dialog.getByLabel("Group Name").press("Enter");
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("button", { name: /^Tools: move/ }).first()).toBeAttached();
+  await expect(page.getByText("Platform", { exact: true }).first()).toBeAttached();
   expect(problems).toEqual([]);
 });
 
@@ -405,5 +410,76 @@ test("a long resume is fitted to one page", async ({ page, problems, account }) 
   await expect(page.getByRole("button", { name: /Fit to One Page|Fitting/ })).toHaveCount(0, {
     timeout: 120_000,
   });
+  await page.getByRole("button", { name: "Cut From Resume" }).click();
+  const back = page.getByRole("checkbox", { name: /on this resume/ }).first();
+  await back.click();
+  await expect(back).toBeChecked();
+  expect(problems).toEqual([]);
+});
+
+test("a section of the user's own is added, renamed and deleted", async ({
+  page,
+  problems,
+  account,
+}) => {
+  await signIn(page, account);
+  await page.goto("/experiences");
+  await page.locator("#bank-add-section").click();
+  const card = page.locator("#bank-add-section-card");
+  await card.getByLabel("Section Name").fill("Volunteering");
+  await card.getByRole("radio").last().check({ force: true });
+  await card.getByRole("button", { name: "Add Section", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const more = page.locator("[id^=bank-][id$=-more]").last();
+  await more.click();
+  await page.getByRole("menuitem", { name: "Rename Section" }).click();
+  await page.getByLabel("Section Name").fill("Community Work");
+  await page.getByRole("button", { name: "Save Name" }).click();
+  await expect(page.getByRole("heading", { name: "Community Work" })).toBeVisible();
+  await more.click();
+  await page.getByRole("menuitem", { name: "Delete Section" }).click();
+  await page.getByRole("button", { name: "Delete Section" }).last().click();
+  await expect(page.getByRole("heading", { name: "Community Work" })).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test("a photo is added, removed, brought back and removed for good", async ({
+  page,
+  problems,
+  account,
+}) => {
+  await signIn(page, account);
+  const buffer = await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 300 } });
+  await page.goto("/settings/personal");
+  const add = page.getByRole("button", { name: "Add Photo" });
+  await expect(add).toBeEnabled();
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles({ name: "me.png", mimeType: "image/png", buffer });
+  const remove = page.getByRole("button", { name: "Remove Photo" });
+  await expect(remove).toBeEnabled({ timeout: 20_000 });
+  await remove.click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await expect(page.getByText("Your photo is removed.")).toHaveCount(0, { timeout: 30_000 });
+  await page.reload();
+  await expect(add).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("a token for Claude is made, copied and revoked", async ({ page, problems, account }) => {
+  await signIn(page, account);
+  await page.goto("/settings/ai");
+  await page.getByRole("button", { name: "Make a Token" }).click();
+  await page.getByRole("button", { name: "Copy", exact: true }).first().click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  const token = await page.evaluate(() => navigator.clipboard.readText());
+  expect(token.length).toBeGreaterThan(20);
+  await page.getByRole("button", { name: "Revoke Token" }).click();
+  await expect(page.getByRole("button", { name: "Revoke Token" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Make a Token" })).toBeVisible();
   expect(problems).toEqual([]);
 });

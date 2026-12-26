@@ -29,6 +29,19 @@ export function sampleOf(schema, defs = schema.$defs ?? {}, depth = 0) {
   return TEXT.slice(0, schema.maxLength ?? TEXT.length);
 }
 
+export function tailored(asked) {
+  const said = asked.messages.map((one) => one.content).join("\n");
+  const rewords = [...said.matchAll(/^ {2}(b\d+): (.+)$/gm)].map(([, bullet, text]) => ({
+    bullet,
+    text: `Carefully ${text[0].toLowerCase()}${text.slice(1)}`,
+  }));
+  const picked = /^Place these skills: (.+)$/m.exec(said)?.[1].split(", ") ?? [];
+  return {
+    rewords,
+    placements: picked.map((skill) => ({ skill, group: "Languages", after: 0 })),
+  };
+}
+
 export async function startModel(port) {
   const server = http.createServer((request, response) => {
     let body = "";
@@ -42,7 +55,8 @@ export async function startModel(port) {
         return send({ object: "list", data: [{ id: "stand-in", object: "model" }] });
       const asked = JSON.parse(body || "{}");
       const schema = asked.response_format?.json_schema?.schema;
-      const content = schema ? JSON.stringify(sampleOf(schema)) : TEXT;
+      const answer = schema?.properties?.rewords ? tailored(asked) : schema && sampleOf(schema);
+      const content = answer ? JSON.stringify(answer) : TEXT;
       const base = { id: "tour", created: 1, model: "stand-in" };
       const usage = { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 };
       if (!asked.stream) {

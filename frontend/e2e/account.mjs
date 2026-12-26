@@ -130,6 +130,10 @@ export class Account {
         applied_on: new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10),
       });
     }
+    await this.mine("POST", "/sent-resumes", {
+      uploaded_resume_id: this.upload,
+      job_posting_id: this.jobs[1],
+    });
     for (const at of [4, 6, 7]) await this.mine("POST", "/applications", { job_id: this.jobs[at] });
     const waiting = `/applications/${this.jobs[4]}`;
     await this.mine("PUT", `${waiting}/questions`, {
