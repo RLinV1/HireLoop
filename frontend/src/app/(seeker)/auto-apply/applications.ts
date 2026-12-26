@@ -45,8 +45,8 @@ export type Application<Stage extends ApplicationStage = ApplicationStage> = {
   /** The sent resume it went out with (KAN-267), or null: none was sent,
    *  or it was deleted since. */
   sent_resume?: SentResume | null;
-  /** The consent boxes the extension ticked on its form (Settings > Auto
-   *  Apply, Tick Terms Boxes); absent from an older API. */
+  /** The consent boxes the extension ticked on its form; absent from an
+   *  older API. */
   ticked_consents?: string[];
 };
 
