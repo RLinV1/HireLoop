@@ -363,6 +363,5 @@ list and apply again.
 For an instance open to others, use real SMTP, so each account has to
 confirm its email. For the bot check, add a Cloudflare Turnstile widget for the
 site's hostname. Set its site key as the GitHub variable `TURNSTILE_SITE_KEY`
-and deploy, so the web image has the widget. Only then put its secret key in
-the `.env` as `TURNSTILE_SECRET_KEY` and deploy again: with the secret alone,
-the API refuses every sign-up.
+and its secret key in the `.env` as `TURNSTILE_SECRET_KEY`, then deploy. Set
+both or neither: with the secret alone, every sign-up and sign-in is refused.

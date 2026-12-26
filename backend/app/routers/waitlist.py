@@ -63,7 +63,7 @@ async def join_waitlist(
         raise _too_many()
     senders.begin(sender)
     networks.begin(network)
-    await verify_turnstile(body.captcha_token)
+    await verify_turnstile(body.captcha_token, "waitlist")
     await hold_waitlist(db)
     now = datetime.datetime.now(datetime.UTC)
     everyone, one = await count_mailed(db, now - datetime.timedelta(days=1), body.email)

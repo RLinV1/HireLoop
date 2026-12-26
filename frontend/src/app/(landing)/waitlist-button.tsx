@@ -119,7 +119,7 @@ function WaitlistForm({ onDone }: { onDone: () => void }) {
           required
           defaultValue={state.reason}
         />
-        <Turnstile resetKey={state} />
+        <Turnstile action="waitlist" resetKey={state} />
         {state.error && (
           <p
             role="alert"

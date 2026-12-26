@@ -146,7 +146,7 @@ async def signup(
     if account_type is AccountType.COMPANY:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Company signup is not available yet.")
 
-    await verify_turnstile(body.captcha_token)
+    await verify_turnstile(body.captcha_token, "signup")
     await _require_invite(db, body.email)
     settings = get_settings()
     if settings.auth_autoconfirm and body.email.lower() in settings.admins:

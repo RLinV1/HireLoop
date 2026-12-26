@@ -70,7 +70,7 @@ export function LoginForm({ formId, next }: { formId: string; next?: string }) {
         </div>
       </div>
 
-      <Turnstile form={formId} resetKey={state} />
+      <Turnstile action="login" form={formId} resetKey={state} />
 
       {state.error && (
         <p

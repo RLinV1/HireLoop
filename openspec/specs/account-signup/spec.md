@@ -151,3 +151,10 @@ Where the stack can send mail, a waitlist request SHALL stay out of the waiting 
 #### Scenario: Too many confirm emails in a day
 - **WHEN** the day's limit of confirm emails is reached
 - **THEN** new requests are kept as unconfirmed and an admin can approve them
+
+### Requirement: The bot check belongs to one form on one site
+Where Turnstile keys are set, sign-up, sign-in and the waitlist SHALL accept only a token made by that same form on this site's own hostname.
+
+#### Scenario: A token from another form or site
+- **WHEN** a request carries a token made by a different form or on a different hostname
+- **THEN** it is refused and nothing is saved

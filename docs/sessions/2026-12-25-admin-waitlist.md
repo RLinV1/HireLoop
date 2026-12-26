@@ -28,9 +28,11 @@
 
 ## Left to do
 - The live site needs the main admin's email in `HIRELOOP_ADMINS`.
-- The live site needs Turnstile keys (`infra/gcp/README.md`, "Who can sign
-  up"). Without them ten addresses can use up the day's 50
-  confirm emails; later requests are kept as Unconfirmed.
+- The live site's Turnstile site key is set as `TURNSTILE_SITE_KEY`. Its secret
+  key still has to go into the `.env` before the first deploy, and a real token
+  has to pass once and be refused when replayed. Without the check, ten
+  addresses can use up the day's 50 confirm emails; later requests are kept as
+  Unconfirmed.
 - Not seen in a running app: this machine runs no local servers for now.
 
 ## Pick up
