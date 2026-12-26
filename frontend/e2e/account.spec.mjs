@@ -1,0 +1,71 @@
+import { Account } from "./account.mjs";
+import { explore } from "./explore.mjs";
+import { expect, signIn, test } from "./fixtures.mjs";
+
+const at = (page) => new URL(page.url()).pathname;
+
+test("a wrong password is refused and the right one signs in", async ({
+  page,
+  problems,
+  account,
+}) => {
+  await page.goto("/login");
+  await page.fill("#email", account.email);
+  await page.fill("#password", "not the password");
+  await page.press("#password", "Enter");
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  expect(at(page)).toBe("/login");
+  await signIn(page, account);
+  await page.goto("/login");
+  expect(at(page)).not.toBe("/login");
+  expect(problems).toEqual([]);
+});
+
+test("a signed-out visitor is asked to sign in", async ({ page, problems }) => {
+  await page.goto("/resumes");
+  await expect(page.getByRole("link", { name: /sign in|log in/i }).first()).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("a new account sets itself up", async ({ page, problems }) => {
+  const account = await new Account().create();
+  await signIn(page, account);
+  await page.goto("/onboarding/applicant");
+  await explore(page, "/onboarding/applicant", { budget: 120_000 });
+  expect(problems).toEqual([]);
+});
+
+test("an account can be deleted, and then can't sign in", async ({ page, problems, account }) => {
+  await signIn(page, account);
+  await page.goto("/settings/security");
+  await page.getByRole("button", { name: "Delete Account" }).first().click();
+  await page.fill("#confirm-email", account.email);
+  await page.getByRole("button", { name: "Delete Account" }).last().click();
+  await expect.poll(() => at(page), { timeout: 20_000 }).not.toContain("/settings");
+  await expect(account.call("POST", "/autofill/session", account)).rejects.toThrow("401");
+  expect(problems).toEqual([]);
+});
+
+test("the admin pages are not there for anyone else", async ({ page, problems, account }) => {
+  await signIn(page, account);
+  const answer = await page.goto("/admin/scrape-health");
+  await expect(page.getByRole("table")).toHaveCount(0);
+  expect(answer.status()).toBeLessThan(500);
+  expect(problems).toEqual([]);
+});
+
+test("the admin pages open for an admin", async ({ page, problems }) => {
+  const admin = await new Account(process.env.TOUR_ADMIN).create();
+  await signIn(page, admin);
+  for (const address of [
+    "/admin/scrape-health",
+    "/admin/resume-reading",
+    "/admin/fill-health",
+    "/admin/fill-reports",
+  ]) {
+    await page.goto(address);
+    await expect(page.getByRole("heading").first(), address).toBeVisible();
+    await explore(page, address, { budget: 15_000 });
+  }
+  expect(problems).toEqual([]);
+});

@@ -1,0 +1,91 @@
+name: Website tour
+
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "android/e2e/seed.py"
+      - "selfhost/docker-compose.yml"
+      - ".github/workflows/website-tour.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-tour-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tour:
+    name: Website tour (every page, 80% coverage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      COMPOSE: docker compose -f selfhost/docker-compose.yml
+      TOUR_ADMIN: tour-admin@example.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Write selfhost/.env
+        run: sh selfhost/supabase/generate-keys.sh
+      - name: Build and start the stack without the website
+        env:
+          AUTH_AUTOCONFIRM: "true"
+          COMPANY_LOGOS: "0"
+          HIRELOOP_ADMINS: ${{ env.TOUR_ADMIN }}
+          SCOUT_BASE_URL: http://172.17.0.1:18901/v1
+          SCOUT_MODEL: stand-in
+          SCOUT_API_KEY: stand-in
+        run: |
+          $COMPOSE build api
+          $COMPOSE up -d --wait --wait-timeout 600 --scale ollama=0 --scale jobs=0 --scale web=0
+          python3 android/e2e/seed.py --api http://127.0.0.1:8000
+      - name: Install and build the website
+        working-directory: frontend
+        env:
+          HIRELOOP_COVERAGE: "1"
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          export NEXT_PUBLIC_SUPABASE_ANON_KEY="$(sed -n 's/^ANON_KEY=//p' ../selfhost/.env | tr -d "\"'")"
+          npm run build
+      - name: Tour the website
+        working-directory: frontend
+        env:
+          HIRELOOP_COVERAGE: "1"
+          API_URL: http://127.0.0.1:8000
+          CONNECTOR_API_URL: http://localhost:8000
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+          SUPABASE_PUBLIC_URL: http://localhost:54321
+          UPDATE_CHECK: "off"
+        run: |
+          export NEXT_PUBLIC_SUPABASE_ANON_KEY="$(sed -n 's/^ANON_KEY=//p' ../selfhost/.env | tr -d "\"'")"
+          npm run test:coverage
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: website-tour
+          path: |
+            frontend/coverage/report/coverage-summary.json
+            frontend/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Stack logs
+        if: failure()
+        run: $COMPOSE logs --no-color --tail 200 api
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down -v

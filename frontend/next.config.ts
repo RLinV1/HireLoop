@@ -19,7 +19,10 @@ const SECURITY_HEADERS = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 ];
 
+const MEASURED = process.env.HIRELOOP_COVERAGE === "1";
+
 const nextConfig: NextConfig = {
+  productionBrowserSourceMaps: MEASURED,
   poweredByHeader: false,
   async headers() {
     return [{ source: "/((?!app-session(?:/|$)).*)", headers: SECURITY_HEADERS }];
@@ -45,6 +48,7 @@ const nextConfig: NextConfig = {
   // services/avatar.py, src/lib/avatar-rules.ts); this must stay above that
   // plus multipart overhead, or Next rejects the upload before the action runs.
   experimental: {
+    ...(MEASURED && { serverSourceMaps: true, turbopackMinify: false }),
     serverActions: { bodySizeLimit: "6mb" },
     // No `staleTimes`: a signed-in page is never drawn again from the
     // browser's copy (Next's `dynamic` 0). A 30 s copy was tried on
