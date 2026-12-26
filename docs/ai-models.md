@@ -136,7 +136,8 @@ applicant may change it.
 
 ### Local AI is off until turned on
 
-The stack's `ollama` service always runs, idle and with no model, but no
+A self-hosted stack's `ollama` service always runs, idle and with no model
+(the live hosts never start it), but no
 feature asks it until a user presses **Turn On Local AI** on this page
 (Raymond's call, 2026-12-12: nothing local by default). The switch is one
 setting for the stack (`ai_settings.local_enabled`, `PUT .../ai/local`).
