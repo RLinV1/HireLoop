@@ -125,7 +125,7 @@ test("Change Server ends the session at the server, and only that one", async ()
       body: JSON.stringify({ refresh_token: token }),
     });
   const other = await direct.call("POST", "/autofill/session", { email: EMAIL, password: PASSWORD });
-  const mine = await refreshTokenOf(site);
+  const mine = await refreshToken();
   expect(mine).not.toBe(other.refresh_token);
 
   await app.evaluate(({ Menu }) => {
@@ -138,8 +138,12 @@ test("Change Server ends the session at the server, and only that one", async ()
   expect((await refresh(other.refresh_token)).status).toBe(200);
 });
 
-async function refreshTokenOf(site: Page): Promise<string> {
-  const cookies = (await site.context().cookies(WEB))
+async function refreshToken(): Promise<string> {
+  const all = await app.evaluate(({ webContents }, web) => {
+    const view = webContents.getAllWebContents().find((contents) => contents.getURL().startsWith(web))!;
+    return view.session.cookies.get({});
+  }, WEB);
+  const cookies = all
     .filter(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name))
     .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
   const value = cookies.map((cookie) => decodeURIComponent(cookie.value)).join("");
