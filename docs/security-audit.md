@@ -85,6 +85,38 @@ reason in `ci.yml`).
    security updates the same day. A fork has to turn on its own (Settings >
    Advanced Security).
 
+## Third audit, 2026-12-25
+
+`main` at `6b6496ec`: the code added since the second audit (Gmail reading,
+interview prep, invite-only sign-up, followed and hidden companies), then the
+sign-in paths, lookups by id, outbound requests, the website's redirects and
+HTML, the extension's messages, the desktop and phone apps' web views, the
+Compose stack, the live edge and the workflows. No High finding. This was a
+targeted read, not every line.
+
+1. **Medium. A crafted email could stall the API.** Gmail reading stripped
+   HTML with patterns whose time grows with the square of the text: 80 KB took
+   12 seconds, on the one thread that serves every request. Anyone who knows
+   the address could send one. Self-hosted stacks only, with Gmail suggestions
+   on. Fixed: it uses `page_fetch.text_of`, a real HTML reader, on at most
+   500,000 characters, off the main thread.
+2. **Medium. A crafted resume could stall the API, on the live site too.** The
+   parser's patterns slow down the same way on runs of unusual spaces
+   (no-break, em space) and on very long lines: 2,000 characters in a few lines
+   took 13 seconds. Signed-in users only. Fixed in
+   `text_extraction._tidy_lines`: every kind of space is collapsed, a line is
+   split at 2,000 characters and a text ends at 100,000. An upload is parsed
+   off the main thread. Text stored before this is not tidied again.
+3. **Low. Four GitHub Actions were pinned to a tag, not a commit**
+   (`ci.yml`, `gmail-mailpit.yml`). Fixed, and
+   `test_every_action_is_pinned_to_a_commit` keeps it so.
+
+Tests: `test_security_slow_text.py`, `test_security_repo_hygiene.py`. A new
+pattern over text a stranger wrote needs a case there.
+
+Still open: Pillow's `ImageMath` advisory (Dependabot alert 1) has no fixed
+release; HireLoop never calls `ImageMath`.
+
 ## What is covered today
 
 | Area | Tests | Notes |
@@ -231,6 +263,12 @@ Test: "data still on its way when the applicant signs out is never kept".
 - Path traversal: storage paths are built from uuids; download names go
   through `stored_files.attachment` or `built_resumes.file_name`. No gap
   found.
+- Admin accounts and the waitlist (2026-12-25): `tests/test_admin_accounts.py`
+  checks that a promoted admin can neither make, revoke nor delete an admin,
+  and that no one can touch the main admin. `POST /waitlist` is public and
+  capped per address and per network, and needs an emailed confirmation; it answers the same for a known email. Admins
+  see counts, never resumes or answers; app health and the reports are the
+  main admin's alone.
 - Rate limits: `/auth/signup` relies on Turnstile (optional) and GoTrue's own
   limits; the in-process brakes reset on restart (documented in
   `backend/CLAUDE.md`).

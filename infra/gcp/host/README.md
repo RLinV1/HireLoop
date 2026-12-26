@@ -78,10 +78,10 @@ Secret:
 The web image is built with the anon key and `HIRELOOP_SITE_URL` baked in.
 They must match the `.env` in Secret Manager. If you change either one, run
 the workflow again so the web image is rebuilt.
-The Turnstile site key, the Brandfetch client ID, the extension's install
-link and the desktop download link are built in empty, so the bot check,
-Brandfetch logos and those two links stay off on this host whatever `.env`
-says.
+The optional variable `TURNSTILE_SITE_KEY` turns the bot check on, with
+`TURNSTILE_SECRET_KEY` in the `.env` ("Who can sign up" in `../README.md`).
+The Brandfetch client ID, the extension's install link and the desktop download
+link are built in empty, so those stay off on this host whatever `.env` says.
 
 Environment: create an environment named `production` (**Settings >
 Environments**). The deploy service account trusts only jobs that run in it.

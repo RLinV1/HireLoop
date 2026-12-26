@@ -99,7 +99,7 @@ export function AdminShell({
         <div className="bg-panel flex size-full flex-col">
           <SidebarHeader className="group/head relative h-16 flex-row items-center gap-2 pr-2.5 pl-3.5">
             <Link
-              href="/admin/scrape-health"
+              href="/admin"
               aria-label="HireLoop Admin"
               className={cn(
                 "rounded-control focus-visible:ring-brand-ring flex min-w-0 items-center gap-2 overflow-hidden transition-opacity focus-visible:ring-2 focus-visible:outline-none",
@@ -144,12 +144,12 @@ export function AdminShell({
             <SidebarMenu className="gap-1">
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  tooltip="Back to HireLoop"
-                  render={<Link href="/go-home" />}
+                  tooltip="Back to Admin"
+                  render={<Link href="/admin" />}
                   className={cn(ROW, QUIET)}
                 >
                   <ArrowLeftIcon aria-hidden className={ICON} />
-                  <span className={WORDS}>Back to HireLoop</span>
+                  <span className={WORDS}>Back to Admin</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

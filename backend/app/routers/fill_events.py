@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.deps import get_admin, get_current_account
+from app.deps import get_current_account, get_owner
 from app.queries.fill_events import fill_health, store_event
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.fill_events import FillEventRequest, FillEventStored, FillHealth
@@ -44,7 +44,7 @@ async def store_fill_event(
 async def admin_fill_health(
     days: int = Query(default=14, ge=1, le=90),
     engine_version: str | None = Query(default=None, max_length=64),
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> FillHealth:
     rows, versions = await fill_health(db, days=days, engine_version=engine_version)

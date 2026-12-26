@@ -52,6 +52,7 @@ workit-scraper = { path = "../scraper" }
 dev = [
     "pdfminer-six>=20260107",
     "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
     "ruff>=0.16.8",
 ]
@@ -60,6 +61,14 @@ dev = [
 pythonpath = ["."]
 testpaths = ["tests"]
 markers = ["research_gate: keeps the brief-before-essays rule (tests/conftest.py)"]
+
+[tool.coverage.run]
+source = ["app"]
+core = "sysmon"
+
+[tool.coverage.report]
+fail_under = 80
+skip_covered = true
 
 [tool.ruff]
 exclude = ["alembic/versions"]

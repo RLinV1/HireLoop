@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.deps import get_admin
+from app.deps import get_owner
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.rules_anomalies import RulesAnomalies
 from app.services.rules_anomalies import report
@@ -25,7 +25,7 @@ router = APIRouter(tags=["rules-anomalies"])
 @router.get("/admin/rules-anomalies", response_model=RulesAnomalies)
 async def admin_rules_anomalies(
     days: int = Query(default=7, ge=1, le=30),
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> RulesAnomalies:
     return await report(db, days)

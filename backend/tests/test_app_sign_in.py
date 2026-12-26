@@ -115,7 +115,7 @@ async def test_a_code_expires_after_five_minutes(student, monkeypatch):
 
 
 async def test_only_an_admin_may_paste_the_code(student, monkeypatch):
-    monkeypatch.setattr("app.routers.apply_app.is_admin", lambda account: True)
+    monkeypatch.setattr("app.routers.apply_app.is_owner", lambda account: True)
     async with _api() as api:
         answer = await api.post("/apply-app/sign-in", json={"challenge": CHALLENGE})
     assert answer.json()["paste"] is True

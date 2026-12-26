@@ -118,8 +118,11 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
 - **Company signup is closed.** `signup()` and `complete_oauth_account_type()`
   return 403 for the company type. The business side is not built. Every
   working account is an applicant.
-- **Bot check is optional.** If `TURNSTILE_SECRET_KEY` is set, password signup
-  and sign-in verify a Cloudflare Turnstile token server-side. If it is empty,
+- **Bot check is optional.** If `TURNSTILE_SECRET_KEY` is set, password signup,
+  sign-in and the waitlist verify a Cloudflare Turnstile token server-side. Each
+  form names itself as the widget's `action`, and the token must carry that
+  action and the hostname of `SITE_URL`, so a token from another form or site is
+  refused. Cloudflare's test keys carry neither, so they fail here. If it is empty,
   verification is skipped and the widget renders nothing. An empty secret must
   never block signup (it once did).
 - **Invite-only sign-up.** `SIGNUP_ALLOWED_EMAILS` lists the emails that may
@@ -132,6 +135,27 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
   account type. Someone
   can tell that an email is not invited, never that it is registered. An
   account that exists keeps working after its email leaves the list.
+- **The waitlist.** While `SIGNUP_ALLOWED_EMAILS` is set, the marketing pages
+  show Join the Waitlist in place of the sign-up buttons
+  (`GET /waitlist` says which; an unreadable answer shows sign-up). A request
+  is an email and a reason (`POST /waitlist`, five a day for one address or
+  IPv6 /64, 20 for one network: IPv4 /24, IPv6 /48; the same answer for an
+  email already on the list). It waits as Unconfirmed until the person opens
+  the emailed link and presses Confirm My Email (`/waitlist?token=`, one use,
+  7 days), so no one joins as someone else and a mail scanner that opens links
+  confirms nothing. The API keeps the token's hash only. At most 50 of these
+  emails go out a day, three to one address, to protect the mail server's own
+  limit. With the bundled Mailpit they reach no real inbox, so set real SMTP
+  before you share an invite-only site. Past 50 a request is kept with no email, and an admin can still
+  approve it. Past 5,000 unconfirmed requests the oldest go, so a flood never
+  closes the form. With no `SMTP_HOST`,
+  requests go straight to Waiting. An admin approves it on `/admin?tab=waitlist`: that commits first, so the person can
+  sign up at once, then sends one email through `SMTP_*`
+  (`services/waitlist_email.py`). A failed email shows as Email Not Sent with
+  Send Again. The approval outlives the sign-up, because signing up again is how
+  someone gets a second confirmation email; the Admin page hides people who
+  have an account. Deleting the account or changing its email deletes the row,
+  so one approval never makes a second account.
 - **The live hosts always confirm by email.** Their Compose files fix
   `AUTH_AUTOCONFIRM` to `"false"`: `generate-keys.sh` copies `true` from
   `.env.example`, which would have let anyone use an address that isn't theirs.

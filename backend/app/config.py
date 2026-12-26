@@ -98,6 +98,17 @@ class Settings(BaseSettings):
 
     signup_allowed_emails: str = ""
 
+    @property
+    def invite_only(self) -> bool:
+        return bool(self.signup_allowed_emails.strip())
+
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_pass: str = ""
+    smtp_admin_email: str = "noreply@localhost"
+    smtp_sender_name: str = "HireLoop"
+
     # Cloudflare Turnstile secret key for bot protection on signup.
     # None = skip verification (local dev without Turnstile).
     turnstile_secret_key: str | None = None
@@ -210,15 +221,15 @@ class Settings(BaseSettings):
     # The test suite turns them on to keep their tests running.
     connector_legacy_tools: bool = False
 
-    # HireLoop's admins (fix reports, KAN-369): emails or account ids, comma-separated. They read every
-    # fill report and its fix brief (routers/fill_reports.py's /admin routes); no one else does. Unset,
-    # no one is an admin. There is no admin role in the database: the team is a handful of developers.
+    # HireLoop's owners: emails or account ids, comma-separated. Each is an admin no one can revoke or delete
+    # in the app, and only they make or revoke the other admins, who are marked on their profile row
+    # (applicant_profiles.is_admin, routers/admin_accounts.py). Unset, no one is an owner.
     # The old name WORKIT_ADMINS still works.
     hireloop_admins: str = Field(default="", validation_alias=AliasChoices("HIRELOOP_ADMINS", "WORKIT_ADMINS"))
 
     @property
     def admins(self) -> list[str]:
-        '''HIRELOOP_ADMINS parsed once for every reader (deps.is_admin, services/fill_report_alerts.py).'''
+        '''HIRELOOP_ADMINS parsed once for every reader (deps.is_owner, services/fill_report_alerts.py).'''
         return _entries(self.hireloop_admins)
 
     # HireLoop Auto Apply's developers (D5): emails or account ids, comma-separated, whose Developer checkout

@@ -20,6 +20,8 @@ export type AuthenticatedAccount = {
   account_type: AccountType;
   onboarding_completed: boolean;
   company_id: string | null;
+  is_admin?: boolean;
+  is_owner?: boolean;
 };
 
 /** Where a signed-in account lands: the business side for a company,

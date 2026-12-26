@@ -41,7 +41,9 @@ jobs:
           swift --version
       - name: Core tests
         working-directory: ios/HireLoopCore
-        run: swift test
+        run: |
+          swift test --enable-code-coverage
+          python3 ../e2e/core_coverage.py "$(swift test --show-codecov-path)" 80
       - name: XcodeGen
         run: brew install xcodegen
       - name: Generate the Xcode project

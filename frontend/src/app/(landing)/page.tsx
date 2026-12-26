@@ -16,9 +16,11 @@ import { CONTAINER, PANEL, PANEL_INSET, studioGround, TYPE } from "./layout-part
 import { LogoStrip } from "./logo-strip";
 import { ExtensionSection, FourStops, ProblemSection, SelfHostSection } from "./loop-sections";
 import { SessionSwap } from "./session-swap";
+import { SignUpSwap } from "./sign-up-swap";
 import { EmailSignUpLink, SocialSignUpButton } from "./social-sign-up";
 import { Testimonial } from "./testimonial";
 import { TheLoop } from "./the-loop";
+import { ApprovedLink, WaitlistButton } from "./waitlist-button";
 
 /** The home page's link preview has room for the whole tagline. */
 const shareTitle = `${site.name}: ${site.tagline}`;
@@ -102,10 +104,15 @@ export default function LandingPage() {
               >
                 <SessionSwap
                   signedOut={
-                    <>
-                      <SocialSignUpButton provider="google" />
-                      <SocialSignUpButton provider="linkedin_oidc" />
-                    </>
+                    <SignUpSwap
+                      open={
+                        <>
+                          <SocialSignUpButton provider="google" />
+                          <SocialSignUpButton provider="linkedin_oidc" />
+                        </>
+                      }
+                      inviteOnly={<WaitlistButton size="lg" />}
+                    />
                   }
                   signedIn={
                     <PrimaryButton href="/go-home" prefetch={false} size="lg">
@@ -122,7 +129,7 @@ export default function LandingPage() {
                 <SessionSwap
                   signedOut={
                     <div className="w-full text-center sm:basis-full">
-                      <EmailSignUpLink />
+                      <SignUpSwap open={<EmailSignUpLink />} inviteOnly={<ApprovedLink />} />
                     </div>
                   }
                   signedIn={null}

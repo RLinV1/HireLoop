@@ -9,6 +9,7 @@ import logging
 import re
 import statistics
 import zipfile
+from collections.abc import Iterator
 from io import BytesIO
 
 from app.services.header_links import HeaderLink, with_header_links
@@ -30,6 +31,8 @@ MAX_SIZE = 5 * 1024 * 1024
 # the CRC instead), so checking the declared sizes bounds the memory used.
 MAX_UNPACKED = 100 * 1024 * 1024
 MAX_ENTRIES = 2000
+MAX_LINE = 2000
+MAX_TEXT = 100_000
 
 
 def extract_pdf_text(data: bytes) -> str | None:
@@ -219,8 +222,18 @@ def _tidy_lines(text: str) -> str:
     # them with tabs. Turn each gap into two spaces rather than one, because
     # the parser uses that gap to tell a right-aligned location apart from
     # the title before it.
-    lines = (re.sub(r"[ \t]{2,}|\t", "  ", line).strip() for line in text.splitlines())
-    return "\n".join(lines).strip()
+    lines = (re.sub(r"\s{2,}|\t", "  ", line[:MAX_TEXT]).strip() for line in text.splitlines())
+    pieces = (piece for line in lines for piece in _short_lines(line))
+    return "\n".join(pieces).strip()[:MAX_TEXT].rstrip()
+
+
+def _short_lines(line: str) -> Iterator[str]:
+    while len(line) > MAX_LINE:
+        end = line.rfind(" ", 1, MAX_LINE + 1)
+        end = end if end > 0 else MAX_LINE
+        yield line[:end].rstrip()
+        line = line[end:].lstrip()
+    yield line
 
 
 def unpacks_too_big(z: zipfile.ZipFile) -> bool:

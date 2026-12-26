@@ -42,7 +42,7 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Core tests and the debug APK
-        run: ./gradlew --no-daemon --console=plain :core:test :app:assembleDebug
+        run: ./gradlew --no-daemon --console=plain :core:test :core:jacocoTestCoverageVerification :app:assembleDebug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hireloop-android-debug

@@ -35,6 +35,31 @@ each one yourself.
 | Release (`release.yml`) | each push to `main`, and weekly | the release pull request and GitHub Release (`docs/releases.md`) |
 | Deploy, Deploy (Google Cloud) | a green CI run on `main`, only in `RLinV1/HireLoop` | the live site (`infra/aws/README.md`, `infra/gcp/README.md`) |
 
+## Test coverage: at least 80%
+
+Each part's tests fail when they run less than 80% of its lines. Files no test
+loads count as 0%.
+
+| Part | Lines run, 2026-12-25 | Where the floor is set | Run it yourself |
+| --- | --- | --- | --- |
+| Backend (its one-off scripts included) | 86% | `backend/pyproject.toml`, `[tool.coverage.report]` | `uv run pytest -n auto --cov` |
+| Scout | 97% | the same | `uv run pytest ../scout/tests --cov=workit_scout` |
+| Scraper | 94% | `ci.yml` | `uvx --with pytest-cov pytest --cov=workit_scraper --cov-fail-under=80` |
+| Extension (unit tests alone) | 88% | `extension/.c8rc.json` | `npm run test:coverage` |
+| Desktop (unit and end to end) | 93% | `desktop/scripts/coverage.mjs` | `npm run test:coverage` |
+| Android `core` | above 80% | `android/core/build.gradle.kts` | `./gradlew :core:jacocoTestCoverageVerification` |
+| iOS `HireLoopCore` | 87% | `ios.yml` | `swift test --enable-code-coverage` |
+
+- The phone apps' screens are not in these numbers: only `core` and
+  `HireLoopCore` are measured. The screens run in the emulator and simulator
+  tests.
+- Python measures with `core = "sysmon"`. The default tracer slowed
+  `test_a_hostile_file_finishes_fast` past its 5 second limit.
+- A test that runs an extension file from its text goes through `runFile` or
+  `compileFile` (`extension/test/helpers.js`), which name the file. Run with
+  `eval` or `new Function`, its lines count as never run: `background.js` read
+  0% that way and is 92%.
+
 ## Required checks
 
 `main` takes a merge only when these pass, for everyone (the `Main checks`

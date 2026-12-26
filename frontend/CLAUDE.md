@@ -220,6 +220,9 @@ API call.** The sign-in, signup and OAuth flows on this side are in
   `signInProviders()`, prerendered pages wrap the button in `ProviderGate`.
   Unreadable settings show both. Never send a setting value to the browser,
   only the two flags (`docs/auth.md`).
+- **A sign-up button on a marketing page sits in `SignUpSwap`**
+  (`(landing)/sign-up-swap.tsx`), with `WaitlistButton` as its invite-only
+  side. Without it an invite-only site offers a sign-up that is refused.
 - **`/login` and `/signup` send a signed-in visitor home**
   (`redirectIfSignedIn` in `lib/session.ts`). Every sign-in path picks its
   destination with `homePath` (`lib/auth.ts`).
@@ -482,6 +485,11 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   Custom sections: `../docs/custom_sections.md`.
 
 ## Admin pages
+
+`(seeker)/admin/` is the Admin page (profile menu > Admin): Users, Waitlist,
+Admins and App Health, one `?tab=` each, in the app's own shell. What each
+admin may do to whom is `rightsOver` (`lib/admin-accounts.ts`); the API checks
+it again. App Health, for the main admin only, links to the older pages below.
 
 `app/admin/` holds operator pages behind the admin account type (scrape
 health, resume readings). The API decides who may read them. The Next side

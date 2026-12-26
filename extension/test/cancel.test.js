@@ -2,9 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { load } = require("./helpers.js");
+const { compileFile, load } = require("./helpers.js");
 const panel = require("../src/content/panel.js");
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
@@ -62,8 +60,7 @@ function reviewScript() {
       onMessage: { addListener: (fn) => handlers.push(fn) },
     },
   };
-  const code = fs.readFileSync(path.join(__dirname, "../src/content/review.js"), "utf8");
-  new Function("chrome", "globalThis", code)(chrome, { __jfh: ns });
+  compileFile("content/review.js", ["chrome", "globalThis"])(chrome, { __jfh: ns });
   const send = (message, sender) => {
     let reply;
     handlers.forEach((fn) => fn(message, sender, (r) => { reply = r; }));
@@ -102,8 +99,7 @@ test("Fill works after a stop even though Fill loads the page script again, and 
       },
     },
   };
-  const code = fs.readFileSync(path.join(__dirname, "../src/content/main.js"), "utf8");
-  const inject = () => new Function("chrome", "globalThis", "window", "document", "location", "performance", "setTimeout", "MutationObserver", code)(
+  const inject = () => compileFile("content/main.js", ["chrome", "globalThis", "window", "document", "location", "performance", "setTimeout", "MutationObserver"])(
     chrome, { __jfh: ns }, dom, dom.document, dom.location, { now: () => 1e9, getEntriesByType: () => [] }, (fn) => setTimeout(fn, 0), dom.MutationObserver);
   const until = async (n) => { for (let i = 0; i < 200 && bundles.length < n; i++) await tick(5); };
   inject();

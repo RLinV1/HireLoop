@@ -3,6 +3,8 @@
 import Script from "next/script";
 import { useCallback, useEffect, useRef } from "react";
 
+import type { TurnstileAction } from "@/lib/turnstile-answer";
+
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 /**
@@ -16,7 +18,15 @@ const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
  * `resetKey`: each new state (a wrong password, a refused signup) resets the
  * widget for a fresh token, or every retry would fail the check.
  */
-export function Turnstile({ form, resetKey }: { form?: string; resetKey?: unknown }) {
+export function Turnstile({
+  action,
+  form,
+  resetKey,
+}: {
+  action: TurnstileAction;
+  form?: string;
+  resetKey?: unknown;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
 
@@ -24,6 +34,7 @@ export function Turnstile({ form, resetKey }: { form?: string; resetKey?: unknow
     if (!SITE_KEY || !containerRef.current || widgetIdRef.current != null) return;
     widgetIdRef.current = window.turnstile.render(containerRef.current, {
       sitekey: SITE_KEY,
+      action,
       callback: (token: string) => {
         const input = containerRef.current?.querySelector<HTMLInputElement>(
           "input[name='cf-turnstile-response']",
@@ -34,7 +45,7 @@ export function Turnstile({ form, resetKey }: { form?: string; resetKey?: unknow
         void token;
       },
     });
-  }, [form]);
+  }, [action, form]);
 
   useEffect(() => {
     // If the script loaded before this component mounted.
@@ -74,7 +85,7 @@ declare global {
     turnstile: {
       render: (
         container: HTMLElement,
-        options: { sitekey: string; callback: (token: string) => void },
+        options: { sitekey: string; action: string; callback: (token: string) => void },
       ) => string;
       reset: (widgetId: string) => void;
       remove: (widgetId: string) => void;

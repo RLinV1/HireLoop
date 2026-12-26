@@ -33,7 +33,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.deps import get_admin
+from app.deps import get_owner
 from app.queries.scrape_health import scrape_health
 from app.schemas.auth import AuthenticatedAccount
 
@@ -98,7 +98,7 @@ class ScrapeHealth(BaseModel):
 @router.get("/admin/scrape-health", response_model=ScrapeHealth)
 async def admin_scrape_health(
     days: int = Query(default=14, ge=1, le=90),
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> ScrapeHealth:
     return ScrapeHealth(**await scrape_health(db, days=days))

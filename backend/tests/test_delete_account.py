@@ -142,7 +142,7 @@ async def test_delete_removes_the_files_and_the_auth_user(database, supabase):
         assert await _count(database, table) == 0, table
 
 
-async def test_an_auth_user_already_gone_is_success(supabase):
+async def test_an_auth_user_already_gone_is_success(database, supabase):
     # A retry whose first try deleted the account but lost the answer.
     supabase.delete_error = AuthApiError("User not found", 404, "user_not_found")
 
@@ -157,6 +157,12 @@ async def test_an_auth_failure_is_a_502(supabase):
     res = await _delete(uuid.uuid4())
 
     assert res.status_code == 502
+
+
+async def test_no_answer_from_auth_is_a_502(supabase):
+    supabase.delete_error = httpx.ReadTimeout("no answer")
+
+    assert (await _delete(uuid.uuid4())).status_code == 502
 
 
 async def test_a_storage_failure_keeps_the_account(supabase):
@@ -178,7 +184,7 @@ async def test_a_company_account_is_refused(supabase):
     assert supabase.deleted_users == []
 
 
-async def test_a_folder_longer_than_a_page_is_removed_whole(supabase, monkeypatch):
+async def test_a_folder_longer_than_a_page_is_removed_whole(database, supabase, monkeypatch):
     monkeypatch.setattr("app.routers.auth._PAGE", 2)
     applicant_id = uuid.uuid4()
     supabase.buckets["Resume"].files |= {f"{applicant_id}/{n}.pdf" for n in range(5)}

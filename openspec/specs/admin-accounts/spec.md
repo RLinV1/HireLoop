@@ -1,0 +1,55 @@
+# admin-accounts Specification
+
+## Purpose
+
+Who runs a HireLoop: the main admins set in its settings, the admins they make, and what each may do to users and the waitlist on the Admin page.
+
+## Requirements
+
+### Requirement: Owners and admins
+The accounts on `HIRELOOP_ADMINS` SHALL be owners. An owner SHALL be able to make any other user an admin and to revoke an admin, with effect on that user's next request. An admin who is not an owner SHALL NOT make or revoke admins. No one SHALL revoke or delete an owner through the admin page. App health and the error reports SHALL be the owners' alone.
+
+#### Scenario: An owner makes an admin
+- **WHEN** an owner presses Make Admin on a user
+- **THEN** that user sees Admin in the profile menu on their next page
+
+#### Scenario: A promoted admin tries to make an admin
+- **WHEN** an admin who is not an owner asks the API to make or revoke an admin
+- **THEN** the API refuses and nothing changes
+
+#### Scenario: A promoted admin asks for the error reports
+- **WHEN** an admin who is not an owner asks the API for app health or a report
+- **THEN** the API refuses and the Admin page shows no App Health tab
+
+#### Scenario: Someone who is not an admin
+- **WHEN** any other user opens the admin page
+- **THEN** they get the not found page and the profile menu has no Admin row
+
+### Requirement: Admins see the users
+The admin page SHALL list every user with name, email, join date, last sign-in, role and counts of resumes and jobs, with a search by name or email. It SHALL NOT show resumes, answers or which jobs a user applied to.
+
+#### Scenario: Finding a user
+- **WHEN** an admin searches for part of an email
+- **THEN** only the users whose name or email holds it are listed
+
+### Requirement: Admins delete accounts
+An admin SHALL be able to delete a regular user's account and files for good, after a dialog that asks to confirm. Only an owner SHALL be able to delete an admin's account. An admin's own account SHALL be deleted only from Settings.
+
+#### Scenario: Deleting a user
+- **WHEN** an admin presses Delete Account and confirms
+- **THEN** the account, its files and its data are gone
+
+#### Scenario: A promoted admin tries to delete an admin
+- **WHEN** an admin who is not an owner asks to delete an admin's account
+- **THEN** the API refuses and the account stays
+
+### Requirement: Admins decide waitlist requests
+An admin SHALL be able to approve or decline each waitlist request, and to approve one declined before. An approval SHALL take effect at once and email a sign-up link through the stack's mail server. When the email cannot be sent, the approval SHALL stay and the page SHALL say so and offer to send it again.
+
+#### Scenario: Approving
+- **WHEN** an admin approves a request
+- **THEN** that email can sign up at once and gets an email with the sign-up link
+
+#### Scenario: The email fails
+- **WHEN** the mail server refuses the message
+- **THEN** the person is still approved and the page offers Send Again

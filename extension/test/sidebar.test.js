@@ -6,6 +6,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { JSDOM } = require("jsdom");
 
+const { compileFile } = require("./helpers.js");
+
 const src = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 
@@ -40,7 +42,7 @@ async function setup({ tabs, hiring = () => false, own, framed = false, storage 
   globalThis.__jfh.panel = require("../src/content/panel.js");
   globalThis.__jfh.text = require("../src/content/text.js");
   globalThis.jfhAts = require("../src/shared/ats.js");
-  const sidebar = new Function(`${src("src/popup/sidebar.js")}; return sidebar;`)();
+  const sidebar = compileFile("popup/sidebar.js", [], "\nreturn sidebar;")();
   const ready = sidebar({
     framed,
     say: (m) => calls.say.push(m),

@@ -6,7 +6,9 @@ import { cn } from "@/lib/cn";
 import { ClosingCta } from "../closing-cta";
 import { FaqList } from "../faq-list";
 import { CONTAINER, HERO_PILL, PANEL, PANEL_INSET, SectionHeading, TYPE } from "../layout-parts";
+import { SignUpSwap } from "../sign-up-swap";
 import { EmailSignUpLink, SocialSignUpButton } from "../social-sign-up";
+import { ApprovedLink, WaitlistButton } from "../waitlist-button";
 import { backdrop, deepDiveAnchor, featurePages, type Feature } from "./catalog";
 import { featureContent } from "./content";
 import { FeatureIcon } from "./feature-icon";
@@ -198,10 +200,17 @@ function SignUpButtons({ className }: { className?: string }) {
         className,
       )}
     >
-      <SocialSignUpButton provider="google" />
-      <SocialSignUpButton provider="linkedin_oidc" />
+      <SignUpSwap
+        open={
+          <>
+            <SocialSignUpButton provider="google" />
+            <SocialSignUpButton provider="linkedin_oidc" />
+          </>
+        }
+        inviteOnly={<WaitlistButton size="lg" />}
+      />
       <div className="w-full text-center sm:basis-full">
-        <EmailSignUpLink />
+        <SignUpSwap open={<EmailSignUpLink />} inviteOnly={<ApprovedLink />} />
       </div>
     </div>
   );

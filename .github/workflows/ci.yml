@@ -100,7 +100,7 @@ jobs:
         run: python3 scripts/fetch_tectonic.py
       - name: Tests
         # CI is set, so conftest.py fails database tests instead of skipping them.
-        run: uv run pytest -n auto
+        run: uv run pytest -n auto --cov --cov-report=term
 
   scout:
     name: Scout (ruff, pytest)
@@ -123,7 +123,7 @@ jobs:
       - name: Lint
         run: uv run ruff check ../scout
       - name: Tests
-        run: uv run pytest ../scout/tests
+        run: uv run pytest ../scout/tests --cov=workit_scout --cov-report=term-missing
 
   scraper:
     name: Scraper (ruff, pytest)
@@ -148,7 +148,9 @@ jobs:
         run: uvx ruff check .
       - name: Tests
         # scraper/CLAUDE.md: standard library only, tests as a one-off tool.
-        run: uvx pytest
+        env:
+          COVERAGE_CORE: sysmon
+        run: uvx --python 3.12 --with pytest-cov pytest --cov=workit_scraper --cov-report=term --cov-fail-under=80
       - name: The CLI starts with the standard library alone
         # `python3 -m workit_scraper` must work on a fresh clone with nothing
         # installed (scraper/CLAUDE.md).
@@ -172,7 +174,7 @@ jobs:
           cache-dependency-path: extension/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
-      - run: npm test
+      - run: npm run test:coverage
       - name: The store zip builds
         # What the Release workflow attaches to each GitHub Release.
         run: node scripts/package.mjs --out "$RUNNER_TEMP/zip"
@@ -223,10 +225,10 @@ jobs:
     env:
       COMPOSE: docker compose -f selfhost/docker-compose.yml
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm

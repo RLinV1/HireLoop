@@ -1,0 +1,8 @@
+{
+  "all": true,
+  "src": ["src"],
+  "include": ["src/**/*.js"],
+  "reporter": ["text", "json-summary"],
+  "check-coverage": true,
+  "lines": 80
+}

@@ -348,7 +348,9 @@ yourself:
 
 Anyone who can open the site can make an account, unless you set
 `SIGNUP_ALLOWED_EMAILS` in the `.env`: the emails that may sign up, separated
-by commas (`@example.com` invites a whole domain). GoTrue's own sign-up switch
+by commas (`@example.com` invites a whole domain). With the list set, the home
+page shows a waitlist, and an admin approves people on the Admin page
+(`HIRELOOP_ADMINS`), with no new deploy. GoTrue's own sign-up switch
 must stay on, because turning it off also blocks the first Google sign-in
 (`docs/auth.md`). For Cloudflare in front, follow `infra/gcp/README.md`
 ("Cloudflare in front") with `https_ingress_cidrs`. To keep the instance to
@@ -359,6 +361,7 @@ renew certificates; it only redirects. If your address changes, update the
 list and apply again.
 
 For an instance open to others, use real SMTP, so each account has to
-confirm its email. Leave both `TURNSTILE_` keys empty for now: the Deploy
-workflow builds the web image with no Turnstile site key, so a secret key on
-the API alone would refuse every sign-up.
+confirm its email. For the bot check, add a Cloudflare Turnstile widget for the
+site's hostname. Set its site key as the GitHub variable `TURNSTILE_SITE_KEY`
+and its secret key in the `.env` as `TURNSTILE_SECRET_KEY`, then deploy. Set
+both or neither: with the secret alone, every sign-up and sign-in is refused.

@@ -5,6 +5,7 @@ import type { ElementType, ReactNode } from "react";
 
 import { Avatar } from "./avatar.tsx";
 import { cn } from "./cn.ts";
+import { CountPill } from "./count-pill.tsx";
 import { SignOutIcon, UserIcon } from "./icons.tsx";
 import {
   DropdownMenu,
@@ -69,6 +70,7 @@ import {
 export type AccountMenuItem = {
   label: string;
   icon: ReactNode;
+  count?: number;
 } & ({ href: string; onSelect?: never } | { onSelect: () => void; href?: never });
 
 type AccountMenuProps = {
@@ -178,11 +180,12 @@ export function AccountMenu({
           </div>
         )}
 
-        {items.map(({ href, onSelect, label, icon }) =>
+        {items.map(({ href, onSelect, label, icon, count }) =>
           href ? (
             <DropdownMenuItem key={href} render={<LinkAs href={href} />}>
               <span className="text-ink flex shrink-0">{icon}</span>
               {label}
+              {!!count && <CountPill count={count} className="ml-auto" />}
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem key={label} onClick={onSelect}>

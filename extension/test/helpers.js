@@ -67,6 +67,16 @@ function sampleData() {
   };
 }
 
+const runFile = (context, name) => {
+  const file = path.join(__dirname, "../src", name);
+  return vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
+};
+
+const compileFile = (name, params, tail = "") => {
+  const file = path.join(__dirname, "../src", name);
+  return vm.compileFunction(fs.readFileSync(file, "utf8") + tail, params, { filename: file });
+};
+
 // The service worker, run in a sandbox with a fake chrome and a mocked fetch.
 function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
   const store = { local: { apiUrl: "http://localhost:8000", ...local }, session: { accessToken: "tok", expiresAt: Date.now() / 1000 + 3600 } };
@@ -107,12 +117,12 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
       return req;
     } },
     fetch: fetchImpl,
-    importScripts: (...files) => files.forEach((f) => vm.runInContext(fs.readFileSync(path.join(__dirname, "../src", f), "utf8"), ctx)),
+    importScripts: (...files) => files.forEach((f) => runFile(ctx, f)),
     URL, URLSearchParams, btoa, console, setTimeout: () => 0,
   };
   const ctx = vm.createContext(sandbox);
   ctx.globalThis = ctx;
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/background.js"), "utf8"), ctx);
+  runFile(ctx, "background.js");
   const send = (message, tab = 1, url = "https://jobs.example.test/apply", extra = {}) =>
     new Promise((resolve) => handler(message, { id: "me", url, tab: { id: tab, windowId: 7 }, ...extra }, resolve).valueOf());
   // The worker's storage, for tests that check what it keeps.
@@ -120,4 +130,4 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
   return send;
 }
 
-module.exports = { load, sampleData, worker };
+module.exports = { compileFile, load, runFile, sampleData, worker };

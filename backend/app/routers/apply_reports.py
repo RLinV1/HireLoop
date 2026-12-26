@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.deps import get_admin
+from app.deps import get_owner
 from app.models.apply_reports import Apply_Report
 from app.queries.apply_reports import (
     delete_report,
@@ -96,7 +96,7 @@ async def send_report(
 async def all_apply_reports(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> ApplyReportList:
     rows, total = await list_reports(db, limit, offset)
@@ -106,7 +106,7 @@ async def all_apply_reports(
 @router.get("/admin/apply-reports/{report_id}", response_model=ApplyReportDetail)
 async def one_apply_report(
     report_id: uuid.UUID,
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> ApplyReportDetail:
     row, email = await _found(db, report_id)
@@ -118,7 +118,7 @@ async def one_apply_report(
 async def apply_report_screenshot(
     report_id: uuid.UUID,
     name: Screenshot,
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> Response:
     row, _ = await _found(db, report_id)
@@ -131,7 +131,7 @@ async def apply_report_screenshot(
 @router.delete("/admin/apply-reports/{report_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def fixed_apply_report(
     report_id: uuid.UUID,
-    _admin: AuthenticatedAccount = Depends(get_admin),
+    _admin: AuthenticatedAccount = Depends(get_owner),
     db: AsyncSession = Depends(get_session),
 ) -> None:
     """Its problem is fixed, or the team drops it: the report goes, as the privacy policy says."""
