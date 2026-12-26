@@ -22,18 +22,20 @@ router (jobs, applications, ...) will depend on this, and importing it
 shouldn't also import auth's route registrations.
 """
 
+import asyncio
+import datetime
 import logging
 import uuid
 
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.db import get_session
+from app.db import get_session, get_sessionmaker
 from app.models.dto import profile_status
 from app.models.profiles import Applicant_Profile, Company_Membership
 from app.queries.accounts import copy_sign_in_email
@@ -42,6 +44,9 @@ from app.schemas.auth import AccountType, AuthenticatedAccount, VerifiedIdentity
 from app.security import decode_access_token
 
 logger = logging.getLogger(__name__)
+
+SEEN_EVERY = datetime.timedelta(minutes=1)
+_seeing: dict[uuid.UUID, asyncio.Task] = {}
 
 
 # One message: whether the header is missing, the token is malformed, it's
@@ -86,7 +91,32 @@ async def load_account(
         company_id=account.company_id if isinstance(account, Company_Membership) else None,
         membership_status=account.status if isinstance(account, Company_Membership) else None,
         is_admin=isinstance(account, Applicant_Profile) and account.is_admin,
+        last_seen_at=account.last_seen_at if isinstance(account, Applicant_Profile) else None,
     )
+
+
+async def _mark_seen(account_id: uuid.UUID) -> None:
+    seen = Applicant_Profile.last_seen_at
+    try:
+        async with get_sessionmaker()() as db:
+            await db.execute(
+                update(Applicant_Profile)
+                .where(Applicant_Profile.id == account_id, or_(seen.is_(None), seen < func.now() - SEEN_EVERY))
+                .values(last_seen_at=func.now(), updated_at=Applicant_Profile.updated_at)
+            )
+            await db.commit()
+    except Exception:
+        logger.warning("Couldn't save when account %s was last seen", account_id, exc_info=True)
+
+
+def _note_seen(account: AuthenticatedAccount) -> None:
+    if account.account_type is not AccountType.APPLICANT or account.id in _seeing:
+        return
+    if account.last_seen_at and datetime.datetime.now(datetime.UTC) - account.last_seen_at < SEEN_EVERY:
+        return
+    task = asyncio.create_task(_mark_seen(account.id))
+    _seeing[account.id] = task
+    task.add_done_callback(lambda _: _seeing.pop(account.id, None))
 
 
 async def get_current_account(
@@ -133,6 +163,7 @@ async def get_current_account(
             await db.rollback()
             logger.warning("Couldn't copy the new sign-in email of account %s", account_id)
 
+    _note_seen(account)
     return account
 
 

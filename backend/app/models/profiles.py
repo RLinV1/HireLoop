@@ -43,6 +43,7 @@ class Applicant_Profile(Profile):
     schema for job applicants
     '''
     __tablename__= "applicant_profiles"
+    last_seen_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     default_resume_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resumes.id", ondelete="SET NULL", use_alter=True), index=True, nullable=True)
     # The default can be a base resume instead (KAN-207). At most one of the
     # two is set (applicant_profiles_one_default_resume); setting one clears

@@ -32,6 +32,15 @@ class AdminCounts(BaseModel):
     waiting: int
 
 
+class AdminActivity(BaseModel):
+    online: int
+    active_today: int
+    new_users: int
+    forms_filled: int
+    applications_sent: int
+    in_progress: int
+
+
 class AdminFlag(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

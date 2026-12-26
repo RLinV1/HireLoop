@@ -6,6 +6,7 @@ login goes straight from the Next server to Supabase Auth and never reaches
 this API with a password (backend/CLAUDE.md's Auth section).
 """
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
@@ -112,6 +113,7 @@ class AuthenticatedAccount(BaseModel):
     # time. exclude=True keeps it out of /auth/me's response: it decides
     # access, and the frontend has no use for it.
     membership_status: profile_status | None = Field(None, exclude=True)
+    last_seen_at: datetime | None = Field(None, exclude=True)
 
 
 class SignedUpAccount(AuthenticatedAccount):
