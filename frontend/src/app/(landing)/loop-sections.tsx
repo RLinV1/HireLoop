@@ -396,7 +396,7 @@ const EXTENSION_POINTS: [icon: ReactNode, text: string][] = [
     <SparkleGlyph key="s" className="size-[18px]" />,
     "Written answers drafted by the AI model you choose",
   ],
-  [<LockGlyph key="l" className="size-[18px]" />, "Never presses Submit or Create Account"],
+  [<LockGlyph key="l" className="size-[18px]" />, "Never presses Sign In or solves a CAPTCHA"],
 ];
 
 export function ExtensionSection() {

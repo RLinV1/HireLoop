@@ -90,13 +90,16 @@ Python tooling.
   writer). A box with text never gets one, nor do cover letter fields or
   questions that check for a bot. Nothing is drafted until the press. The
   user can hide the buttons in Settings. It
-  never presses Create Account, Next or Sign In, and presses Submit only
+  never presses Next or Sign In. It presses Create Account only for Create
+  Accounts for Me (on by default, Raymond's call, 2026-12-25): a form it
+  filled from the account saved on the server, every required box filled, no
+  CAPTCHA or code box, one button, once for each saved account, not while the person is typing there, the setting read fresh. It presses Submit only
   for Auto Apply's Submit for me (Settings > Auto Apply, on by default): a
   queued job's one-page form, filled with nothing left, one final Submit,
   no CAPTCHA or account form (`src/content/submit.js`;
-  `extension/test/never-submit.test.js` enforces it). Tick terms boxes (on
-  by default) ticks only terms, privacy-policy and data-processing boxes,
-  never a box that states a fact about the user. It never touches a CAPTCHA,
+  `extension/test/never-submit.test.js` enforces it). It always ticks terms,
+  privacy-policy and data-processing boxes, on account pages too, never a box
+  that states a fact about the user (Raymond's call, 2026-12-25). It never touches a CAPTCHA,
   and talks only to the server the user configured. `extension/README.md`.
 - `android/`: the Android app (Kotlin, Jetpack Compose). Its HireLoop tab
   is the website itself in an in-app view, so every web page is on the

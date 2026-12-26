@@ -12,9 +12,9 @@ extension does the applying. Four tabs at the bottom:
   Role, Workplace, Job Type, Experience, Salary, Start Date, Sponsors Visas)
   narrow the deck the way the Jobs
   page's filters do.
-- **Auto Apply**: **Submit for me** and **Tick terms boxes**, the same
-  settings as the website's Settings > Auto Apply (both on until you turn
-  them off), then your statistics: how many jobs you applied to (and in the
+- **Auto Apply**: **Submit for me**, the same
+  setting as the website's Settings > Auto Apply (on until you turn
+  it off), then your statistics: how many jobs you applied to (and in the
   last 7 days), what is in the queue, how many heard back, your interview
   rate, a chart of applications per week and where every application stands.
 - **Documents**: the website's Resumes and Cover Letters pages.

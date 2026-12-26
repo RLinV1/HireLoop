@@ -100,7 +100,7 @@ reason in `ci.yml`).
 | MCP connector OAuth | `test_connector.py`, `test_hireloop_mcp.py`, `test_connector_added.py` | Only Claude's and ChatGPT's callbacks register, loopback behind a setting, refresh rotation, revoke, personal client refused, registration cap. |
 | Model privacy | `scout/` tests, `test_model_sizes.py` | No identity data reaches a model. |
 | Extension network and messaging | `extension/test/no-remote.test.js` | Only the worker fetches, no remote code, permission snapshot, no external messaging, popup-only list (source read). |
-| Extension submits only through Submit for me | `extension/test/never-submit.test.js`, `test/submit-for-me.test.js` | No Next or Create Account press; Submit only through the checked `pressSubmit`. |
+| Extension presses only through its two checked presses | `extension/test/never-submit.test.js`, `test/submit-for-me.test.js` | No Next or Sign In press; Submit only through `pressSubmit`, Create Account only through `pressCreateAccount`. |
 | Extension server address | `extension/test/job-server.test.js` | https off this computer, no user:password. |
 | Extension token | `extension/test/popup-token.test.js` | Claude Desktop's token goes in env, not argv, in the extension popup. The web app's setup is checked the same way (`frontend/src/app/(seeker)/settings/ai/mcp-setup.test.ts`). |
 | Frontend redirects | `frontend/src/lib/sign-in-next.test.ts`, `google-oauth.test.ts`, `app-session/hand-over.test.ts` | No open redirect after sign-in, Google state and nonce, the app hand-over's frame and referrer policy. |

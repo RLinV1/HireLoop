@@ -16,7 +16,7 @@ student = test_built_resumes.student
 pytestmark = pytest.mark.anyio
 
 GREENHOUSE = "https://job-boards.greenhouse.io/acme/jobs/1"
-DEFAULTS = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False}
+DEFAULTS = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False, "create_account_for_me": True}
 
 
 async def test_nothing_saved_answers_the_defaults(student):
@@ -27,12 +27,12 @@ async def test_nothing_saved_answers_the_defaults(student):
 
 async def test_a_saved_choice_is_kept_and_reaches_the_extension(student):
     client, me = student
-    choice = {"submit_for_me": False, "tick_terms": False, "swipe_deck": True}
+    choice = {"submit_for_me": False, "tick_terms": True, "swipe_deck": True, "create_account_for_me": False}
     res = await client.put(f"{me}/auto-apply/settings", json=choice)
     assert (res.status_code, res.json()) == (200, choice)
     assert (await client.get(f"{me}/auto-apply/settings")).json() == choice
     # Saved again, the row is updated, not added.
-    again = {**choice, "tick_terms": True}
+    again = {**choice, "submit_for_me": True}
     assert (await client.put(f"{me}/auto-apply/settings", json=again)).json() == again
     me_data = (await client.get("/autofill/me")).json()
     assert me_data["auto_apply"] == again
@@ -88,3 +88,19 @@ async def test_too_many_or_too_long_labels_are_refused(student, database):
     assert (await client.put(f"{me}/applications/{job}/fill", json={"state": "ready", "ticked": many})).status_code == 422
     long = ["x" * 301]
     assert (await client.put(f"{me}/applications/{job}/fill", json={"state": "ready", "ticked": long})).status_code == 422
+
+
+async def test_terms_boxes_are_always_ticked_whatever_was_saved(student):
+    client, me = student
+    res = await client.put(f"{me}/auto-apply/settings", json={**DEFAULTS, "tick_terms": False})
+    assert (res.status_code, res.json()["tick_terms"]) == (200, True)
+    assert (await client.get("/autofill/me")).json()["auto_apply"]["tick_terms"] is True
+
+
+async def test_an_older_app_that_omits_a_setting_keeps_it(student):
+    client, me = student
+    await client.put(f"{me}/auto-apply/settings", json={**DEFAULTS, "create_account_for_me": False})
+    older = {"submit_for_me": False, "tick_terms": True, "swipe_deck": False}
+    res = await client.put(f"{me}/auto-apply/settings", json=older)
+    assert res.json() == {**older, "create_account_for_me": False}
+    assert (await client.get("/autofill/me")).json()["auto_apply"] == res.json()

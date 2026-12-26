@@ -313,7 +313,7 @@ export function YourApplication({
                 </EmptySlot>
               )}
 
-              {/* The boxes Tick Terms Boxes ticked (Settings > Auto Apply):
+              {/* The terms boxes HireLoop ticked:
                   the site's terms, privacy policy or data processing only,
                   so the student can see what was accepted for them. */}
               {(app.tickedConsents ?? []).length > 0 && (

@@ -202,7 +202,7 @@ async function clearSession() {
     "queueTabs", "queueClosed", "queueDown",
   ]);
   await deleteSecret("refreshToken");
-  await local.remove(["refreshToken", "email", "carried"]);
+  await local.remove(["refreshToken", "email", "carried", "createPressed"]);
 }
 
 let refreshing = null;
@@ -774,6 +774,39 @@ async function lettersOf(tabId) {
   return lettersGiven[tabId] || [];
 }
 
+function pressKey(sender, login) {
+  return `${new URL(senderPage(sender)).hostname}\n${String(login || "").trim().toLowerCase()}`;
+}
+
+function createAccountNotPressed(sender, login) {
+  return locked("createPressed", async () => {
+    const { createPressed = {} } = await local.get("createPressed");
+    delete createPressed[pressKey(sender, login)];
+    await local.set({ createPressed });
+  });
+}
+
+async function createAccountPress(sender, login) {
+  const key = pressKey(sender, login);
+  const { queueTabs = {} } = await session.get("queueTabs");
+  if (queueTabs[sender.tab.id] && queueTabs[sender.tab.id].refilled) return "HireLoop restarted while this tab was open";
+  if (key.endsWith("\n")) return "it has no saved account for this page";
+  let me;
+  try {
+    me = await api("/autofill/me");
+  } catch {
+    return "HireLoop couldn't check your Create Accounts for Me setting";
+  }
+  if (!me || !me.auto_apply || me.auto_apply.create_account_for_me !== true) return "Create Accounts for Me is off";
+  return locked("createPressed", async () => {
+    const { createPressed = {} } = await local.get("createPressed");
+    if (createPressed[key]) return "it already pressed it once for this account";
+    createPressed[key] = true;
+    await local.set({ createPressed });
+    return "";
+  });
+}
+
 async function notePending(tabId, job, reported, attached, attempt = null) {
   const on = await autoTrackOn();
   const kept = on ? __jfh.answers.clean(reported) : [];
@@ -968,7 +1001,7 @@ const queue = jfhQueue.create({
   // after checking the page again (src/content/submit.js).
   press: async (tabId, frameId) => {
     const reply = await chrome.tabs.sendMessage(tabId, { type: "autoSubmit" }, { frameId });
-    return Boolean(reply && reply.ok && reply.data === true);
+    return reply && reply.ok ? reply.data === true : null;
   },
   confirmed: (url) => __jfh.submitted.confirmedUrl(url),
   tabs: chrome.tabs,
@@ -1302,6 +1335,10 @@ async function handle(message, sender) {
       if (autoDraft === false) return { off: true };
       return api("/autofill/ai");
     }
+    case "createAccountPress":
+      return createAccountPress(sender, message.login);
+    case "createAccountNotPressed":
+      return createAccountNotPressed(sender, message.login);
     case "siteAccountForSignup": {
       const url = senderPage(sender);
       const data = await bundle({ tabId: tabOf(message, sender), pageUrl: url });
