@@ -5,8 +5,8 @@
 // the service worker for the account (made and saved on the applicant's own
 // server before anything is typed) and fills it with `fill`.
 //
-// It never presses Create Account or Sign In, never ticks the terms box,
-// and never touches a CAPTCHA or an emailed code: the applicant does those.
+// It never presses Create Account or Sign In, and never touches a CAPTCHA or
+// an emailed code: the applicant does those. The filler ticks the terms box.
 // A change-password form (current + new) is left alone.
 (function (root, factory) {
   const req = typeof require === "function";

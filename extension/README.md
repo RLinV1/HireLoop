@@ -43,10 +43,13 @@ You stay in charge of every application.
   HireLoop AI on job questions** in Settings.
 - It **never presses** Next, Create Account or Sign In, and presses Submit
   only for Auto Apply's **Submit for me** (below). It never touches
-  CAPTCHAs or emailed codes. With **Tick terms boxes** on (Settings > Auto
-  Apply on the web app, on by default) it ticks a box that only accepts the
-  site's terms, its privacy policy or the processing of your data, and
-  shows it in the review to untick. It never ticks a box that states a fact
+  CAPTCHAs or emailed codes. It always ticks a box that only accepts the
+  site's terms, its privacy policy or the processing of your data, on a Create
+  Account or Sign In form too, and shows it in the review to untick. A box you
+  untick stays unticked on that page. A box that refuses something (do not,
+  opt out, decline), signs you up for messages or says something about your
+  past (never worked for, convicted) is left for you, as is a very long one. A bare "I agree" is ticked only when the
+  words around it are about terms or privacy. It never ticks a box that states a fact
   about you (that your answers are true, that you can work here, your age,
   a background check, an EEO answer, a signature) or a marketing, SMS or
   "future roles" box. It never puts your
@@ -478,8 +481,8 @@ press **Fill** on such a page:
   password for this site, if there is one.
 - **Change password form** (current + new): left alone.
 
-You press Create Account or Sign In yourself, tick the terms box yourself,
-and do any CAPTCHA or emailed code yourself. Your saved accounts are in the
+HireLoop ticks the terms box; untick it if you don't agree. You press Create
+Account or Sign In yourself and do any CAPTCHA or emailed code yourself. Your saved accounts are in the
 web app's **Password Manager** (**Passwords** in the sidebar, `/passwords`):
 **Show**, **Copy**, **Edit** (after you change it on the site) or **Remove**
 each one, or **Add Password** to save one you made yourself (leave the password blank and
@@ -616,7 +619,7 @@ Routes (`backend/app/routers/site_accounts.py`):
   computer to check a real one (below). On Workday, "How did you hear about
   us" gets your saved answer when Workday's search has it (on Adobe's
   Workday, Enter lists LinkedIn twice; the first is picked, 2026-12-12);
-  "previously worked here" and the terms box are left for you, and so are
+  "previously worked here" is left for you, and so are
   felony, relatives, earlier employment, confidentiality and salary range
   questions. "18 or older" is Yes when you saved no answer, to check.
   Sponsorship asked as "I do not need any sponsorship" is answered from your

@@ -100,11 +100,11 @@ export default function PrivacyPage() {
         The HireLoop extension talks only to the server address you give it. It fills job
         applications from your own HireLoop data for you to review. It never presses Create Account
         and never solves a CAPTCHA: you always do that yourself. For jobs in your Auto Apply queue,
-        with Submit for Me on in Settings, it presses Submit on a form it filled completely, and
-        with Tick Terms Boxes on, it ticks a form&apos;s terms, privacy policy and data processing
-        boxes and keeps a list of them on that application. Both are on until you turn them off. It
-        has no analytics and loads no code from the internet. When an application goes in, it marks
-        the job as Applied in your tracker.
+        with Submit for Me on in Settings (on until you turn it off), it presses Submit on a form it
+        filled completely. On every form it fills, it ticks the terms, privacy policy and data
+        processing boxes and lists each one so you can untick it. It has no analytics and loads no
+        code from the internet. When an application goes in, it marks the job as Applied in your
+        tracker.
       </p>
 
       <h2>What The Server Contacts</h2>

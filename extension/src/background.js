@@ -968,7 +968,7 @@ const queue = jfhQueue.create({
   // after checking the page again (src/content/submit.js).
   press: async (tabId, frameId) => {
     const reply = await chrome.tabs.sendMessage(tabId, { type: "autoSubmit" }, { frameId });
-    return Boolean(reply && reply.ok && reply.data === true);
+    return reply && reply.ok ? reply.data === true : null;
   },
   confirmed: (url) => __jfh.submitted.confirmedUrl(url),
   tabs: chrome.tabs,

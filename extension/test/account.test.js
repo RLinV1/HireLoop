@@ -174,3 +174,17 @@ test("an unchanged sign-in, or two passwords that differ, is not given to save",
   assert.deepEqual(w.saved, []);
   w.stop();
 });
+
+for (const words of ["Yes, I have read and consent to the terms and conditions*", "I have received the Boeing Applicant Privacy Notice."]) {
+  test(`create account: the terms box is ticked, nothing is pressed: ${words}`, async () => {
+    const { doc, clicks, found } = page("workday-create-account.html");
+    doc.querySelector("label[for='wd-terms']").textContent = words;
+    const filled = fill(found, ACCOUNT, setText);
+    const taken = new Set(filled.map((r) => r.d.el));
+    const results = await fillAll(scan(doc).filter((d) => !taken.has(d.el)), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+    assert.equal(doc.getElementById("wd-terms").checked, true);
+    assert.equal(doc.getElementById("wd-captcha").value, "", "never a CAPTCHA");
+    assert.deepEqual(clicks.filter((c) => c !== "wd-terms"), [], "nothing else pressed");
+    assert.deepEqual(results.filter((r) => r.ticked).map((r) => r.ticked), [words.replace(/\*$/, "")]);
+  });
+}

@@ -171,8 +171,7 @@ test("workday apply flow: every step filled from the applicant's data, never mov
   assert.equal(t("personalInfoUS--ethnicity"), "Asian (Not Hispanic or Latino) (United States of America)");
   assert.equal(t("personalInfoUS--gender"), "I do not wish to answer");
   assert.equal(t("personalInfoUS--veteranStatus"), "I am not a veteran");
-  assert.equal(doc.getElementById("termsAndConditions--acceptTermsAndAgreements").checked, false, "consent is the applicant's");
-  doc.getElementById("termsAndConditions--acceptTermsAndAgreements").click();
+  assert.equal(doc.getElementById("termsAndConditions--acceptTermsAndAgreements").checked, true, "a terms box is ticked");
   await next(4);
 
   // Self Identify: name, today's date (to check), the disability box.

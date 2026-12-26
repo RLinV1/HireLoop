@@ -1,8 +1,8 @@
 # android/
 
 The Android app. Four bottom tabs: Swipe, the main screen (right: queue
-for auto apply; left: skip), Auto Apply (the Submit for me and Tick terms
-boxes settings, and the statistics), Documents and Profile (the website's
+for auto apply; left: skip), Auto Apply (the Submit for me
+setting, and the statistics), Documents and Profile (the website's
 own pages in an in-app view, with Sign out over Profile). It never fills or
 submits an application itself; the extension does. Its own code talks to one host, the HireLoop API its user
 typed; the in-app view shows one site, the HireLoop website. How to use it:
