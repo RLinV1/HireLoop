@@ -5,13 +5,19 @@ import { refuse } from "@/app/admin/refuse";
 import { PageLinks } from "@/components/page-links";
 import { PAGE_SEARCH, SearchField } from "@/components/ui/search-field";
 import { TabLinks } from "@/components/ui/tabs";
-import { getAdminCounts, getAdminUsers, getWaitlist } from "@/lib/admin-account-queries";
+import {
+  getAdminActivity,
+  getAdminCounts,
+  getAdminUsers,
+  getWaitlist,
+} from "@/lib/admin-account-queries";
 import { adminHref, readAdminQuery, type AdminQuery } from "@/lib/admin-accounts";
 import type { AuthenticatedAccount } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { getCurrentAccount } from "@/lib/session";
 
 import { SEEKER_GUTTER } from "../gutter";
+import { ActivityTiles } from "./activity-tiles";
 import { HealthLinks } from "./health-links";
 import { UsersTable } from "./users-table";
 import { Waitlist } from "./waitlist";
@@ -20,9 +26,13 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const query = readAdminQuery(await searchParams);
-  const [account, { data: counts, status }] = await Promise.all([
+  const [account, { data: counts, status }, activity] = await Promise.all([
     getCurrentAccount(),
     getAdminCounts(),
+    getAdminActivity().then(
+      (read) => read.data,
+      () => null,
+    ),
   ]);
   if (!counts) refuse(status);
   if (!account) refuse(401);
@@ -30,6 +40,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
 
   return (
     <div className={cn("max-w-app mx-auto w-full flex-1 py-5", SEEKER_GUTTER)}>
+      <ActivityTiles activity={activity} />
       <TabLinks
         ruled
         label="Admin"

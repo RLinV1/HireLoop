@@ -103,7 +103,7 @@ are read from the environment where they are used (`OLLAMA_URL` in
   delete them in the app. They alone make and revoke the other admins, whose
   mark is `applicant_profiles.is_admin`. `get_admin` lets both in; a route
   only a main admin may call uses `get_owner`. Admins other than the main one
-  get the Users and Waitlist routes (`routers/admin_accounts.py`) and may
+  get the Users, Waitlist and activity totals routes (`routers/admin_accounts.py`) and may
   delete users, never another admin. App health, fill and apply reports and
   the job-system switch take `get_owner`: reports hold people's emails and
   files. The daily caps skip main admins only. Fix
@@ -297,6 +297,12 @@ what the account may do. It never hashes a password or signs a token. Read
   reads `Authorization: Bearer` (never a cookie) and checks the signature
   against the Auth service's JWKS. Only ES256 and RS256 are accepted. The
   legacy shared HS256 secret is unsupported on purpose: it can mint tokens.
+- **`applicant_profiles.last_seen_at`** is noted by `get_current_account`, at
+  most once a minute per account, in its own session on a task the request
+  never waits for: awaited, a request would hold one pooled connection while
+  asking for a second, and a full pool would stall. The UPDATE keeps
+  `updated_at` as it was, which other code reads as the profile's last edit.
+  Only admins see it, and only as totals.
 - **Token checks allow 60 seconds of clock difference** (`CLOCK_LEEWAY_S` in
   `app/security.py`) and log the cause of every rejection, never the token. A
   clock that runs behind the auth service refuses every new sign-in with a

@@ -1,3 +1,4 @@
+import datetime
 import uuid
 
 from sqlalchemy import ColumnElement, String, cast, func, or_, select
@@ -5,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.applications import Job_Application
 from app.models.built_resume import Built_Resume
-from app.models.dto import APPLIED_STAGES, application_stage
+from app.models.dto import APPLIED_STAGES, BEFORE_APPLIED, application_stage
+from app.models.fill_events import Fill_Event
 from app.models.profiles import Applicant_Profile
 from app.models.resume import Resume
 
@@ -70,6 +72,29 @@ async def count_users(db: AsyncSession, owners: list[str]) -> tuple[int, int]:
     )
     users, admins = found.one()
     return users, admins
+
+
+async def count_activity(db: AsyncSession) -> dict[str, int]:
+    now = datetime.datetime.now(datetime.UTC)
+    day, week, month = (now - datetime.timedelta(days=days) for days in (1, 7, 30))
+    seen = Applicant_Profile.last_seen_at
+
+    def total(model, *where):
+        return select(func.count()).select_from(model).where(*where).scalar_subquery()
+
+    found = await db.execute(
+        select(
+            func.count().filter(seen >= now - datetime.timedelta(minutes=5)).label("online"),
+            func.count().filter(seen >= day).label("active_today"),
+            func.count().filter(Applicant_Profile.created_at >= week).label("new_users"),
+            total(Fill_Event, Fill_Event.created_at >= month, Fill_Event.final_step.is_not(False))
+            .label("forms_filled"),
+            total(Job_Application, Job_Application.stage.not_in(BEFORE_APPLIED), Job_Application.applied_at >= month)
+            .label("applications_sent"),
+            total(Job_Application, Job_Application.stage.in_(IN_PROGRESS_STAGES)).label("in_progress"),
+        ).select_from(Applicant_Profile)
+    )
+    return dict(found.one()._mapping)
 
 
 async def hold_account(db: AsyncSession, account_id: uuid.UUID) -> None:

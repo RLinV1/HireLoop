@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  type AdminActivity,
   type AdminCounts,
   type AdminQuery,
   type AdminUsers,
@@ -10,6 +11,10 @@ import { readAdmin, type Read } from "@/lib/fill-report-queries";
 
 export function getAdminCounts(): Promise<Read<AdminCounts>> {
   return readAdmin("/admin/counts");
+}
+
+export function getAdminActivity(): Promise<Read<AdminActivity>> {
+  return readAdmin("/admin/activity");
 }
 
 export function getAdminUsers({ q, page, tab }: AdminQuery): Promise<Read<AdminUsers>> {

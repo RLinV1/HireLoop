@@ -273,6 +273,8 @@ The business side is hidden behind `/coming-soon`. The code exists: `/company` (
 
 **Admin** (`/admin`, from the profile menu) lists the users with search, the waitlist (Waiting, Approved, Declined) and the admins, and links to the pages below. A row opens to its details with Make Admin or Revoke Admin (main admin only) and Delete Account, which asks in a dialog.
 
+Above the tabs, one compact row of tiles (`admin/activity-tiles.tsx`, `GET /admin/activity`) shows Online Now, Active Today, New Users, Forms Filled, Applications Sent and Jobs in Progress: totals only, never who. A failed read shows a dash and the rest of the page still works.
+
 For accounts the API marks as admins. **Scrape Health** shows the scraper's runs by day and the failed reads by reason, for the period the title row sets (held in the address). **Resume Reading** shows, for each uploaded resume, whether a model or the rule-based parser read it, and answers first whether models are reading at all.
 
 ## Help (`/help`)

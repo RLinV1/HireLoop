@@ -13,7 +13,13 @@ from app.models.waitlist import Waitlist_Entry
 from app.queries import admin_accounts as accounts
 from app.queries import waitlist
 from app.routers.auth import erase_account
-from app.schemas.admin_accounts import AdminCounts, AdminFlag, AdminUser, AdminUsers
+from app.schemas.admin_accounts import (
+    AdminActivity,
+    AdminCounts,
+    AdminFlag,
+    AdminUser,
+    AdminUsers,
+)
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.waitlist import WaitlistEntry, WaitlistPage, WaitlistStatus
 from app.services.sign_ins import SignIn, last_sign_ins
@@ -33,6 +39,14 @@ async def admin_counts(
 ) -> AdminCounts:
     users, admins = await accounts.count_users(db, get_settings().admins)
     return AdminCounts(users=users, admins=admins, waiting=(await waitlist.count_by_status(db))["waiting"])
+
+
+@router.get("/activity", response_model=AdminActivity)
+async def admin_activity(
+    _admin: AuthenticatedAccount = Depends(get_admin),
+    db: AsyncSession = Depends(get_session),
+) -> AdminActivity:
+    return AdminActivity(**await accounts.count_activity(db))
 
 
 @router.get("/users", response_model=AdminUsers)
