@@ -3,21 +3,25 @@ import { test } from "node:test";
 
 import { failureMessage, ALL_ON, providersFromSettings } from "./sign-in-providers.ts";
 
-const off = { external: { google: false, linkedin_oidc: false, email: true } };
+const NONE = { google: false, linkedin_oidc: false, github: false };
+const off = { external: { ...NONE, email: true } };
 
-test("a stack with both providers off shows neither button", () => {
-  assert.deepEqual(providersFromSettings(off, false), { google: false, linkedin_oidc: false });
+test("a stack with every provider off shows no button", () => {
+  assert.deepEqual(providersFromSettings(off, false), NONE);
 });
 
 test("the auth service's own flags turn each button on", () => {
-  const body = { external: { google: true, linkedin_oidc: true } };
+  const body = { external: { google: true, linkedin_oidc: true, github: true } };
   assert.deepEqual(providersFromSettings(body, false), ALL_ON);
-  const one = { external: { google: false, linkedin_oidc: true } };
-  assert.deepEqual(providersFromSettings(one, false), { google: false, linkedin_oidc: true });
+  for (const name of ["google", "linkedin_oidc", "github"])
+    assert.deepEqual(providersFromSettings({ external: { [name]: true } }, false), {
+      ...NONE,
+      [name]: true,
+    });
 });
 
 test("HireLoop's own Google callback turns Google on while the auth service has it off", () => {
-  assert.deepEqual(providersFromSettings(off, true), { google: true, linkedin_oidc: false });
+  assert.deepEqual(providersFromSettings(off, true), { ...NONE, google: true });
 });
 
 test("an answer that is not settings is unreadable", () => {
@@ -27,8 +31,10 @@ test("an answer that is not settings is unreadable", () => {
 });
 
 test("the failure message names only the providers shown", () => {
-  assert.match(failureMessage(ALL_ON), /Google or LinkedIn/);
-  assert.match(failureMessage({ google: true, linkedin_oidc: false }), /with Google\./);
-  assert.match(failureMessage({ google: false, linkedin_oidc: true }), /with LinkedIn\./);
-  assert.doesNotMatch(failureMessage({ google: false, linkedin_oidc: false }), /Google|LinkedIn/);
+  assert.match(failureMessage(ALL_ON), /with Google, LinkedIn, or GitHub\./);
+  assert.match(failureMessage({ ...ALL_ON, github: false }), /with Google or LinkedIn\./);
+  assert.match(failureMessage({ ...NONE, google: true }), /with Google\./);
+  assert.match(failureMessage({ ...NONE, linkedin_oidc: true }), /with LinkedIn\./);
+  assert.match(failureMessage({ ...NONE, github: true }), /with GitHub\./);
+  assert.doesNotMatch(failureMessage(NONE), /Google|LinkedIn|GitHub/);
 });

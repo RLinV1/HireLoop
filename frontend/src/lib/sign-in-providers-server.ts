@@ -28,9 +28,9 @@ async function readSettings(): Promise<SignInProviders | null> {
 
 /**
  * Which sign-in buttons to draw: the auth service's public settings, kept for
- * a minute. Unreadable settings show both buttons, so one failed request
+ * a minute. Unreadable settings show every button, so one failed request
  * never removes them from the live site; a button that cannot work then
- * ends on the sign-in screen's own message. Only these two booleans leave
+ * ends on the sign-in screen's own message. Only these booleans leave
  * the server.
  */
 export async function signInProviders(): Promise<SignInProviders> {

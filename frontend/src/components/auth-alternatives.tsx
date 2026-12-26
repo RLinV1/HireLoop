@@ -19,14 +19,14 @@ export function SoonBadge() {
 }
 
 /**
- * The Google and LinkedIn pair above the login and signup forms, and the
+ * The Google, LinkedIn and GitHub buttons above the login and signup forms, and the
  * line that leads on to the email form under it. One component so the two
  * screens cannot drift apart.
  *
- * The pair is the marketing pages' own (`SocialSignUpButton`: Google's
+ * They are the marketing pages' own (`SocialSignUpButton`: Google's
  * neutral theme, soft grey with no stroke, the marketing design system's
  * sign-up pair), stacked at the column's width, and it comes first, as on
- * the marketing pages: most students sign in with one of the two. Until
+ * the marketing pages: most students sign in with one of them. Until
  * the auth screens took the marketing look it was two white bordered
  * buttons under the form, below an "OR CONTINUE WITH" rule in capitals.
  *
@@ -39,9 +39,9 @@ export function SoonBadge() {
  * A button is drawn only when its provider can work (`providers`, read by
  * the page with signInProviders(); this file also holds a client component's
  * `SoonBadge`, so it cannot import that server module);
- * with neither, nothing is drawn, not even the line.
+ * with none, nothing is drawn, not even the line.
  *
- * The pair is `auth-rows`: each button rises on its own as the screen
+ * The group is `auth-rows`: each button rises on its own as the screen
  * arrives (components/auth-card.tsx).
  */
 export function AuthAlternatives({
@@ -53,7 +53,7 @@ export function AuthAlternatives({
   label: string;
   providers: SignInProviders;
 }) {
-  if (!providers.google && !providers.linkedin_oidc) return null;
+  if (!Object.values(providers).some(Boolean)) return null;
   return (
     <>
       <div className="auth-rows mt-7 grid gap-2">
@@ -68,6 +68,9 @@ export function AuthAlternatives({
             wide
             known
           />
+        )}
+        {providers.github && (
+          <SocialSignUpButton provider="github" verb="Continue" next={next ?? null} wide known />
         )}
       </div>
 

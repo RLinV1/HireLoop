@@ -1,3 +1,4 @@
+import { GithubLogoIcon } from "@phosphor-icons/react/ssr";
 import type { ComponentType } from "react";
 
 import { GoogleIcon, LinkedInIcon, LockIcon, MailIcon } from "@/components/icons";
@@ -24,6 +25,7 @@ const PROVIDERS: {
 }[] = [
   { provider: "google", name: "Google", Icon: GoogleIcon },
   { provider: "linkedin_oidc", name: "LinkedIn", Icon: LinkedInIcon },
+  { provider: "github", name: "GitHub", Icon: GithubLogoIcon },
 ];
 
 /**

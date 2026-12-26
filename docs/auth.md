@@ -22,8 +22,8 @@ never signs a token.
   catches every message at `http://localhost:8025`. The Compose stack defaults
   to `AUTH_AUTOCONFIRM=true`, so new accounts can sign in immediately. Set it
   to `false` to require a confirmation link.
-- Google sign-in is optional (`GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIENT_ID`,
-  `GOOGLE_CLIENT_SECRET`). Its redirect is
+- Google, LinkedIn and GitHub sign-in are optional (`GOOGLE_`, `LINKEDIN_` or
+  `GITHUB_` before `AUTH_ENABLED`, `CLIENT_ID` and `CLIENT_SECRET`). Their redirect is
   `<SUPABASE_PUBLIC_URL>/auth/v1/callback`, and each web origin's
   `/auth/callback` must be allowed in GoTrue's redirect list.
 - Browsers reach GoTrue and Storage through `SUPABASE_PUBLIC_URL`. The API
@@ -50,8 +50,8 @@ Turnstile check and the API's signup rules (2026-12-13 audit).
 | Path | Methods | Why a browser opens it |
 | --- | --- | --- |
 | `/auth/v1/verify` | GET | The link in GoTrue's own emails: an email change (`changeEmail` in `frontend/src/lib/account-actions.ts`) uses GoTrue's default template, which links here. Signup and reset emails link to the web app's `/auth/confirm` instead (`selfhost/supabase/gateway/email-templates/`). |
-| `/auth/v1/authorize` | GET | The start of a Supabase OAuth sign-in (`signInWithOAuth` in `frontend/src/lib/oauth-actions.ts`: LinkedIn, and Google when the web app has no Google client of its own). The server action sends the browser there through `supabaseUrlForBrowser`. |
-| `/auth/v1/callback` | GET, POST | Where Google or LinkedIn send the browser back (`GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI`), for sign-in and for linking (`linkIdentity` asks GoTrue server-side and gets the provider's own address). |
+| `/auth/v1/authorize` | GET | The start of a Supabase OAuth sign-in (`signInWithOAuth` in `frontend/src/lib/oauth-actions.ts`: LinkedIn, GitHub, and Google when the web app has no Google client of its own). The server action sends the browser there through `supabaseUrlForBrowser`. |
+| `/auth/v1/callback` | GET, POST | Where Google, LinkedIn or GitHub send the browser back (`GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI`), for sign-in and for linking (`linkIdentity` asks GoTrue server-side and gets the provider's own address). |
 | `/auth/v1/health` | GET | The deploy workflows check it from the internet after each deploy. |
 | `/storage/v1/*` | any | Signed Storage links (photos, resume files). Storage checks each request's token or signature itself. |
 
