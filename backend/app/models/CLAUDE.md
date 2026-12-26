@@ -263,6 +263,11 @@ not say company or scraped: that is `company_id IS NULL`.
   clears a stored one. The Jobs page's two-week window reads `posted_at`,
   or `created_at` for a job the board gives no date (`in_window()` in
   `../queries/jobs/filters.py`).
+- **`first_listed_at`** and **`relisted_at`** are set together, only for a job
+  put up again (#327): its date moved over 7 days within one source, or
+  Jobright lists a copy over 7 days newer. NULL means one known date. The
+  first never moves. The import writes them; only the job's own page reads
+  them.
 
 ### Locations (`locations.py`, `job_locations`)
 

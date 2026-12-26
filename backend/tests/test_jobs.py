@@ -110,6 +110,8 @@ def test_row_becomes_the_feed_shape():
         "location_label": "Mountain View, CA",
         # The same string feed.json carried, so the frontend's dates don't move.
         "posted_at": "2026-10-06T02:42:06+00:00",
+        "first_listed_at": None,
+        "relisted_at": None,
         "logo_url": None,
         "company_domain": None,
         "description": "ROS nodes.",

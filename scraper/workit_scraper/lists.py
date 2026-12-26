@@ -73,6 +73,7 @@ class Listed:
     start_term: str | None = None
     work_style: str | None = None  # "onsite", "hybrid", "remote"
     company_domain: str | None = None
+    relisted_at: str | None = None
 
 
 @dataclass

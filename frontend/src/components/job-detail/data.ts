@@ -54,6 +54,7 @@ export type JobPosting = {
   salary: string;
 
   postedAt: string; // ISO
+  relisted?: string | null;
   updatedAt: string; // ISO
   closesAt?: string; // ISO
 

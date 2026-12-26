@@ -87,6 +87,8 @@ def to_listing(row: Row, description: str | None = None) -> JobListing:
         salary_period=row.salary_period if paid else None,
         # Not every caller's query reads it (auto apply's, recommendations').
         source=getattr(row, "source", None),
+        first_listed_at=first.isoformat() if (first := getattr(row, "first_listed_at", None)) else None,
+        relisted_at=again.isoformat() if (again := getattr(row, "relisted_at", None)) else None,
         site=getattr(row, "site", None),
     )
 
@@ -151,5 +153,7 @@ async def fetch_listing(db: AsyncSession, job_id: str) -> JobListing | None:
         match = Job_Post.id == uuid.UUID(job_id)
     except ValueError:
         match = Job_Post.apply_url == job_id
-    row = (await db.execute(select(*LISTING_COLUMNS, Job_Post.description).where(LISTED, match))).first()
+    row = (await db.execute(select(
+        *LISTING_COLUMNS, Job_Post.first_listed_at, Job_Post.relisted_at, Job_Post.description,
+    ).where(LISTED, match))).first()
     return to_listing(row, row.description) if row else None
