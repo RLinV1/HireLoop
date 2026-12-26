@@ -31,11 +31,13 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db import get_session, get_sessionmaker
+from app.models.daily_counts import ACTIVE, Daily_Count
 from app.models.dto import profile_status
 from app.models.profiles import Applicant_Profile, Company_Membership
 from app.queries.accounts import copy_sign_in_email
@@ -103,6 +105,11 @@ async def _mark_seen(account_id: uuid.UUID) -> None:
                 update(Applicant_Profile)
                 .where(Applicant_Profile.id == account_id, or_(seen.is_(None), seen < func.now() - SEEN_EVERY))
                 .values(last_seen_at=func.now(), updated_at=Applicant_Profile.updated_at)
+            )
+            await db.execute(
+                insert(Daily_Count)
+                .values(account_id=account_id, kind=ACTIVE, day=datetime.datetime.now(datetime.UTC).date(), count=1)
+                .on_conflict_do_nothing()
             )
             await db.commit()
     except Exception:

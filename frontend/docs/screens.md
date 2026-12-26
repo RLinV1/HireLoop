@@ -273,7 +273,9 @@ The business side is hidden behind `/coming-soon`. The code exists: `/company` (
 
 **Admin** (`/admin`, from the profile menu) lists the users with search, the waitlist (Waiting, Approved, Declined) and the admins, and links to the pages below. A row opens to its details with Make Admin or Revoke Admin (main admin only) and Delete Account, which asks in a dialog.
 
-Above the tabs, one compact row of tiles (`admin/activity-tiles.tsx`, `GET /admin/activity`) shows Online Now, Active Today, New Users, Forms Filled, Applications Sent and Jobs in Progress: totals only, never who. A failed read shows a dash and the rest of the page still works.
+**Stats** (`?tab=stats`, `admin/stats.tsx`, `GET /admin/stats`) shows Online Now and Jobs in Progress, then a chart a day for daily active users, new users, applications filled and sent, failures and fields left to the user, over 7 or 30 days, a table by hiring system and the same days as a table. Totals only, never who. The numbers sat above every tab until the user asked for them in the charts (2026-12-26). Daily active users come from `daily_counts` (`active`), so they start on the day of the upgrade.
+
+**Feedback** (`?tab=feedback`) lists what people sent from **Send Feedback** in the profile menu (`/feedback`), New or Done, with who sent it. The Admin row's count in the profile menu adds new feedback to waiting requests.
 
 For accounts the API marks as admins. **Scrape Health** shows the scraper's runs by day and the failed reads by reason, for the period the title row sets (held in the address). **Resume Reading** shows, for each uploaded resume, whether a model or the rule-based parser read it, and answers first whether models are reading at all.
 
