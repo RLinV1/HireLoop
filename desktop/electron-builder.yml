@@ -12,6 +12,10 @@ files:
   - dist/**/*
   - package.json
 asar: true
+# The link the browser opens after Connect (desktop/CLAUDE.md, Rules).
+protocols:
+  - name: HireLoop sign-in
+    schemes: [hireloop]
 # Fuses are flipped in the packaged binary only (the dev Electron that the
 # tests drive keeps its defaults). desktop/CLAUDE.md, Security, says why each.
 electronFuses:

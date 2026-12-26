@@ -55,6 +55,7 @@ export function startStandIn() {
       <a id=sign-out href="/do-sign-out">Sign out</a>
       <a id=same href="/jobs">Jobs</a>
       <a id=away href="https://elsewhere.example.com/post">Another site</a>
+      <a id=google href="https://auth.example.com/auth/v1/authorize?provider=google">Google</a>
       <a id=mail href="mailto:jobs@example.com?subject=Hello">Email</a>
       <a id=call href="tel:+16315550100">Call</a>
       <button id=popup onclick="window.open('https://popup.example.com/')">Pop</button>`);

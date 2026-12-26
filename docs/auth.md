@@ -282,7 +282,7 @@ extension keeps the refresh token in its own IndexedDB, never
 ## Signing the apps and the extension in through the website
 
 A password form can't take Google, LinkedIn or GitHub, so the extension and
-the Android and iPhone apps can also sign in with whatever account the browser has:
+the apps can also sign in with whatever account the browser has:
 
 1. It makes a random verifier, keeps it, and opens
    `/app-sign-in?challenge=<S256 of it>&app=extension` (or `app=app`).
@@ -305,6 +305,12 @@ A phone app signed in this way also signs its website tabs in: when a tab lands
 on `/login`, it asks `POST /apply-app/web-view-code` for a one-minute code and
 opens `/app-session#code=...&next=...`, which trades it for a website session.
 The API refuses that for a session made with a password.
+
+The desktop app is a window on the website and holds no session. It starts the
+same sign-in when someone presses Google, LinkedIn or GitHub in it, then opens
+`/app-session#code=...&verifier=...` in its window, and the website's server
+makes the trade. The website takes a verifier only from Electron, so a link in
+an email can't sign a browser in to someone else's account.
 
 ## Inherited and inert
 
