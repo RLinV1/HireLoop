@@ -293,7 +293,10 @@ try {
       assert.ok(["ready", "needs_you"].includes(state), `job ${n}: ${state}`);
       assert.equal(status.jobs.find((t) => t.jobId === job(n)).state, state, `job ${n}'s tab shows what the server was told`);
     }
-    for (const f of fills()) assert.deepEqual(Object.keys(f).sort(), ["jobId", "state"], "the fill route takes only the state");
+    for (const { ticked = [], ...f } of fills()) {
+      assert.deepEqual(Object.keys(f).sort(), ["jobId", "state"], "the fill route takes only the state and the ticked boxes");
+      assert.ok(ticked.every((label) => typeof label === "string"), "each ticked box is its label");
+    }
     console.log(`# fill states: ${[2, 3, 4, 5, 6].map((n) => `${byId.get(job(n)).form_url.split("/").pop()}=${lastFill(job(n)).state}`).join(" ")}`);
   });
 
@@ -478,7 +481,12 @@ try {
     byId.get(job(20)).stage = "queued";
     const r = await app.evaluate((id) => window.webApp.openNextApplication([id]), job(20));
     assert.equal(r.opened, true, JSON.stringify(r));
-    await until(() => finishes().some((f) => f.jobId === job(20)), 60000, "the job to finish as submitted");
+    await until(() => finishes().some((f) => f.jobId === job(20)), 60000, "the job to finish as submitted").catch(async (err) => {
+      const { jobs } = await app.evaluate(() => window.hl({ type: "run/status" }));
+      const form = pageOf(byId.get(job(20)).form_url);
+      err.message += ` ${JSON.stringify({ fills: fills().filter((f) => f.jobId === job(20)), jobs, page: form && (await form.innerText("body")).slice(0, 1500) })}`;
+      throw err;
+    });
     assert.deepEqual(finishes().filter((f) => f.jobId === job(20)), [{ jobId: job(20), outcome: "submitted" }]);
     assert.deepEqual(fills().filter((f) => f.jobId === job(20)), [{ jobId: job(20), state: "ready", ticked: ["I agree to the privacy policy"] }]);
     const page = pageOf(byId.get(job(20)).form_url);

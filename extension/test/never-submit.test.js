@@ -24,7 +24,7 @@ function files(dir) {
 }
 const sources = files(path.join(root, "src")).filter((f) => f.endsWith(".js"));
 
-test("src/ never submits a form, and clicks only in safeClick and Submit for me's checked press", () => {
+test("src/ never submits a form, and clicks only in safeClick and the two checked presses", () => {
   let clicks = 0;
   let saves = 0;
   let presses = 0;
@@ -46,11 +46,16 @@ test("src/ never submits a form, and clicks only in safeClick and Submit for me'
     else clicks += found;
   }
   assert.equal(clicks, 1);
-  assert.equal(presses, 1, "Submit for me presses once, in pressSubmit");
+  assert.equal(presses, 2, "one press in pressSubmit, one in pressCreateAccount");
   const own = fs.readFileSync(path.join(root, "src/content/submit.js"), "utf8");
   const press = own.slice(own.indexOf("function pressSubmit"), own.indexOf("return { termsBox"));
   assert.match(press, /if \(!canSubmit\(doc\)\) return false;\s*const el = finalSubmit\(doc\);[\s\S]*el\.click\(\)/);
+  const create = own.slice(own.indexOf("function pressCreateAccount"), own.indexOf("return { termsBox"));
+  assert.match(create, /if \(createBlocked\(doc, found, saved, results\)\) return false;\s*const el = createButton\(found\.scope\);[\s\S]*\.click\(\)/);
+  assert.equal((create.match(/\.click\s*\(/g) || []).length, 1);
   const main = fs.readFileSync(path.join(root, "src/content/main.js"), "utf8");
+  assert.equal((main.match(/pressCreateAccount\(/g) || []).length, 1);
+  assert.match(main, /data\.auto_apply && data\.auto_apply\.create_account_for_me && !ctl\.stopped/);
   assert.match(main, /submitFor = Boolean\(data\.auto_apply && data\.auto_apply\.submit_for_me\) && !workday && !account && !ctl\.stopped;/);
   assert.match(main, /pressSubmit\(/);
   assert.equal((main.match(/pressSubmit\(/g) || []).length, 1, "pressed only from the queue's ask");

@@ -263,18 +263,19 @@ public final class SwipeDeck {
 
     /// One swipe's write, in its turn.
     private func write(_ number: Int, _ card: JobCard, _ direction: Swipe) async {
-        await writes.run { await sendAndLand(number, card, direction) }
+        _ = await writes.run { await sendAndLand(number, card, direction) }
     }
 
     /// Inside `writes`. The swipe leaves the unsent list when its write ends, however it ends.
-    private func sendAndLand(_ number: Int, _ card: JobCard, _ direction: Swipe, replayed: Bool = false) async {
-        await send(card, direction, replayed: replayed)
+    private func sendAndLand(_ number: Int, _ card: JobCard, _ direction: Swipe, replayed: Bool = false) async -> Bool {
+        let sent = await send(card, direction, replayed: replayed)
         landed += 1
         unsent.removeAll { $0.number == number }
         var next = state
         next.writing -= 1
         next.undo = next.writing == 0 ? lastWritten : nil
         state = next
+        return sent
     }
 
     /// Sends the swipes an earlier run left unsent, in order, then refills once.
@@ -292,8 +293,15 @@ public final class SwipeDeck {
         state = next
         // All in one turn of the lock, so a swipe made meanwhile (on a card a failed one put back)
         // is written after them, in the order the swipes were made.
-        await writes.run {
-            for entry in swipes { await sendAndLand(entry.number, entry.swipe.card, entry.swipe.direction, replayed: true) }
+        let sent = await writes.run {
+            var sent = 0
+            for entry in swipes {
+                if await sendAndLand(entry.number, entry.swipe.card, entry.swipe.direction, replayed: true) { sent += 1 }
+            }
+            return sent
+        }
+        if sent > 0 && state.message == nil {
+            state.message = "Sent \(sent) \(sent == 1 ? "swipe" : "swipes") from before."
         }
     }
 
@@ -305,10 +313,11 @@ public final class SwipeDeck {
         onSave?(now)
     }
 
-    private func send(_ card: JobCard, _ direction: Swipe, replayed: Bool) async {
+    private func send(_ card: JobCard, _ direction: Swipe, replayed: Bool) async -> Bool {
         do {
+            let kept = try await replayed ? source.stage(card.id) : nil
             let stage: String
-            if replayed, let kept = try await source.stage(card.id) {
+            if let kept {
                 stage = kept
             } else if direction == .right {
                 stage = try await source.queue(card.id).stage
@@ -319,6 +328,7 @@ public final class SwipeDeck {
             lastWritten = changed ? UndoableSwipe(card: card, direction: direction) : nil
             if direction == .right && changed { state.queuedCount += 1 }
             state.message = changed ? nil : SwipeDeck.alreadyMessage(card, stage)
+            return changed && kept == nil
         } catch let e as ApiError {
             if e.status == 404 {
                 // The job closed, or auto apply can't fill it: nothing to retry.
@@ -329,6 +339,7 @@ public final class SwipeDeck {
         } catch {
             putBack(card, Unreachable.message)
         }
+        return false
     }
 
     /// Takes back the last swipe: the job leaves the queue (or stops being skipped) and returns on top.

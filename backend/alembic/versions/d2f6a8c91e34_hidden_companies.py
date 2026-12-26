@@ -6,7 +6,7 @@ can list a company that has no open job left. Apply it before the deploy: the
 Jobs page reads this table for every signed-in applicant.
 
 Revision ID: d2f6a8c91e34
-Revises: c7e2b9d41f60
+Revises: b3d7a1c95e42
 Create Date: 2026-12-25 21:00:00.000000
 
 """
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'd2f6a8c91e34'
-down_revision: str | Sequence[str] | None = 'c7e2b9d41f60'
+down_revision: str | Sequence[str] | None = 'b3d7a1c95e42'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

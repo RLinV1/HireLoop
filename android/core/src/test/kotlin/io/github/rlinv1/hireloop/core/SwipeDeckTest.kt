@@ -457,16 +457,18 @@ class SavedSwipesTest {
         assertEquals(SavedDeck(owner, undo = SavedSwipe(card("b"), Swipe.LEFT)), stored(store))
         assertEquals(0, deck.state.value.writing)
         assertFalse(deck.state.value.exhausted)
+        assertEquals("Sent 2 swipes from before.", deck.state.value.message)
     }
 
     @Test
-    fun aSwipeTheServerHadAlreadyTakenIsSentAgainHarmlessly() = runTest {
+    fun aSwipeTheServerHadAlreadyTakenIsNotSentAgainOrCounted() = runTest {
         val source = FakeSource(listOf("a", "b"))
         source.stages["a"] = Stages.QUEUED
         val store = killedWith(listOf(SavedSwipe(card("a"), Swipe.RIGHT)))
         val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
         deck.load()
         assertEquals(listOf("b"), deck.state.value.cards.map { it.id })
+        assertEquals(listOf("matches"), source.calls)
         assertNull(deck.state.value.message)
         assertEquals(Stages.QUEUED, source.stages["a"])
         assertEquals("a", deck.state.value.undo?.first?.id)
@@ -496,6 +498,7 @@ class SavedSwipesTest {
         val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
         deck.load()
         assertEquals("a", deck.state.value.undo?.first?.id)
+        assertNull(deck.state.value.message)
         deck.undo()
         assertNull(source.stages["a"])
         assertEquals("a", deck.state.value.cards.first().id)
