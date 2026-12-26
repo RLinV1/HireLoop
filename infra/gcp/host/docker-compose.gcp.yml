@@ -56,6 +56,9 @@ services:
     ports: !override
       - 127.0.0.1:${WEB_HOST_PORT:-3000}:3000
 
+  ollama:
+    profiles: ["local-ai"]
+
   mailpit:
     # Loopback only (read it over an IAP SSH port forward: README.md).
     ports: !override

@@ -187,8 +187,9 @@ service (`host/docker-compose.gcp.yml`), because this is how the live
 site runs. That turns Local AI off: each user's answers come from their own
 Claude over MCP or their own Anthropic or OpenAI key
 ([`docs/ai-models.md`](../../docs/ai-models.md)), and the Ollama settings in
-`.env` go unused. Remove that line from the Compose file for a private
-instance that should use your own model.
+`.env` go unused. The same file keeps the `ollama` service off, so its image
+(several GB) is never pulled. For a private instance that should use your own
+model, remove that line and the `ollama` entry, and pick a bigger machine.
 
 Then store it as a new version and delete the copy:
 
