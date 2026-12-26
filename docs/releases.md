@@ -20,7 +20,7 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
    shouldn't be a whole new version"; this replaces the one-version-per-update
    rule of 2026-12-11). Every Monday at 15:00 UTC the same workflow merges the
    release pull request, then tags `vX.Y.Z`, makes the GitHub Release with the
-   same notes, and attaches `hireloop-extension-X.Y.Z.zip`. Before the merge
+   same notes, and attaches `hireloop-extension-X.Y.Z.zip` and the desktop app's installers. Before the merge
    it approves and waits for the release pull request's own checks (below),
    which takes about 16 minutes. With no release
    pull request open, the weekly run does nothing. The merge uses the

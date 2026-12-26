@@ -29,8 +29,10 @@ the icon's menu or with Cmd+Q.
 ## Install it
 
 There is no store listing yet, and the apps aren't signed with an Apple or
-Microsoft certificate, so each system asks once before it opens them. Each
-pull request and each push to `main` that changes `desktop/` builds them:
+Microsoft certificate, so each system asks once before it opens them. The
+website's **Desktop App** page (`/desktop`, from Home) has the newest release's
+installers, as does each GitHub release from the first after 0.17.0. Each pull
+request and each push to `main` that changes `desktop/` builds them:
 
 1. Open the **Desktop app** workflow run on GitHub (the pull request's Checks
    tab, or Actions > Desktop app) and download **hireloop-desktop-mac**,
@@ -67,9 +69,8 @@ macOS 12 or newer; Windows 10 or newer; Linux on x64.
    `http://192.168.1.20:3000` for a server on your home network, or your
    `https://` address. Plain `http://` works only for this computer and
    private addresses.
-2. Sign in on HireLoop's own page with your email and password. Signing in
-   with Google opens your browser instead, so set a password in the web app
-   first.
+2. Sign in on HireLoop's own page. Google, LinkedIn and GitHub open your
+   browser: sign in there, press **Connect**, and the app signs in too.
 
 If you used an older version of the app, you may need to enter the address
 and sign in once more. That version asked for the API's address (port 8000);

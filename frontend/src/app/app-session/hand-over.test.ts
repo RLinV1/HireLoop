@@ -11,6 +11,7 @@ import {
   loadNoPageStarted,
   pagePolicy,
   postedByThePage,
+  tradeFor,
 } from "./hand-over.ts";
 
 test("a hand-over goes to the page the app names on this site", () => {
@@ -96,6 +97,25 @@ test("a code is the API's shape and nothing else", () => {
   assert.equal(CODE.test("A".repeat(43)), true);
   assert.equal(CODE.test("A".repeat(42)), false);
   assert.equal(CODE.test("A".repeat(42) + "/"), false);
+});
+
+test("a verifier is traded only for the desktop app", () => {
+  const code = "A".repeat(43);
+  const desktop = new Headers({
+    "user-agent": "Mozilla/5.0 Chrome/150.0 Electron/45.8.2 Safari/537.36",
+  });
+  const browser = new Headers({ "user-agent": "Mozilla/5.0 Chrome/150.0 Safari/537.36" });
+  assert.deepEqual(tradeFor(code, "", browser), {
+    path: "/apply-app/web-view-session",
+    body: { code },
+  });
+  assert.deepEqual(tradeFor(code, code, desktop), {
+    path: "/apply-app/session",
+    body: { code, verifier: code },
+  });
+  assert.equal(tradeFor(code, code, browser), null);
+  assert.equal(tradeFor(code, "short", desktop), null);
+  assert.equal(tradeFor("short", "", desktop), null);
 });
 
 test("the page writes no given value into itself and runs only its own script", async () => {

@@ -17,6 +17,7 @@ import {
 } from "@/lib/admin-accounts";
 
 import { LocalDate } from "../local-time";
+import { LongText } from "./long-text";
 
 const LABEL = { new: "New", done: "Done" } as const;
 const KIND = { problem: "Problem", idea: "Idea", other: "Other" } as const;
@@ -84,9 +85,7 @@ function Entry({ entry }: { entry: FeedbackEntry }) {
             <LocalDate at={entry.created_at} />
           </span>
         </p>
-        <p className="text-body text-ink-muted mt-1 max-h-60 overflow-y-auto break-words whitespace-pre-line">
-          {entry.message}
-        </p>
+        <LongText text={entry.message} className="text-body mt-1" />
       </div>
       <Button variant="secondary" size="sm" disabled={busy} onClick={mark} className="ml-auto">
         {entry.done ? "Move to New" : "Mark Done"}

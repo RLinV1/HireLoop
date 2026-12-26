@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Suspense } from "react";
 
 import { getProfilePage } from "@/lib/profile-page-actions";
+import { inHireLoopApp } from "@/lib/theme";
 
 import { getTrackerUnscored } from "../applications/data";
 import { FollowUps } from "../applications/follow-ups";
 import { getAppliedApplications, getHeadline } from "./data";
+import { DesktopOffer } from "./desktop-offer";
 import { HomeFrame } from "./frame";
 import { Headline, HeadlineSkeleton } from "./headline";
 import { InstalledToast } from "./installed-toast";
@@ -126,6 +129,7 @@ export default async function HomePage() {
   const stats = getHeadline();
   const applied = getAppliedApplications();
   const profile = getProfilePage();
+  const inApp = inHireLoopApp((await headers()).get("user-agent") ?? "");
 
   return (
     <HomeFrame
@@ -159,6 +163,7 @@ export default async function HomePage() {
           <Activity applied={applied} />
         </Suspense>
       }
+      desktop={!inApp && <DesktopOffer />}
     />
   );
 }
