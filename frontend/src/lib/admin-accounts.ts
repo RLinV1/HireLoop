@@ -15,7 +15,7 @@ export type AdminUser = {
 export type AdminUsers = { users: AdminUser[]; total: number; page_size: number };
 export type AdminCounts = { users: number; admins: number; waiting: number };
 
-export const WAITLIST_STATUSES = ["waiting", "approved", "declined"] as const;
+export const WAITLIST_STATUSES = ["waiting", "approved", "declined", "unconfirmed"] as const;
 export type WaitlistStatus = (typeof WAITLIST_STATUSES)[number];
 export type WaitlistEntry = {
   id: string;

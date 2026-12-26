@@ -88,4 +88,4 @@ ENV FORWARDED_ALLOW_IPS=127.0.0.1
 
 USER api
 EXPOSE 8080
-CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers"]
+CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--no-access-log"]

@@ -16,8 +16,8 @@ from app.routers.auth import erase_account
 from app.schemas.admin_accounts import AdminCounts, AdminFlag, AdminUser, AdminUsers
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.waitlist import WaitlistEntry, WaitlistPage, WaitlistStatus
-from app.services.approval_email import send_approval_email
 from app.services.sign_ins import SignIn, last_sign_ins
+from app.services.waitlist_email import send_approval_email
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +155,13 @@ async def decline_request(
     admin: AuthenticatedAccount = Depends(get_admin),
     db: AsyncSession = Depends(get_session),
 ) -> WaitlistEntry:
+    await waitlist.hold_waitlist(db)
+    row = await waitlist.lock_entry(db, entry_id)
+    if row is not None and row.status == "unconfirmed":
+        removed = WaitlistEntry.model_validate(row).model_copy(update={"status": "declined"})
+        await db.delete(row)
+        await db.commit()
+        return removed
     entry = WaitlistEntry.model_validate(await _decide(db, entry_id, "declined", admin))
     await db.commit()
     return entry
@@ -163,9 +170,13 @@ async def decline_request(
 async def _decide(
     db: AsyncSession, entry_id: uuid.UUID, decision: WaitlistStatus, admin: AuthenticatedAccount
 ) -> Waitlist_Entry:
+    await waitlist.hold_waitlist(db)
     entry = await waitlist.lock_entry(db, entry_id)
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That request is gone.")
+    if entry.status == "unconfirmed" and decision == "approved":
+        await waitlist.drop_others(db, entry.email, entry.id)
+        entry.token_hash = None
     if entry.status != decision:
         entry.status = decision
         entry.decided_at = datetime.datetime.now(datetime.UTC)

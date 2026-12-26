@@ -361,6 +361,8 @@ renew certificates; it only redirects. If your address changes, update the
 list and apply again.
 
 For an instance open to others, use real SMTP, so each account has to
-confirm its email. Leave both `TURNSTILE_` keys empty for now: the Deploy
-workflow builds the web image with no Turnstile site key, so a secret key on
-the API alone would refuse every sign-up.
+confirm its email. For the bot check, add a Cloudflare Turnstile widget for the
+site's hostname. Set its site key as the GitHub variable `TURNSTILE_SITE_KEY`
+and deploy, so the web image has the widget. Only then put its secret key in
+the `.env` as `TURNSTILE_SECRET_KEY` and deploy again: with the secret alone,
+the API refuses every sign-up.

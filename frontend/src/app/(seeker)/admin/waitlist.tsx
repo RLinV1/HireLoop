@@ -18,11 +18,17 @@ import {
 
 import { LocalDate } from "../local-time";
 
-const LABEL = { waiting: "Waiting", approved: "Approved", declined: "Declined" } as const;
+const LABEL = {
+  waiting: "Waiting",
+  approved: "Approved",
+  declined: "Declined",
+  unconfirmed: "Unconfirmed",
+} as const;
 const EMPTY = {
   waiting: "No one is waiting.",
   approved: "Everyone you approved has signed up.",
   declined: "You have declined no one.",
+  unconfirmed: "Everyone who asked has confirmed their email.",
 } as const;
 
 export function Waitlist({
@@ -47,6 +53,12 @@ export function Waitlist({
           </Link>
         ))}
       </nav>
+      {status === "unconfirmed" && entries.length > 0 && (
+        <p className="text-note text-ink-meta mb-3">
+          These people haven&apos;t confirmed their email yet, so anyone could have typed it.
+          Requests are cleared after 7 days.
+        </p>
+      )}
       {entries.length === 0 ? (
         <p className="text-body text-ink-meta py-10 text-center">{EMPTY[status]}</p>
       ) : (
@@ -95,7 +107,11 @@ function Request({ entry }: { entry: WaitlistEntry }) {
         )}
         {entry.status !== "declined" && (
           <Button variant="secondary" size="sm" disabled={busy} onClick={() => decide("decline")}>
-            {busy && pressed === "decline" ? "Declining…" : "Decline"}
+            {busy && pressed === "decline"
+              ? "Removing…"
+              : entry.status === "unconfirmed"
+                ? "Remove"
+                : "Decline"}
           </Button>
         )}
         <Button
@@ -118,7 +134,7 @@ function Request({ entry }: { entry: WaitlistEntry }) {
 }
 
 function outcome(act: "approve" | "decline", entry: WaitlistEntry): string {
-  if (act === "decline") return `${entry.email} was declined.`;
+  if (act === "decline") return `${entry.email} was taken off the waitlist.`;
   return entry.emailed_at
     ? `${entry.email} can sign up now. We emailed them the link.`
     : `${entry.email} can sign up now, but the email didn't send. Try Send Again under Approved.`;

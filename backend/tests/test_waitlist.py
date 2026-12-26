@@ -135,12 +135,6 @@ async def test_the_waitlist_has_pages(database, as_owner, monkeypatch):
     assert (page["counts"]["waiting"], page["page_size"]) == (2, 1)
 
 
-async def test_everyone_together_is_capped(database, monkeypatch):
-    monkeypatch.setattr(waitlist, "PER_DAY", 1)
-    assert (await _join()).status_code == 202
-    assert (await _join({"email": "late@example.com", "reason": "Hi"}, ip="203.0.113.8")).status_code == 429
-
-
 async def test_an_open_hireloop_has_no_waitlist(monkeypatch):
     monkeypatch.setattr(get_settings(), "signup_allowed_emails", "")
     assert (await _join()).status_code == 404
@@ -274,3 +268,96 @@ async def test_yesterdays_senders_are_forgotten(monkeypatch):
     monkeypatch.setattr(waitlist, "_senders_day", None)
     waitlist._forget_yesterday(waitlist.datetime.date(2026, 12, 25))
     assert (waitlist.senders._seen, waitlist.networks._seen) == ({}, {})
+
+
+@pytest.fixture
+def confirm_mail(monkeypatch):
+    sent = []
+
+    async def send(to, token):
+        sent.append((to, token))
+        return True
+
+    monkeypatch.setattr(get_settings(), "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(waitlist, "send_confirm_email", send)
+    return sent
+
+
+async def _confirm(token):
+    async with _api() as api:
+        return await api.post("/waitlist/confirm", json={"token": token})
+
+
+async def test_a_request_waits_only_once_its_email_is_confirmed(database, as_owner, confirm_mail):
+    await _join()
+    assert await _rows(database) == [("nina@example.com", "Applying to a lot of roles.", "unconfirmed")]
+    [(to, token)] = confirm_mail
+    assert to == "nina@example.com"
+
+    assert (await _confirm(token)).status_code == 204
+
+    assert (await _entries())["counts"] == {"unconfirmed": 0, "waiting": 1, "approved": 0, "declined": 0}
+    assert (await _confirm(token)).status_code == 404
+    assert (await _confirm("x" * 43)).status_code == 404
+
+
+async def test_a_strangers_request_never_replaces_the_real_one(database, as_owner, confirm_mail):
+    await _join({"email": "nina@example.com", "reason": "Rude words"}, ip="198.51.100.4")
+    await _join()
+    [_, (_, own)] = confirm_mail
+    await _confirm(own)
+    assert await _rows(database) == [("nina@example.com", "Applying to a lot of roles.", "waiting")]
+
+    again = await _join({"email": "nina@example.com", "reason": "Rude words"}, ip="198.51.100.4")
+    assert again.status_code == 202
+    assert len(confirm_mail) == 2
+
+
+async def test_a_declined_person_can_ask_again(database, as_owner, confirm_mail):
+    await _join()
+    await _confirm(confirm_mail[0][1])
+    [entry] = (await _entries())["entries"]
+    await _decide(entry, "decline")
+    await _join({"email": "nina@example.com", "reason": "Second try"})
+    await _confirm(confirm_mail[1][1])
+    assert await _rows(database) == [("nina@example.com", "Second try", "waiting")]
+
+
+async def test_a_link_works_for_a_week(database, confirm_mail):
+    await _join()
+    async with database() as s:
+        await s.execute(text("UPDATE waitlist_entries SET created_at = now() - interval '8 days'"))
+        await s.commit()
+    assert (await _confirm(confirm_mail[0][1])).status_code == 404
+
+
+async def test_one_address_is_mailed_a_few_times_a_day(database, confirm_mail):
+    for n in range(5):
+        assert (await _join(ip=f"198.51.{n}.4")).status_code == 202
+    assert len(confirm_mail) == waitlist.MAILS_PER_EMAIL
+
+
+async def test_a_flood_clears_old_unconfirmed_requests_and_shuts_no_one_out(
+    database, as_owner, confirm_mail, monkeypatch
+):
+    monkeypatch.setattr(waitlist, "MAILS_PER_DAY", 1)
+    monkeypatch.setattr(waitlist, "UNCONFIRMED_KEPT", 2)
+    await _join()
+    await _confirm(confirm_mail[0][1])
+    for n in range(4):
+        body = {"email": f"p{n}@example.com", "reason": "Hi"}
+        assert (await _join(body, ip=f"198.51.{n}.4")).status_code == 202
+    assert len(confirm_mail) == 1
+    assert [(row[0], row[2]) for row in await _rows(database)] == [
+        ("nina@example.com", "waiting"), ("p2@example.com", "unconfirmed"), ("p3@example.com", "unconfirmed")
+    ]
+
+
+async def test_an_unconfirmed_request_can_be_approved_or_removed(database, as_owner, confirm_mail, mail):
+    await _join()
+    await _join({"email": "sam@example.com", "reason": "Hi"})
+    by_email = {entry["email"]: entry for entry in (await _entries("unconfirmed"))["entries"]}
+    assert (await _decide(by_email["nina@example.com"], "approve")).json()["status"] == "approved"
+    assert (await _decide(by_email["sam@example.com"], "decline")).status_code == 200
+    assert mail == ["nina@example.com"]
+    assert [(row[0], row[2]) for row in await _rows(database)] == [("nina@example.com", "approved")]

@@ -13,8 +13,11 @@
   people's emails and files. The admins they make get Users and Waitlist only.
 - Changing an account's email drops the old address's approval, or one approval
   could make any number of accounts.
-- Waitlist limits count per address and per network, with a high total, because
-  a total of 200 a day let 40 addresses shut everyone out.
+- People confirm their email before they wait on the list (Raymond,
+  2026-12-25), so no one joins as someone else. Unconfirmed requests have their
+  own list; the oldest go past 5,000, so a flood can't close the form.
+- The API writes no access log, as the edge does not: query strings held
+  admins' user searches.
 - `SIGNUP_ALLOWED_EMAILS` still turns invite-only on. An open site shows its
   normal sign-up buttons and has no waitlist.
 - The approval stays after the sign-up, because a lost confirmation email is
@@ -25,9 +28,8 @@
 
 ## Left to do
 - The live site needs the main admin's email in `HIRELOOP_ADMINS`.
-- The API's access log shows an admin's user search (`?q=`).
-- A botnet across 250 networks can still fill the waitlist's day; Turnstile
-  keys would stop it.
+- The live site needs Turnstile keys (`infra/gcp/README.md`, "Who can sign
+  up"). Without them a botnet can use up the day's 50 confirm emails.
 - Not seen in a running app: this machine runs no local servers for now.
 
 ## Pick up

@@ -30,7 +30,7 @@ On an invite-only HireLoop the marketing pages SHALL offer Join the Waitlist to 
 
 #### Scenario: A visitor joins
 - **WHEN** a signed-out visitor sends an email and a reason
-- **THEN** the form says they are on the list and the request waits for an admin
+- **THEN** the form asks them to open the link in their email
 
 #### Scenario: The email already asked
 - **WHEN** the same email is sent again with another reason
@@ -47,3 +47,18 @@ On an invite-only HireLoop the marketing pages SHALL offer Join the Waitlist to 
 #### Scenario: Sign-up is open to everyone
 - **WHEN** `SIGNUP_ALLOWED_EMAILS` is empty
 - **THEN** the pages show the sign-up buttons and the API takes no waitlist request
+
+### Requirement: A waitlist request needs a confirmed email
+Where the stack can send mail, a waitlist request SHALL stay out of the waiting list until the person opens the emailed link and confirms. The link SHALL work once, within 7 days. A flood of requests SHALL clear the oldest unconfirmed ones and SHALL NOT close the form.
+
+#### Scenario: The email is confirmed
+- **WHEN** someone opens the emailed link and presses Confirm My Email
+- **THEN** their request waits for an admin with the reason they wrote
+
+#### Scenario: Someone else's email
+- **WHEN** a stranger asks to join with another person's email
+- **THEN** the request stays unconfirmed and that person can still join with their own reason
+
+#### Scenario: Too many confirm emails in a day
+- **WHEN** the day's limit of confirm emails is reached
+- **THEN** new requests are kept as unconfirmed and an admin can approve them

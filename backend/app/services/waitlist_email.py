@@ -10,29 +10,20 @@ from app.config import get_settings
 logger = logging.getLogger(__name__)
 
 TIMEOUT = 20
-SUBJECT = "You're off the HireLoop waitlist"
 
-
-def _message(to: str) -> EmailMessage:
+def _message(to: str, subject: str, text: str, action: str, path: str) -> EmailMessage:
     settings = get_settings()
-    link = f"{settings.web_url.rstrip('/')}/signup"
+    link = f"{settings.web_url.rstrip('/')}{path}"
     message = EmailMessage()
-    message["Subject"] = SUBJECT
+    message["Subject"] = subject
     message["From"] = formataddr((settings.smtp_sender_name, settings.smtp_admin_email))
     message["To"] = to
-    message.set_content(
-        "Your request to use HireLoop was approved.\n\n"
-        f"Create your account with this email address:\n{link}\n"
-    )
-    message.add_alternative(
-        "<p>Your request to use HireLoop was approved.</p>"
-        f'<p><a href="{link}">Create your account</a> with this email address.</p>',
-        subtype="html",
-    )
+    message.set_content(f"{text}\n\n{action}:\n{link}\n")
+    message.add_alternative(f'<p>{text}</p><p><a href="{link}">{action}</a></p>', subtype="html")
     return message
 
 
-def _send(to: str) -> None:
+def _deliver(message: EmailMessage) -> None:
     settings = get_settings()
     context = ssl.create_default_context()
     secure = settings.smtp_port == 465
@@ -51,16 +42,36 @@ def _send(to: str) -> None:
             if not secure:
                 raise smtplib.SMTPException("the mail server offers no TLS, so the password was not sent")
             smtp.login(settings.smtp_user, settings.smtp_pass)
-        smtp.send_message(_message(to))
+        smtp.send_message(message)
 
 
 async def send_approval_email(to: str) -> bool:
+    return await _send(_message(
+        to,
+        "You're off the HireLoop waitlist",
+        "Your request to use HireLoop was approved. Create your account with this email address.",
+        "Create your account",
+        "/signup",
+    ))
+
+
+async def send_confirm_email(to: str, token: str) -> bool:
+    return await _send(_message(
+        to,
+        "Confirm your place on the HireLoop waitlist",
+        "Someone asked to join the HireLoop waitlist with this email address. If it wasn't you, ignore this email.",
+        "Join the waitlist",
+        f"/waitlist?token={token}",
+    ))
+
+
+async def _send(message: EmailMessage) -> bool:
     if not get_settings().smtp_host:
-        logger.info("Approval email skipped: SMTP_HOST is not set")
+        logger.info("Waitlist email skipped: SMTP_HOST is not set")
         return False
     try:
-        await asyncio.to_thread(_send, to)
+        await asyncio.to_thread(_deliver, message)
     except (smtplib.SMTPException, OSError, ValueError) as exc:
-        logger.warning("Approval email failed: %s", type(exc).__name__)
+        logger.warning("Waitlist email failed: %s", type(exc).__name__)
         return False
     return True

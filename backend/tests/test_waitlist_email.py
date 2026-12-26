@@ -3,7 +3,7 @@ import smtplib
 import pytest
 
 from app.config import get_settings
-from app.services import approval_email
+from app.services import waitlist_email
 
 pytestmark = pytest.mark.anyio
 
@@ -57,7 +57,7 @@ def server(monkeypatch):
 
 
 async def test_the_email_links_to_sign_up_over_tls(server):
-    assert await approval_email.send_approval_email("nina@example.com") is True
+    assert await waitlist_email.send_approval_email("nina@example.com") is True
     assert server.last.calls == ["connect", "starttls", "login", "send"]
     message = server.last.message
     assert message["To"] == "nina@example.com"
@@ -67,24 +67,31 @@ async def test_the_email_links_to_sign_up_over_tls(server):
 
 async def test_the_password_is_never_sent_without_tls(server, monkeypatch):
     monkeypatch.setattr(server, "tls", False)
-    assert await approval_email.send_approval_email("nina@example.com") is False
+    assert await waitlist_email.send_approval_email("nina@example.com") is False
     assert server.last.calls == ["connect"]
 
 
 async def test_a_local_mail_catcher_needs_no_login(server, monkeypatch):
     monkeypatch.setattr(server, "tls", False)
     monkeypatch.setattr(get_settings(), "smtp_user", "")
-    assert await approval_email.send_approval_email("nina@example.com") is True
+    assert await waitlist_email.send_approval_email("nina@example.com") is True
     assert server.last.calls == ["connect", "send"]
 
 
 async def test_no_mail_server_sends_nothing(server, monkeypatch):
     monkeypatch.setattr(get_settings(), "smtp_host", "")
-    assert await approval_email.send_approval_email("nina@example.com") is False
+    assert await waitlist_email.send_approval_email("nina@example.com") is False
     assert server.last is None
 
 
 @pytest.mark.parametrize("error", [smtplib.SMTPRecipientsRefused({}), OSError("no route")])
 async def test_a_refused_email_answers_false(server, monkeypatch, error):
     monkeypatch.setattr(server, "refuse", error)
-    assert await approval_email.send_approval_email("nina@example.com") is False
+    assert await waitlist_email.send_approval_email("nina@example.com") is False
+
+
+async def test_the_confirm_email_carries_its_token(server):
+    assert await waitlist_email.send_confirm_email("nina@example.com", "abc_123") is True
+    body = server.last.message.get_body(("plain",)).get_content()
+    assert "https://jobs.example.com/waitlist?token=abc_123" in body
+    assert "nina@example.com" not in body

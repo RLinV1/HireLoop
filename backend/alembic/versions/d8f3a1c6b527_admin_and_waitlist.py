@@ -31,16 +31,23 @@ def upgrade() -> None:
         sa.Column('email', sa.String(length=100), nullable=False),
         sa.Column('reason', sa.String(length=1000), nullable=False),
         sa.Column('status', sa.String(length=16), server_default='waiting', nullable=False),
+        sa.Column('token_hash', sa.String(length=64), nullable=True),
+        sa.Column('mailed_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.Column('decided_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('decided_by', sa.Uuid(), nullable=True),
         sa.Column('emailed_at', sa.DateTime(timezone=True), nullable=True),
-        sa.CheckConstraint("status IN ('waiting', 'approved', 'declined')", name='waitlist_entries_status_check'),
+        sa.CheckConstraint("status IN ('unconfirmed', 'waiting', 'approved', 'declined')", name='waitlist_entries_status_check'),
         sa.ForeignKeyConstraint(['decided_by'], ['applicant_profiles.id'], ondelete='SET NULL'),
         sa.PrimaryKeyConstraint('id'),
-        sa.UniqueConstraint('email'),
+        sa.UniqueConstraint('token_hash'),
     )
     op.create_index(op.f('ix_waitlist_entries_created_at'), 'waitlist_entries', ['created_at'])
+    op.create_index(op.f('ix_waitlist_entries_email'), 'waitlist_entries', ['email'])
+    op.create_index(op.f('ix_waitlist_entries_mailed_at'), 'waitlist_entries', ['mailed_at'])
+    op.create_index(
+        'waitlist_entries_one_per_email', 'waitlist_entries', ['email'], unique=True,
+        postgresql_where=sa.text("status <> 'unconfirmed'"))
     op.create_index(op.f('ix_waitlist_entries_decided_by'), 'waitlist_entries', ['decided_by'])
     op.execute('ALTER TABLE public.waitlist_entries ENABLE ROW LEVEL SECURITY')
 

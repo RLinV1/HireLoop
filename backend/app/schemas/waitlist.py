@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.schemas.auth import NormalizedEmail
 
-WaitlistStatus = Literal["waiting", "approved", "declined"]
+WaitlistStatus = Literal["unconfirmed", "waiting", "approved", "declined"]
 
 
 class WaitlistRequest(BaseModel):
@@ -17,6 +17,12 @@ class WaitlistRequest(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000, pattern=r"^[^\x00]*$")
     ]
     captcha_token: str | None = None
+
+
+class WaitlistToken(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: Annotated[str, StringConstraints(min_length=20, max_length=100, pattern=r"^[\w-]+$")]
 
 
 class WaitlistMode(BaseModel):

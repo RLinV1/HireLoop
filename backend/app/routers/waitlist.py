@@ -1,23 +1,37 @@
 import datetime
 import hashlib
 import ipaddress
+import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.client_address import relayed_address
 from app.config import get_settings
 from app.db import get_session
-from app.queries.waitlist import add_request, count_requested_since
-from app.schemas.waitlist import WaitlistMode, WaitlistRequest
+from app.models.waitlist import Waitlist_Entry
+from app.queries.waitlist import (
+    count_mailed,
+    drop_others,
+    find_by_token,
+    forget_unconfirmed,
+    hold_waitlist,
+    is_approved,
+    is_settled,
+)
+from app.schemas.waitlist import WaitlistMode, WaitlistRequest, WaitlistToken
 from app.services.rate_limit import FailedAttempts
 from app.services.turnstile import verify_turnstile
+from app.services.waitlist_email import send_confirm_email
 
 router = APIRouter(tags=["waitlist"])
 
 PER_SENDER_PER_DAY = 5
 PER_NETWORK_PER_DAY = 20
-PER_DAY = 5_000
+MAILS_PER_DAY = 50
+MAILS_PER_EMAIL = 3
+UNCONFIRMED_KEPT = 5_000
+CONFIRM_WITHIN = datetime.timedelta(days=7)
 
 senders = FailedAttempts(limit=PER_SENDER_PER_DAY, window_seconds=86_400)
 networks = FailedAttempts(limit=PER_NETWORK_PER_DAY, window_seconds=86_400)
@@ -33,23 +47,61 @@ async def waitlist_mode() -> WaitlistMode:
 async def join_waitlist(
     body: WaitlistRequest,
     request: Request,
+    tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_session),
 ) -> dict:
     if not get_settings().invite_only:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Anyone can sign up here. There is no waitlist.")
-    today = datetime.datetime.now(datetime.UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    _forget_yesterday(today.date())
+    _forget_yesterday(datetime.datetime.now(datetime.UTC).date())
     sender, network = _keys(relayed_address(request, "x-workit-client-ip"))
     if senders.blocked(sender) or networks.blocked(network):
         raise _too_many()
     senders.begin(sender)
     networks.begin(network)
     await verify_turnstile(body.captcha_token)
-    if await count_requested_since(db, today) >= PER_DAY:
-        raise _too_many()
-    await add_request(db, body.email, body.reason)
+    await hold_waitlist(db)
+    if await is_settled(db, body.email):
+        return {}
+    if not get_settings().smtp_host:
+        await drop_others(db, body.email, None)
+        db.add(Waitlist_Entry(email=body.email, reason=body.reason))
+        await db.commit()
+        return {}
+    now = datetime.datetime.now(datetime.UTC)
+    everyone, one = await count_mailed(db, now - datetime.timedelta(days=1), body.email)
+    mail = everyone < MAILS_PER_DAY and one < MAILS_PER_EMAIL
+    token = secrets.token_urlsafe(32)
+    db.add(Waitlist_Entry(
+        email=body.email,
+        reason=body.reason,
+        status="unconfirmed",
+        token_hash=_hash(token),
+        mailed_at=now if mail else None,
+    ))
+    await db.flush()
+    await forget_unconfirmed(db, now - CONFIRM_WITHIN, UNCONFIRMED_KEPT)
     await db.commit()
+    if mail:
+        tasks.add_task(send_confirm_email, body.email, token)
     return {}
+
+
+@router.post("/waitlist/confirm", status_code=status.HTTP_204_NO_CONTENT)
+async def confirm_request(body: WaitlistToken, db: AsyncSession = Depends(get_session)) -> None:
+    await hold_waitlist(db)
+    since = datetime.datetime.now(datetime.UTC) - CONFIRM_WITHIN
+    entry = await find_by_token(db, _hash(body.token), since)
+    if entry is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "This link was already used or has expired. Join the waitlist again."
+        )
+    if await is_approved(db, entry.email):
+        await db.delete(entry)
+    else:
+        await drop_others(db, entry.email, entry.id)
+        entry.status = "waiting"
+        entry.token_hash = None
+    await db.commit()
 
 
 def _keys(address: str) -> tuple[str, str]:

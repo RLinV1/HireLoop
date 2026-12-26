@@ -135,12 +135,19 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
 - **The waitlist.** While `SIGNUP_ALLOWED_EMAILS` is set, the marketing pages
   show Join the Waitlist in place of the sign-up buttons
   (`GET /waitlist` says which; an unreadable answer shows sign-up). A request
-  is an email and a reason (`POST /waitlist`, five a day for one
-  address or IPv6 /64, 20 for one network (IPv4 /24, IPv6 /48) and 5,000 in
-  all, so a flood from one network cannot shut others out; the same answer for an email already on the list). An admin
-  approves it on `/admin?tab=waitlist`: that commits first, so the person can
+  is an email and a reason (`POST /waitlist`, five a day for one address or
+  IPv6 /64, 20 for one network: IPv4 /24, IPv6 /48; the same answer for an
+  email already on the list). It waits as Unconfirmed until the person opens
+  the emailed link and presses Confirm My Email (`/waitlist?token=`, one use,
+  7 days), so no one joins as someone else and a mail scanner that opens links
+  confirms nothing. The API keeps the token's hash only. At most 50 of these
+  emails go out a day, three to one address, to protect the mail server's own
+  limit. Past that a request is kept with no email, and an admin can still
+  approve it. Past 5,000 unconfirmed requests the oldest go, so a flood never
+  closes the form. With no `SMTP_HOST`,
+  requests go straight to Waiting. An admin approves it on `/admin?tab=waitlist`: that commits first, so the person can
   sign up at once, then sends one email through `SMTP_*`
-  (`services/approval_email.py`). A failed email shows as Email Not Sent with
+  (`services/waitlist_email.py`). A failed email shows as Email Not Sent with
   Send Again. The approval outlives the sign-up, because signing up again is how
   someone gets a second confirmation email; the Admin page hides people who
   have an account. Deleting the account or changing its email deletes the row,

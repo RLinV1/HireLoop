@@ -70,9 +70,10 @@ function WaitlistForm({ onDone }: { onDone: () => void }) {
     return (
       <>
         <DialogHeader>
-          <DialogTitle>You&apos;re on the List</DialogTitle>
+          <DialogTitle>Check Your Email</DialogTitle>
           <DialogDescription role="status">
-            We&apos;ll email {state.email.trim()} when you&apos;re in.
+            Open the link we sent to {state.email.trim()} to finish joining. If nothing comes in a
+            few minutes, look in your spam folder.
           </DialogDescription>
         </DialogHeader>
         <Button size="lg" onClick={onDone}>

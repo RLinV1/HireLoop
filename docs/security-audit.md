@@ -234,7 +234,7 @@ Test: "data still on its way when the applicant signs out is never kept".
 - Admin accounts and the waitlist (2026-12-25): `tests/test_admin_accounts.py`
   checks that a promoted admin can neither make, revoke nor delete an admin,
   and that no one can touch the main admin. `POST /waitlist` is public and
-  capped per address, per network and per day; it answers the same for a known email. Admins
+  capped per address and per network, and needs an emailed confirmation; it answers the same for a known email. Admins
   see counts, never resumes or answers; app health and the reports are the
   main admin's alone.
 - Rate limits: `/auth/signup` relies on Turnstile (optional) and GoTrue's own
