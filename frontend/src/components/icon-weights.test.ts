@@ -34,6 +34,8 @@ const INDIRECT: Record<string, string[] | { glyphs: string[]; weights: string[] 
     glyphs: ["Warning", "WarningCircle", "CheckCircle"],
     weights: ["fill"],
   },
+  // The Swipe deck's round buttons.
+  "app/(seeker)/auto-apply/swipe/swipe-deck.tsx <Icon>": ["ArrowCounterClockwise", "Check", "X"],
   // KINDS, a change's type.
   "app/(seeker)/jobs/[jobId]/tailor/tailor-suggestions.tsx <Icon>": [
     "ArrowsDownUp",
