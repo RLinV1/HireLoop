@@ -8,6 +8,7 @@ export default defineConfig({
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
   reporter: "list",
+  maxFailures: 0,
   use: {
     baseURL: "http://localhost:3000",
     actionTimeout: 10_000,

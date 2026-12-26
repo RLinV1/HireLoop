@@ -48,6 +48,7 @@ rmSync(path.join(ROOT, "coverage"), { recursive: true, force: true });
 let failed = await ended(
   start(["--experimental-strip-types", "--test", "--test-reporter=dot", "src/**/*.test.ts"], {
     NODE_V8_COVERAGE: UNIT,
+    SUPABASE_PUBLIC_URL: undefined,
   }),
 );
 if (!only) {
@@ -57,7 +58,7 @@ if (!only) {
   });
   const stopped = ended(site);
   await answering("http://localhost:3000/login");
-  failed ||= await ended(start(["node_modules/@playwright/test/cli.js", "test"]));
+  failed += await ended(start(["node_modules/@playwright/test/cli.js", "test"]));
   site.kill("SIGTERM");
   await stopped;
   model.close();
@@ -67,4 +68,4 @@ await addUnitTests(report);
 if (!only) await report.addFromDir(SERVER);
 const { summary } = await report.generate();
 console.log(`Website line coverage: ${summary.lines.pct}% (at least ${LOWEST}% needed)`);
-process.exit(failed || (summary.lines.pct < LOWEST ? 1 : 0));
+process.exit(failed > 0 || summary.lines.pct < LOWEST ? 1 : 0);
