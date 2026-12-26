@@ -51,7 +51,8 @@ RETENTION: tuple[Rule, ...] = (
     # table exists; KAN-476 makes sure it has a created_at timestamptz.
     Rule("fill_events", "created_at", 90),
     # The extension's per-account daily write counts (KAN-478) only enforce
-    # daily caps, as the AI counters do: 30 days.
+    # daily caps, as the AI counters do: 30 days. Its `active` rows feed the
+    # admin's Stats tab, which shows no more than that.
     Rule("daily_counts", "day", 30, date=True),
     # The Model route's daily counts (KAN-723) only enforce the Usage cap;
     # 90 days of them show how use grows (W13). A developer's are kept: they

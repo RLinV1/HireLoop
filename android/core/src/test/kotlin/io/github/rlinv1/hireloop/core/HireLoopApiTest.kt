@@ -66,6 +66,35 @@ class HireLoopApiTest {
     }
 
     @Test
+    fun aCodeFromTheWebsiteSignsInWithoutAPassword() = runTest {
+        server.enqueue(json("""{"access_token":"a","refresh_token":"r","expires_at":5000,"email":"sam@example.com"}"""))
+        val store = MemorySessionStore()
+        api(store).signInWithCode("the-code", "the-verifier")
+        val trade = server.takeRequest()
+        assertEquals("/apply-app/session", trade.path)
+        assertEquals("""{"code":"the-code","verifier":"the-verifier"}""", trade.body.readUtf8())
+        assertNull(trade.getHeader("Authorization"))
+        assertEquals("sam@example.com", store.load()?.email)
+    }
+
+    @Test
+    fun aRefusedCodeKeepsTheAppSignedOut() = runTest {
+        server.enqueue(json("""{"detail":"That sign-in is over. Start it again."}""", 400))
+        val store = MemorySessionStore()
+        assertFailsWith<ApiException> { api(store).signInWithCode("old", "v") }
+        assertNull(store.load())
+    }
+
+    @Test
+    fun theWebsiteTabsCodeIsAskedForWithTheAppsSession() = runTest {
+        server.enqueue(json("""{"code":"c","expires_in":60}""", 201))
+        assertEquals("c", api(signedIn()).webViewCode())
+        val asked = server.takeRequest()
+        assertEquals("POST /apply-app/web-view-code", "${asked.method} ${asked.path}")
+        assertEquals("Bearer old-access", asked.getHeader("Authorization"))
+    }
+
+    @Test
     fun requestsCarryTheBearerToken() = runTest {
         server.enqueue(json("""[{"id":"$job","title":"SWE Intern","company":"Acme","apply_url":"https://boards.greenhouse.io/acme/jobs/1","match":87,"highlights":[{"text":"Kotlin","met":true}],"extra":"ignored"}]"""))
         val cards = api(signedIn()).matches(applicant, size = 5)

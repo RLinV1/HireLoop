@@ -25,6 +25,7 @@ import {
   useSidebar,
 } from "./sidebar.tsx";
 import { cn } from "./cn.ts";
+import { currentRow } from "./current-row.ts";
 
 /**
  * The left panel both shells hang their sections off: shadcn's Sidebar, with
@@ -158,16 +159,12 @@ type RowLook = "tile" | "sheet" | "docked";
 /**
  * Which row of a menu is the current section, or -1. `exact` rows match
  * only their own path (the company Home, whose path prefixes every
- * other); the rest also own the pages below them. The window names the
+ * other); the rest also own the pages below them,
+ * and the row naming the longest part of the path wins (./current-row.ts). The window names the
  * website's page in its bar by it.
  */
 export function currentIndex(items: SidebarNavItem[], pathname: string) {
-  return items.findIndex((item) => {
-    if ("action" in item) return false;
-    const { href, exact, also = [] } = item;
-    const owns = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
-    return exact ? pathname === href : owns(href) || also.some(owns);
-  });
+  return currentRow(items, pathname);
 }
 
 /**

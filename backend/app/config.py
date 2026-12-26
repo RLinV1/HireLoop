@@ -285,6 +285,7 @@ class Settings(BaseSettings):
     gmail_notice_daily_cap: int = 100
     # Test emails from Settings: a few to check the connection, not a way around the notice cap.
     gmail_test_daily_cap: int = 10
+    feedback_daily_cap: int = 10
 
     # HireLoop Auto Apply's Model route (KAN-723, routers/apply_app.py): each student's model use a
     # day (UTC) in tokens, the Usage cap the app shows, and calls a minute, which keep one student

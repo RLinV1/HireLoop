@@ -12,6 +12,7 @@ const TITLES = [
   ["/jobs", "Jobs"],
   ["/companies", "Jobs"],
   ["/auto-apply/answers", "Written Answers"],
+  ["/auto-apply/info", "Documents"],
   ["/auto-apply", "Auto Apply"],
   ["/applications", "Tracker"],
   ["/resumes", "Documents"],
@@ -21,6 +22,7 @@ const TITLES = [
   ["/profile", "Profile"],
   ["/inbox", "Inbox"],
   ["/help", "Help"],
+  ["/feedback", "Send Feedback"],
   ["/passwords", "Password Manager"],
   ["/admin", "Admin"],
 ] as const;
@@ -70,9 +72,9 @@ export function BarTitle({ home }: { home: ReactNode }) {
 /**
  * Auto Apply's tabs are pages of one section (./auto-apply/layout.tsx):
  * each is under the section's tabs and draws h2s, so the bar's "Auto Apply"
- * is the h1 on each, as on Documents' two tabs. Application Info's parts
- * are pages of that tab (./auto-apply/info/sections.ts), so the same h1
- * heads each. Until 2026-11-23 Application Info had a title of its own in
+ * is the h1 on each, as on Documents' tabs. Application Info's parts
+ * (./auto-apply/info/sections.ts) are pages of Documents' third tab, so
+ * "Documents" is the h1 on each. Until 2026-11-23 Application Info had a title of its own in
  * the bar, with a Back to Auto Apply; the open tab names the page now.
  * Written Answers is a page under the queue, not a tab, so it keeps its
  * own title. An unknown address under the section is a 404, which is its

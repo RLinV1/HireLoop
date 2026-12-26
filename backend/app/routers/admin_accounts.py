@@ -11,9 +11,15 @@ from app.deps import get_admin, get_owner, is_owner, listed
 from app.models.profiles import Applicant_Profile
 from app.models.waitlist import Waitlist_Entry
 from app.queries import admin_accounts as accounts
-from app.queries import waitlist
+from app.queries import feedback, waitlist
 from app.routers.auth import erase_account
-from app.schemas.admin_accounts import AdminCounts, AdminFlag, AdminUser, AdminUsers
+from app.schemas.admin_accounts import (
+    AdminCounts,
+    AdminFlag,
+    AdminStats,
+    AdminUser,
+    AdminUsers,
+)
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.waitlist import WaitlistEntry, WaitlistPage, WaitlistStatus
 from app.services.sign_ins import SignIn, last_sign_ins
@@ -32,7 +38,22 @@ async def admin_counts(
     db: AsyncSession = Depends(get_session),
 ) -> AdminCounts:
     users, admins = await accounts.count_users(db, get_settings().admins)
-    return AdminCounts(users=users, admins=admins, waiting=(await waitlist.count_by_status(db))["waiting"])
+    return AdminCounts(
+        users=users,
+        admins=admins,
+        waiting=(await waitlist.count_by_status(db))["waiting"],
+        feedback=(await feedback.count_by_status(db))["new"],
+    )
+
+
+@router.get("/stats", response_model=AdminStats)
+async def admin_stats(
+    days: int = Query(30, ge=1, le=30),
+    _admin: AuthenticatedAccount = Depends(get_admin),
+    db: AsyncSession = Depends(get_session),
+) -> AdminStats:
+    by_day, systems = await accounts.read_stats(db, days)
+    return AdminStats(**await accounts.count_now(db), days=by_day, systems=systems)
 
 
 @router.get("/users", response_model=AdminUsers)

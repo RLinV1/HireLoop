@@ -4,15 +4,23 @@ import { redirect } from "next/navigation";
 import { refuse } from "@/app/admin/refuse";
 import { PageLinks } from "@/components/page-links";
 import { PAGE_SEARCH, SearchField } from "@/components/ui/search-field";
-import { TabLinks } from "@/components/ui/tabs";
-import { getAdminCounts, getAdminUsers, getWaitlist } from "@/lib/admin-account-queries";
+import { TabRow } from "@/components/ui/tab-row";
+import {
+  getAdminCounts,
+  getAdminStats,
+  getAdminUsers,
+  getFeedback,
+  getWaitlist,
+} from "@/lib/admin-account-queries";
 import { adminHref, readAdminQuery, type AdminQuery } from "@/lib/admin-accounts";
 import type { AuthenticatedAccount } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { getCurrentAccount } from "@/lib/session";
 
 import { SEEKER_GUTTER } from "../gutter";
+import { FeedbackList } from "./feedback";
 import { HealthLinks } from "./health-links";
+import { Stats } from "./stats";
 import { UsersTable } from "./users-table";
 import { Waitlist } from "./waitlist";
 
@@ -30,11 +38,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
 
   return (
     <div className={cn("max-w-app mx-auto w-full flex-1 py-5", SEEKER_GUTTER)}>
-      <TabLinks
-        ruled
+      <TabRow
         label="Admin"
         value={query.tab}
-        className="mb-4 gap-5 overflow-x-auto sm:gap-7"
+        className="mb-4"
         options={[
           { value: "users", label: "Users", count: counts.users, href: adminHref({}) },
           {
@@ -42,6 +49,13 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             label: "Waitlist",
             count: counts.waiting,
             href: adminHref({ tab: "waitlist" }),
+          },
+          { value: "stats", label: "Stats", href: adminHref({ tab: "stats" }) },
+          {
+            value: "feedback",
+            label: "Feedback",
+            count: counts.feedback,
+            href: adminHref({ tab: "feedback" }),
           },
           {
             value: "admins",
@@ -56,6 +70,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       />
       {query.tab === "waitlist" ? (
         <WaitlistTab query={query} />
+      ) : query.tab === "stats" ? (
+        <StatsTab />
+      ) : query.tab === "feedback" ? (
+        <FeedbackTab query={query} />
       ) : query.tab === "health" ? (
         <HealthLinks />
       ) : (
@@ -106,6 +124,33 @@ async function WaitlistTab({ query }: { query: AdminQuery }) {
         entries={data.entries}
         counts={data.counts}
         status={query.status}
+      />
+      {pages > 1 && (
+        <PageLinks page={query.page} pages={pages} href={(page) => adminHref({ ...query, page })} />
+      )}
+    </>
+  );
+}
+
+async function StatsTab() {
+  const { data, status } = await getAdminStats();
+  if (!data) refuse(status);
+  return <Stats stats={data} />;
+}
+
+async function FeedbackTab({ query }: { query: AdminQuery }) {
+  const { data, status } = await getFeedback(query);
+  if (!data) refuse(status);
+  const pages = Math.max(1, Math.ceil(data.counts[query.show] / data.page_size));
+  if (query.page > pages) redirect(adminHref({ ...query, page: pages }));
+
+  return (
+    <>
+      <FeedbackList
+        key={query.show}
+        entries={data.entries}
+        counts={data.counts}
+        show={query.show}
       />
       {pages > 1 && (
         <PageLinks page={query.page} pages={pages} href={(page) => adminHref({ ...query, page })} />

@@ -59,16 +59,19 @@ needs an Apple developer account. Two ways to run it:
    (home network, `localhost`, `.local`); anything else needs `https://`.
    The first time, iOS asks to let HireLoop find devices on your local
    network: allow it for a home server.
-2. Sign in with your HireLoop email and password (an applicant account). If
-   you signed up with Google, set a password in the web app first.
+2. Sign in with your HireLoop email and password (an applicant account), or
+   press **Sign In on the Website** to use Google, LinkedIn or GitHub there.
+   Press **Connect** on the page that follows and you are back in the app,
+   signed in.
 
 The **HireLoop** tab opens the website your server names (its `WEB_URL`). A
 self-hosted stack's default is `http://localhost:3000`, which a phone can't
 reach, so the app uses your API's host with the website's port instead
 (`http://192.168.1.20:3000` for the example above). If the page doesn't
-open, the tab offers **Change address**. The website has its own sign-in:
-sign in there once with your email and password. Signing in with Google
-doesn't work inside an app, so use a password.
+open, the tab offers **Change address**. If you signed
+in on the website, the app signs these tabs in for you. If you signed in
+with a password, the website has its own sign-in: sign in there once with
+your email and password. Google doesn't work inside an app.
 
 Your session's tokens are kept in the iPhone's Keychain, on this device
 only: they don't sync to iCloud or move to a new phone. **Sign out** on the

@@ -123,7 +123,9 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
   form names itself as the widget's `action`, and the token must carry that
   action and the hostname of `SITE_URL`, so a token from another form or site is
   refused. Cloudflare's test keys carry neither, so they fail here. If it is empty,
-  verification is skipped and the widget renders nothing. An empty secret must
+  verification is skipped and the widget renders nothing. The widget takes the
+  page's light or dark look, not the computer's, and the form's width; on the
+  waitlist it shows only when there is something to press. An empty secret must
   never block signup (it once did).
 - **Invite-only sign-up.** `SIGNUP_ALLOWED_EMAILS` lists the emails that may
   make an account (`@example.com` for a domain; empty means everyone).
@@ -275,10 +277,36 @@ it). `POST /autofill/session/refresh` renews it, and
 `POST /autofill/session/logout` revokes the refresh token at GoTrue. The
 extension keeps the refresh token in its own IndexedDB, never
 `chrome.storage.local`, which content scripts can read. See
-`extension/README.md`.
+`extension/README.md`. The popup also offers **Sign In on the Website**, next.
+
+## Signing the apps and the extension in through the website
+
+A password form can't take Google, LinkedIn or GitHub, so the extension and
+the Android and iPhone apps can also sign in with whatever account the browser has:
+
+1. It makes a random verifier, keeps it, and opens
+   `/app-sign-in?challenge=<S256 of it>&app=extension` (or `app=app`).
+2. Signed out, the person signs in there in any way the site offers. The
+   invite list and email check apply as they always do.
+3. The page names the account and waits for **Connect**. It then asks
+   `POST /apply-app/sign-in` for a one-time code bound to the challenge.
+4. The page gives the code to the extension through its bridge, or to an app
+   through `hireloop://signed-in?code=...`.
+5. The holder of the verifier trades both at `POST /apply-app/session` for a
+   new session of its own.
+
+A code works once, for 5 minutes, and is useless without the verifier, so
+another program that catches the link gets nothing. The page never shows a
+link to copy, so nobody can be talked into sending one. The extension takes a
+code only from the website address its own server names, and only while a
+sign-in it started is open. `services/app_sign_in.py` has the server side.
+
+A phone app signed in this way also signs its website tabs in: when a tab lands
+on `/login`, it asks `POST /apply-app/web-view-code` for a one-minute code and
+opens `/app-session#code=...&next=...`, which trades it for a website session.
+The API refuses that for a session made with a password.
 
 ## Inherited and inert
 
-The code still holds upstream routes for a desktop app's sign-in
-(`/apply-app/*`, `app_sessions`, `web_view_codes`, `/app-sign-in`,
-`/app-session`). HireLoop does not use them, and they are not documented here.
+The code still holds upstream routes for a desktop app (the rest of
+`/apply-app/*`). HireLoop does not use them, and they are not documented here.

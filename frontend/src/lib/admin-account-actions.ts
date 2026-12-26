@@ -43,3 +43,10 @@ export async function approveRequest(id: string): Promise<AdminAnswer<WaitlistEn
 export async function declineRequest(id: string): Promise<AdminAnswer<WaitlistEntry>> {
   return send(id, `/admin/waitlist/${id}/decline`, { method: "POST" });
 }
+
+export async function markFeedback(id: string, done: boolean): Promise<AdminAnswer> {
+  return send(id, `/admin/feedback/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ done: done === true }),
+  });
+}

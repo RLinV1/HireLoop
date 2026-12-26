@@ -106,8 +106,9 @@ the check.
    Chrome asks to let the extension reach that one address. Allow it. Plain
    `http://` works only for this computer and private networks. Use `https://`
    for anything else.
-3. Sign in with your HireLoop email and password. If you signed up with
-   Google, set a password in the web app first.
+3. Sign in with your HireLoop email and password, or press **Sign In on the
+   Website** to use Google, LinkedIn or GitHub there and press **Connect**.
+   Chrome asks to let the extension reach the website's address the first time.
 
 | Route | Use |
 | --- | --- |
@@ -676,7 +677,7 @@ Routes (`backend/app/routers/site_accounts.py`):
   open the tab with the plain path, as `clickedOnPage` does. To check that a message comes from the panel, compare with
   `chrome-extension://<id>/...`, as `review.js` does, or the panel is ignored.
 - Fields inside closed shadow roots cannot be reached.
-- Accounts without a password (Google-only sign-in) must set one first.
+- An account without a password signs in with **Sign In on the Website**.
 - The sign-in brake is five failures per email in 15 minutes, kept in the
   API's memory. It resets when the API restarts.
 

@@ -77,12 +77,12 @@ test("the bridge hears only its own window and origin, and relays only to the se
   assert.doesNotMatch(code, /chrome\.storage|fetch|innerHTML|document\.cookie/);
 });
 
-test("the service worker answers the web app's exact origin only, and only Auto Apply's messages", () => {
+test("the service worker answers the web app's exact origin only: Auto Apply's messages and a sign-in code", () => {
   const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
   const body = bg.slice(bg.indexOf("async function fromWebApp"), bg.indexOf("function countsOf"));
   assert.match(body, /if \(!web \|\| !sender\.tab \|\| from !== web\.origin\) throw/);
   const types = [...body.matchAll(/case "([^"]+)":/g)].map((x) => x[1]).sort();
-  assert.deepEqual(types, ["ping", "run/close", "run/open", "run/show", "run/status"]);
+  assert.deepEqual(types, ["ping", "run/close", "run/open", "run/show", "run/status", "signedIn"]);
   assert.match(bg, /js: \["src\/web\/bridge\.js"\]/);
   assert.match(bg, /matches: \[web\.pattern\]/);
 });
@@ -93,7 +93,7 @@ test("the service worker answers the web app's exact origin only, and only Auto 
 test("the service worker's privileged requests stay popup-only", () => {
   const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
   const set = /const POPUP_ONLY = new Set\(\[([\s\S]*?)\]\)/.exec(bg)[1];
-  for (const type of ["connect", "signIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken", "autoApply", "autoApplyAllowed", "resumeFile"]) {
+  for (const type of ["connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken", "autoApply", "autoApplyAllowed", "resumeFile"]) {
     assert.match(set, new RegExp(`"${type}"`), type);
   }
 });

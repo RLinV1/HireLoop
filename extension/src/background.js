@@ -188,6 +188,42 @@ async function storeSession(s) {
   if (s.email) await local.set({ email: s.email });
 }
 
+async function startSession(s) {
+  await storeSession(s);
+  await session.remove(["bundle", "bundleAt"]);
+  try {
+    await bundle({ fresh: true }); // checks the account is an applicant's
+  } catch (err) {
+    // A company or admin account answers 403: don't stay signed in with
+    // tokens every fill would be refused with.
+    if (err.status === 403) await signOut();
+    throw err;
+  }
+}
+
+const base64url = (bytes) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function openWebSignIn() {
+  const web = await webApp();
+  if (!web || !(await chrome.permissions.contains({ origins: [web.pattern] }))) {
+    throw new ApiError("Allow the extension to reach the HireLoop website to sign in there.", 0);
+  }
+  await ensureBridge().catch(() => false);
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  await session.set({ signInVerifier: verifier });
+  await chrome.tabs.create({ url: new URL(`/app-sign-in?challenge=${challenge}&app=extension`, web.base).href });
+}
+
+async function finishWebSignIn(code) {
+  if (typeof code !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(code)) throw new ApiError("That sign-in code is not valid.", 0);
+  const { signInVerifier: verifier } = await session.get("signInVerifier");
+  if (!verifier) throw new ApiError("Start again from the HireLoop panel.", 0);
+  await session.remove("signInVerifier");
+  await startSession(await raw("/apply-app/session", { method: "POST", body: { code, verifier } }));
+}
+
 let sessionsEnded = 0;
 
 async function clearSession() {
@@ -199,7 +235,7 @@ async function clearSession() {
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
-    "queueTabs", "queueClosed", "queueDown",
+    "queueTabs", "queueClosed", "queueDown", "signInVerifier",
   ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email", "carried", "createPressed"]);
@@ -579,7 +615,7 @@ async function status() {
 }
 
 const POPUP_ONLY = new Set([
-  "status", "connect", "signIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApply", "autoApplyAllowed",
+  "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApply", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
   "resumeFile", "stale", "restart",
@@ -1100,6 +1136,9 @@ async function fromWebApp(message, sender) {
         const { refreshToken } = await settings();
         return { ok: true, installed: true, signedIn: Boolean(refreshToken), pinned: await pinned(), version: chrome.runtime.getManifest().version };
       }
+      case "signedIn":
+        await finishWebSignIn(m.code);
+        return { ok: true };
       case "run/open":
         return { ok: true, ...(await queue.open({ jobIds: m.jobIds, windowId: sender.tab.windowId })) };
       case "run/status":
@@ -1251,19 +1290,12 @@ async function handle(message, sender) {
       return status();
     }
     case "signIn": {
-      const s = await raw("/autofill/session", { method: "POST", body: { email: message.email, password: message.password } });
-      await storeSession(s);
-      await session.remove(["bundle", "bundleAt"]);
-      try {
-        await bundle({ fresh: true }); // checks the account is an applicant's
-      } catch (err) {
-        // A company or admin account answers 403: don't stay signed in with
-        // tokens every fill would be refused with.
-        if (err.status === 403) await signOut();
-        throw err;
-      }
+      await startSession(await raw("/autofill/session", { method: "POST", body: { email: message.email, password: message.password } }));
       return status();
     }
+    case "browserSignIn":
+      await openWebSignIn();
+      return true;
     case "signOut":
       await signOut();
       return status();

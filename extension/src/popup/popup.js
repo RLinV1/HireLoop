@@ -42,10 +42,12 @@ async function busy(button, work) {
 }
 
 let serverPattern = "";
+let webPattern = "";
 
 function draw(status) {
   $("server-a").textContent = status.apiUrl;
   $("server-b").textContent = status.apiUrl;
+  webPattern = jfhServer.normalizeServer(status.webUrl || "").pattern || "";
   if (!status.connected) {
     $("api-url").value = status.apiUrl || status.defaultApiUrl;
     show("connect");
@@ -53,6 +55,7 @@ function draw(status) {
     if (status.email) $("email").value = status.email;
     show("sign-in");
   } else {
+    if (!$("sign-in").hidden) say("");
     $("who").textContent = status.email || "your account";
     const link = $("profile-link");
     let web = null;
@@ -146,6 +149,17 @@ $("sign-in-form").addEventListener("submit", (event) => {
     if (!reply.ok) return say(reply.error, true);
     say("");
     draw(reply.data);
+  });
+});
+
+$("browser-sign-in").addEventListener("click", (event) => {
+  busy(event.currentTarget, async () => {
+    if (!webPattern) return say("Your server doesn't name its website. Sign in with your password.", true);
+    const granted = await chrome.permissions.request({ origins: [webPattern] });
+    if (!granted) return say("The extension needs to reach the HireLoop website to sign in there.", true);
+    const reply = await send({ type: "browserSignIn" });
+    if (!reply.ok) return say(reply.error, true);
+    say("Finish signing in on the page that opened.");
   });
 });
 

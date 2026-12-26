@@ -87,7 +87,8 @@ async def test_the_app_trades_its_code_once_for_a_session_of_its_own(student, da
         code = await _code(api)
         traded = await api.post("/apply-app/session", json={"code": code, "verifier": VERIFIER})
         assert traded.status_code == 200, traded.text
-        assert traded.json() == {"access_token": ACCESS, "refresh_token": "refresh-1", "expires_at": 1_800_000_000}
+        assert traded.json() == {"access_token": ACCESS, "refresh_token": "refresh-1", "expires_at": 1_800_000_000,
+                                 "email": "sam@example.com"}
         assert student.links == [{"type": "magiclink", "email": "sam@example.com"}]
         async with database() as session:
             kept = (await session.execute(text("SELECT session_id::text, kind FROM app_sessions"))).all()

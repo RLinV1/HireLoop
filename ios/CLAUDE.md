@@ -74,6 +74,10 @@ when the screens change.
   matches, queue, pass and their `DELETE`s, the applications list for
   statistics, and the extension's sign-in (`/autofill/session`, refresh,
   logout) after `/autofill/config` says the address is HireLoop.
+- **Sign In on the Website** opens `/app-sign-in` in an
+  `ASWebAuthenticationSession` and trades the code that comes back
+  (`docs/auth.md`). When a website tab lands on `/login`, an app signed in
+  that way hands it a session through `/app-session`, at most once a minute.
 - **One host, no redirects.** `ServerAddress` takes `https://` anywhere and
   `http://` only for private addresses. `URLSessionTransport` is ephemeral
   (no cookies, no cache) and refuses every redirect, since one would carry
@@ -179,7 +183,8 @@ when the screens change.
 
 - No App Store listing, no signing; CI builds are unsigned.
 - An SVG logo isn't drawn (ImageIO reads bitmaps); the letter shows.
-- The website tabs can't sign in with Google (Google refuses web views).
+- After a password sign-in the website tabs can't use Google (Google refuses
+  web views); Sign In on the Website has no such limit.
 - The UI tests run against a stand-in, not the real stack; the core's API
   contract is only checked against the stand-in and the Android app's
   emulator tests.

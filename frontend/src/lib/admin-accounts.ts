@@ -13,7 +13,7 @@ export type AdminUser = {
   resumes: number;
 };
 export type AdminUsers = { users: AdminUser[]; total: number; page_size: number };
-export type AdminCounts = { users: number; admins: number; waiting: number };
+export type AdminCounts = { users: number; admins: number; waiting: number; feedback: number };
 
 export const WAITLIST_STATUSES = ["waiting", "approved", "declined", "unconfirmed"] as const;
 export type WaitlistStatus = (typeof WAITLIST_STATUSES)[number];
@@ -31,9 +31,79 @@ export type WaitlistPage = {
   page_size: number;
 };
 
-export const ADMIN_TABS = ["users", "waitlist", "admins", "health"] as const;
+type FillTotals = {
+  applications_filled: number;
+  pages_with_failures: number;
+  fields_filled: number;
+  fields_failed: number;
+  fields_need_you: number;
+};
+export type AdminDay = FillTotals & {
+  day: string;
+  active_users: number;
+  new_users: number;
+  applications_sent: number;
+};
+export type AdminSystem = FillTotals & { job_system: string };
+export type AdminStats = {
+  online: number;
+  in_progress: number;
+  days: AdminDay[];
+  systems: AdminSystem[];
+};
+export type StatsRange = 7 | 30;
+
+export const FEEDBACK_KINDS = ["problem", "idea", "other"] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+export const FEEDBACK_SHOWN = ["new", "done"] as const;
+export type FeedbackShown = (typeof FEEDBACK_SHOWN)[number];
+export type FeedbackEntry = {
+  id: string;
+  kind: FeedbackKind;
+  message: string;
+  full_name: string;
+  email: string;
+  created_at: string;
+  done: boolean;
+};
+export type FeedbackPage = {
+  entries: FeedbackEntry[];
+  counts: Record<FeedbackShown, number>;
+  page_size: number;
+};
+
+export const FEEDBACK_MAX = 2000;
+
+export function feedbackSent(kind: string, message: string): string | null {
+  if (!FEEDBACK_KINDS.some((known) => known === kind)) return "Pick what your feedback is about.";
+  const length = message.trim().length;
+  if (!length) return "Write your feedback first.";
+  return length > FEEDBACK_MAX ? "Keep it under 2,000 characters." : null;
+}
+
+export function overDays(values: number[], as: "total" | "average"): number {
+  const total = values.reduce((sum, value) => sum + value, 0);
+  if (as === "total" || !values.length) return total;
+  return Math.round((total / values.length) * 10) / 10;
+}
+
+export function dayName(day: string): string {
+  return new Date(day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export const ADMIN_TABS = ["users", "waitlist", "stats", "feedback", "admins", "health"] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
-export type AdminQuery = { tab: AdminTab; q: string; page: number; status: WaitlistStatus };
+export type AdminQuery = {
+  tab: AdminTab;
+  q: string;
+  page: number;
+  status: WaitlistStatus;
+  show: FeedbackShown;
+};
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -45,6 +115,7 @@ export function readAdminQuery(params: Params): AdminQuery {
     q: one("q").trim().slice(0, 100),
     page: Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1,
     status: WAITLIST_STATUSES.find((status) => status === one("status")) ?? "waiting",
+    show: FEEDBACK_SHOWN.find((show) => show === one("show")) ?? "new",
   };
 }
 
@@ -54,6 +125,7 @@ export function adminHref(query: Partial<AdminQuery>): string {
   if (query.q) params.set("q", query.q);
   if (query.page && query.page > 1) params.set("page", String(query.page));
   if (query.status && query.status !== "waiting") params.set("status", query.status);
+  if (query.show && query.show !== "new") params.set("show", query.show);
   const text = params.toString();
   return text ? `/admin?${text}` : "/admin";
 }
