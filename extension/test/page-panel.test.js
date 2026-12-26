@@ -2,11 +2,10 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { JSDOM } = require("jsdom");
 
-const CODE = fs.readFileSync(path.join(__dirname, "..", "src/content/page-panel.js"), "utf8");
+const { runFile } = require("./helpers.js");
+
 const PANEL = "chrome-extension://me/src/popup/popup.html";
 
 function setup() {
@@ -28,11 +27,11 @@ function setup() {
       onMessage: { addListener: (fn) => { hear = fn; } },
     },
   };
-  window.eval(CODE);
+  runFile(dom.getInternalVMContext(), "content/page-panel.js");
   const shadow = () => window.document.getElementById("jfh-page-panel-host")?.shadowRoot;
   return {
     window, sent, modes, shadow,
-    again: () => window.eval(CODE),
+    again: () => runFile(dom.getInternalVMContext(), "content/page-panel.js"),
     panel: window.__jfh.pagePanel,
     hear: (message, sender = { id: "me" }) => hear(message, sender),
     icon: () => shadow().querySelector("button"),
