@@ -4,6 +4,7 @@
 export const JOB_SESSION_KEYS = [
   "workit:shown-list",
   "workit:stage-changes",
+  "workit:hidden-companies",
   "workit:feed-pages",
   "workit:feed-snapshot",
   "workit:onboarding",

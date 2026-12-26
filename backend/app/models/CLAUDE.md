@@ -419,6 +419,14 @@ is the Follow press: a second press never moves it. `told_job_ids` holds only
 the jobs the user was told about; the row is locked while it is read and
 written, and committed before any email.
 
+### `hidden_companies`
+
+One row per applicant and directory key (#364). `name` lets Settings list a
+company with no open job left. `queries/companies.py` `fetch_hidden_companies`
+turns the keys into the spellings `JobFilters.hidden_companies` leaves out:
+every job list and every match, never one company's own page (`?company=`), and
+never an application the user already has.
+
 ## Application answers (`autofill_answers.py`)
 
 A user's answers to the questions hiring systems repeat: work authorization,
