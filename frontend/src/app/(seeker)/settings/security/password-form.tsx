@@ -123,7 +123,7 @@ function PasswordStep({ hasPassword }: { hasPassword: boolean }) {
           />
           {next.line}
           <p id="new-password-hint" className="text-note text-ink-meta">
-            At least {PASSWORD_MIN_LENGTH} characters
+            At least {PASSWORD_MIN_LENGTH} characters, and hard to guess
           </p>
         </div>
         <div className="flex flex-col gap-1">

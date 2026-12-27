@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { readAnswer } from "@/lib/api-answer";
 import { apiFetch, homePath, type AuthenticatedAccount } from "@/lib/auth";
 import { PASSWORD_SET } from "@/lib/has-password";
+import { passwordProblem } from "@/lib/password-check";
+import { getAccessToken } from "@/lib/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type NewPasswordState = { error: string | null };
@@ -17,6 +19,11 @@ export async function updatePassword(
   if (typeof password !== "string" || !password) {
     return { error: "Please enter a new password." };
   }
+
+  const token = await getAccessToken();
+  if (!token) return { error: "Your reset link has expired. Please ask for a new one." };
+  const problem = await passwordProblem(password, token);
+  if (problem) return { error: problem };
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.updateUser({ password, data: PASSWORD_SET });
