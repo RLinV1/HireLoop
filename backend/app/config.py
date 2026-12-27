@@ -232,17 +232,13 @@ class Settings(BaseSettings):
         '''HIRELOOP_ADMINS parsed once for every reader (deps.is_owner, services/fill_report_alerts.py).'''
         return _entries(self.hireloop_admins)
 
-    # HireLoop Auto Apply's developers (D5): emails or account ids, comma-separated, whose Developer checkout
-    # fetches each kind's prompt from POST /apply-app/prompt to run on their own `claude -p` (`apply app
-    # --max-plan`), and who has no Usage cap on the Model route (KAN-1048): their tokens are counted all the
-    # same, their app reads 0 used, and the retention purge keeps their counts past 90 days. Not
-    # HIRELOOP_ADMINS: being on that list opens the admin pages, and since 2026-11-28 a developer joins it for
-    # nothing else. Unset, no one gets a prompt and everyone has the cap.
+    # Emails or account ids, comma-separated, whose old model_usage rows the retention purge keeps past 90
+    # days (services/retention.py). Nothing writes that table since 2026-12-27.
     desktop_app_developers: str = ""
 
     @property
     def developers(self) -> list[str]:
-        '''DESKTOP_APP_DEVELOPERS parsed (routers/apply_app.py's /prompt and Usage cap).'''
+        '''DESKTOP_APP_DEVELOPERS parsed (services/retention.py).'''
         return _entries(self.desktop_app_developers)
 
     # What a model's tokens cost on a paid plan (KAN-953), for the admins' Resume Reading page: JSON,
@@ -264,8 +260,6 @@ class Settings(BaseSettings):
     # Per-account daily caps on the extension's writes (KAN-478, app/services/daily_caps.py): one
     # account in a loop can't fill the database. Past one, the route answers 429. Days are UTC.
     fill_report_daily_cap: int = 30
-    # HireLoop Auto Apply's Send report (KAN-837): a report is up to 24 MB, mostly screenshots.
-    apply_report_daily_cap: int = 10
     # What an application HireLoop Auto Apply filled sent (W11): one per Submit the student pressed. A student sends
     # far fewer a day; a loop can't add 300 new questions of 2,000 characters to form_questions without end.
     sent_application_daily_cap: int = 100
@@ -275,50 +269,12 @@ class Settings(BaseSettings):
     fill_event_daily_cap: int = 2000
     # Jobs a student added from a form HireLoop doesn't list (KAN-515): one per form they ask their Claude to write for.
     added_job_daily_cap: int = 50
-    # The Fill engine's Rules table, one job system at a time (KAN-756, routers/extension_rules.py): a
-    # site token per posting opened, and a fetch per token. A student opening 100 postings a day, five
-    # batch tabs at a time, stays far below; a scraper pulling the table over and over doesn't.
-    rules_token_daily_cap: int = 400
-    rules_fetch_daily_cap: int = 400
     # Notice emails the extension asks for (routers/gmail.py): about one per application, so a
     # stolen extension token can't make the applicant's own Gmail send without end.
     gmail_notice_daily_cap: int = 100
     # Test emails from Settings: a few to check the connection, not a way around the notice cap.
     gmail_test_daily_cap: int = 10
     feedback_daily_cap: int = 10
-
-    # HireLoop Auto Apply's Model route (KAN-723, routers/apply_app.py): each student's model use a
-    # day (UTC) in tokens, the Usage cap the app shows, and calls a minute, which keep one student
-    # from taking the free tiers' daily limits every student shares. 80,000 is about thirteen calls,
-    # about three forms with essays. Either changes with no app update.
-    apply_app_daily_tokens: int = Field(default=80_000, ge=0)
-    apply_app_calls_per_minute: int = Field(default=20, ge=1)
-
-    # How long a site token fetches its job system's rules (KAN-756): long enough for the extension's
-    # prefetch on posting open, short enough that a copied one dies quickly.
-    rules_token_minutes: int = 5
-
-    # When the admins' anomaly report flags an account's Rules table fetches (KAN-772,
-    # services/rules_anomalies.py, GET /admin/rules-anomalies). Each flag is a lead to read, never
-    # a block: a student opening postings from a list crosses job systems quickly, and one who
-    # turned Send fill numbers off shows no fills at all.
-    # Many job systems in a short window: this many different ones within this many minutes.
-    rules_anomaly_systems: int = Field(default=6, ge=2)
-    rules_anomaly_systems_minutes: int = Field(default=30, ge=1)
-    # Fetching without filling: at least this many fetches, and this many per fill (fill events,
-    # counted per account a day in daily_counts) or more.
-    rules_anomaly_min_fetches: int = Field(default=30, ge=1)
-    rules_anomaly_fetches_per_fill: float = Field(default=5, gt=0)
-    # Bot-like timing: at least this many gaps between fetches, and this share of them within
-    # this fraction of the median gap (a person's gaps scatter; a timer's don't).
-    rules_anomaly_min_gaps: int = Field(default=20, ge=2)
-    rules_anomaly_regular_share: float = Field(default=0.8, gt=0, le=1)
-    rules_anomaly_regular_tolerance: float = Field(default=0.1, ge=0)
-    # Hitting the cap: RULES_TOKEN_DAILY_CAP or RULES_FETCH_DAILY_CAP reached on this many days.
-    rules_anomaly_capped_days: int = Field(default=2, ge=1)
-    # The Fill engine's bundled Rules table as JSON, which its build writes into its own dist/
-    # (services/rules_table.py). The image copies it to the same place beside backend/.
-    rules_table_path: Path = ENV_FILE.parent / "autofiller_extension" / "fill-engine" / "dist" / "rules-table.json"
 
     # The oldest extension version the API still serves (KAN-466): a request whose
     # X-WorkIt-Extension header names an older one gets 426, and the panel asks the

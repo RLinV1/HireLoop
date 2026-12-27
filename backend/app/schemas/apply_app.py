@@ -1,12 +1,6 @@
-"""HireLoop Auto Apply's Model route shapes (KAN-723, routers/apply_app.py).
+"""Shapes of the sign-in through the website and of Application Info's answers (routers/apply_app.py)."""
 
-A call is one of Apply's `ask`s by its kind: the server builds the prompt and
-the schema from the call's data (app/apply_prompts/, D5), so no request
-carries a prompt or a schema. The free-form call that did, with its schema
-checks, went once every kind was built on the server (2026-11-14)."""
-
-import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated
 
 from pydantic import (
     AfterValidator,
@@ -14,56 +8,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
-    field_validator,
 )
-
-
-class AskCall(BaseModel):
-    """One of Apply's calls by its kind (app/apply_prompts/): the server
-    builds its prompt and schema from `data`, which the kind's own model
-    checks."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    kind: str = Field(pattern=r"^[a-z][a-z0-9_]{0,39}(?:\.[a-z][a-z0-9_]{0,39})?$")
-    version: int = Field(default=1, ge=1, le=1000)
-    data: dict[str, Any]
-
-
-class Usage(BaseModel):
-    """The student's model use today (UTC), in tokens, against the cap."""
-
-    used: int
-    cap: int
-    resets_at: datetime.datetime
-
-
-class UsageNow(Usage):
-    """GET /apply-app/usage: today's use, and the version of the student's
-    Answer bank (W11; 0 while they have none), which HireLoop Auto Apply reads
-    before each Application: it reads the bank again only when this differs
-    from the version it holds."""
-
-    bank_version: int
-
-
-class ModelAnswer(BaseModel):
-    answer: dict[str, Any]
-    # Tokens this call spent, every provider tried included.
-    tokens: int
-    usage: Usage
-
-
-class BuiltPrompt(BaseModel):
-    """A kind's prompt as POST /apply-app/ask builds it, for a developer's
-    own `claude -p` (POST /apply-app/prompt): the size of model it runs on,
-    and the system prompt, prompt and schema `/ask` would send."""
-
-    size: Literal["large", "small"]
-    system: str
-    prompt: str
-    # Sent as "schema": a field of that name would shadow BaseModel's own.
-    answer_schema: dict[str, Any] = Field(serialization_alias="schema")
 
 
 class SignInStart(BaseModel):
@@ -120,50 +65,6 @@ class WebViewTrade(BaseModel):
     code: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
 
 
-class EngineDownload(BaseModel):
-    """One download of the Fill engine (KAN-836, W7; app/services/engine_builds.py): the newest build that fits the
-    app, encrypted with AES-GCM under a key made for this download alone. The app asks for that key with
-    `key_id` and `expires_at` (POST /apply-app/engine-key), decrypts in memory, and checks `signature`, the
-    Ed25519 signature of the plain bundle, with the public key compiled into it. Bytes are base64."""
-
-    sha256: str
-    signature: str
-    key_id: str
-    expires_at: int
-    nonce: str
-    ciphertext: str
-
-
-class EngineKeyAsk(BaseModel):
-    """The download whose key the app asks for, as GET /apply-app/engine answered it."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    key_id: str = Field(pattern=r"^[A-Za-z0-9_-]{16,64}$")
-    expires_at: int
-
-
-class EngineKey(BaseModel):
-    """The download's AES-256 key, base64."""
-
-    key: str
-
-
-class AppProfile(BaseModel):
-    """GET /apply-app/profile: the Fill engine's profile and policies for the
-    student, built from what HireLoop holds as the extension builds them
-    (services/engine_profile.py), and where each file the profile names is
-    read: `resume` with `uploaded_resume_id` or `built_resume_id`, and
-    `transcript`, each with its `name`. `writing` is the Story bank
-    (services/story_bank.py) and the voice (the style card), as Apply's
-    essays read them."""
-
-    profile: dict
-    policies: dict
-    files: dict
-    writing: dict = {}
-
-
 # A Needs you answer as HireLoop Auto Apply keeps it: the question as the form words it, and the answer ("" is a Skip).
 AnsweredQuestion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 AnsweredText = Annotated[str, StringConstraints(max_length=20000)]
@@ -217,39 +118,3 @@ class SavedAnswers(BaseModel):
 
     answered: list[SavedAnswer]
     facts: list[SavedFact]
-
-
-class ProfileUpload(BaseModel):
-    """POST /apply-app/profile/upload: a Developer checkout's own files
-    (`apply upload`): its applicant-profile.yaml as data, and its
-    story-bank.md and voice.md as text."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    profile: dict = {}
-    story_bank: str = Field(default="", max_length=200_000)
-    voice: str = Field(default="", max_length=20_000)
-
-    @field_validator("profile")
-    @classmethod
-    def _answers_by_question(cls, profile: dict) -> dict:
-        """answered_questions maps each question to its answer: anything else is a 422, not a crash in the route."""
-        answers = profile.get("answered_questions")
-        if answers is not None and not isinstance(answers, dict):
-            raise ValueError("answered_questions must map each question to its answer.")
-        return profile
-
-
-class UploadTaken(BaseModel):
-    """What an upload put in: only what HireLoop lacked. The names and reasons (2026-11-28) let `apply upload` say what
-    it left and why: "took 0 profile facts" alone said nothing. An app from before reads the counts only."""
-
-    facts: int
-    answered: int
-    samples: int
-    style_card: bool
-    took: list[str] = []  # the profile facts taken, by dotted key
-    kept: list[str] = []  # the profile facts HireLoop already held a value for, never written over
-    kept_answers: int = 0  # answers sent to questions HireLoop already held an answer to
-    samples_left_out: str | None = None  # a sentence: why the Story bank sent gave no writing samples
-    style_card_left_out: str | None = None  # a sentence: why the voice sent made no style card

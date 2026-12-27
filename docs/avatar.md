@@ -67,7 +67,7 @@ are owner-only. Narrow `get_avatar` if that ever needs to change.
 
 ## Buckets
 
-The compose stack makes the `Avatar`, `Resume` and `ApplyEngine` buckets in
+The compose stack makes the `Avatar` and `Resume` buckets in
 the `supabase-buckets` step (`selfhost/supabase/create-buckets.mjs`). Buckets
 are not schema, so no migration creates them. `Avatar` is private. The API
 uploads with the service-role key, so there are no Storage policies.

@@ -49,8 +49,8 @@ code and talk over HTTP. The package names keep their old `workit` prefix
 2. `auth`: GoTrue, the Supabase auth service. It signs ES256 access tokens
    (`auth.md`).
 3. `migrate`: runs `alembic upgrade head` and exits.
-4. `storage`, then `supabase-buckets`: file storage and the private `Resume`,
-   `Avatar` and `ApplyEngine` buckets (the last is an inherited, unused name).
+4. `storage`, then `supabase-buckets`: file storage and the private `Resume`
+   and `Avatar` buckets.
 5. `supabase`: a Caddy gateway at `:54321` in front of auth and storage. It
    replaces Kong, which sends usage reports.
 6. `mailpit`: catches confirmation and reset emails at `:8025` until SMTP is
@@ -205,6 +205,5 @@ HireLoop calls no model for this: Claude is the user's (`claude-mcp.md`,
 ## Inherited and inert
 
 The code came from WorkIt's MIT release. Some of its parts remain and do
-nothing in HireLoop: the `/apply-app` routes, extension rule and fill report
-routes, the `/admin` pages and the desktop download page. Do not build on them
+nothing in HireLoop: the fill report routes, the `/admin` pages and the desktop download page. Do not build on them
 without a decision.

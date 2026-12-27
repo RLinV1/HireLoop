@@ -9,7 +9,7 @@ from app.db import Base
 
 class Rules_Token(Base):
     """
-    A site token (KAN-756, routers/extension_rules.py): it fetches one job
+    A site token (KAN-756; nothing writes it since 2026-12-27): it fetches one job
     system's Rules table, for one account, until `expires_at` (a few
     minutes). Only its sha256 is kept, as the connector's tokens, so a leaked
     table fetches nothing. Purged a day after it is made
