@@ -1,0 +1,2 @@
+- [x] Add the workflow
+- [x] Document it, the token and how to hold a pull request back
