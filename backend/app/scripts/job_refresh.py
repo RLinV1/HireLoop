@@ -24,7 +24,9 @@ warning and the round goes on.
 A failed round is logged and the loop waits for the next one: one bad board
 or a database restart must not stop jobs from refreshing. The cycle lease
 (`scraper_cycle_leases`) keeps a manual `scrape_worker` run and this loop
-from overlapping; the one that loses the lease does nothing that round.
+from overlapping; the one that loses the lease does nothing that round and
+tries again in five minutes. A deploy that stops a round leaves its lease
+behind for up to 30 minutes, so waiting for the next round cost three hours.
 
 Before the first round, an empty stack's Jobs page is filled from the job
 postings snapshot the repo carries, which a GitHub Actions workflow refreshes
@@ -69,6 +71,7 @@ from app.services.local_models import OLLAMA_TEMPERATURE
 logger = logging.getLogger("job_refresh")
 
 DEFAULT_HOURS = 3.0
+LEASE_RETRY_SECONDS = 300
 DEFAULT_OLLAMA_URL = "http://ollama:11434/v1"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
 
@@ -248,9 +251,17 @@ async def main(*, once: bool) -> None:
                 )
         except Exception:  # one failed round must not end the loop
             logger.exception("Round failed; trying again at the next one")
-        full = False
+            summary = {}
         if once:
             return
+        if summary.get("lease_held"):
+            logger.info("Another round holds the lease; trying again in %d seconds", LEASE_RETRY_SECONDS)
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=LEASE_RETRY_SECONDS)
+            except TimeoutError:
+                pass
+            continue
+        full = False
         if idle_after_first:
             logger.info("JOBS_REFRESH_HOURS is 0: no more rounds until restarted")
             await stop.wait()
