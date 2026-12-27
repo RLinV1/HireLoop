@@ -86,9 +86,24 @@ async def fetch_location_options(db: AsyncSession) -> list[JobLocationOption]:
     return location_options(countries.all(), states.all(), anywhere or 0)
 
 
+_FIRST_ROLE = "software_engineer"
+
+
+def role_options(roles: Iterable[Row]) -> list[JobRoleOption]:
+    '''
+    the roles as the pickers list them: Software Engineer first, then the most
+    open postings first, roles with equal counts A to Z. `roles` rows are
+    (slug, name, jobs)
+    '''
+    return [
+        JobRoleOption(value=role.slug, label=role.name, jobs=role.jobs)
+        for role in sorted(roles, key=lambda r: (r.slug != _FIRST_ROLE, -r.jobs, r.name))
+    ]
+
+
 async def fetch_role_options(db: AsyncSession, *, with_jobs_only: bool) -> list[JobRoleOption]:
     '''
-    the job_roles roles in their sort_order, each with how many published
+    the job_roles roles in role_options' order, each with how many published
     scraped jobs are tagged with it. `with_jobs_only` leaves out the roles no
     job has (the Role filter); without it every role is listed (onboarding)
     '''
@@ -102,14 +117,10 @@ async def fetch_role_options(db: AsyncSession, *, with_jobs_only: bool) -> list[
     query = (
         select(Job_Role.slug, Job_Role.name, func.coalesce(jobs.c.jobs, 0).label("jobs"))
         .outerjoin(jobs, jobs.c.role_slug == Job_Role.slug)
-        .order_by(Job_Role.sort_order)
     )
     if with_jobs_only:
         query = query.where(jobs.c.jobs > 0)
-    return [
-        JobRoleOption(value=row.slug, label=row.name, jobs=row.jobs)
-        for row in await db.execute(query)
-    ]
+    return role_options(await db.execute(query))
 
 
 async def fetch_facets(db: AsyncSession) -> JobFacets:

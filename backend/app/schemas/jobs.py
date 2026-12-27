@@ -203,9 +203,9 @@ class JobFacets(BaseModel):
 
     start_term lists the seasons postings start in ("summer-2027", or a bare
     year), in calendar order and only those not yet over; role lists the
-    job_roles that tag a job, in their sort_order, with their names (a job
-    tagged with two roles counts in both); the rest list the values that have
-    a job. A value with no jobs is absent, not zero.
+    job_roles that tag a job, Software Engineer first and then by job count,
+    with their names (a job tagged with two roles counts in both); the rest
+    list the values that have a job. A value with no jobs is absent, not zero.
     """
 
     work_style: list[FacetCount]

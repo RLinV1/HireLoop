@@ -79,6 +79,19 @@ class FilterChoicesTest {
     }
 
     @Test
+    fun rolesKeepTheServersOrder() {
+        val roles = listOf(
+            RoleOption("software_engineer", "Software Engineer", 957),
+            RoleOption("sales_representative", "Sales Representative", 1271),
+            RoleOption("nurse", "Nurse", 826),
+        )
+        assertEquals(
+            listOf("Software Engineer", "Sales Representative", "Nurse"),
+            FilterChoices.roles(roles).map { it.label },
+        )
+    }
+
+    @Test
     fun aPickedChoiceIsAlwaysShown() {
         val all = FilterChoices.places(places)
         assertEquals(
