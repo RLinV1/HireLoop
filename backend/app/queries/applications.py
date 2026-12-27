@@ -11,7 +11,7 @@ import uuid
 from typing import Any, NamedTuple
 from urllib.parse import parse_qs, urlsplit
 
-from sqlalchemy import and_, case, delete, func, not_, or_, select
+from sqlalchemy import Text, and_, case, cast, delete, func, not_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
@@ -384,8 +384,35 @@ async def add_job(db: AsyncSession, url: str, company: str, title: str) -> uuid.
         select(Job_Post.id).where(Job_Post.apply_url == url, Job_Post.company_id.is_(None)))
 
 
+def _own_description(job_id: uuid.UUID, description: str | None):
+    return (
+        select(cast(description, Text))
+        .where(Job_Post.id == job_id, Job_Post.description.is_(None))
+        .scalar_subquery()
+    )
+
+
+async def _keep_added(
+    db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID, company: str, title: str,
+    description: str | None, stage: application_stage, moves: tuple[application_stage, ...],
+) -> application_stage:
+    new = insert(Job_Application).values(
+        applicant_id=applicant_id, job_id=job_id, stage=stage, applied_at=None,
+        company_name=company, title=title, description=_own_description(job_id, description))
+    await db.execute(new.on_conflict_do_update(
+        index_elements=["applicant_id", "job_id"],
+        set_={
+            "stage": case((Job_Application.stage.in_(moves), stage), else_=Job_Application.stage),
+            "description": func.coalesce(new.excluded.description, Job_Application.description),
+        },
+    ))
+    await db.commit()
+    return await application_stage_of(db, applicant_id, job_id)
+
+
 async def hold_for_writing(
-    db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID, company: str, title: str
+    db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID, company: str, title: str,
+    description: str | None = None,
 ) -> application_stage:
     '''
     gives this applicant's application for this job the needs_you stage, as
@@ -395,24 +422,14 @@ async def hold_for_writing(
     company and title given, which this student sees on an added job
     (postings.typed_text, KAN-542). Answers the stage; commits
     '''
-    await db.execute(
-        insert(Job_Application)
-        .values(applicant_id=applicant_id, job_id=job_id, stage=application_stage.needs_you, applied_at=None,
-                company_name=company, title=title)
-        .on_conflict_do_update(
-            index_elements=["applicant_id", "job_id"],
-            set_={"stage": application_stage.needs_you},
-            where=Job_Application.stage.in_(
-                (application_stage.saved, application_stage.in_progress, application_stage.queued)),
-        )
-    )
-    await db.commit()
-    return await application_stage_of(db, applicant_id, job_id)
+    return await _keep_added(
+        db, applicant_id, job_id, company, title, description, application_stage.needs_you,
+        (application_stage.saved, application_stage.in_progress, application_stage.queued))
 
 
 async def track(
     db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID, company: str, title: str,
-    started: bool = False,
+    started: bool = False, description: str | None = None,
 ) -> application_stage:
     '''
     puts this job on this applicant's Applications Tracker for Apply
@@ -422,20 +439,10 @@ async def track(
     `started` (Fill pressed on its form), the new application is at
     in_progress instead, and a saved one moves there; any other stage stays,
     so queued, needs_you and skipped (auto apply's) and applied or later
-    never move. Answers the stage; commits
+    never move. A `description` sent again replaces the applicant's own; none
+    sent keeps it, and a posting with its own text stores none. Answers the
+    stage; commits
     '''
     stage = application_stage.in_progress if started else application_stage.saved
-    insert_job = insert(Job_Application).values(
-        applicant_id=applicant_id, job_id=job_id, stage=stage, applied_at=None,
-        company_name=company, title=title)
-    await db.execute(
-        insert_job.on_conflict_do_update(
-            index_elements=["applicant_id", "job_id"],
-            set_={"stage": stage},
-            where=Job_Application.stage == application_stage.saved,
-        )
-        if started
-        else insert_job.on_conflict_do_nothing(index_elements=["applicant_id", "job_id"])
-    )
-    await db.commit()
-    return await application_stage_of(db, applicant_id, job_id)
+    return await _keep_added(
+        db, applicant_id, job_id, company, title, description, stage, (application_stage.saved,))

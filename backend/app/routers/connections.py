@@ -160,7 +160,8 @@ async def job_connections(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That job isn't open any more.")
     schools = await schools_of(session, applicant_id) if applicant_id else []
     company, title = await postings.seen_text(session, applicant_id, job) if applicant_id else (job.company_name, job.title)
-    answer = _answer(company or "", title or "", job.description, schools, job.company_domain, job.id)
+    description = await postings.seen_description(session, applicant_id, job) if applicant_id else job.description
+    answer = _answer(company or "", title or "", description, schools, job.company_domain, job.id)
     if applicant_id:
         await add_known(session, applicant_id, answer, answer.company)
         await add_found(session, applicant_id, answer, answer.company, domain=job.company_domain)
@@ -179,7 +180,8 @@ async def _job_for_note(
         job = await postings.reachable(session, body.job_posting_id, applicant_id)
     if job is not None:
         company, title = await postings.seen_text(session, applicant_id, job)
-        return company or body.company or "", title or body.title, job.description or body.posting
+        description = await postings.seen_description(session, applicant_id, job)
+        return company or body.company or "", title or body.title, description or body.posting
     return body.company or "", body.title, body.posting
 
 

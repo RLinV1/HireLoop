@@ -60,7 +60,13 @@ from app.schemas.applications import (
 from app.schemas.jobs import JobListing
 from app.schemas.sent_resume import SentResumeResponse
 from app.services.added_logos import own_site
-from app.services.postings import ADDED, own_application, typed_logo, typed_text
+from app.services.postings import (
+    ADDED,
+    SEEN_DESCRIPTION,
+    own_application,
+    typed_logo,
+    typed_text,
+)
 
 
 async def queue_applications(
@@ -244,11 +250,16 @@ async def fetch_application(
     db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID
 ) -> Application | None:
     """This applicant's application for this job, or None when they have
-    none. A closed job posting's comes back marked `open=False`."""
+    none. A closed job posting's comes back marked `open=False`. The only read
+    that holds `description`, the text this applicant saved with the job."""
     row = (
-        await db.execute(_applications(applicant_id).where(Job_Application.job_id == job_id))
+        await db.execute(
+            _applications(applicant_id)
+            .add_columns(Job_Application.description.label("own_description"))
+            .where(Job_Application.job_id == job_id)
+        )
     ).first()
-    return _to_application(row) if row else None
+    return _to_application(row).model_copy(update={"description": row.own_description}) if row else None
 
 
 async def fetch_next_application(
@@ -546,7 +557,7 @@ async def fetch_next_to_write(
     )
     row = (
         await db.execute(
-            select(Job_Application.job_id, Job_Post.description)
+            select(Job_Application.job_id, SEEN_DESCRIPTION)
             .join(Job_Post, Job_Post.id == Job_Application.job_id)
             .where(
                 Job_Application.applicant_id == applicant_id,
@@ -610,7 +621,7 @@ async def fetch_next_to_review(db: AsyncSession, applicant_id: uuid.UUID) -> tup
 
     row = (
         await db.execute(
-            select(Job_Application.job_id, Job_Post.description)
+            select(Job_Application.job_id, SEEN_DESCRIPTION)
             .join(Job_Post, Job_Post.id == Job_Application.job_id)
             .where(
                 Job_Application.applicant_id == applicant_id,
@@ -881,10 +892,11 @@ async def fetch_posting_text(
 ) -> tuple[str | None, str | None, str | None]:
     """One job posting's company, title and description, as this applicant
     sees it: on a job they added, the company and title they typed
-    (typed_text), never another student's."""
+    (typed_text) and the description they sent (SEEN_DESCRIPTION), never
+    another student's."""
     row = (
         await db.execute(
-            select(Job_Post.description, *(
+            select(SEEN_DESCRIPTION, *(
                 typed_text(Job_Post.company_name, Job_Application.company_name),
                 typed_text(Job_Post.title, Job_Application.title),
             ))

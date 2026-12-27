@@ -37,6 +37,7 @@ export type Application<Stage extends ApplicationStage = ApplicationStage> = {
   closes_at?: string | null;
   /** False once the job posting has closed; its page is gone. */
   open: boolean;
+  description?: string | null;
   /** The Jobs page's match score (0-100), when read with `scored`: null for
    *  a closed posting and while the experience bank is empty. */
   match?: number | null;

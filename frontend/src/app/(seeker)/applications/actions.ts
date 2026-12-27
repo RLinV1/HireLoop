@@ -1,6 +1,8 @@
 "use server";
 
-import { applicantCall, encodeId } from "@/lib/applicant-call";
+import { addedJobCall, applicantCall, encodeId } from "@/lib/applicant-call";
+
+import type { ApplicationStage } from "../auto-apply/actions";
 
 /**
  * The Applications Tracker's own writes (KAN-413), through the API's routes
@@ -37,6 +39,19 @@ export type NewEvent = {
 async function send(path: string, init: RequestInit): Promise<{ error: string | null }> {
   const { error } = await applicantCall<unknown>(path, init);
   return { error };
+}
+
+export type NewJob = { url: string; company: string; title: string; description: string };
+
+export async function addJobByLink(job: NewJob) {
+  const { data, error } = await addedJobCall<{ job_id: string; stage: ApplicationStage }>({
+    url: job.url,
+    company: job.company,
+    title: job.title,
+    description: job.description || null,
+    track_only: true,
+  });
+  return { stage: data?.stage ?? null, error };
 }
 
 /** The stage menu (PUT .../applications/{job_id}/stage). */

@@ -1,0 +1,70 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { JSDOM } = require("jsdom");
+const jobReader = require("../src/content/job.js");
+const { worker } = require("./helpers.js");
+
+const JOB_ID = "11111111-2222-3333-4444-555555555555";
+const PAGE = { url: "https://careers.initech.example/jobs/7", job: { company: "Initech", title: "Backend Intern" }, text: "Build things in Python." };
+const PANEL = { url: "chrome-extension://me/src/popup/popup.html", tab: undefined };
+
+function setup({ frames = [{ frameId: 0, result: PAGE }], stage = "saved", refuse } = {}) {
+  const seen = [];
+  const scripts = [];
+  const send = worker(async (url, init) => {
+    if (url.startsWith("http://localhost:8000/")) seen.push({ url, method: init.method, body: init.body && JSON.parse(init.body) });
+    return { ok: true, status: 200, json: async () => ({ job_id: JOB_ID, stage }), headers: new Map() };
+  }, {
+    chromeExtra: { scripting: { executeScript: async (call) => {
+      scripts.push(call);
+      if (refuse) throw new Error("Cannot access contents of the page");
+      return call.files ? [] : frames;
+    } } },
+  });
+  return { seen, scripts, press: (frameId) => send({ type: "trackPage", tabId: 4, frameId }, 1, PANEL.url, PANEL) };
+}
+
+test("Add to Tracker saves the open job with its description and runs only the page reader", async () => {
+  const t = setup();
+  const reply = await t.press();
+  assert.equal(reply.ok, true, reply.error);
+  assert.equal(reply.data, "saved");
+  assert.deepEqual(t.seen, [{
+    url: "http://localhost:8000/jobs/added-by-link", method: "POST",
+    body: { url: PAGE.url, company: "Initech", title: "Backend Intern", description: PAGE.text, track_only: true },
+  }]);
+  assert.deepEqual(t.scripts.flatMap((s) => s.files || []), ["src/content/job.js"]);
+  assert.ok(t.scripts.every((s) => s.target.tabId === 4 && s.target.frameIds.join() === "0"));
+});
+
+test("a form in a frame keeps its own link and takes the page's words", async () => {
+  const form = { url: "https://boards.greenhouse.io/embed/job_app?for=initech&token=7", job: { company: "Embed", title: "" }, text: "First name" };
+  const t = setup({ frames: [{ frameId: 0, result: PAGE }, { frameId: 3, result: form }] });
+  await t.press(3);
+  assert.deepEqual(t.scripts[0].target.frameIds.join(), "0,3");
+  assert.equal(t.seen[0].body.url, form.url);
+  assert.equal(t.seen[0].body.title, "Backend Intern");
+  assert.equal(t.seen[0].body.description, PAGE.text);
+});
+
+test("a page Chrome won't let HireLoop read sends nothing and says what to do", async () => {
+  const t = setup({ refuse: true });
+  const reply = await t.press();
+  assert.equal(reply.ok, false);
+  assert.match(reply.error, /toolbar icon/);
+  assert.equal(t.seen.length, 0);
+});
+
+function doc(html, url, title) {
+  return new JSDOM(`<!doctype html><title>${title}</title>${html}`, { url }).window.document;
+}
+
+test("the reader names the job from the page, never from a form step", () => {
+  const page = doc("<h1>Backend Intern</h1><p>Python</p>", "https://careers.initech.example/jobs/7", "Backend Intern - Initech");
+  assert.equal(jobReader.openJob(page).title, "Backend Intern");
+  assert.match(jobReader.pageText(page), /Python/);
+  const step = doc("<h1>Create Account</h1>", "https://initech.wd5.myworkdayjobs.com/en-US/careers/job/Remote/Data-Engineer_R123/apply", "Create Account");
+  assert.equal(jobReader.openJob(step).title, "Data Engineer");
+});

@@ -93,10 +93,13 @@ async def views(db: AsyncSession, rows: list[Cover_Letter]) -> list[Letter]:
         for r in rows if r.job_id in jobs
     }
     checked = [r for r in rows if _checked(r)]
+    texts = {
+        r.id: await postings.seen_description(db, r.applicant_id, jobs[r.job_id])
+        for r in checked if r.job_id in jobs
+    }
     own = {a: await own_facts(db, a) for a in {r.applicant_id for r in checked}}
     work = [
-        (r.id, r.applicant_id, r.text, r.company, r.title,
-         (jobs[r.job_id].description if r.job_id in jobs else None) or "")
+        (r.id, r.applicant_id, r.text, r.company, r.title, texts.get(r.id) or "")
         for r in checked
     ]
     found = await asyncio.to_thread(letters.claims_for, own, work) if work else {}
@@ -143,7 +146,8 @@ async def generate(
         job = await postings.reachable(db, body.job_id, applicant_id)
         if job is None:
             raise LetterError(404, "No such job.")
-    posting = (body.posting or (job.description if job else None) or "").strip()
+    saved = await postings.seen_description(db, applicant_id, job) if job else None
+    posting = (body.posting or saved or "").strip()
     if job is None and not posting:
         raise LetterError(422, "Send a job or the posting's text.")
     base = None

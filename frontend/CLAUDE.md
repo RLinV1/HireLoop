@@ -322,6 +322,9 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   column goes in only when the tracker's read carries it (no Last Updated:
   applications have no such date). Cells that would run as a formula get a
   leading `'`.
+- **The Tracker's Add Job** (`applications/add-job.tsx`) sends the link,
+  title, company and description the user typed. Never fetch the link here or
+  in the API (SSRF). The description is drawn as text, never as HTML.
 - **A saved, in progress or applied job is off the Jobs page.** The tracker
   holds it.
   Possible Connections are drawn before applying too: the job page's Overview,

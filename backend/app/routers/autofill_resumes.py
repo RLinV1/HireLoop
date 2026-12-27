@@ -154,7 +154,9 @@ async def page_score(
         request = AtsScoreRequest(**which, job_posting_id=job.id, refine=body.refine)
     elif job is not None:
         # One only this applicant tracks: its saved text.
-        request = AtsScoreRequest(**which, title=job.title, description=job.description, refine=body.refine)
+        _, title = await postings.seen_text(session, applicant_id, job)
+        description = await postings.seen_description(session, applicant_id, job) or body.posting
+        request = AtsScoreRequest(**which, title=title or "This job", description=description, refine=body.refine)
     else:
         title = body.title or "This job"
         request = AtsScoreRequest(**which, title=title, description=body.posting, refine=body.refine)

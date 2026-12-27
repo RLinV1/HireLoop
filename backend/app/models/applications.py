@@ -76,6 +76,7 @@ class Job_Application(Base):
     # or queued any other way
     company_name: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str | None] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text, deferred=True)
     # The consent boxes the extension ticked on this application's form
     # (Settings > Auto Apply, "Tick terms and privacy boxes"), by their
     # labels, so the applicant sees what was accepted for them. At most 30

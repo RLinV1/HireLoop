@@ -1,4 +1,5 @@
 import datetime
+import re
 import uuid
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -67,13 +68,24 @@ class AddByLink(BaseModel):
     saved, while one the student has keeps its stage. With `started` (the
     applicant pressed Fill on the form), a new application is in_progress
     instead and a saved one moves there; any other stage stays. `started`
-    goes with `track_only` only (422 otherwise)."""
+    goes with `track_only` only (422 otherwise).
+
+    `description` is the job's text as this student sent it, plain text and
+    never HTML to render. It stays on their own application (ADR 0008)."""
 
     url: str = Field(max_length=2048)
     company: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
     track_only: bool = False
     started: bool = False
+    description: str | None = Field(default=None, max_length=60_000)
+
+    @field_validator("description")
+    @classmethod
+    def _plain_text(cls, description: str | None) -> str | None:
+        kept = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", description or "")
+        kept = re.sub(r"[ \t]+", " ", kept)
+        return re.sub(r"\n\s*\n", "\n\n", kept).strip() or None
 
     @model_validator(mode="after")
     def _started_is_tracking(self) -> "AddByLink":
@@ -123,6 +135,7 @@ class Application(BaseModel):
     # When it was queued (or marked applied): the queue's order.
     added_at: datetime.datetime
     applied_at: datetime.datetime | None
+    description: str | None = None
     # The student's own day to apply by (KAN-429), the Calendar's Apply by;
     # null while none is set.
     apply_by: datetime.date | None = None

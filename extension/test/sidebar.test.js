@@ -182,3 +182,27 @@ test("only the application shows, with no menu of the page's other forms", async
   assert.deepEqual(open(), ["4"]);
   assert.equal(document.querySelector("#reviews select"), null);
 });
+
+const trackButton = (shadow) => [...shadow.querySelectorAll(".act button")].find((b) => b.textContent === "Add to Tracker");
+
+test("Add to Tracker saves the open page without filling it, on a job page or any other page", async () => {
+  for (const url of ["https://boards.greenhouse.io/initech/jobs/1", "https://initech.example/careers/backend-intern"]) {
+    const t = await setup({ tabs: { 1: { id: 1, url, title: "Backend Intern - Initech" } } });
+    trackButton(t.shadow()).click();
+    await tick(20);
+    assert.ok(t.calls.sent.includes("trackPage"), url);
+    assert.deepEqual(t.calls.fill, []);
+    assert.match(t.shadow().querySelector(".act").textContent, /on your Tracker/i);
+  }
+});
+
+test("Add to Tracker stays on the panel after a fill, and waits for access to the page", async () => {
+  const t = await setup({ tabs: { 1: { id: 1, windowId: 1, url: "https://initech.com/careers" } } });
+  await t.review(4, [{ d: { kind: "text", label: "Email", index: 0 }, key: "email", status: "filled", value: "Sam" }]);
+  const shown = [...document.querySelectorAll(".review")].find((n) => !n.hidden);
+  trackButton(shown.lastElementChild.shadowRoot).click();
+  await tick(20);
+  assert.ok(t.calls.sent.includes("trackPage"));
+  const blocked = await setup({ tabs: { 1: { id: 1 } } });
+  assert.equal(trackButton(blocked.shadow()), undefined);
+});

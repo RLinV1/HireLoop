@@ -29,26 +29,8 @@
     return bytes;
   }
 
-  function meta(name) {
-    const el = document.querySelector(`meta[property="${name}"], meta[name="${name}"]`);
-    return el ? el.getAttribute("content") || "" : "";
-  }
-
-  function currentJob() {
-    const h1 = document.querySelector(ns.job.HEADING);
-    return ns.job.guessJob({
-      url: location.href,
-      pageTitle: document.title,
-      siteName: meta("og:site_name"),
-      ogTitle: meta("og:title"),
-      heading: h1 ? (h1.innerText || h1.textContent || "").trim() : "",
-    });
-  }
-
-  function pageText() {
-    const text = (document.body && (document.body.innerText || document.body.textContent)) || "";
-    return text.slice(0, 40000);
-  }
+  const currentJob = () => ns.job.pageJob(document);
+  const pageText = () => ns.job.pageText(document);
 
   // The resume file this tab's form gets; dropped when the applicant
   // switches resume in the panel.
@@ -397,6 +379,7 @@
     const fields = isForm ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
+    if (!ns.unfilled || ns.unfilled.url !== location.href) ns.unfilled = { url: location.href, text: pageText() };
     if (isTop && ns.job.closedPosting(location.href, pageText())) {
       if (ctl !== ns.control) return;
       ns.review.show({ job: currentJob(), embedded: [], targetOf: ns.fill.targetOf, onRefill: () => run(), onClose: () => {}, error: "This job posting is closed." });

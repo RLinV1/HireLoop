@@ -48,7 +48,7 @@ list, GET /applicants/{id}/applications?stage=saved&stage=applied
 (routers/auto_apply.py).
 
 POST /jobs/added-by-link     {"url", "company", "title", "track_only"?,
-                             "started"?}:
+                             "started"?, "description"?}:
                              the extension's Write with Claude on a form
                              whose job HireLoop doesn't list (KAN-515). The
                              listed job the link is (listed_job_by_link),
@@ -68,7 +68,13 @@ POST /jobs/added-by-link     {"url", "company", "title", "track_only"?,
                              ADDED_JOB_DAILY_CAP new jobs a day (KAN-478).
                              A new application keeps the company and title
                              sent: on an added job each student sees their
-                             own (KAN-542). With "track_only": true, Apply's
+                             own (KAN-542). "description", at most 60,000
+                             characters of plain text, stays on that
+                             student's application and is never another
+                             student's to read (ADR 0008); a posting with
+                             its own description stores none. With
+                             "track_only": true, the Tracker's Add Job, the
+                             extension's Add to Tracker, Apply's
                              writes and the Tracker Sheet import (KAN-544,
                              KAN-545): any web link; a closed job gets the
                              application and stays closed, as it is; and the
@@ -252,9 +258,9 @@ async def post_added_by_link(
             if job_id is None:
                 raise HTTPException(status.HTTP_409_CONFLICT, "That link is a company's own job posting on HireLoop.")
     if body.track_only:
-        stage = await track(db, applicant_id, job_id, body.company, body.title, body.started)
+        stage = await track(db, applicant_id, job_id, body.company, body.title, body.started, body.description)
     else:
-        stage = await hold_for_writing(db, applicant_id, job_id, body.company, body.title)
+        stage = await hold_for_writing(db, applicant_id, job_id, body.company, body.title, body.description)
     return JobSavedByLink(job_id=job_id, stage=stage)
 
 
