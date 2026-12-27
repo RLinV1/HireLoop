@@ -159,7 +159,8 @@ then works on HireLoop data through it, such as
 writing application answers, so HireLoop calls no model for that work. The
 connector has its own sign-in (OAuth, or a personal token) and a consent
 page in the web app. The extension's **Autofill with HireLoop AI** button
-sends a question to it when Claude is the writer (`docs/claude-mcp.md`).
+sends a question to it when Claude is the writer, and Fill sends all of a
+form's written questions at once (`docs/claude-mcp.md`).
 _Avoid_: integration, plugin
 
 **Company brief**:

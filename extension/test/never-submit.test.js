@@ -57,6 +57,9 @@ test("src/ never submits a form, and clicks only in safeClick and the two checke
   assert.equal((main.match(/pressCreateAccount\(/g) || []).length, 1);
   assert.match(main, /data\.auto_apply && data\.auto_apply\.create_account_for_me && !ctl\.stopped/);
   assert.match(main, /submitFor = Boolean\(data\.auto_apply && data\.auto_apply\.submit_for_me\) && !workday && !account && !ctl\.stopped;/);
+  assert.match(main, /counts\.submit = submitFor && [^;]*!ns\.questionButton\.holdsWritten\(results\) && [^;]*canSubmit\(document\);/);
+  assert.match(main, /if \(!submitFor [^)]*ns\.questionButton\.holdsWritten\(ns\.results\)\) return false;/, "an answer HireLoop AI wrote is never submitted for the applicant");
+  assert.match(main, /const submits = counts\.submit && \(await queued\) === "ready";\s*if \([^)]*&& !submits\) ns\.questionButton\.answerAll\(\);/, "a form about to be submitted gets no new answers");
   assert.match(main, /pressSubmit\(/);
   assert.equal((main.match(/pressSubmit\(/g) || []).length, 1, "pressed only from the queue's ask");
   assert.equal(saves, 1, "the side panel's resume download link is the one other click, and it never touches a page");

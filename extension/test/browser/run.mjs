@@ -551,6 +551,21 @@ try {
     assert.equal(Array.isArray(ignored), true);
   });
 
+  await check("Fill drafts the empty written question by itself, unless the setting is off", async () => {
+    const off = await fill("submit-answers.html?off");
+    await off.waitForTimeout(1000);
+    assert.equal(await off.inputValue("#why"), "");
+    await off.close();
+    await worker.evaluate(() => chrome.storage.local.set({ answerOnFill: true }));
+    try {
+      const page = await fill("submit-answers.html?auto");
+      await until(async () => (await page.inputValue("#why")) === "At Acme I built a billing service in Python.", "the drafted answer");
+      await page.close();
+    } finally {
+      await worker.evaluate(() => chrome.storage.local.set({ answerOnFill: false }));
+    }
+  });
+
   await check("drafts go to the configured API with the token", async () => {
     const draft = await worker.evaluate(() => self.handle({ type: "draft", question: "Why us?", pageText: "Initech", maxWords: 100 }, { id: chrome.runtime.id, url: chrome.runtime.getURL("") }));
     assert.equal(draft.answer, "At Acme I built a billing service in Python.");
