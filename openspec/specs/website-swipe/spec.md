@@ -30,7 +30,7 @@ A Swipe card SHALL show the company, title, match score when there is one, pay, 
 - **THEN** the whole description opens in a popup over the deck, and neither the pointer nor the arrow keys swipe a card while it is open
 
 ### Requirement: Swiping a card
-A drag past the threshold, the Queue or Skip button, or an arrow key SHALL swipe the top card once: right queues the job and left skips it. A shorter or cancelled drag SHALL put the card back. A swipe the server refuses SHALL put the card back on top with the reason.
+A drag past the threshold, the Queue or Skip button, or an arrow key SHALL swipe the top card once: right queues the job and left skips it. A shorter slow drag or a cancelled one SHALL put the card back. A swipe the server refuses SHALL put the card back on top with the reason.
 
 #### Scenario: Short drag
 - **WHEN** the student drags a card a little and lets go
@@ -50,3 +50,21 @@ With reduced motion set, the deck SHALL NOT tilt a card or fly it off.
 #### Scenario: Swipe with reduced motion
 - **WHEN** a student who prefers reduced motion swipes a card
 - **THEN** the next card shows at once
+
+### Requirement: A quick flick swipes
+A quick flick of at least 32 pixels SHALL swipe the top card the way it moved, even when the drag is shorter than the threshold. A drag that pauses or turns back before the student lets go SHALL NOT count as a flick, and a quick pull back SHALL keep the card.
+
+#### Scenario: Flick to the right
+- **WHEN** the student flicks a card quickly to the right and lets go
+- **THEN** the job is queued
+
+#### Scenario: A slow, short drag
+- **WHEN** the student drags a card a little, waits, and lets go
+- **THEN** the card returns and nothing is queued or skipped
+
+### Requirement: The key facts fit a small phone
+On a phone the card SHALL show the title and company beside the logo, so the pay, the facts and two short reasons show without scrolling on a 375 by 667 screen.
+
+#### Scenario: A small phone
+- **WHEN** a card with pay, six facts and two short reasons shows on a 375 by 667 screen
+- **THEN** all of them are in view

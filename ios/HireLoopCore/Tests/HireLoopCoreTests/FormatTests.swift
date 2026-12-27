@@ -47,6 +47,32 @@ final class JobFormatTests: XCTestCase {
         ])
     }
 
+    func testExperienceAndVisaInTheWebsitesWords() {
+        var c = JobCard(id: "1", title: "t", company: "c")
+        c.minYearsExperience = 5
+        c.experienceLevel = "experienced"
+        c.sponsorship = "no_sponsorship"
+        XCTAssertEqual(JobFormat.facts(c), ["5+ yrs exp · Experienced · No Visa Sponsorship"])
+        c.jobType = "internship"
+        c.experienceLevel = "student"
+        c.sponsorship = "sponsors"
+        XCTAssertEqual(JobFormat.facts(c), ["Internship", "Student · Sponsors Visas"])
+        c.jobType = nil
+        c.minYearsExperience = 0
+        c.experienceLevel = "new_grad"
+        c.sponsorship = "citizens_only"
+        XCTAssertEqual(JobFormat.facts(c), ["New Grad · US Citizens Only"])
+        c.experienceLevel = "other"
+        c.sponsorship = "other"
+        XCTAssertEqual(JobFormat.facts(c), [])
+    }
+
+    func testTheServersExperienceAndVisaAreRead() throws {
+        let json = #"{"id":"1","title":"t","company":"c","min_years_experience":3,"experience_level":"experienced","sponsorship":"sponsors"}"#
+        let c = try JSONDecoder().decode(JobCard.self, from: Data(json.utf8))
+        XCTAssertEqual(JobFormat.facts(c), ["3+ yrs exp · Experienced · Sponsors Visas"])
+    }
+
     func testPay() {
         var c = JobCard(id: "1", title: "t", company: "c")
         XCTAssertNil(JobFormat.pay(c))

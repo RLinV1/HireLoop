@@ -18,6 +18,7 @@ function send(message) {
 }
 
 function say(text, error = false) {
+  $("message").setAttribute("aria-live", error ? "assertive" : "polite");
   $("message").textContent = text || "";
   $("message").className = error ? "error" : "";
 }

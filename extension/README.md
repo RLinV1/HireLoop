@@ -159,6 +159,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    or leave the page. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
+   The panel is dark when your computer is set to dark, and light otherwise.
    To have it on top of the page instead, open **Settings** and pick **On top
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on
