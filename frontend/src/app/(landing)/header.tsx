@@ -2,6 +2,7 @@ import { CaretDownIcon, ListIcon, XIcon } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 
 import { Logo } from "@/components/logo";
+import { ThemeButton } from "@/components/theme-button";
 import { cn } from "@/lib/cn";
 
 import { site } from "./data";
@@ -52,7 +53,7 @@ export function Header() {
             root, and a panel's own blur would see nothing behind it. */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 transition-[background-color] duration-300 group-data-scrolled:bg-white/85 group-data-scrolled:backdrop-blur-md"
+          className="group-data-scrolled:bg-panel/85 absolute inset-0 -z-10 transition-[background-color] duration-300 group-data-scrolled:backdrop-blur-md"
         />
         <span aria-hidden="true" className="header-line" />
         {/* From lg up: 1fr | auto | 1fr grid, so the links are centered on the
@@ -109,6 +110,7 @@ export function Header() {
 
           {/* Tighter below 360px, or the menu button ran off the screen. */}
           <div className="flex items-center gap-2 max-[359px]:gap-0 lg:justify-self-end">
+            <ThemeButton className="max-sm:hidden" />
             <SessionSwap
               signedOut={
                 <>
@@ -140,7 +142,7 @@ export function Header() {
                           Get started
                         </PrimaryButton>
                       }
-                      inviteOnly={<WaitlistButton arrow={false} className="h-11 px-3" />}
+                      inviteOnly={null}
                     />
                   </div>
                 </>
@@ -151,9 +153,16 @@ export function Header() {
               type="button"
               popoverTarget="mobile-menu"
               className="text-ink hover:bg-surface inline-flex size-11 items-center justify-center rounded-lg sm:size-10 lg:hidden"
-              aria-label="Open menu"
+              aria-label="Menu"
             >
-              <ListIcon className="size-6" aria-hidden="true" />
+              <ListIcon
+                className="size-6 group-has-[#mobile-menu:popover-open]:hidden"
+                aria-hidden="true"
+              />
+              <XIcon
+                className="hidden size-6 group-has-[#mobile-menu:popover-open]:block"
+                aria-hidden="true"
+              />
             </button>
           </div>
         </nav>
@@ -161,21 +170,9 @@ export function Header() {
 
       <MobileMenu
         id="mobile-menu"
-        className="border-border inset-x-4 top-20 bottom-auto m-0 h-auto max-h-[calc(100dvh-6rem)] w-auto overflow-y-auto rounded-2xl border bg-white p-4 shadow-xl lg:hidden"
+        className="border-border text-ink inset-x-0 top-[4.5rem] bottom-auto m-0 h-auto max-h-[calc(100dvh-4.5rem)] w-full max-w-none overflow-y-auto border-y bg-(--mk-page) px-4 pt-2 pb-5 shadow-xl backdrop:top-[4.5rem] backdrop:bg-black/40 sm:top-[4.75rem] sm:px-6 sm:backdrop:top-[4.75rem] lg:hidden"
       >
-        <div className="flex items-center justify-between">
-          <Logo size="card" />
-          <button
-            type="button"
-            popoverTarget="mobile-menu"
-            popoverTargetAction="hide"
-            className="text-ink hover:bg-surface inline-flex size-11 items-center justify-center rounded-lg sm:size-10"
-            aria-label="Close menu"
-          >
-            <XIcon className="size-6" aria-hidden="true" />
-          </button>
-        </div>
-        <ul className="mt-4 grid gap-1">
+        <ul className="divide-border grid divide-y">
           {/* The two header menus as expandable lists. */}
           <MobileGroup label="Features" items={featurePages} />
           {RESOURCES_IN_NAV && <MobileGroup label="Resources" items={resourcePages} />}
@@ -183,7 +180,7 @@ export function Header() {
             <li>
               <Link
                 href={site.pricing.href}
-                className="text-ink hover:bg-surface block rounded-lg px-3 py-2.5 font-medium"
+                className="text-ink hover:bg-surface block rounded-lg px-3 py-3.5 font-medium"
               >
                 {site.pricing.label}
               </Link>
@@ -192,29 +189,23 @@ export function Header() {
           <li>
             <Link
               href={site.download.href}
-              className="text-ink hover:bg-surface block rounded-lg px-3 py-2.5 font-medium"
+              className="text-ink hover:bg-surface block rounded-lg px-3 py-3.5 font-medium"
             >
               {site.download.label}
             </Link>
           </li>
+          <li className="flex items-center justify-between py-1 pl-3 font-medium sm:hidden">
+            Appearance
+            <ThemeButton />
+          </li>
         </ul>
         <SessionSwap
           signedOut={
-            <>
-              <SignUpSwap
-                open={
-                  <PrimaryButton href={site.primaryCta.href} size="lg" className="mt-4 w-full">
-                    {site.primaryCta.label}
-                  </PrimaryButton>
-                }
-                inviteOnly={<WaitlistButton size="lg" className="mt-4 w-full" />}
-              />
-              <SecondaryButton href={site.login.href} size="lg" className="mt-2 w-full">
-                {site.login.label}
-              </SecondaryButton>
-            </>
+            <SecondaryButton href={site.login.href} size="lg" className="mt-4 w-full">
+              {site.login.label}
+            </SecondaryButton>
           }
-          signedIn={<OpenHireLoop size="lg" className="mt-4 w-full" />}
+          signedIn={null}
         />
       </MobileMenu>
     </FloatingHeader>
@@ -249,7 +240,7 @@ function OpenHireLoop({ size, className }: { size?: "lg"; className: string }) {
  * catch, 2026-11-21).
  */
 const MENU_PANEL =
-  "rounded-2xl bg-white p-2 shadow-[0_0_0_1px_rgb(15_23_42/0.1),0_4px_12px_-2px_rgb(15_23_42/0.08),0_28px_56px_-16px_rgb(15_23_42/0.24)]";
+  "rounded-2xl bg-panel p-2 shadow-[0_0_0_1px_rgb(15_23_42/0.1),0_4px_12px_-2px_rgb(15_23_42/0.08),0_28px_56px_-16px_rgb(15_23_42/0.24)]";
 
 /**
  * The Features menu's panel: the feature pages in two columns, each with its
@@ -312,7 +303,7 @@ function MobileGroup({ label, items }: { label: string; items: MenuItem[] }) {
   return (
     <li>
       <details className="group">
-        <summary className="text-ink hover:bg-surface flex cursor-pointer list-none items-center justify-between rounded-lg px-3 py-2.5 font-medium [&::-webkit-details-marker]:hidden">
+        <summary className="text-ink hover:bg-surface flex cursor-pointer list-none items-center justify-between rounded-lg px-3 py-3.5 font-medium [&::-webkit-details-marker]:hidden">
           {label}
           <CaretDownIcon
             aria-hidden="true"

@@ -8,7 +8,7 @@
  * stay the website's.
  */
 
-@custom-variant dark (&:is(.dark:not(:has([data-light-only])) *));
+@custom-variant dark (&:is(.dark *));
 
 /* NO SCROLL BOUNCES (2026-11-02): a hard scroll stops at the end of the page.
  * It stretched the page and carried the sticky panels with it. Moved here
@@ -45,9 +45,8 @@ body {
 
 /* `@custom-variant dark` is bound to a `.dark` class rather than the OS
  * preference on purpose. The website sets that class from the student's pick
- * or the computer's setting (src/lib/theme.ts, 2026-12-23), and its dark
- * palette (src/app/theme-dark.css) steps aside on a page marked
- * data-light-only, so the variant does too. HireLoop Auto Apply's window
+ * or the computer's setting (src/lib/theme.ts, 2026-12-23), whose dark
+ * palette is src/app/theme-dark.css. HireLoop Auto Apply's window
  * never sets the class, so its `dark:` utilities stay inert. */
 
 @layer base {

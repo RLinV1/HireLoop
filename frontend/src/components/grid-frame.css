@@ -31,7 +31,7 @@
   .grid-bar-marks > span,
   .grid-foot,
   .grid-rails > span {
-    background: rgb(15 23 42 / 0.08);
+    background: color-mix(in srgb, var(--color-ink) 8%, transparent);
   }
   .grid-bar-marks i,
   .grid-lines i {
