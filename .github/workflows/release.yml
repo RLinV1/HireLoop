@@ -138,3 +138,68 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: gh release upload "$TAG" dist/*.zip --clobber
+
+  # The desktop app's installers, named without a version so the website's
+  # Desktop App page (frontend/src/lib/desktop-app.ts) links to the newest.
+  desktop-apps:
+    name: Desktop installers (${{ matrix.name }})
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            package: --mac
+            files: |
+              *-mac-arm64.dmg HireLoop-mac-arm64.dmg
+              *-mac-x64.dmg HireLoop-mac-x64.dmg
+          - name: Windows
+            os: windows-latest
+            package: --win
+            files: |
+              *-windows-setup.exe HireLoop-windows-setup.exe
+          - name: Linux
+            os: ubuntu-latest
+            package: --linux
+            files: |
+              *-linux-amd64.deb HireLoop-linux-amd64.deb
+              *-linux-x86_64.AppImage HireLoop-linux-x86_64.AppImage
+    # Uploads the installers to the release.
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Package (unsigned)
+        run: npx electron-builder ${{ matrix.package }} --publish never
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          FILES: ${{ matrix.files }}
+        run: |
+          mkdir upload
+          while read -r built name; do
+            [ -n "$name" ] || continue
+            found=(release/HireLoop-$built)
+            [ "${#found[@]}" -eq 1 ]
+            cp "${found[0]}" "upload/$name"
+          done <<< "$FILES"
+          gh release upload "$TAG" upload/* --clobber --repo "$GITHUB_REPOSITORY"

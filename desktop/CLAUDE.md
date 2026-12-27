@@ -112,6 +112,13 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
     certificate error is never overridden;
   - Electron's spell checker downloads dictionaries from Google, so it is
     off on Windows and Linux (the Mac's checker is local).
+- **Google, LinkedIn and GitHub sign in through the browser.** When the view
+  is about to leave for the sign-in service (`isProviderSignIn`), the app
+  opens the website's `/app-sign-in` in the browser instead. Connect there
+  opens `hireloop://signed-in?code=...`, and the view loads `/app-session`
+  with that code and the verifier the app kept in memory
+  (`core/web-sign-in.ts`, `docs/auth.md`). A link that answers no sign-in
+  started here is ignored. Only the installed app takes the `hireloop` scheme.
 - **The app holds no token.** Sign-in is the website's own page. The tray
   reads `GET /api/auto-apply-counts` on the website with that view's cookies
   (`readCounts` in `main.ts`): 401 is signed out (no session, or the API
@@ -188,8 +195,7 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`,
   `frontend/src/app/theme-dark.css`); `test/contrast.test.ts` measures them.
 - Clean-room: WorkIt's own desktop app (`apply-agent/`, root `CLAUDE.md`) is
-  another license and is never opened. This app doesn't use the
-  inherited `/apply-app` routes.
+  another license and is never opened.
 
 ## Open
 
@@ -207,7 +213,8 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   (electron-updater) needs signed builds on the Mac.
 - Windows shows notifications for the installed app (its Start menu
   shortcut carries the app id); the `.zip` copy may show none.
-- The app can't sign in with Google (it opens the browser).
+- A `.zip` copy moved after its first start keeps the old place in the
+  `hireloop` link until it is started again.
 - Linux packages are x64 only (CI's runner is x64). The AppImage needs FUSE
   2 (`libfuse2`) to start by double-click; on Ubuntu 24.04 it may also need
   `--no-sandbox` or an AppArmor profile, which the `.deb` installs itself.

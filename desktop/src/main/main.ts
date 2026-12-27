@@ -21,6 +21,7 @@ import { AUTOSTART_FILE, autostartEntry, autostartOn } from "../core/autostart.t
 import { parseCounts, type Counts } from "../core/alerts.ts";
 import { Freshness } from "../core/freshness.ts";
 import { InvalidAddress, parseServerAddress } from "../core/server-address.ts";
+import { LINK_SCHEME, WebSignIn } from "../core/web-sign-in.ts";
 import { reachable } from "../core/window-bounds.ts";
 import { Channels, type AppState, type WebStatus } from "../shared/ipc.ts";
 import { APP_ORIGIN, APP_SCHEME, installGuards, isAppPage, lockToAppPages } from "./security.ts";
@@ -45,16 +46,24 @@ let statusIcon: StatusIcon;
 /** The looks the window coming to the front asks for: at most one per 30 s unless a failed look came since. */
 const focusLooks = new Freshness();
 let shownOnce = false;
+const webSignIn = new WebSignIn();
 
 if (!smoke && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_e, argv) => {
+    finishSignIn(argv);
     if (!win) return;
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
   });
+  app.on("open-url", (e, url) => {
+    e.preventDefault();
+    if (app.isReady()) openApp();
+    finishSignIn([url]);
+  });
+  if (app.isPackaged && !smoke) app.setAsDefaultProtocolClient(LINK_SCHEME);
   installGuards();
   app.whenReady().then(start, (e) => {
     console.error(e);
@@ -69,6 +78,11 @@ app.on("window-all-closed", () => {
 app.on("activate", () => {
   if (app.isReady() && BrowserWindow.getAllWindows().length === 0) createWindow();
 });
+
+function finishSignIn(args: string[]) {
+  const page = webSignIn.finish(args, settings?.get().webAddress ?? null);
+  if (page) website?.go(page);
+}
 
 async function start() {
   settings = new SettingsFile(app.getPath("userData"));
@@ -256,7 +270,12 @@ function createWindow() {
     },
   });
   lockToAppPages(win.webContents);
-  website = new Website(win, (s: WebStatus) => win?.webContents.send(Channels.status, s), onMoved);
+  website = new Website(
+    win,
+    (s: WebStatus) => win?.webContents.send(Channels.status, s),
+    onMoved,
+    (address) => void shell.openExternal(webSignIn.start(address)),
+  );
   // Started at login on Windows: the window waits until the tray icon opens it.
   const startHidden = process.argv.includes(HIDDEN_ARG) && !shownOnce;
   // Maximized when it was closed: maximized again (before showing, since that shows it on Windows).
@@ -439,6 +458,7 @@ const SIGN_OUT_TIMEOUT_MS = 5_000;
 async function changeServer() {
   const address = settings.get().webAddress;
   statusIcon.stop();
+  webSignIn.forget();
   focusLooks.reset();
   website?.close();
   try {
