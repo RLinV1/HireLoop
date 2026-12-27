@@ -107,7 +107,7 @@ async def match(
 ) -> TailorMatch:
     assert_applicant_owns(account, applicant_id)
     try:
-        job = await tailor_run.posting(session, body.job_posting_id)
+        job = await tailor_run.posting(session, applicant_id, body.job_posting_id)
         # Before the bank loads: an uploaded source that owns nothing is read into it.
         choices, _, _ = await tailor_run.source_of(session, applicant_id, body)
     except Refused as exc:

@@ -883,7 +883,7 @@ async function trackPage(tabId, frameId) {
       func: () => {
         const { job, unfilled } = globalThis.__jfh;
         const url = location.href;
-        return { url, job: job.openJob(document), text: unfilled && unfilled.url === url ? unfilled.text : job.pageText(document) };
+        return { url, job: job.openJob(document), text: unfilled && unfilled.url === url ? unfilled.text : job.jobText(document) };
       },
     });
   } catch {

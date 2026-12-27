@@ -64,7 +64,7 @@ in the skills catalog are listed, without degrees and spoken languages.
 
 Get AI Suggestions sends `refine: true`. The small model chain
 (`get_small_llm`, Ollama by default) then reads the posting's keywords if it
-has none cached (cached on a listed posting, so every later score uses them)
+has none cached (cached on a listed posting, or on the user's own application for a job they added, so every later score uses them)
 and writes up to 5 suggestions (`services/ats_refine.py`). Identity fields
 are removed before the model sees the resume, and the posting is fenced as
 data. It costs one Tailor use. When it cannot run (no uses left, no model, a

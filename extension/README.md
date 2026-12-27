@@ -140,7 +140,10 @@ the check.
 **Add to Tracker** in the panel saves the open job without filling anything
 (`POST /jobs/added-by-link` with `track_only` and `description`), whether or
 not HireLoop lists it. `trackPage` in `src/background.js` injects only
-`src/content/job.js` to read the link, company, title and visible text. After a
+`src/content/job.js` to read the link, company, title and job text. `jobText`
+takes the page's own `JobPosting` data when there is exactly one and it names
+the open job, else the page's text without menus, footers, forms and cookie
+notices, else (under 200 characters left) the whole visible text. After a
 fill it sends the text the page had before it (`unfilled` in `main.js`), so
 answers HireLoop put on the page are not saved as the description. Fill's own
 tracking sends no description for the same reason.

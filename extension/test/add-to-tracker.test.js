@@ -68,3 +68,33 @@ test("the reader names the job from the page, never from a form step", () => {
   const step = doc("<h1>Create Account</h1>", "https://initech.wd5.myworkdayjobs.com/en-US/careers/job/Remote/Data-Engineer_R123/apply", "Create Account");
   assert.equal(jobReader.openJob(step).title, "Data Engineer");
 });
+
+const PROSE = "You will build data services in Python and SQL with a small team. ".repeat(5);
+const at = "https://careers.initech.example/jobs/7";
+
+test("the saved text leaves out menus, footers, cookie notices and the form", () => {
+  const page = doc(`<header>Sign in Search jobs</header><nav>Home Careers</nav><div id="cookie-banner">Accept cookies</div>
+    <main><header><h1>Backend Intern</h1></header><p>${PROSE}</p><ul><li>Python</li><li>SQL</li></ul>
+    <form><label>First name</label><input value="Sam"></form></main><aside role="navigation">More jobs</aside><footer>Privacy</footer>
+    <script>var tracking = 1</script>`, at, "Backend Intern - Initech");
+  const text = jobReader.jobText(page);
+  assert.match(text, /^Backend Intern\n/);
+  assert.match(text, /Python\nSQL$/);
+  assert.doesNotMatch(text, /Sign in|Home|cookies|First name|More jobs|Privacy|tracking/);
+});
+
+test("the posting's own data is the description when it names the open job", () => {
+  const data = (title) => `<script type="application/ld+json">${JSON.stringify({ "@graph": [{ "@type": "JobPosting", title,
+    description: `&lt;p&gt;${PROSE}&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Docker&lt;/li&gt;&lt;/ul&gt;` }] })}</script>`;
+  const body = "<h1>Backend Intern</h1><p>Short page.</p>";
+  const text = jobReader.jobText(doc(data("Backend Intern") + body, at, "Initech"));
+  assert.match(text, /^You will build/);
+  assert.match(text, /\nDocker$/);
+  assert.doesNotMatch(jobReader.jobText(doc(data("Sales Lead") + body, at, "Initech")), /Docker/);
+  assert.doesNotMatch(jobReader.jobText(doc(data("Backend Intern") + data("Backend Intern") + body, at, "Initech")), /Docker/);
+});
+
+test("a page built inside one form, or with broken data, still saves its text", () => {
+  const page = doc(`<script type="application/ld+json">{oops</script><form><h1>Backend Intern</h1><p>${PROSE}</p></form>`, at, "Initech");
+  assert.match(jobReader.jobText(page), /You will build data services/);
+});

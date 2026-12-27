@@ -6,6 +6,7 @@ a route that forgot the status check.
 """
 
 import uuid
+from dataclasses import dataclass
 
 from sqlalchemy import and_, case, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -94,6 +95,66 @@ async def seen_description(session: AsyncSession, applicant_id: uuid.UUID, job: 
         select(Job_Application.description)
         .where(Job_Application.applicant_id == applicant_id, Job_Application.job_id == job.id)
     )
+
+
+@dataclass
+class AddedJob:
+    """A job this applicant added, as Tailor and the ATS score read it: their
+    own company, title and description, with its keywords cached on their
+    application, never on the posting others share (ADR 0008)."""
+
+    id: uuid.UUID
+    company_name: str | None
+    title: str
+    description: str | None
+    company_domain: str | None
+    company_logo_url: str | None
+    application: Job_Application
+
+    @property
+    def keywords(self) -> list[dict] | None:
+        return self.application.keywords
+
+    @keywords.setter
+    def keywords(self, found: list[dict] | None) -> None:
+        self.application.keywords = found
+
+    @property
+    def keywords_hash(self) -> str | None:
+        return self.application.keywords_hash
+
+    @keywords_hash.setter
+    def keywords_hash(self, value: str | None) -> None:
+        self.application.keywords_hash = value
+
+
+def added_job(job: Job_Post, application: Job_Application) -> AddedJob:
+    company = application.company_name or job.company_name
+    domain, logo = seen_logo(job, company)
+    return AddedJob(
+        id=job.id, company_name=company, title=application.title or job.title,
+        description=job.description or application.description,
+        company_domain=domain, company_logo_url=logo, application=application)
+
+
+async def for_resume(
+    session: AsyncSession, posting_id: uuid.UUID, applicant_id: uuid.UUID, *, tailored: bool = False,
+) -> Job_Post | AddedJob | None:
+    """The job a resume is tailored to or scored against, its cached keywords
+    loaded: a listed posting, or one this applicant added, as they see it.
+    `tailored` also takes a posting that has closed, for the resume already
+    tailored to it."""
+    job = await session.scalar(
+        select(Job_Post).where(Job_Post.id == posting_id)
+        .options(undefer(Job_Post.keywords), undefer(Job_Post.keywords_hash)))
+    if job is None or job.company_id is not None or not job.added_by_student:
+        return job if tailored else await listed(session, posting_id, keywords=True)
+    application = await session.scalar(
+        select(Job_Application)
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.job_id == posting_id)
+        .options(undefer(Job_Application.description), undefer(Job_Application.keywords),
+                 undefer(Job_Application.keywords_hash)))
+    return added_job(job, application) if application else None
 
 
 async def listed(session: AsyncSession, posting_id: uuid.UUID, *, keywords: bool = False) -> Job_Post | None:

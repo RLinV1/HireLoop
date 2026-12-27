@@ -1,10 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AtsScorePanel } from "@/components/ats-score/ats-score-panel";
 import { cn } from "@/lib/cn";
 import { hasConnections } from "@/lib/connections";
 
+import { getApplication } from "../../auto-apply/applications";
 import { SEEKER_GUTTER } from "../../gutter";
 import { ListingsError } from "../listing-card";
 import { JobActionBar } from "./action-bar";
@@ -35,6 +36,7 @@ import { SimilarJobs } from "./similar-jobs";
  * nothing beside it, and its title is an h2 under the bar's "Jobs" h1. On its
  * own page it is not found. `fromList` is what that list's row already
  * holds, which the page then does not read again (./job-view.tsx, KAN-916).
+ * A job the seeker added has no page here: its link opens their application.
  */
 export async function JobPage({
   jobId,
@@ -58,6 +60,7 @@ export async function JobPage({
   }
   if (job == null) {
     if (listed) return null;
+    if ((await getApplication(jobId))?.open) redirect(`/applications/${encodeURIComponent(jobId)}`);
     notFound();
   }
 

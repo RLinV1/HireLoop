@@ -1,0 +1,5 @@
+- [x] Tailor, the keyword match and the ATS score read an added job as its user sees it
+- [x] Keep an added job's keywords on the user's application
+- [x] Show Tailor My Resume and the ATS Score on an added job's page
+- [x] Save only the job's text from Add to Tracker
+- [x] Update the docs

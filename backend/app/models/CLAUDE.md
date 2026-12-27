@@ -392,6 +392,11 @@ both sides. A join table, never an array on `job_postings`. Design:
   with `postings.SEEN_DESCRIPTION` in SQL or `postings.seen_description` for a
   loaded `Job_Post`, never write it to the shared posting, and never pass it
   to a company brief, which other users read (ADR 0008).
+- **`keywords` and `keywords_hash`** are Tailor's keywords for a job the user
+  added, read from their own title and description. Tailor, the keyword match,
+  Fit to One Page and the ATS score load their job with `postings.for_resume`,
+  never `session.get(Job_Post, ...)`, which would read the first adder's title
+  and share one user's keywords with others.
 - **`sent_resume_id` names the resume it went out with.** Its foreign key is
   composite `(sent_resume_id, applicant_id)` so another user's sent resume is
   refused; deleting the sent resume clears the link alone (`ON DELETE SET NULL

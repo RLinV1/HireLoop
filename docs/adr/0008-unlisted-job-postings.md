@@ -38,8 +38,9 @@ dropped, because every query that reads open jobs had to special-case it.
   a listed job is not added again.
 - Company briefs are shared between users, so they never read a user's
   description.
-- Tailor and the website's ATS score take listed jobs only. Opening them to
-  added jobs needs a per-user keyword cache: `job_postings.keywords` is shared.
+- Tailor and the ATS score take an added job through `postings.for_resume`,
+  which answers it as that user sees it (`AddedJob`). Its keywords are cached on
+  their application (`job_applications.keywords`), never on the shared posting.
 - A closed scraped job is never reopened or retitled by an add.
 - The enum value `unlisted` stays in `job_post_status`, unused. Postgres cannot
   drop an enum value in place, so removing it needs a migration that rebuilds

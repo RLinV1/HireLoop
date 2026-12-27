@@ -13,6 +13,11 @@ with the tailored resume already compiled. There are no proposal cards to
 accept and no Done step. The editor marks every change Tailor made, and the
 user can undo each one until they leave.
 
+A job the user added themselves works the same, read from their own title and
+description (`postings.for_resume`). With no description, Tailor has only the
+title to go on and says the match is weak. Its page is the Tracker's:
+`/jobs/{id}` opens `/applications/{id}`.
+
 **One tailored resume per posting. Running Tailor again replaces it** in
 place, with the same id, name and star. A run whose source is the posting's own
 tailored resume is refused (422) before any model call, since it would read
