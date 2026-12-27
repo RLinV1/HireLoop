@@ -43,10 +43,15 @@ recorded responses (`tests/fixtures/providers/`).
 
 ## Rippling
 
-- The API is what its careers page reads, not a documented one (an accepted
-  risk): `GET /api/v2/board/{slug}/jobs?page=0&pageSize=1000` lists a board,
-  `GET /api/v2/board/{slug}/jobs/{id}` is one record. A board that reports a
-  second page is skipped as too large.
+- The API is open and keyless but not a documented one (an accepted risk):
+  `GET https://api.rippling.com/platform/api/ats/v2/board/{slug}/jobs?page=0&pageSize=1000`
+  lists a board, `.../jobs/{id}` is one record, an unknown board is a 404. 1,000
+  is the largest page it accepts (1,001 is a 400). Its counts are of rows (one
+  per job and office). A board that reports a second page is skipped as too
+  large, and an answer without a list or a count is a failed read, never an
+  empty board. `api.rippling.com` has no robots.txt.
+- Not `ats.rippling.com/api/v2/...`: it has answered 403 behind a Cloudflare bot
+  check since 2026-12-18. The careers pages a person opens stay there.
 - The list has a job once per office under one id; rows are merged and places
   joined with "; ".
 - Only the list states the work model (`workplaceType`), and only the record has
@@ -55,8 +60,9 @@ recorded responses (`tests/fixtures/providers/`).
 - The description has two HTML parts, `company` then `role`. Pay is a range per
   office; the card takes the widest when currency and frequency agree.
 - No logo: the board's logo is a signed, expiring URL.
-- A company's board can redirect off Rippling; `web.get` refuses that, so it
-  reads as a failed board.
+- Unknown: what this API answers for a board whose company redirects off
+  Rippling (the old careers-site API redirected, which `web.get` refuses). A
+  redirect to another origin still reads as a failed board.
 
 ## iCIMS
 
@@ -75,6 +81,11 @@ recorded responses (`tests/fixtures/providers/`).
 - robots.txt is read as each host is reached, one paced read per host. An
   unreachable robots.txt skips the board for the run.
 - No logo: the page names only a website, often "UNAVAILABLE".
+- **iCIMS took every customer's site offline on 2026-12-17** after a possible
+  security incident. The hosts still resolve to a name with no address, which the
+  robots check reports as "robots.txt disallows us". Jibe's sites are iCIMS's too
+  and failed with them. No board or posting is closed by it, and resting boards
+  are asked again within a day, so nothing needs changing when iCIMS returns.
 
 ## Oracle Cloud
 
