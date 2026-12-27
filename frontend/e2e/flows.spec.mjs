@@ -512,9 +512,10 @@ test("the landing page's loop, panels and reviews move when they are used", asyn
   const step = (name) => loop.getByRole("button", { name, exact: true });
   await expect(step("Tailor")).toHaveAttribute("aria-current", "step", { timeout: 15_000 });
   for (const [name, line] of [
-    ["Fill", "Let the form fill itself in"],
-    ["Track", "Follow it all the way to an offer"],
-    ["Match", "See how well you fit"],
+    ["Fill", "Skip the retyping"],
+    ["Track", "Know where you stand"],
+    ["Answer", "Start from a draft"],
+    ["Find", "Find jobs that fit you"],
   ]) {
     await step(name).click();
     await expect(step(name)).toHaveAttribute("aria-current", "step");
@@ -522,25 +523,36 @@ test("the landing page's loop, panels and reviews move when they are used", asyn
   }
 
   const panels = page.getByRole("region", { name: "Find it. Tailor it. Send it." });
-  for (const name of ["Answer", "Track", "Find"]) {
+  for (const name of ["Resume Builder", "Application Tracker", "Job Matching"]) {
     const panel = panels.getByRole("button", { name, exact: true });
     await panel.click();
     await expect(panel).toHaveAttribute("aria-expanded", "true");
     await expect(panels.locator('button[aria-expanded="true"]')).toHaveCount(1);
   }
+  await expect(panels.getByRole("button", { name: "Resume Builder" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+    { timeout: 10_000 },
+  );
 
   const reviews = page.locator('[role="region"][tabindex="0"][aria-labelledby="reviews-title"]');
   const left = () => reviews.evaluate((el) => el.scrollLeft);
+  await reviews.scrollIntoViewIfNeeded();
+  const start = await left();
+  expect(start).toBeGreaterThan(300);
   await page.getByRole("button", { name: "Next Review" }).click();
-  await expect.poll(left).toBeGreaterThan(300);
+  await expect.poll(left).toBeGreaterThan(start + 300);
   await page.getByRole("button", { name: "Previous Review" }).click();
-  await expect.poll(left).toBeLessThan(5);
+  await expect.poll(left).toBeLessThan(start + 5);
+  await expect.poll(left, { timeout: 10_000 }).toBeGreaterThan(start + 300);
   const box = await reviews.boundingBox();
   await page.mouse.move(box.x + 900, box.y + 80);
+  await page.waitForTimeout(1000);
+  const held = await left();
   await page.mouse.down();
   await page.mouse.move(box.x + 300, box.y + 80, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(left).toBeGreaterThan(300);
+  await expect.poll(left).toBeGreaterThan(held + 300);
   expect(problems).toEqual([]);
 });
 

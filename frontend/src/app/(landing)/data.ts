@@ -27,10 +27,8 @@ export const site = {
   login: { label: "Log in", href: "/login" },
   pricing: { label: "Pricing", href: "/pricing" },
   demo: { label: "Demo", href: "/demo" },
-  // The header's last link, to the Mac app's page (KAN-922), public before
-  // the build too: the page says Coming soon until there is a file
-  // (lib/auto-apply-desktop.ts).
   download: { label: "Download", href: DESKTOP_PAGE },
+  extension: { label: "Extension", href: "/extension" },
   // The footer's columns after Features, which lists features/catalog.ts
   // (footer.tsx). Three columns in all since 2026-11-23 (the user's call):
   // Resources went (none of its pages exists yet; its routes stay), and so
@@ -45,6 +43,7 @@ export const site = {
       links: [
         ...(PRICING_LIVE ? [{ label: "Pricing", href: "/pricing" }] : []),
         { label: "Download", href: DESKTOP_PAGE },
+        { label: "Extension", href: "/extension" },
       ],
     },
     {

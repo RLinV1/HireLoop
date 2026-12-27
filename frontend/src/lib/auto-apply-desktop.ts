@@ -20,11 +20,3 @@ export const DESKTOP_DOWNLOAD_URL: string | null = null;
 /** The page that offers the app: the marketing site's Download
  *  (app/(landing)/download/, KAN-933). */
 export const DESKTOP_PAGE = "/download";
-
-/** What the app needs (D17, D18 and W8 of the design doc) and its price
- *  (D6: a free beta with a daily Usage cap), for both pages that list it. */
-export const DESKTOP_NEEDS = {
-  mac: "Apple Silicon Mac (M1 and later), macOS 13 or later",
-  chrome: "Google Chrome",
-  price: "Free during the beta, with a daily usage limit",
-} as const;
