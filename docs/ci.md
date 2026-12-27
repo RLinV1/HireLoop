@@ -48,7 +48,7 @@ loads count as 0%.
 | Scraper | 94% | `ci.yml` | `uvx --with pytest-cov pytest --cov=workit_scraper --cov-fail-under=80` |
 | Extension (unit tests alone) | 88% | `extension/.c8rc.json` | `npm run test:coverage` |
 | Desktop (unit and end to end) | 93% | `desktop/scripts/coverage.mjs` | `npm run test:coverage` |
-| Website (browser and server code) | 80% | `LOWEST` in `frontend/e2e/run.mjs` | the workflow; `npm run test:coverage` needs the stack |
+| Website (browser and server code) | 81% | `LOWEST` in `frontend/e2e/run.mjs` | the workflow; `npm run test:coverage` needs the stack |
 | Android `core` | above 80% | `android/core/build.gradle.kts` | `./gradlew :core:jacocoTestCoverageVerification` |
 | iOS `HireLoopCore` | 87% | `ios.yml` | `swift test --enable-code-coverage` |
 
