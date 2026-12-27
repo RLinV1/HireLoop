@@ -68,16 +68,21 @@ from the local Ollama only. No outside service schedules it, and embeddings
 stay off (`EMBEDDING_PROVIDER=none`) unless you set a provider. You can still
 run `scrape_worker` or `import_jobs` yourself (`selfhost/README.md`).
 
-**Simplify and Jobright.** At start-up, and after the boards in each round, HireLoop reads the
-software postings in Simplify's public GitHub lists (`SimplifyJobs/New-Grad-Positions`,
-`SimplifyJobs/Summer2027-Internships`, the Software category, active, posted in
-the last 120 days, though the Jobs page shows only those from the last two
-weeks) and Jobright's (`jobright-ai/2026-Software-Engineer-New-Grad`,
-`jobright-ai/2026-Software-Engineer-Internship`, the last 7 days). They name
+**Simplify and Jobright.** At start-up, and after the boards in each round, HireLoop reads
+Simplify's public GitHub lists (`SimplifyJobs/New-Grad-Positions`,
+`SimplifyJobs/Summer2027-Internships`, every category, active) and Jobright's 34
+(`jobright-ai/2026-<field>-New-Grad` and `-Internship`: software, engineering,
+accounting, marketing, sales, support, HR, legal, education and the rest,
+`JOBRIGHT` in `lists.py`). Only jobs from the last two weeks are added: about 18,000
+of 56,000 rows on 2026-12-27. They are also how jobs on Workday reach a server Workday
+refuses (`scraper/docs/workday.md`). They name
 postings on company sites (Amazon, Apple, Microsoft) and boards HireLoop does not
 read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
 `jobright` and the list's facts, with no description.
 
+- **English only, for now** (Raymond's call, 2026-12-27): a posting whose title is in
+  another language is left out, from the lists and from company job boards alike
+  (`shortlist.in_english`, read by the live site, every install and the GitHub snapshot).
 - A posting a board read found wins: same link, same posting number, or the same job
   by company, title and place (`backend/app/scraper/same_job.py`). Titles are compared
   as words, without season, year, work style and "new grad" synonyms; any other word

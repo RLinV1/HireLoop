@@ -252,6 +252,11 @@ through the same robots and pacing.
 
 ## Filter changes need a real title
 
+**English titles only, for now** (Raymond's call, 2026-12-27): `in_english` drops a title
+with a letter from another script or a word in `_NOT_ENGLISH`, for boards here and on each
+stack's worker, and for the public lists. An accent alone is no sign ("Nestlé"), nor is
+Germany's "(m/w/d)".
+
 `shortlist.py` is where a bug is most silent: a loose pattern fills the Jobs page
 with senior roles, a tight one empties it, and both look like a working
 scraper. Every string in `tests/test_shortlist.py` was seen on a live board; add
@@ -348,7 +353,7 @@ Every request goes through `web.get`, behind `polite.Robots`.
   minute). The request that got it is retried once. A 5xx holds no one.
 - **Workday's 429s are random**, so only the refused request waits (1, 2, 4, 4,
   4 s; the host only for a `Retry-After`). A board still refused is deferred, and
-  25 refusals in a row end its lane for the run (`fetch.given_up`). A deferred
+  25 refusals in a row from one data center end that data center's boards for the run (`fetch.given_up`). A deferred
   board records no failure, so none rests for it. A new run must call `fetch.reset_refusals`. A hold that doubled
   to a minute read no Workday board at all on 2026-12-21 (`docs/workday.md`).
 - `web.get` and `web.post` refuse a cross-origin redirect.

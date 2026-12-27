@@ -311,8 +311,3 @@ same sign-in when someone presses Google, LinkedIn or GitHub in it, then opens
 `/app-session#code=...&verifier=...` in its window, and the website's server
 makes the trade. The website takes a verifier only from Electron, so a link in
 an email can't sign a browser in to someone else's account.
-
-## Inherited and inert
-
-The code still holds upstream routes for a desktop app (the rest of
-`/apply-app/*`). HireLoop does not use them, and they are not documented here.

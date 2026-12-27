@@ -1,16 +1,8 @@
 name: Website tour
 
 on:
-  pull_request:
-    paths:
-      - "frontend/**"
-      - "android/e2e/seed.py"
-      - "selfhost/docker-compose.yml"
-      - ".github/workflows/website-tour.yml"
-  push:
-    branches: [main]
-    paths:
-      - "frontend/**"
+  schedule:
+    - cron: "0 9 * * 1"
   workflow_dispatch:
 
 permissions:

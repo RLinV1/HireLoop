@@ -1,24 +1,14 @@
 """
-The Fill engine's profile and policies for one student, built from what
-HireLoop holds: what HireLoop Auto Apply fills with (`GET /apply-app/profile`,
-W11), in place of an Applicant profile file on the Mac.
+What HireLoop's own fields fill on an application form, as the profile an
+application form reads: `/apply-app` (routers/apply_app.py) uses it to tell
+which of the applicant's own answers a HireLoop field already holds.
 
-A port of the HireLoop extension's own mapping
-(autofiller_extension/src/background/engine.js: `engineProfile`,
-`enginePolicies` and what they call), with the two Fill engine helpers it
-uses (`homePlace`, `degreeLevel`, and their tables) ported from the engine.
-The two must give the same profile for the same student, so the app fills
-as the extension does: `tests/test_engine_profile.py` runs the extension's
-on the same input in Node and compares. A change to either changes both.
-
-Pure: it takes the student as the extension assembles it (`AutofillProfile`,
-its JSON as the API's routes answer it) and returns plain data. A JS
-`undefined` is a key left out here, and `null` is None.
+Pure: it takes the student as queries/engine_student.py assembles it and
+returns plain data. A key with no value is left out.
 """
 
 import math
 import re
-from datetime import date
 from typing import Any
 
 # The extension's tables: the words a form reads for each Application answer's option key.
@@ -57,15 +47,6 @@ YES_NO_DECLINE = {"yes": True, "no": False, "declined": "decline"}
 YES_NO = {"yes": True, "no": False}
 CLASS_YEARS = ["4th Year Undergrad (Senior)", "3rd Year Undergrad (Junior)", "2nd Year Undergrad (Sophomore)",
                "1st Year Undergrad (Freshman)"]
-# How HireLoop answers what no student fact covers (the extension's POLICIES).
-POLICIES = {
-    "how_heard": {"first": ["LinkedIn"], "prefer": ["job board", "other"], "text": "LinkedIn"},
-    "marketing_opt_in": False,
-    "sms_opt_in": False,
-    "high_stakes_job_systems": [],
-    "us_roles_only": True,
-}
-
 # The Fill engine's (fit.ts US_STATES, label-parts.ts COUNTRIES' names), for homePlace.
 US_STATES = {
     "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
@@ -81,41 +62,6 @@ US_STATES = {
 COUNTRY_NAMES = [["united kingdom", "uk", "great britain", "britain", "england"], ["canada"], ["portugal"]]
 
 
-def engine_profile(student: dict, today: date) -> dict:
-    """The engine's profile: HireLoop's own fields laid over what the student brought from Apply (`fill.profile`)."""
-    return layered((student.get("fill") or {}).get("profile"), workit_profile(student, today.isoformat()))
-
-
-def engine_policies(student: dict) -> dict:
-    """HireLoop's policies, with what the student brought from Apply over them, and their own pay answers."""
-    answers = student.get("answers") or {}
-    own = {"compensation": _pay(answers)}
-    if answers.get("how_heard"):
-        own["how_heard"] = {"first": [answers["how_heard"]], "text": answers["how_heard"]}
-    return layered(layered(POLICIES, (student.get("fill") or {}).get("policies")), own)
-
-
-def _holds(value: Any) -> bool:
-    if value is None or value == "":
-        return False
-    if isinstance(value, list):
-        return len(value) > 0
-    if isinstance(value, dict):
-        return any(_holds(v) for v in value.values())
-    return True
-
-
-def layered(under: dict | None, over: dict | None) -> dict:
-    """`over` laid over `under`, section by section: a value `over` holds wins, one it lacks leaves `under`'s."""
-    out = dict(under or {})
-    for key, value in (over or {}).items():
-        if isinstance(value, dict) and isinstance(out.get(key), dict):
-            out[key] = layered(out[key], value)
-        elif _holds(value):
-            out[key] = value
-    return out
-
-
 def _present(fields: dict) -> dict:
     return {k: v for k, v in fields.items() if v is not None}
 
@@ -126,16 +72,6 @@ def _yes(answer: Any) -> bool | None:
 
 def _list(value: Any) -> list | None:
     return value if isinstance(value, list) else None
-
-
-def _pay(answers: dict) -> dict:
-    accepts = _yes(answers.get("accept_posted_pay"))
-    hourly = answers.get("expected_hourly_pay")
-    return _present({
-        "fallback_hourly": hourly if isinstance(hourly, int | float) and not isinstance(hourly, bool) else None,
-        "accept_stated_rate": accepts,
-        "expectation": "Open to the posted range" if accepts else None,
-    })
 
 
 def _ends(entry: dict) -> str:

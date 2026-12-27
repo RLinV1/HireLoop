@@ -25,7 +25,6 @@ from app.routers.ai_settings import router as ai_settings_router
 from app.routers.app_contract import router as app_contract_router
 from app.routers.applications import router as applications_router
 from app.routers.apply_app import router as apply_app_router
-from app.routers.apply_reports import router as apply_reports_router
 from app.routers.assistant import router as assistant_router
 from app.routers.ats_score import router as ats_score_router
 from app.routers.auth import router as auth_router
@@ -50,7 +49,6 @@ from app.routers.cover_letters import router as cover_letters_router
 from app.routers.documents import router as documents_router
 from app.routers.education import router as education_router
 from app.routers.extension_config import router as extension_config_router
-from app.routers.extension_rules import router as extension_rules_router
 from app.routers.feedback import router as feedback_router
 from app.routers.fill_events import router as fill_events_router
 from app.routers.fill_reports import router as fill_reports_router
@@ -67,7 +65,6 @@ from app.routers.preferences import router as preferences_router
 from app.routers.profiles import router as profile_router
 from app.routers.resume_reading import router as resume_reading_router
 from app.routers.resumes import router as resume_router
-from app.routers.rules_anomalies import router as rules_anomalies_router
 from app.routers.scout import router as scout_router
 from app.routers.scrape_health import router as scrape_health_router
 from app.routers.sent_applications import router as sent_applications_router
@@ -79,7 +76,7 @@ from app.routers.uninstall_answers import router as uninstall_answers_router
 from app.routers.waitlist import router as waitlist_router
 from app.routers.writing_samples import router as writing_samples_router
 from app.schemas.extension_config import version_key
-from app.services import daily_caps, gmail_reading, local_models, rules_table
+from app.services import daily_caps, gmail_reading, local_models
 
 logger = logging.getLogger(__name__)
 
@@ -98,8 +95,6 @@ async def _load_local_model() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    # The Fill engine's Rules table, read once (KAN-756); without the submodule the app still starts.
-    rules_table.load()
     # The local model picked in Settings > AI Models; a database that is
     # down leaves SCOUT_MODEL in use.
     await _load_local_model()
@@ -187,8 +182,6 @@ app.include_router(scrape_health_router)
 app.include_router(resume_reading_router)
 app.include_router(job_system_requests_router)
 app.include_router(extension_config_router)
-app.include_router(extension_rules_router)
-app.include_router(rules_anomalies_router)
 app.include_router(tracker_router)
 app.include_router(interview_prep_router)
 app.include_router(sent_applications_router)
@@ -197,7 +190,6 @@ app.include_router(waitlist_router)
 app.include_router(admin_accounts_router)
 app.include_router(feedback_router)
 app.include_router(apply_app_router)
-app.include_router(apply_reports_router)
 app.include_router(education_router)
 app.include_router(places_router)
 app.include_router(connections_router)

@@ -1,6 +1,4 @@
-# The API for self-hosting (selfhost/README.md), built without the private
-# fill-engine submodule: with no Rules table the API still starts and
-# only /extension/rules answers 503.
+# The API for self-hosting (selfhost/README.md).
 # Build from the REPO ROOT: docker build -f selfhost/api.Dockerfile .
 #
 # Behind a TLS-intercepting proxy, pass its CA bundle as the optional build

@@ -1,12 +1,11 @@
 // One-shot: makes the private Storage buckets HireLoop uses, if missing.
 // Run by the `supabase-buckets` service in selfhost/docker-compose.yml after
 // Storage is healthy. Bucket names come from backend/app: Resume
-// (services/stored_files.py), Avatar (routers/avatars.py) and ApplyEngine
-// (services/engine_builds.py). All private: the API reads them with the
+// (services/stored_files.py) and Avatar (routers/avatars.py). Both private: the API reads them with the
 // service-role key and hands out signed URLs.
 const STORAGE_URL = process.env.STORAGE_URL ?? "http://storage:5000";
 const KEY = process.env.SERVICE_ROLE_KEY;
-const BUCKETS = (process.env.BUCKETS ?? "Resume,Avatar,ApplyEngine").split(",").map((b) => b.trim()).filter(Boolean);
+const BUCKETS = (process.env.BUCKETS ?? "Resume,Avatar").split(",").map((b) => b.trim()).filter(Boolean);
 
 if (!KEY) {
   console.error("SERVICE_ROLE_KEY is not set");

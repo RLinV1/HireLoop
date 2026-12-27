@@ -13,11 +13,16 @@ from workit_scraper.lists import Listed, ListRead
 
 from app.db import get_engine
 from app.schemas.jobs import JobListing
-from app.scraper.lists import posting_key, refresh_lists, to_listing
+from app.scraper.lists import posting_key, refresh_lists, to_listing, without_old
 from app.scraper.same_job import BoardPostings, Posting
 from app.scripts.import_jobs import import_feed
 
 pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture(autouse=True)
+def _any_age(monkeypatch):
+    monkeypatch.setattr("app.scraper.lists.window_opens", lambda: None)
 
 ASHBY = "https://jobs.ashbyhq.com/acme/3fba1c39-c5cb-47d7-9ad2-1cec4d7e9d0c"
 
@@ -447,3 +452,15 @@ async def test_a_stored_date_is_corrected_the_next_round(database) -> None:
     await refresh_lists(get_engine(), read=_reader(job))
     await refresh_lists(get_engine(), read=_reader(replace(job, posted_at="2026-08-02T00:00:00+00:00")))
     assert (await _facts(job.apply_url)).posted == "2026-08-02"
+
+
+def test_only_a_new_job_from_before_the_window_is_left_out() -> None:
+    since = dt.datetime(2026, 12, 10, tzinfo=dt.UTC)
+    old = replace(_jobright(JR + "aaa"), posted_at="2026-12-09T23:00:00+00:00")
+    stored = replace(old, apply_url=JR + "bbb")
+    fresh = replace(old, apply_url=JR + "ccc", posted_at="2026-12-10T00:00:00+00:00")
+    undated = replace(old, apply_url=JR + "ddd", posted_at=None)
+    kept = {job.apply_url: job for job in (old, stored, fresh, undated)}
+
+    assert set(without_old(kept, {stored.apply_url}, since)) == {JR + "bbb", JR + "ccc", JR + "ddd"}
+    assert without_old(kept, set(), None) == kept

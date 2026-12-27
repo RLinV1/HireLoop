@@ -480,6 +480,17 @@ test("a sign-in typed on a Create Account page is saved for the page Chrome name
 });
 
 const settle = () => new Promise((r) => setTimeout(r, 20));
+const until = async (check) => {
+  const end = Date.now() + 5000;
+  for (;;) {
+    try {
+      return await check();
+    } catch (err) {
+      if (Date.now() > end) throw err;
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  }
+};
 const onPage = (options) => worker({ local: { panelPlace: "page" }, sidePanel: false, ...options });
 const placed = (w) => w.injected.filter((i) => i.files?.includes("src/content/page-panel.js")).map((i) => i.target.tabId);
 
@@ -494,26 +505,25 @@ test("the side panel stays the default: the icon puts nothing on the page", asyn
 test("set to open on the page, the icon puts the panel there and Chrome's side panel is off", async () => {
   const w = onPage();
   w.listeners.clicked({ id: 7, windowId: 1 });
-  await settle();
-  assert.equal(w.panelOptions.at(-1).enabled, false);
-  assert.deepEqual(placed(w), [7]);
+  await until(() => {
+    assert.deepEqual(placed(w), [7]);
+    assert.equal(w.panelOptions.at(-1)?.enabled, false);
+  });
   assert.deepEqual({ ...w.injected[0].target }, { tabId: 7 }, "the top page only, never its frames");
 });
 
 test("where the panel can't go on the page, the icon opens it in its own tab", async () => {
   const w = onPage({ injectable: false });
   w.listeners.clicked({ id: 7, windowId: 1 });
-  await settle();
-  assert.deepEqual(w.created, ["src/popup/popup.html"], "never getURL: its changing address is blocked as a tab");
+  await until(() => assert.deepEqual(w.created, ["src/popup/popup.html"], "never getURL: its changing address is blocked as a tab"));
   assert.equal(7 in (await w.chrome.storage.session.get("pagePanels")).pagePanels, false);
 });
 
 test("the shortcut opens the panel on the page and fills", async () => {
   const w = onPage();
   w.listeners.command("fill-form", { id: 7, windowId: 1 });
-  await settle();
+  await until(() => assert.ok(w.injected.at(-1)?.files?.includes("src/content/main.js")));
   assert.deepEqual(placed(w), [7]);
-  assert.ok(w.injected.at(-1).files.includes("src/content/main.js"));
 });
 
 test("a loaded page gets the panel back where it was open, and a hiring site it may read gets the icon", async () => {
@@ -521,8 +531,7 @@ test("a loaded page gets the panel back where it was open, and a hiring site it 
   const session = { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, pagePanels: { 1: true } };
   const w = onPage({ tabs, session, timers: false });
   for (const t of tabs) w.listeners.updated(t.id, { status: "complete" });
-  await settle();
-  assert.deepEqual(placed(w).sort(), [1, 2]);
+  await until(() => assert.deepEqual(placed(w).sort(), [1, 2]));
   const side = worker({ tabs, timers: false });
   side.listeners.updated(2, { status: "complete" });
   await settle();
@@ -535,16 +544,14 @@ test("a tab whose icon was closed stays clear until the toolbar icon is pressed"
   const w = onPage({ tabs, session, timers: false });
   await send(w, { type: "pagePanelState", closed: true }, page(tabs[0].url, 2));
   w.listeners.updated(2, { status: "complete" });
-  await settle();
+  await until(() => assert.equal(w.tabMessages.at(-1)?.message.type, "pagePanelGone", "a page kept for Back loses its icon too"));
   assert.deepEqual(placed(w), []);
-  assert.equal(w.tabMessages.at(-1).message.type, "pagePanelGone", "a page kept for Back loses its icon too");
   const framed = { ...POPUP, tab: { id: 2, url: tabs[0].url }, frameId: 4 };
   const refused = await send(w, { type: "status" }, framed);
   assert.equal(refused.ok, false, "a closed tab's page can't frame the panel itself");
   assert.match(refused.error, /Not allowed/);
   w.listeners.clicked({ id: 2, windowId: 1 });
-  await settle();
-  assert.deepEqual(placed(w), [2]);
+  await until(() => assert.deepEqual(placed(w), [2]));
   assert.equal((await send(w, { type: "status" }, framed)).ok, true);
 });
 
@@ -552,16 +559,18 @@ test("the setting moves the panel at once, both ways", async () => {
   const w = worker({ tabs: [{ id: 5, url: "https://careers.acme.example/" }] });
   await w.chrome.storage.local.set({ panelPlace: "page" });
   w.listeners.storageChanged({ panelPlace: { newValue: "page" } }, "local");
-  await settle();
-  assert.deepEqual(placed(w), [5]);
-  assert.equal(w.panelOptions.at(-1).enabled, false);
+  await until(() => {
+    assert.deepEqual(placed(w), [5]);
+    assert.equal(w.panelOptions.at(-1)?.enabled, false);
+  });
   await w.chrome.storage.local.set({ panelPlace: "side" });
   w.listeners.storageChanged({ panelPlace: { newValue: "side" } }, "local");
-  await settle();
-  assert.equal(w.panelOptions.at(-1).enabled, true);
-  assert.equal(w.tabMessages.at(-1).tabId, 5);
+  await until(async () => {
+    assert.equal(w.tabMessages.at(-1)?.tabId, 5);
+    assert.equal(w.panelOptions.at(-1).enabled, true);
+    assert.equal((await w.chrome.storage.session.get("pagePanels")).pagePanels, undefined);
+  });
   assert.equal(w.tabMessages.at(-1).message.type, "pagePanelGone");
-  assert.equal((await w.chrome.storage.session.get("pagePanels")).pagePanels, undefined);
 });
 
 test("a page that frames the panel by itself gets nothing; the panel HireLoop put there works", async () => {
@@ -573,8 +582,7 @@ test("a page that frames the panel by itself gets nothing; the panel HireLoop pu
     assert.match(refused.error, /Not allowed/, type);
   }
   w.listeners.clicked({ id: 7, windowId: 1 });
-  await settle();
-  assert.equal((await send(w, { type: "status" }, framed)).ok, true);
+  await until(async () => assert.equal((await send(w, { type: "status" }, framed)).ok, true));
 });
 
 test("a page's script can't mark its tab as holding the panel", async () => {

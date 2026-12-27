@@ -24,6 +24,7 @@ as its own row. (Postings that do not classify are counted and never stored.)
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -950,9 +951,37 @@ def categories(title: str) -> tuple[Tag, ...]:
     return (*found, *specialties)
 
 
+_NOT_ENGLISH = re.compile(
+    r"\b(?:associée?s?|préposée?s?|clientèle|équipe|gérante?|conseill(?:er|ère)s?|nuit|commis d[eu]"
+    r"|stagiaire|alternan(?:ce|te?)|réceptionniste|spécialiste|praticien(?:ne)?|éducat(?:eur|rice)"
+    r"|développeu(?:r|se)|développement|ingénie(?:ur|rie)|ingenieur|technicien(?:ne)?"
+    r"|vende(?:ur|use)|caissi(?:er|ère)|chargée?|chef de projet|offres d.emploi|stratégique"
+    r"|jefe|ingenier[oa]|técnic[oa]|analista|auxiliar|becari[oa]|practicante|pasant(?:e|ía)|diseño"
+    r"|estági(?:o|ári[oa])|contábil|desenvolvedor|tirocin(?:io|ante)"
+    r"|werkstudent(?:in|en)?|\w*mitarbeiter(?:in)?|praktik(?:um|ant|antin)|ausbildung|und|für"
+    r"|zwischen|projektör|inom|och)\b"
+    r"|\w\((?:e|fe|ère|ne)\)|\w:in\b|\w\.e\b|^stage\s*-",
+    re.I,
+)
+
+
+def in_english(title: str) -> bool:
+    """Whether a title is in English, the only language HireLoop lists for now.
+    A name with an accent ("Nestlé", "Marketplace Café") and Germany's "(m/w/d)"
+    are fine; a letter from another script or a word above is not."""
+    text = unicodedata.normalize("NFC", title)
+    latin = all(
+        unicodedata.name(c, "LATIN").startswith(("LATIN", "MICRO", "FEMININE", "MASCULINE"))
+        for c in text if c.isalpha() and not c.isascii()
+    )
+    return latin and not _NOT_ENGLISH.search(text)
+
+
 def classify(title: str) -> tuple[Tag, ...]:
     """(stage, category, [second category], *specialties) for a title, or an empty
     tuple if it does not belong."""
+    if not in_english(title):
+        return ()
     at = stage(title)
     found = categories(title) if at else ()
     # A recruiter's stage is the person's own, never the program they recruit for:
@@ -1020,7 +1049,7 @@ def classify_with_description(title: str, description: str | None) -> tuple[Tag,
 def _fallback_fields(title: str) -> tuple[Tag, ...]:
     """The fields of a title the description fallback may keep, or () for one it
     never keeps whatever the description says."""
-    if not title or SENIOR.search(title):
+    if not title or SENIOR.search(title) or not in_english(title):
         return ()
     words = PLACE.sub(" ", AUDIENCE.sub(" ", title))
     if LEADS.search(words):

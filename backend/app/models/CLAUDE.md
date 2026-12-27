@@ -453,8 +453,7 @@ sponsorship, visa, clearance and the voluntary self-identification questions.
   (`owned_applicant`) and they never go to a model. Hispanic or Latino and race
   are two keys.
 - **`how_heard` is free text** (the user's own "LinkedIn"), like `address_line1`.
-  It answers "How did you hear about us?": the extension fills it, and
-  `engine_policies` puts it ahead of the default "HireLoop" / "LinkedIn" picks.
+  It answers "How did you hear about us?": the extension fills it.
 - **Contact details stay on `applicant_profiles`**, never in the bank. A fact
   lives in one place.
 - The Answer bank (`answer_banks.py`) and the extension's `fill_*` profile
@@ -503,7 +502,9 @@ an upload replaces the whole import. Rules: `../../../docs/connections.md`,
   (`model_usage`, `app_sign_in`, `apply_reports`, `fill_reports`, `fill_events`,
   `disabled_job_systems`, `job_system_requests`, `uninstall_answers`,
   `rules_*`, `daily_counts`) are still in the schema. Leave them alone unless
-  you are removing a feature end to end.
+  you are removing a feature end to end. `model_usage`, `apply_reports` and
+  `rules_*` lost their code on 2026-12-27: nothing writes them, and retention
+  still purges `model_usage` and `rules_*`.
 
 ## Scraper tables (`scraper.py`)
 

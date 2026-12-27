@@ -11,7 +11,7 @@ class Model_Usage(Base):
     """
     One student's model use through HireLoop Auto Apply's Model route in one
     day (UTC), for the daily Usage cap, and their calls in the current minute, for the per-minute limit
-    (app/queries/model_usage.py, KAN-723). Goes with the account.
+    (KAN-723). Nothing writes it since 2026-12-27. Goes with the account.
     """
 
     __tablename__ = "model_usage"
