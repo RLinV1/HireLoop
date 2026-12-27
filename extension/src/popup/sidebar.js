@@ -51,6 +51,12 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
     }
   }
 
+  const track = (tabId, frameId) => async () => {
+    const reply = await send({ type: "trackPage", tabId, frameId });
+    if (!reply.ok) throw new Error(reply.error);
+    return reply.data === "saved" ? "This job is on your Tracker." : "Already on your Tracker.";
+  };
+
   async function drawPreview() {
     if (!signedIn || active == null) return;
     const tab = await chrome.tabs.get(active).catch(() => null);
@@ -87,6 +93,7 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
       panel.render(document, { ...common, noPage: true, declined: declined === tab.id, job: {} }, preview);
       return;
     }
+    common.onTrack = track(tab.id, 0);
     const hiring = job.systemOf(tab.url) || (await send({ type: "hiringHost", url: tab.url })).data === true;
     if (!hiring) {
       panel.render(document, { ...common, notJob: true, job: {} }, preview);
@@ -213,6 +220,7 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
       onShow: (index) => call("show", index).catch(report),
       onPassword: (index) => call("password", index).catch(report),
       onRefill: () => call("refill").catch(report),
+      onTrack: track(tabId, frameId),
       onBusy: (set) => { r.setBusy = set; set(filling.get(key) || null); },
       onCancel: cancelFill,
       onWriteLetter: () => call("write"),

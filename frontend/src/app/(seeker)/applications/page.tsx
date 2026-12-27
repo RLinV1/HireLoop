@@ -132,7 +132,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
                   </ButtonLink>
                 }
               >
-                Save a job, or mark one as applied, and it shows up here.
+                Save a job, mark one as applied, or add one by its link, and it shows up here.
               </EmptyState>
             ) : (
               <EmptyState

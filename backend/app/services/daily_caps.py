@@ -49,7 +49,7 @@ REFUSALS = {
     Capped.JOB_SYSTEM_REQUEST: "You've sent a lot of requests today. Try again tomorrow.",
     # Never shown: the extension drops a refused fill event.
     Capped.FILL_EVENT: "This account sent its fill numbers for today.",
-    Capped.ADDED_JOB: "You've added a lot of jobs today. Write this answer yourself, or try again tomorrow.",
+    Capped.ADDED_JOB: "You've added a lot of jobs today. Try again tomorrow.",
     # Never shown: the app keeps the write and sends it after the reset (apply.workit.CapReached).
     Capped.SENT_APPLICATION: "HireLoop kept what your applications sent today. Try again tomorrow.",
     Capped.SENT_APPLICATION_DRAFT: "HireLoop kept the answers of your applications in progress today. Try again tomorrow.",

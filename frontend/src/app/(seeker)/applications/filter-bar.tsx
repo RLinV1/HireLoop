@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 
 import type { StageKey } from "../stage-colors";
 import type { Application } from "../tracker";
+import { AddJobDialog } from "./add-job";
 import { AllFiltersPanel, FIELD_ICON, STATUS_OPTIONS, type Picks } from "./field-filters";
 import { ExportButton } from "./export-button";
 import { StatusIcon } from "./icons";
@@ -137,6 +138,7 @@ export function FilterBar({
           />
         </Form>
         <div className="flex shrink-0 items-center gap-2">
+          <AddJobDialog />
           <ExportButton applications={shown} />
           <ViewSwitcher />
         </div>

@@ -38,6 +38,9 @@ def typed_text(posting_column, typed_column):
     return case((ADDED, func.coalesce(typed_column, posting_column)), else_=posting_column).label(posting_column.key)
 
 
+SEEN_DESCRIPTION = func.coalesce(Job_Post.description, Job_Application.description).label("description")
+
+
 def typed_logo(posting_column):
     """The posting's logo source (company_domain or company_logo_url) as one
     student sees it: on an added job (ADDED) whose company that student typed
@@ -84,6 +87,13 @@ async def seen_text(session: AsyncSession, applicant_id: uuid.UUID, job: Job_Pos
     if row is None:
         return job.company_name, job.title
     return row.company_name or job.company_name, row.title or job.title
+
+
+async def seen_description(session: AsyncSession, applicant_id: uuid.UUID, job: Job_Post) -> str | None:
+    return job.description or await session.scalar(
+        select(Job_Application.description)
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.job_id == job.id)
+    )
 
 
 async def listed(session: AsyncSession, posting_id: uuid.UUID, *, keywords: bool = False) -> Job_Post | None:

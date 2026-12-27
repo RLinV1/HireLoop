@@ -83,7 +83,9 @@ cached keywords; Get AI suggestions caches what the model reads). A tracked
 one is scored from its saved title and description. With no match, the
 page's title and visible text are used. An application form usually holds no
 description, so the panel then says so instead of scoring keywords: open
-the posting page and press Fill there, or save the job in HireLoop.
+the posting page and press Fill or Add to Tracker there, or save the job in
+HireLoop. A job the user added is scored from their own title and description,
+else the page's text.
 
 ## Filling from the resume
 

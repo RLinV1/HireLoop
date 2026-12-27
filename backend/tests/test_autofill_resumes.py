@@ -311,3 +311,22 @@ async def test_a_draft_is_written_from_the_resume_the_form_gets(student):
     assert "Globex" in sent[0] and "Acme" in sent[0]
     assert "Acme" in sent[1] and "Globex" not in sent[1]
     assert "Globex" in sent[2] and "Acme" in sent[2]
+
+
+async def test_an_added_job_is_scored_from_the_applicants_own_title_and_description(student):
+    page = "https://careers.example.com/jobs/added-7"
+    added = await student.post("/jobs/added-by-link", json={
+        "url": page, "company": "Acme", "title": "Data Engineer", "description": DESCRIPTION, "track_only": True,
+    })
+    assert added.status_code == 200, added.text
+    async with student.database() as session:
+        await session.execute(
+            text("UPDATE job_postings SET title = 'Typed by someone else' WHERE id = :id"), {"id": added.json()["job_id"]}
+        )
+        await session.commit()
+
+    res = await student.post("/autofill/ats-score", json={"page_url": page, "title": "My Information", "posting": "Email"})
+
+    assert res.status_code == 200, res.text
+    assert res.json()["job_title"] == "Data Engineer"
+    assert {k["keyword"] for k in res.json()["keywords"]} >= {"Python", "Docker"}

@@ -43,6 +43,14 @@ export function appCall<T>(
   return sessionCall(() => `/apply-app${path}`, init, read);
 }
 
+export function addedJobCall<T>(body: object): Promise<Result<T>> {
+  return sessionCall(
+    () => "/jobs/added-by-link",
+    { method: "POST", body: JSON.stringify(body) },
+    (res) => res.json() as Promise<T>,
+  );
+}
+
 export function feedbackCall(init: RequestInit): Promise<Result<null>> {
   return sessionCall(
     () => "/feedback",

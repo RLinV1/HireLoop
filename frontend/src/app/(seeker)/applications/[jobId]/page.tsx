@@ -190,6 +190,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
   const written = answers && answers !== "failed" ? splitAnswers(answers.answers).rest : [];
   const base = `/applications/${encodeURIComponent(jobId)}`;
   const missing = noDescription(app);
+  const description = job ? null : (await getClosedApplication(jobId))?.description;
   // A saved or queued job with an open posting still has something to do:
   // Apply, Tailor, Save. The tabs sit beside Back either way, as the job page's do.
   const unstarted = app.storedStage === "saved" || app.storedStage === "queued";
@@ -290,30 +291,36 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
             </JobPanel>
           ) : (
             <Section title="Overview">
-              <p className="text-body text-ink-meta mt-3">
-                {missing.closed ? (
-                  "This posting has closed, so its description is no longer on HireLoop."
-                ) : (
-                  <>
-                    HireLoop doesn&apos;t have this job&apos;s description.
-                    {missing.href && (
-                      <>
-                        {" "}
-                        <a
-                          href={missing.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-brand hover:text-brand-hover underline"
-                        >
-                          Open the posting
-                          <span className="sr-only"> (opens in a new tab)</span>
-                        </a>{" "}
-                        to read it.
-                      </>
-                    )}
-                  </>
-                )}
-              </p>
+              {description ? (
+                <p className="text-body text-ink mt-3 wrap-anywhere whitespace-pre-line">
+                  {description}
+                </p>
+              ) : (
+                <p className="text-body text-ink-meta mt-3">
+                  {missing.closed ? (
+                    "This posting has closed, so its description is no longer on HireLoop."
+                  ) : (
+                    <>
+                      HireLoop doesn&apos;t have this job&apos;s description.
+                      {missing.href && (
+                        <>
+                          {" "}
+                          <a
+                            href={missing.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-brand hover:text-brand-hover underline"
+                          >
+                            Open the posting
+                            <span className="sr-only"> (opens in a new tab)</span>
+                          </a>{" "}
+                          to read it.
+                        </>
+                      )}
+                    </>
+                  )}
+                </p>
+              )}
             </Section>
           )
         }

@@ -137,6 +137,14 @@ the check.
 | `POST /site-accounts/typed` | The email and password you typed on a Create Account form yourself, sent when you press its button. |
 | `POST /site-accounts/for-page`, `POST /site-accounts/sign-in` | A job site's account for the page's Create Account or Sign In form (below). |
 
+**Add to Tracker** in the panel saves the open job without filling anything
+(`POST /jobs/added-by-link` with `track_only` and `description`), whether or
+not HireLoop lists it. `trackPage` in `src/background.js` injects only
+`src/content/job.js` to read the link, company, title and visible text. After a
+fill it sends the text the page had before it (`unfilled` in `main.js`), so
+answers HireLoop put on the page are not saved as the description. Fill's own
+tracking sends no description for the same reason.
+
 It also puts a job on your tracker as **In Progress** when you press Fill on
 its form (`POST /jobs/added-by-link` with `track_only` and `started`), and
 saves your answers as you type (`PUT

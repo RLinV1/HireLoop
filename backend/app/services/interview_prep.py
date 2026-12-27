@@ -156,7 +156,8 @@ async def job_of(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -
     if posting is None:
         return None
     company, title = await postings.seen_text(db, applicant_id, posting)
-    return Job(id=job_id, company=company or "", title=title or "", posting=posting.description or "")
+    description = await postings.seen_description(db, applicant_id, posting)
+    return Job(id=job_id, company=company or "", title=title or "", posting=description or "")
 
 
 async def kept_prep(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> dict | None:

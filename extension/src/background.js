@@ -617,7 +617,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApply", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart",
+  "resumeFile", "stale", "restart", "trackPage",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -870,6 +870,34 @@ function submittedJob(message, sender) {
   if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
   const job = message.job || {};
   return { ...__jfh.submitted.trackedJob({ company: job.company, title: job.title }, sender.url || ""), page: sender.tab.url || sender.url || "" };
+}
+
+async function trackPage(tabId, frameId) {
+  if (await stale()) throw Object.assign(new ApiError(UPDATED, 0), { stale: true });
+  const target = { tabId, frameIds: [...new Set([0, frameId])] };
+  let frames;
+  try {
+    await chrome.scripting.executeScript({ target, files: ["src/content/job.js"] });
+    frames = await chrome.scripting.executeScript({
+      target,
+      func: () => {
+        const { job, unfilled } = globalThis.__jfh;
+        const url = location.href;
+        return { url, job: job.openJob(document), text: unfilled && unfilled.url === url ? unfilled.text : job.pageText(document) };
+      },
+    });
+  } catch {
+    frames = [];
+  }
+  const read = (id) => (frames.find((f) => f.frameId === id) || {}).result;
+  const page = read(0);
+  const form = read(frameId);
+  if (!page || !form) throw new ApiError("Can't read this page. Click the HireLoop toolbar icon on the job's tab, then try again.", 0);
+  const added = await api("/jobs/added-by-link", {
+    method: "POST",
+    body: { ...__jfh.submitted.trackedJob(page.job, form.url), description: page.text, track_only: true },
+  });
+  return added.stage;
 }
 
 /** Adds the job to the tracker and marks it applied; the server keeps one per link. Answers the job's id. */
@@ -1314,6 +1342,8 @@ async function handle(message, sender) {
     case "fillTab":
       await inject(message.tabId);
       return true;
+    case "trackPage":
+      return trackPage(message.tabId, Number.isInteger(message.frameId) ? message.frameId : 0);
     case "hiringHost":
       return isHiringUrl(message.url);
     case "autoApply":

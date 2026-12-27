@@ -88,6 +88,7 @@
     .act { padding: 12px 18px 14px; border-bottom: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--muted); }
     .mainrow { display: flex; gap: 8px; margin: 0 0 8px; }
     .act .quiet { flex: none; min-height: 48px; padding: 0 16px; font-size: 14px; border-radius: 10px; background: var(--panel); color: var(--ink); }
+    .add-job { width: 100%; min-height: 36px; margin: 8px 0 4px; border-radius: 10px; }
     .act button.primary { display: block; flex: 1; min-width: 0; min-height: 48px; margin: 0; padding: 11px; font-size: 14px; border-radius: 10px; box-shadow: 0 6px 16px -8px rgb(75 61 245 / .55); }
     .act button.primary:disabled { opacity: 1; background: var(--off); border-color: var(--off); color: var(--muted); box-shadow: none; }
     a { color: var(--link-hover); }
@@ -151,6 +152,7 @@
   /**
    * Draws the panel. `view`: {results, job, webUrl, error, notice, embedded,
    * onRefill(), onShow(index),
+   * onTrack() -> Promise<string> (saves the job, answers what happened),
    * Cover letter hooks, also optional: onWriteLetter() -> Promise<Letter>
    * (a letter with status "ready", or "pending" while the applicant's Claude
    * writes it), onLetterLookup(id) -> Promise<Letter|null>, onUseLetter(letter)
@@ -273,6 +275,20 @@
     const again = h(doc, "button", { class: "primary", onclick: () => view.onRefill?.(), title: "Scan and fill this page" }, idle);
     const status = h(doc, "span", { class: "sr", role: "status" });
     const cancel = h(doc, "button", { class: "quiet", hidden: true, title: "Stop filling this page", onclick: () => view.onCancel?.() }, "Cancel");
+    const tracked = h(doc, "div", { role: "status" });
+    const track = view.onTrack && h(doc, "button", {
+      class: "add-job", title: "Save this job without filling the form",
+      onclick: async () => {
+        track.disabled = true;
+        tracked.textContent = "Adding...";
+        try {
+          tracked.textContent = await view.onTrack();
+        } catch (err) {
+          tracked.textContent = String((err && err.message) || err);
+        }
+        track.disabled = false;
+      },
+    }, "Add to Tracker");
     let later = null;
     if (view.onBusy) {
       view.onBusy((busy) => {
@@ -289,7 +305,7 @@
       });
     }
     panel.insertBefore(h(doc, "div", { class: "act" }, h(doc, "div", { class: "mainrow" }, again, cancel),
-      h(doc, "div", {}, "Review every field. This helper never submits."), status), body);
+      h(doc, "div", {}, "Review every field. This helper never submits."), track && h(doc, "div", {}, track, tracked), status), body);
     shadow.appendChild(panel);
     return shadow;
   }

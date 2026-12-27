@@ -1,0 +1,5 @@
+- [x] Keep each user's own description on their application, with a migration and tests
+- [x] Read it wherever an added job's text is read, never another user's
+- [x] Add Job on the Tracker, and the description on the application's page
+- [x] Add to Tracker in the extension's panel, with tests
+- [x] Update ADR 0008, the docs and the session note

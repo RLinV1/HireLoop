@@ -117,6 +117,28 @@
     return { company: found.company, title };
   }
 
+  function pageJob(doc) {
+    const meta = (name) => doc.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute("content") || "";
+    const h1 = doc.querySelector(HEADING);
+    return guessJob({
+      url: doc.location.href,
+      pageTitle: doc.title,
+      siteName: meta("og:site_name"),
+      ogTitle: meta("og:title"),
+      heading: h1 ? (h1.innerText || h1.textContent || "").trim() : "",
+    });
+  }
+
+  function openJob(doc) {
+    const { company, title } = pageJob(doc);
+    return { company, title: STEP_NAME.test(title) ? previewJob(doc.location.href, doc.title).title : title };
+  }
+
+  function pageText(doc) {
+    const text = (doc.body && (doc.body.innerText || doc.body.textContent)) || "";
+    return text.slice(0, 40000);
+  }
+
   const CLOSED = [
     { host: /^jobs\.(eu\.)?lever\.co$/, text: /\bjob posting you['’]re looking for might have closed, or it has been removed\b/i },
     { host: /^jobs\.ashbyhq\.com$/, text: /^\s*(Job|Page) not found\s+The (job|page) you requested was not found\b/i },
@@ -138,5 +160,5 @@
     return CLOSED.some((c) => c.host.test(u.hostname) && (!c.path || c.path.test(u.pathname)) && (c.query ? c.query.test(u.search) : c.text.test(text || "")));
   }
 
-  return { closedPosting, guessJob, previewJob, systemOf, pretty, titleFrom, HEADING };
+  return { closedPosting, guessJob, openJob, pageJob, pageText, previewJob, systemOf, pretty, titleFrom, HEADING };
 });

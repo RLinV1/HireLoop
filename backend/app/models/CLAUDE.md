@@ -388,6 +388,10 @@ both sides. A join table, never an array on `job_postings`. Design:
   `postings.seen_logo` for a loaded posting drop the first add's logo and
   domain when this student typed another company, so the job link's own site
   is shown instead.
+- **`description`** is the text the user sent with a job they added. Read it
+  with `postings.SEEN_DESCRIPTION` in SQL or `postings.seen_description` for a
+  loaded `Job_Post`, never write it to the shared posting, and never pass it
+  to a company brief, which other users read (ADR 0008).
 - **`sent_resume_id` names the resume it went out with.** Its foreign key is
   composite `(sent_resume_id, applicant_id)` so another user's sent resume is
   refused; deleting the sent resume clears the link alone (`ON DELETE SET NULL
