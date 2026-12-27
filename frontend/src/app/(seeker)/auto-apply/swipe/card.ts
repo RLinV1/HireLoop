@@ -14,10 +14,23 @@ export type Way = "right" | "left";
 
 export const THROW = 120;
 
-export function throwWay(dragged: number): Way | null {
-  if (dragged > THROW) return "right";
-  if (dragged < -THROW) return "left";
-  return null;
+const FLICK = { distance: 32, speed: 0.5, window: 100 };
+
+type DragPoint = { x: number; at: number };
+
+export function dragSpeed(points: DragPoint[], now: number): number {
+  const recent = points.filter((point) => now - point.at <= FLICK.window);
+  const first = recent[0];
+  const last = recent.at(-1);
+  return first && last && last.at > first.at ? (last.x - first.x) / (last.at - first.at) : 0;
+}
+
+export function throwWay(dragged: number, speed = 0): Way | null {
+  const way = dragged > 0 ? "right" : "left";
+  const along = dragged > 0 ? speed : -speed;
+  if (along <= -FLICK.speed) return null;
+  if (Math.abs(dragged) > THROW) return way;
+  return Math.abs(dragged) >= FLICK.distance && along >= FLICK.speed ? way : null;
 }
 
 type SwipeKey = Pick<

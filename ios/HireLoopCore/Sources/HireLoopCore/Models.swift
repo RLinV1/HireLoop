@@ -109,6 +109,8 @@ public struct JobCard: Codable, Equatable, Identifiable, Sendable {
     public var locationLabel: String?
     public var workStyle: String?
     public var experienceLevel: String?
+    public var minYearsExperience: Int?
+    public var sponsorship: String?
     public var jobType: String?
     public var postedAt: String?
     public var logoUrl: String?
@@ -133,8 +135,9 @@ public struct JobCard: Codable, Equatable, Identifiable, Sendable {
     public var place: String? { locationLabel ?? location }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, company, site, source, location, salary, match, highlights
+        case id, title, company, site, source, location, salary, match, highlights, sponsorship
         case applyUrl = "apply_url", locationLabel = "location_label", workStyle = "work_style"
+        case minYearsExperience = "min_years_experience"
         case experienceLevel = "experience_level", jobType = "job_type", postedAt = "posted_at"
         case logoUrl = "logo_url", companyDomain = "company_domain", startTerm = "start_term", salaryMin = "salary_min", salaryMax = "salary_max"
         case salaryCurrency = "salary_currency", salaryPeriod = "salary_period"
@@ -152,6 +155,8 @@ public struct JobCard: Codable, Equatable, Identifiable, Sendable {
         locationLabel = try c.decodeIfPresent(String.self, forKey: .locationLabel)
         workStyle = try c.decodeIfPresent(String.self, forKey: .workStyle)
         experienceLevel = try c.decodeIfPresent(String.self, forKey: .experienceLevel)
+        minYearsExperience = try c.decodeIfPresent(Int.self, forKey: .minYearsExperience)
+        sponsorship = try c.decodeIfPresent(String.self, forKey: .sponsorship)
         jobType = try c.decodeIfPresent(String.self, forKey: .jobType)
         postedAt = try c.decodeIfPresent(String.self, forKey: .postedAt)
         logoUrl = try c.decodeIfPresent(String.self, forKey: .logoUrl)

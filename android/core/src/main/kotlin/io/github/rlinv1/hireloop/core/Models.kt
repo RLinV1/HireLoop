@@ -55,6 +55,8 @@ data class JobCard(
     @SerialName("location_label") val locationLabel: String? = null,
     @SerialName("work_style") val workStyle: String? = null,
     @SerialName("experience_level") val experienceLevel: String? = null,
+    @SerialName("min_years_experience") val minYearsExperience: Int? = null,
+    val sponsorship: String? = null,
     @SerialName("job_type") val jobType: String? = null,
     @SerialName("posted_at") val postedAt: String? = null,
     @SerialName("logo_url") val logoUrl: String? = null,

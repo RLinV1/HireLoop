@@ -36,6 +36,9 @@ data and keeps what it writes.
   local model gets (services/interview_prep.py).
 - `save_interview_prep` (write): the questions for one of them. Each story is
   a handle of the applicant's own experience; an unknown one is dropped.
+- `save_people_to_contact` (write): people Claude's own web search found at a
+  company, each with the page that names them (docs/connections.md). They
+  show under Possible Connections.
 - The prompts "Answer my HireLoop questions" and "Tailor my HireLoop
   resume": the loop and the rules. Tool
   descriptions say what a tool does; how to write lives in the prompt.
@@ -63,11 +66,18 @@ from app.models.profiles import Applicant_Profile
 from app.models.tailor_requests import Tailor_Request
 from app.queries.autofill import default_upload_id, uploads_newest_first
 from app.queries.autofill_answers import fetch_bank
+from app.queries.found_people import save_people
 from app.schemas.autofill_answers import answers_from_bank
 from app.schemas.profile import ApplicantProfileResponse
 from app.schemas.tailor import Placement, Reword, TailorReading
 from app.services import autofill as helper
-from app.services import interview_prep, letter_writer, picked_resume, tailor_run
+from app.services import (
+    connections,
+    interview_prep,
+    letter_writer,
+    picked_resume,
+    tailor_run,
+)
 from app.services.bank import bank_response, load_bank
 
 # A form waits this long for Claude; older ones are no longer handed out.
@@ -275,7 +285,43 @@ async def _form_resume(db, applicant_id: uuid.UUID, row: Claude_Request) -> Form
     return FormResume(name=picked.name, experience=helper.facts_text(bank_response(shown), profile.headline if profile else None))
 
 
+class PersonToContact(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    title: str = Field(default="", max_length=200, description="Their current title at the company.")
+    kind: str = Field(description="recruiter, hiring_team, peers or alumni.")
+    why: str = Field(default="", max_length=300, description="One short line on why they are a good person to ask.")
+    source_url: str = Field(max_length=500, description="The https address of the public page that names them.")
+
+
+class PeopleSaved(BaseModel):
+    saved: int
+    dropped: int = Field(description="People left out: no https page, or named twice.")
+
+
 def register(server: MCPServer) -> None:
+    @server.tool(
+        title="Save people to contact",
+        description=(
+            "Saves the people you found at one company, in place of any saved for it before. The applicant sees "
+            "them under Possible Connections on that company's jobs. Only people a public page names as working "
+            "there, each with that page's https address, and no contact details."
+        ),
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
+                                    openWorldHint=False),
+    )
+    async def save_people_to_contact(
+        company: str = Field(min_length=1, max_length=300),
+        people: list[PersonToContact] = Field(min_length=1, max_length=20),
+    ) -> PeopleSaved:
+        kept = connections.checked_people([person.model_dump() for person in people])
+        if not kept:
+            raise ToolError("No one had a name and an https page that names them. Nothing was saved.")
+        async with get_sessionmaker()() as db:
+            student = await account.current_student(db)
+            await save_people(db, student.id, company, kept)
+            await db.commit()
+        return PeopleSaved(saved=len(kept), dropped=len(people) - len(kept))
+
     @server.tool(
         title="Get my profile",
         description=(
