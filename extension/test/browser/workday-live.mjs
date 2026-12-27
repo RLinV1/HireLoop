@@ -57,6 +57,7 @@ const extensionId = new URL(worker.url()).host;
 const popup = await context.newPage();
 await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
 await popup.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
+await popup.click("#server-settings");
 await popup.fill("#api-url", API);
 await popup.click("#connect-form button[type=submit]");
 await popup.waitForSelector("#sign-in:not([hidden])", { timeout: 15000 });

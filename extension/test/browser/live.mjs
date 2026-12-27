@@ -76,6 +76,7 @@ await context.route("**/*", (route) => {
 const popup = await context.newPage();
 await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
 await popup.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
+await popup.click("#server-settings");
 await popup.fill("#api-url", API.replace("//127.0.0.1", "//localhost"));
 await popup.click("#connect-form button[type=submit]");
 await popup.waitForSelector("#sign-in:not([hidden])", { timeout: 15000 });

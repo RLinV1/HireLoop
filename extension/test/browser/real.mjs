@@ -129,6 +129,7 @@ const IDENTITY = [PERSON.email, PERSON.first, PERSON.last, "555-0142", "5550142"
 
 await check("connect: the web app's address is refused as not a HireLoop API", async () => {
   await popup.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
+  await popup.click("#server-settings");
   await popup.fill("#api-url", WEB);
   await popup.click("#connect-form button[type=submit]");
   await popup.waitForFunction(() => document.getElementById("message").textContent.length > 0, null, { timeout: 15000 });
