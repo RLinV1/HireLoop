@@ -74,6 +74,11 @@ def same_company(wanted: str, written: str) -> bool:
     return _spelled(wanted) == _spelled(written)
 
 
+def plain_key(name: str) -> str:
+    key = company_key(name)
+    return key if key and not _other_letters(name) else _spelled(name)
+
+
 def _other_letters(name: str) -> bool:
     return any(c.isalpha() and not "a" <= c <= "z" for c in unicodedata.normalize("NFKD", name).casefold())
 

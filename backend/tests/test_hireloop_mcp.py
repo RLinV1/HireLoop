@@ -14,8 +14,10 @@ import httpx
 import pytest
 
 from app.connector import stdio
+from app.db import get_sessionmaker
 from app.deps import get_current_account
 from app.main import app
+from app.queries.found_people import saved_people
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from tests.test_built_resumes import _seed_applicant
 
@@ -93,7 +95,7 @@ async def test_a_personal_token_reaches_the_server_and_lists_hireloop_tools(runn
     res = await _call(token, "tools/list")
     names = {t["name"] for t in res.json()["result"]["tools"]}
     assert {"get_my_profile", "get_pending_questions", "save_question_answers", "save_cover_letter",
-            "get_interviews", "save_interview_prep"} <= names
+            "get_interviews", "save_interview_prep", "save_people_to_contact"} <= names
     prompts = await _call(token, "prompts/list")
     assert "answer_my_hireloop_questions" in {p["name"] for p in prompts.json()["result"]["prompts"]}
 
@@ -413,3 +415,19 @@ async def test_the_first_two_tokens_at_once_both_save(database, applicant):
     """The very first pair both found no personal client and both added it,
     so one failed on the client's key (a 500 in the popup)."""
     assert await _make_at_once(database, applicant) == 1
+
+
+async def test_claude_saves_people_to_contact(running, applicant):
+    token = await _token(applicant)
+    person = {"name": "Dana Park", "title": "Recruiter", "kind": "recruiter", "why": "Hires interns.",
+              "source_url": "https://initech.com/team"}
+    refused = await _tool(token, "save_people_to_contact",
+                          {"company": "Initech", "people": [{**person, "source_url": "http://initech.com"}]})
+    assert refused["isError"] is True
+    saved = await _tool(token, "save_people_to_contact", {"company": "Initech, Inc.", "people": [person, person]})
+    assert saved["structuredContent"] == {"saved": 1, "dropped": 1}
+    async with get_sessionmaker()() as db:
+        row = await saved_people(db, applicant, "Initech")
+        assert [p["name"] for p in row.people] == ["Dana Park"]
+        assert await saved_people(db, uuid.uuid4(), "Initech") is None
+        assert await saved_people(db, applicant, "Initrode") is None

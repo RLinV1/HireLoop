@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hasConnections, mailHref, noteTarget, searchHref, sourceHref } from "./connections.ts";
+import {
+  hasConnections,
+  linkedInFor,
+  mailHref,
+  noteTarget,
+  searchHref,
+  sourceHref,
+} from "./connections.ts";
 
 test("search links open only https LinkedIn and Google searches", () => {
   const ok = "https://www.linkedin.com/search/results/people/?keywords=Acme+recruiter";
@@ -58,4 +65,16 @@ test("people the applicant knows are enough to show the section", () => {
   assert.equal(hasConnections(null), false);
   assert.equal(hasConnections(none), false);
   assert.equal(hasConnections({ ...none, known: [ada], known_total: 1 }), true);
+});
+
+test("a person's LinkedIn is their own profile, or a search for them", () => {
+  const profile = "https://www.linkedin.com/in/dana";
+  assert.deepEqual(linkedInFor("Dana Park", "A&B", profile), { href: profile, profile: true });
+  const search = {
+    href: "https://www.linkedin.com/search/results/people/?keywords=Dana+Park+A%26B",
+    profile: false,
+  };
+  assert.deepEqual(linkedInFor("Dana Park", "A&B", "https://ab.com/team"), search);
+  assert.deepEqual(linkedInFor("Dana Park", "A&B", "https://notlinkedin.com/in/dana"), search);
+  assert.deepEqual(linkedInFor("Dana Park", "A&B", null), search);
 });
