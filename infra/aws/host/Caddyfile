@@ -63,6 +63,8 @@
 	}
 	reverse_proxy web:3000 {
 		header_up X-Forwarded-For {client_ip}
+		lb_try_duration 75s
+		lb_try_interval 500ms
 	}
 }
 
@@ -75,6 +77,8 @@
 	}
 	reverse_proxy api:8080 {
 		header_up X-Forwarded-For {client_ip}
+		lb_try_duration 75s
+		lb_try_interval 500ms
 	}
 }
 

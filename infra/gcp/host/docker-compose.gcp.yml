@@ -80,6 +80,8 @@ services:
       HIRELOOP_SITE_HOST: ${HIRELOOP_SITE_HOST:?set by infra/gcp/host/deploy.sh}
       HIRELOOP_API_HOST: ${HIRELOOP_API_HOST:?set by infra/gcp/host/deploy.sh}
       HIRELOOP_SUPABASE_HOST: ${HIRELOOP_SUPABASE_HOST:?set by infra/gcp/host/deploy.sh}
+    labels:
+      hireloop.edge-config: ${HIRELOOP_EDGE_CONFIG:-unset}
     ports:
       - "80:80"
       - "443:443"
