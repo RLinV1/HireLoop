@@ -11,6 +11,7 @@ import uuid
 import httpx
 import pytest
 
+from app.config import get_settings
 from app.main import app
 from app.routers import autofill as routes
 from app.schemas.bank import BankResponse, BulletResponse, EntryResponse, SkillResponse
@@ -200,6 +201,11 @@ async def test_config_is_public_and_names_the_service(client):
     assert res.status_code == 200
     assert res.json()["service"] == "workit-autofill"
     assert res.json()["sign_in"] == ["password"]
+
+
+async def test_config_names_google_only_where_it_is_on(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "google_auth_enabled", True)
+    assert (await client.get("/autofill/config")).json()["sign_in"] == ["password", "google"]
 
 
 async def test_a_password_sign_in_answers_the_tokens(client, auth):

@@ -97,6 +97,7 @@ class Settings(BaseSettings):
     auth_autoconfirm: bool = False
 
     signup_allowed_emails: str = ""
+    google_auth_enabled: bool = False
 
     @property
     def invite_only(self) -> bool:

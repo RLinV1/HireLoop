@@ -47,6 +47,10 @@ button:hover { background: var(--well); }
    whole extension matches (Raymond's pick, 2026-12-13). */
 button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 button.primary:hover { background: var(--brand-dark); }
+button.google { display: flex; align-items: center; justify-content: center; gap: 10px; background: #f2f2f2; border-color: #f2f2f2; color: #1f1f1f; }
+button.google:hover { background: #e8e8e8; }
+.or { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--muted); font-size: 12px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 button.big { width: 100%; padding: 11px; font-size: 14px; margin-top: 14px; border-radius: 10px; box-shadow: 0 6px 16px -8px rgb(75 61 245 / .55); }
 button.link { min-height: 24px; border: none; background: none; color: var(--link); padding: 0; margin: 0 8px 0 0; }
 button.link:hover { background: none; text-decoration: underline; }
