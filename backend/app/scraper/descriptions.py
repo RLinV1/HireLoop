@@ -181,7 +181,7 @@ def _describe_one(row, robots: Robots) -> tuple[object, Job | None, str | None]:
     provider = PROVIDERS.get(row.ats)
     if not provider or not provider.job_url:
         return row, None, None
-    if provider.subdomains and fetch.given_up(provider.subdomains):
+    if fetch.given_up(row.ats, row.token):
         return row, None, "refused"
     try:
         url = providers.job_url(row.ats, row.token, row.external_id)

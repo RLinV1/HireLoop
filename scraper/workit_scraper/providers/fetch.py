@@ -11,6 +11,7 @@ import time
 import urllib.error
 from collections.abc import Callable
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 from urllib.request import OpenerDirector
 
 from workit_scraper import web
@@ -79,6 +80,7 @@ def _json(url: str, fetch: Callable[[], bytes]) -> object:
 def _fetched(url: str, fetch: Callable[[], bytes]) -> bytes:
     global _retries
     host = _host(url)
+    servers = _servers(url)
     provider = _provider(host)
     waits = provider.refusal_waits if provider else ()
     attempt = 0
@@ -88,13 +90,13 @@ def _fetched(url: str, fetch: Callable[[], bytes]) -> bytes:
             with _retries_lock:
                 _retries += 1
         _wait_out(host, provider.delay_s if provider else None)
-        if given_up(host):
-            raise Refused(f"{host} refused {_refusals[host]} requests in a row")
+        if _refused_out(provider, servers):
+            raise Refused(f"{servers} refused {_refusals[servers]} requests in a row")
         try:
             body = fetch()
         except urllib.error.HTTPError as error:
             with _holding:
-                _refusals[host] = _refusals.get(host, 0) + 1 if error.code == 429 else 0
+                _refusals[servers] = _refusals.get(servers, 0) + 1 if error.code == 429 else 0
             if error.code == 404:
                 raise BoardNotFound(url) from error
             retry_after = error.headers.get("Retry-After") if error.headers else None
@@ -116,7 +118,7 @@ def _fetched(url: str, fetch: Callable[[], bytes]) -> bytes:
                 )
             continue
         with _holding:
-            _refusals[host] = 0
+            _refusals[servers] = 0
         _release(host)
         return body
 
@@ -127,10 +129,22 @@ def _provider(host: str) -> Provider | None:
     return next((p for p in PROVIDERS.values() if p.subdomains == host), None)
 
 
-def given_up(host: str) -> bool:
-    provider = _provider(host)
+def given_up(ats: str, token: str) -> bool:
+    from workit_scraper.providers.registry import PROVIDERS, listing_url
+
+    provider = PROVIDERS.get(ats)
+    if provider is None or provider.refusal_limit is None:
+        return False
+    return _refused_out(provider, _servers(listing_url(ats, token)))
+
+
+def _refused_out(provider: Provider | None, servers: str) -> bool:
     limit = provider.refusal_limit if provider else None
-    return limit is not None and _refusals.get(host, 0) >= limit
+    return limit is not None and _refusals.get(servers, 0) >= limit
+
+
+def _servers(url: str) -> str:
+    return (urlsplit(url).hostname or "").partition(".")[2]
 
 
 def reset_refusals() -> None:

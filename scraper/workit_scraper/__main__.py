@@ -165,7 +165,7 @@ def _lane(
 
     def read(board: Board) -> tuple[Outcome, list[Job], str | None]:
         late = deadline is not None and time.monotonic() > deadline
-        if late or (provider and fetch.given_up(provider.subdomains)):
+        if late or fetch.given_up(board.ats, board.token):
             return Outcome.DEFERRED, [], None
         result = _scrape_one(board, reading)
         return (Outcome.DEFERRED, [], None) if result[2] == "refused" else result
@@ -339,7 +339,7 @@ def with_page(job: Job, robots: Robots) -> Job:
     Called on postings a board just listed, so one that has left its board is never
     asked for. A page that fails or is disallowed leaves the posting without one.
     """
-    if not needs_page(job) or fetch.given_up(providers.PROVIDERS[job.ats].subdomains):
+    if not needs_page(job) or fetch.given_up(job.ats, job.token):
         return job
     url = providers.job_url(job.ats, job.token, job.external_id)
     if not robots.allows(url):
