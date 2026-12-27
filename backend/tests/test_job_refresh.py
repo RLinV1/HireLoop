@@ -182,6 +182,26 @@ async def test_zero_hours_runs_one_round_then_idles(monkeypatch) -> None:
         await task
 
 
+@pytest.mark.parametrize("hours", ["3", "0"])
+async def test_a_round_that_found_the_lease_held_tries_again_soon(monkeypatch, hours) -> None:
+    calls: list[bool] = []
+
+    async def fake_round(*, full: bool, keywords_limit: int, **_) -> dict:
+        calls.append(full)
+        return {"lease_held": True} if len(calls) < 3 else {}
+
+    monkeypatch.setattr(job_refresh, "one_round", fake_round)
+    monkeypatch.setattr(job_refresh, "LEASE_RETRY_SECONDS", 0.001, raising=False)
+    monkeypatch.setenv("JOBS_REFRESH_HOURS", hours)
+    monkeypatch.setenv("JOBS_REFRESH_FULL_FIRST", "1")
+    task = asyncio.create_task(job_refresh.main(once=False))
+    await asyncio.sleep(0.3)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert calls == [True, True, True]
+
+
 async def test_a_held_lease_skips_keywords(monkeypatch) -> None:
     async def fake_cycle(engine, *, full: bool, **_) -> dict:
         return {"lease_held": True}
