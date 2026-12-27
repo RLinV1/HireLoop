@@ -400,7 +400,8 @@ selfhost/no-extra-ca.pem".
 ## The browser extension
 
 The extension is built and loaded by hand, not by Compose. See
-`extension/README.md`. Point it at your API address (`API_PUBLIC_URL`).
+`extension/README.md`. It connects to the live site unless you press
+**Settings** in its panel and enter your API address (`API_PUBLIC_URL`).
 
 ## Credits and license
 

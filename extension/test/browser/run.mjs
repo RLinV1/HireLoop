@@ -170,6 +170,7 @@ try {
 
   await check("popup connects to the API address", async () => {
     await popup.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
+    await popup.click("#server-settings");
     await popup.fill("#api-url", `http://localhost:${API_PORT}`);
     await popup.click("#connect-form button[type=submit]");
     await popup.waitForSelector("#sign-in:not([hidden])", { timeout: 10000 });

@@ -11,6 +11,7 @@
       <img src="../../icons/icon48.png" alt="" width="32" height="32">
       <h1>HireLoop <span id="version" class="version"></span></h1>
       <button type="button" id="settings" hidden>Settings</button>
+      <button type="button" id="server-settings" hidden>Settings</button>
       <button type="button" id="fold" aria-label="Fold HireLoop to the side" title="Fold to the side" hidden></button>
       <button type="button" id="close-panel" aria-label="Close HireLoop on this tab" title="Close on this tab" hidden>×</button>
     </header>
@@ -22,8 +23,15 @@
       <button type="button" id="restart-button" class="primary big">Restart HireLoop</button>
     </section>
     <section id="connect" hidden>
-      <h2>Connect to your HireLoop</h2>
-      <p class="hint">Use the API address for your self-hosted server.</p>
+      <h2>Connect to HireLoop</h2>
+      <p class="hint">Use your account on gethireloop.me.</p>
+      <button type="button" class="primary big" id="connect-live">Connect</button>
+      <p class="hint">Run your own HireLoop server? Set its address in Settings.</p>
+    </section>
+
+    <section id="server" hidden>
+      <h2>Self-hosted server</h2>
+      <p class="hint">Use the API address for your own HireLoop server.</p>
       <form id="connect-form">
         <label for="api-url">API address</label>
         <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="http://localhost:8000" required>
@@ -51,7 +59,7 @@
       <div id="home">
       <div class="tracking">
         <label class="check" for="auto-track"><input type="checkbox" id="auto-track" checked> Track my applications and save my answers</label>
-        <p class="hint">Saves your answers and files to your own HireLoop.</p>
+        <p class="hint">Saves your answers and files to your HireLoop.</p>
         <label class="check" for="auto-draft"><input type="checkbox" id="auto-draft" checked> Show Autofill with HireLoop AI on job questions</label>
         <p class="hint">Adds a button that drafts an answer for you to edit.</p>
         <label class="check" for="answer-on-fill"><input type="checkbox" id="answer-on-fill" checked> Answer Written Questions Automatically</label>
@@ -92,7 +100,7 @@
       </details>
       <footer>
         <p class="who">Signed in as <strong id="who"></strong></p>
-        <p class="hint">Server: <span id="server-b"></span></p>
+        <p class="hint">Server: <span id="server-b"></span> <button type="button" class="link" id="change-server-home">Change</button></p>
         <p class="row">
           <a id="profile-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Your profile</a>
           <a id="ai-link" href="#" target="_blank" rel="noopener noreferrer" hidden>AI settings</a>

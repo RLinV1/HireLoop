@@ -22,7 +22,7 @@ in `assets/` (see `README.md` here). The package is built with
 **Name** (from the manifest): HireLoop: Job Application Autofill
 
 **Summary** (from the manifest, 132 characters at most):
-Fills job applications from your own self-hosted HireLoop server. You review every field, and Auto Apply can submit the forms it fills completely.
+Fills job applications from your HireLoop account. You review every field, and Auto Apply can submit forms it fills completely.
 
 **Category:** Productivity → Tools (or Workflow & Planning)
 
@@ -31,9 +31,9 @@ Fills job applications from your own self-hosted HireLoop server. You review eve
 **Description:**
 
 ```
-HireLoop fills job application forms for you, from data you keep on your own HireLoop server. You stay in charge of every application.
+HireLoop fills job application forms for you, from the profile and resumes you keep in HireLoop. You stay in charge of every application.
 
-HireLoop is a free, open-source, self-hosted job search app. Run it on your own computer with Docker Compose, then connect this extension to it.
+HireLoop is a free, open-source job search app. Connect this extension to your account on gethireloop.me, or run HireLoop on your own computer and connect to that instead.
 
 WHAT IT DOES
 • Fills your name, contact details, links, work authorization, sponsorship and self-identification answers on Greenhouse, Lever, Ashby, Workday, SmartRecruiters and company application pages.
@@ -41,16 +41,16 @@ WHAT IT DOES
 • Adds an "Autofill with HireLoop AI" button to each empty written question ("Why do you want to work here?"). Filling the page drafts each answer from your saved experience into its box for you to read and edit. Turn that off in Settings to draft only when you press, or hide the buttons.
 • Lists every required field your data does not answer under "Needs you". It never guesses.
 • Creates and signs in to job-site accounts with a strong password your server makes and stores encrypted.
-• Tracks the job as In Progress when you fill its form, and as Applied when the form is submitted, by you or by Submit for me, and the site confirms it. Your answers are saved to your own server only as you fill in the form, so you can come back to it, and never passwords, codes, ids, birth dates, payment fields or self-identification answers (you can turn this off).
+• Tracks the job as In Progress when you fill its form, and as Applied when the form is submitted, by you or by Submit for me, and the site confirms it. Your answers are saved to your HireLoop only as you fill in the form, so you can come back to it, and never passwords, codes, ids, birth dates, payment fields or self-identification answers (you can turn this off).
 • Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, save your own Anthropic or OpenAI API key on your server, or use a local Ollama model.
 
 WHAT IT NEVER DOES
 • It never presses Next or Sign In. It presses Submit only for Auto Apply's Submit for me, and Create Account only for Create Accounts for Me. Both are on until you turn them off in Settings.
 • It never touches CAPTCHAs or emailed codes. On a form it fills, it ticks the terms, privacy and data-processing boxes and lists each one. It leaves other consent boxes to you.
-• It talks to one host only: the server you configured. No analytics, no tracking, no third parties.
+• It talks to one server only: gethireloop.me, or your own server if you set one. No analytics, no tracking, no third parties.
 
 YOU NEED
-A running HireLoop server. Setup guide: https://github.com/RLinV1/HireLoop
+A HireLoop account at https://gethireloop.me (sign-up is by invite for now), or your own HireLoop server: https://github.com/RLinV1/HireLoop
 
 HireLoop is open source under the MIT license.
 ```
@@ -67,7 +67,7 @@ tile `assets/promo-small-440x280.png`; marquee `assets/promo-marquee-1400x560.pn
 **Single purpose:**
 
 ```
-Fill job application forms with the user's own data from the user's self-hosted HireLoop server, for the user to review and submit, or for Auto Apply to submit when the user's Submit for me setting allows.
+Fill job application forms with the user's own data from the user's HireLoop account, for the user to review and submit, or for Auto Apply to submit when the user's Submit for me setting allows.
 ```
 
 **Permission justifications:**
@@ -79,7 +79,7 @@ Fill job application forms with the user's own data from the user's self-hosted 
 | `sidePanel` | Shows the extension's interface (connect, fill, review, resume pick, ATS score) in Chrome's side panel beside the job application. The user can choose to show the same page in a frame over the site's right edge instead; `popup.html` is the only web-accessible file, with `use_dynamic_url`. |
 | `storage` | Saves the user's server address, email and settings (such as the AI answers switch) on this computer, and keeps the short-lived sign-in token, each tab's resume pick and Auto Apply's tab states in session storage. |
 | `tabGroups` | Names and colors the one tab group, "HireLoop", that Auto Apply puts the tabs it opens in. It reads and changes no other group. |
-| Host permission (optional, `http://*/*` and `https://*/*`) | HireLoop is self-hosted, so each user's server has a different address. The extension asks at run time for permission to reach the single address the user types. Only if the user turns on Auto Apply in the side panel does it also ask for `https://*/*`, so it can fill the job applications their own queue opens in tabs, and for their web app's address, where one small script lets the Auto Apply page start and follow those tabs. Users can remove both in Chrome's settings, and "Forget server" removes all of them. |
+| Host permission (optional, `http://*/*` and `https://*/*`) | The extension connects to the HireLoop site by default, or to a self-hosted server at any address the user types in Settings. It asks at run time for permission to reach only that server (for the HireLoop site, its website and its API). Only if the user turns on Auto Apply in the side panel does it also ask for `https://*/*`, so it can fill the job applications their own queue opens in tabs, and for their web app's address, where one small script lets the Auto Apply page start and follow those tabs. Users can remove both in Chrome's settings, and "Forget server" removes all of them. |
 
 **Remote code:** No, I am not using remote code. (All JavaScript ships in the
 package; the CSP is `script-src 'self'`.)
@@ -115,12 +115,13 @@ https://github.com/RLinV1/HireLoop/blob/main/extension/PRIVACY.md
 
 ## Test instructions tab (for the reviewer)
 
-Reviewers reject an extension they cannot try. HireLoop needs a server, so
-give them one of these:
+Reviewers reject an extension they cannot try. Make a test account on the live
+site for them, and type its email and password into the dashboard only. Never
+commit them.
 
 ```
-This extension works with a self-hosted HireLoop server (open source: https://github.com/RLinV1/HireLoop).
-To test: run "./selfhost/supabase/generate-keys.sh" then "docker compose -f selfhost/docker-compose.yml up -d --build --wait" from the repository, sign up at http://localhost:3000, open the HireLoop side panel, enter http://localhost:8000 and sign in. Then open any Greenhouse or Lever job application and click "Fill this page". The extension never submits the form.
+Test account for gethireloop.me: <email> / <password>
+To test: click the HireLoop toolbar icon, press Connect, allow the permission Chrome asks for, and sign in with the test account. Then open any Greenhouse or Lever job application and click "Fill this page". Filling a page this way never submits the form. Only Auto Apply's Submit for me presses Submit, on jobs the user queued.
 ```
 
 If a reviewer still says they cannot test it, a short screen recording of a
