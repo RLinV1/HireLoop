@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_valida
 from app.models import dto
 from app.schemas.jobs import (
     MAX_CUSTOM_ROLES,
+    MAX_ROLES,
     CustomRole,
     JobTypeKey,
     PlaceCode,
@@ -42,7 +43,7 @@ class JobPreferences(BaseModel):
 
     location: list[PlaceCode] = Field(default_factory=list, max_length=60)
     work_style: list[dto.work_style] = Field(default_factory=list, max_length=3)
-    role: list[RoleSlug] = Field(default_factory=list, max_length=60)
+    role: list[RoleSlug] = Field(default_factory=list, max_length=MAX_ROLES)
     # Roles the student typed that `role` can't hold (2026-11-16): any of
     # these or of `role` keeps a job, as GET /jobs' ?custom_role= does.
     custom_role: list[CustomRole] = Field(default_factory=list, max_length=MAX_CUSTOM_ROLES)

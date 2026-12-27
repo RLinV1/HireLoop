@@ -51,6 +51,7 @@ CustomRole = Annotated[
 # How many custom roles a student keeps: the Role filter's own roles are the
 # main way in, and each custom one is a title scan (filters.title_says).
 MAX_CUSTOM_ROLES = 5
+MAX_ROLES = 100
 
 # ?job_type=: the column's four, internship among them (KAN-233).
 JobTypeKey = Literal["full_time", "part_time", "contract", "internship"]

@@ -864,7 +864,7 @@ def test_route_takes_every_seeded_role_at_once(no_database, monkeypatch):
     params = [("role", slug) for slug in ROLES]
     assert TestClient(app).get("/jobs", params=params).status_code == 200
     # Capped, like ?location=, so a URL can't become a thousand-clause query.
-    params = [("role", f"role_{i}") for i in range(61)]
+    params = [("role", f"role_{i}") for i in range(101)]
     assert TestClient(app).get("/jobs", params=params).status_code == 422
 
 
