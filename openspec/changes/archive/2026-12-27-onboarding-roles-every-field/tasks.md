@@ -1,0 +1,5 @@
+- [x] Choose the two sets of roles, with tests for their order and size
+- [x] Draw them on the role question, with Show More Roles
+- [x] Give every role without one a preview row
+- [x] Cover the page in the website tour, the short window included
+- [x] Update the screens doc and add a session note

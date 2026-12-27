@@ -221,6 +221,7 @@ The launcher, Ask Scout and Fill With Scout are off by their flags, so Scout has
 A wizard of one-question pages, outside both shells. A 50/50 screen: the question on the left and a live mock of the user's Jobs page on the right (`onboarding-form.tsx`, `preview-panel.tsx`). Below lg the right half is hidden and the question column is centred at 672px.
 
 - **One question per page, and no page scrolls.** Order: Role, Job Type, Start Date (only when Internship is picked), Experience Level, Where (workplace), Location (skipped when Remote is the only workplace), Pay, Resume, Authorization, Sponsorship, Contact, Links (`steps.ts`, `skippedPage`). Every page fits 1440 x 800 and 1366 x 680. Under 760px of height the `short` variant tightens it.
+- **Role shows every field without a search** (`popular-roles.ts`): ten tiles from tech to nursing and teaching, then **Show More Roles** adds more, such as law, science and media. Only that press may make the page scroll. The tiles keep the API's order in each set, Software Engineer first and then the most open postings. A new tile needs a row in `preview-jobs.ts`, which `popular-roles.test.ts` checks.
 - **A skip means the user is unsure, not done.** Every question page has **Not Sure Yet** (`UNSURE_PAGES`). It clears the answer, which on the Jobs page means every option.
 - Every page has an address, `?step=<slug>`. A progress bar and the buttons sit in the footer. Dropdowns never run under the footer.
 - **The preferences are the Jobs page's filters**, so what onboarding saves is what the Jobs page opens on.
