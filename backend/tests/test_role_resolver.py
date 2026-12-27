@@ -27,12 +27,17 @@ _SEED = Path(__file__).parents[1] / "alembic" / "versions" / "ab07572bba38_seed_
 _spec = importlib.util.spec_from_file_location("seed_job_roles", _SEED)
 _seed = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_seed)
-ROLES = {slug: name for slug, name, _ in _seed.JOB_ROLES}
+_MORE = _SEED.with_name("d7e2b9c4a610_roles_for_every_major.py")
+_more_spec = importlib.util.spec_from_file_location("roles_for_every_major", _MORE)
+_more = importlib.util.module_from_spec(_more_spec)
+_more_spec.loader.exec_module(_more)
+ROLES = {slug: name for slug, name, _ in (*_seed.JOB_ROLES, *_more.JOB_ROLES)}
 
 # The job titles of the bundled feed as it stood on 2026-10-11 (1,096 jobs):
 # a fixed sample, so the coverage floor below measures the aliases and not
 # whichever postings data/feed.json holds after a refresh.
 TITLES = Path(__file__).parent / "data" / "feed_titles_2026-10-11.txt"
+LIST_TITLES = TITLES.with_name("list_titles_2026-12-27.txt")
 
 
 @pytest.fixture(scope="module")
@@ -326,3 +331,65 @@ def test_short_words_are_never_corrected(resolver):
 def test_titles_are_never_corrected(resolver):
     # fuzzy matching is for what a user types; a stored tag is never a guess
     assert resolver.resolve("Sofware Engineer") == set()
+
+
+@pytest.mark.parametrize("title, roles", [
+    ("Customer Service Representative (Bilingual)", {"customer_service_representative"}),
+    ("Customer Service Rep, Software Products", {"customer_service_representative"}),
+    ("Client Services Associate", {"customer_service_representative"}),
+    ("Retail Sales Associate", {"retail_associate"}),
+    ("Seasonal Associate", {"retail_associate"}),
+    ("Deli Clerk", {"food_service_worker"}),
+    ("Administrative Assistant", {"administrative_assistant"}),
+    ("Field Service Technician", {"technician"}),
+    ("Manufacturing Technician", {"manufacturing_engineer", "technician"}),
+    ("IT Support Technician", {"it_support_specialist"}),
+    ("Help Desk Analyst", {"it_support_specialist"}),
+    ("Licensed Insurance Agent", {"insurance_agent"}),
+    ("Part Time Teller", {"bank_teller"}),
+    ("Financial Advisor", {"financial_advisor"}),
+    ("Entry Level Tax Preparer", {"accountant"}),
+    ("Associate Attorney", {"attorney"}),
+    ("Legal Assistant", {"paralegal"}),
+    ("Legal Intern", {"paralegal"}),
+    ("Public Policy Intern", {"policy_analyst"}),
+    ("Associate Consultant", {"consultant"}),
+    ("Sales Consultant", {"sales_representative"}),
+    ("Management Trainee", {"team_manager"}),
+    ("Assistant Community Manager", {"property_manager"}),
+    ("Self Storage Manager", {"property_manager"}),
+    ("Warehouse Associate", {"warehouse_associate"}),
+    ("Security Officer", {"security_guard"}),
+    ("Security Engineer", {"security_engineer"}),
+    ("Medical Assistant", {"healthcare_assistant"}),
+    ("Patient Service Representative", {"healthcare_assistant"}),
+    ("Case Manager", {"social_worker"}),
+    ("Editorial Intern", {"writer_editor"}),
+    ("Video Editor", {"media_producer"}),
+    ("Event Coordinator", {"event_planner"}),
+    ("Retail Team Member", {"retail_associate"}),
+    ("Marketing Rotational Program", {"marketing_specialist"}),
+    ("Software Engineer, Legal Technology", {"software_engineer"}),
+    ("GPU Driver Software Engineer", {"software_engineer"}),
+    ("Data Analyst Intern - Personal Banking", {"data_analyst"}),
+    ("Data Engineer - Associate Manager", {"data_engineer", "team_manager"}),
+    ("Information System Security Officer I", {"security_engineer"}),
+    ("Subway Sandwich Artist", {"food_service_worker"}),
+    ("Software Engineer, Patient Access", {"software_engineer"}),
+    ("Patient Access Representative", {"healthcare_assistant"}),
+    ("Asset Health Engineers", set()),
+    ("Wealth Management Client Associate", {"investment_analyst"}),
+    ("IT Intern - Software Development", {"it_support_specialist", "software_engineer"}),
+    ("Test Support Specialist - Avionics", {"aerospace_engineer"}),
+    ("Member Support Specialist", {"customer_service_representative"}),
+    ("Team Member", set()),
+    ("Associate", set()),
+])
+def test_jobs_outside_software_resolve(resolver, title, roles):
+    assert resolver.resolve(title) == roles
+
+
+def test_list_coverage(resolver):
+    titles = LIST_TITLES.read_text(encoding="utf-8").splitlines()
+    assert len(titles) == 1500
+    assert sum(1 for title in titles if resolver.resolve(title)) / len(titles) >= 0.75
