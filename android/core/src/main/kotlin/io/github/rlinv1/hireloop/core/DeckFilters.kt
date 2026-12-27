@@ -97,7 +97,7 @@ data class Pay(val min: Int?, val per: String, val max: Int? = null) {
 
 /** How the Filters dialog lists the choices the server counts (Location, Role, Start Date), which can run long. */
 object FilterChoices {
-    /** The chips shown before "Show all": the busiest, by job count. */
+    /** The chips shown before "Show all". */
     const val SHORT_LIST = 12
 
     /** Places by job count, a state as "California, US" so two countries' states can't be confused. */
@@ -106,8 +106,7 @@ object FilterChoices {
             Choice(o.code, if ('-' in o.code) "${o.label}, ${o.code.substringBefore('-')}" else o.label)
         }
 
-    fun roles(options: List<RoleOption>): List<Choice> =
-        options.sortedByDescending { it.jobs }.map { Choice(it.value, it.label) }
+    fun roles(options: List<RoleOption>): List<Choice> = options.map { Choice(it.value, it.label) }
 
     /** Seasons in the server's calendar order, each in words. */
     fun seasons(options: List<FacetCount>): List<Choice> = options.map { Choice(it.value, seasonLabel(it.value)) }

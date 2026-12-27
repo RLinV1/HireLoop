@@ -439,6 +439,7 @@ await sidebar.setViewportSize(PANEL);
 await step("extension: sign in", () => offCamera(async () => {
   await sidebar.goto(popupUrl);
   await sidebar.waitForSelector("#connect:not([hidden])", { timeout: 10000 });
+  await sidebar.click("#server-settings");
   await sidebar.fill("#api-url", API.replace("//127.0.0.1", "//localhost"));
   await sidebar.click("#connect-form button[type=submit]");
   await sidebar.waitForSelector("#sign-in:not([hidden])", { timeout: 15000 });

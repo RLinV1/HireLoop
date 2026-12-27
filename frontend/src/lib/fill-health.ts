@@ -86,6 +86,8 @@ export type ScrapeHealth = {
   };
   /** Enabled boards per hiring system, and how many were ever read. */
   systems: { ats: string; boards: number; read: number; last_read_at: string | null }[];
+  /** Open jobs only a public list (Simplify, Jobright) gave. */
+  lists: { source: string; jobs: number }[];
   days: {
     day: string;
     ats: string;

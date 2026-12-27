@@ -3,7 +3,7 @@
   "name": "HireLoop: Job Application Autofill",
   "short_name": "HireLoop",
   "version": "0.17.0",
-  "description": "Fills job applications from your own self-hosted HireLoop server. You review every field and press Submit yourself.",
+  "description": "Fills job applications from your HireLoop account. You review every field, and Auto Apply can submit forms it fills completely.",
   "minimum_chrome_version": "116",
   "action": {
     "default_title": "HireLoop",

@@ -40,6 +40,9 @@ job_role_tags  (job_id → job_postings ON DELETE CASCADE,
 - **The key is a readable slug** (`software_engineer`), used in `?role=`. **A slug
   never changes once shipped.** Renaming what people see changes `name`.
 - RLS is enabled on both tables with no policies, as for every new table.
+- **Pickers list Software Engineer first, then the roles with the most open postings**
+  (`role_options` in `queries/jobs/facets.py`), equal counts A to Z. The website and the
+  phone apps keep the API's order and never sort again. Nothing reads `sort_order` now.
 - Changing the list is a migration. Removing a role needs the tags deleted first,
   because RESTRICT blocks it while any posting or user pick uses it.
 - **Aliases live in Python** (`ALIASES` in `role_resolver.py`), not a table. Fixing an

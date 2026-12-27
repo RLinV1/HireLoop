@@ -156,7 +156,7 @@ function PanelBody({
       </FilterSection>
 
       {/* Full width, as Location: its names are long, and the row puts it
-            second. The job_roles that tag a job, in the database's order,
+            second. The job_roles that tag a job, in the API's order,
             from GET /jobs/facets (KAN-155). */}
       <FilterSection Icon={RoleIcon} label="Role">
         <SearchPicker

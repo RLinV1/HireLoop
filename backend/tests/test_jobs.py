@@ -19,7 +19,7 @@ from app.deps import get_current_account
 from app.main import app
 from app.models import dto
 from app.queries.jobs import kept_options
-from app.queries.jobs.facets import location_options
+from app.queries.jobs.facets import location_options, role_options
 from app.queries.jobs.filters import (
     POSTED_WITHIN_DAYS,
     RECENT_DAYS,
@@ -548,6 +548,29 @@ def _country(code, name, jobs):
 
 def _state(code, name, jobs):
     return SimpleNamespace(code=code, country=code[:2], name=name, jobs=jobs)
+
+
+def test_roles_list_software_engineer_first_then_by_open_postings():
+    options = role_options([
+        _role("actuary", "Actuary", 0),
+        _role("nurse", "Nurse", 826),
+        _role("software_engineer", "Software Engineer", 957),
+        _role("data_analyst", "Data Analyst", 41),
+        _role("sales_representative", "Sales Representative", 1271),
+        _role("accountant", "Accountant", 41),
+    ])
+    assert [(o.value, o.label, o.jobs) for o in options] == [
+        ("software_engineer", "Software Engineer", 957),
+        ("sales_representative", "Sales Representative", 1271),
+        ("nurse", "Nurse", 826),
+        ("accountant", "Accountant", 41),
+        ("data_analyst", "Data Analyst", 41),
+        ("actuary", "Actuary", 0),
+    ]
+
+
+def _role(slug, name, jobs):
+    return SimpleNamespace(slug=slug, name=name, jobs=jobs)
 
 
 def test_locations_read_as_places():

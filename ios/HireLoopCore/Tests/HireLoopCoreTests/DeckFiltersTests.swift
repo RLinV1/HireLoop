@@ -88,6 +88,15 @@ final class DeckFiltersTests: XCTestCase {
         XCTAssertEqual(FilterChoices.shown(options, picked: [], limit: nil).count, 15)
     }
 
+    func testRolesKeepTheServersOrder() {
+        let roles = [
+            RoleOption(value: "software_engineer", label: "Software Engineer", jobs: 957),
+            RoleOption(value: "sales_representative", label: "Sales Representative", jobs: 1271),
+            RoleOption(value: "nurse", label: "Nurse", jobs: 826),
+        ]
+        XCTAssertEqual(FilterChoices.roles(roles).map(\.label), ["Software Engineer", "Sales Representative", "Nurse"])
+    }
+
     func testLocationsAndFacetsDropWhatTheApiWouldRefuse() async throws {
         let t = FakeTransport()
         t.on("GET", "/jobs/locations", #"[{"code":"US","label":"United States","jobs":4},{"code":"nope","label":"x","jobs":1}]"#)

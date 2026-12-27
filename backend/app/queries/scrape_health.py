@@ -13,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.jobs import Job_Post
 from app.models.scraper import Job_Source, Scraper_Schedule, Scraper_Task
+from app.services.job_sites import SOURCE_KEYS
+from app.services.postings import LISTED
 
 # A board unread this long is stale: the worker reads every enabled board daily at least.
 STALE_AFTER = datetime.timedelta(days=2)
@@ -58,6 +60,16 @@ async def systems(db: AsyncSession) -> list[dict]:
         ).where(S.enabled.is_(True)).group_by(S.ats).order_by(func.count().desc(), S.ats)
     )).all()
     return [r._asdict() for r in rows]
+
+
+async def list_jobs(db: AsyncSession) -> list[dict]:
+    '''the open jobs each public list gave HireLoop, a list with none included. A job a board read also
+    found is the board's (scraper/lists.py), so no list counts it'''
+    counts = dict((await db.execute(
+        select(Job_Post.source, func.count()).where(LISTED, Job_Post.source.is_not(None))
+        .group_by(Job_Post.source)
+    )).tuples().all())
+    return [{"source": key, "jobs": counts.get(key, 0)} for key in SOURCE_KEYS if key != "boards"]
 
 
 async def daily_reads(db: AsyncSession, *, days: int) -> list[dict]:
@@ -160,6 +172,7 @@ async def scrape_health(db: AsyncSession, *, days: int) -> dict:
         "last_import_at": (await db.execute(select(func.max(Job_Post.updated_at)))).scalar_one(),
         "boards": await boards_summary(db),
         "systems": await systems(db),
+        "lists": await list_jobs(db),
         "days": await daily_reads(db, days=days),
         "failing": await failing_boards(db),
         "errors": await error_groups(db, days=days),
