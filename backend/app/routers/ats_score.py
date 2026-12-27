@@ -25,7 +25,6 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import undefer
 from workit_scout.llm import LLM, ScoutUnavailable
 
 from app.db import get_session
@@ -68,15 +67,11 @@ async def score(
 ) -> AtsScoreResponse:
     resume, kind, resume_id, name, tailored_to = await _resume(session, applicant_id, body)
 
-    job: Job_Post | None = None
+    job: Job_Post | postings.AddedJob | None = None
     posting_id = body.job_posting_id
     if posting_id is not None:
-        if posting_id == tailored_to:
-            # A tailored resume keeps its own posting's score after it closes.
-            job = await session.get(
-                Job_Post, posting_id, options=[undefer(Job_Post.keywords), undefer(Job_Post.keywords_hash)])
-        else:
-            job = await postings.listed(session, posting_id, keywords=True)
+        # A tailored resume keeps its own posting's score after it closes.
+        job = await postings.for_resume(session, posting_id, applicant_id, tailored=posting_id == tailored_to)
         if job is None:
             raise HTTPException(404, "Job posting not found")
         title, description = job.title, job.description
@@ -140,7 +135,7 @@ async def _refine(
     session: AsyncSession,
     applicant_id: uuid.UUID,
     llm: LLM,
-    job: Job_Post | None,
+    job: Job_Post | postings.AddedJob | None,
     title: str,
     description: str | None,
     resume: ats_score.ResumeText,

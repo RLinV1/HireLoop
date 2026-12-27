@@ -76,6 +76,7 @@ from app.services import (
     interview_prep,
     letter_writer,
     picked_resume,
+    postings,
     tailor_run,
 )
 from app.services.bank import bank_response, load_bank
@@ -458,8 +459,10 @@ def register(server: MCPServer) -> None:
         async with get_sessionmaker()() as db:
             student = await account.current_student(db)
             rows = (await db.execute(
-                select(Tailor_Request, Job_Post.company_name, Job_Post.title)
+                select(Tailor_Request, postings.typed_text(Job_Post.company_name, Job_Application.company_name),
+                       postings.typed_text(Job_Post.title, Job_Application.title))
                 .join(Job_Post, Job_Post.id == Tailor_Request.job_posting_id)
+                .outerjoin(Job_Application, postings.own_application(student.id))
                 .where(Tailor_Request.applicant_id == student.id, Tailor_Request.status == "pending",
                        Tailor_Request.created_at > since)
                 .order_by(Tailor_Request.created_at, Tailor_Request.id)

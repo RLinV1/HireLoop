@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { AtsScorePanel } from "@/components/ats-score/ats-score-panel";
 import { CompanyLogo } from "@/components/company-logo";
 import type { JobPosting } from "@/components/job-detail/data";
 import { JobDetailHeader } from "@/components/job-detail/job-detail-header";
@@ -15,7 +16,7 @@ import { getInterviewPrep } from "@/lib/interview-prep-actions";
 import { getApplicantSession } from "@/lib/session";
 
 import { hasApplied } from "../../applied";
-import type { Application as Stored } from "../../auto-apply/applications";
+import { getApplication } from "../../auto-apply/applications";
 import { BackLink } from "../../back-link";
 import { SEEKER_GUTTER } from "../../gutter";
 import { INBOX_LIVE } from "../../inbox/live";
@@ -27,6 +28,7 @@ import {
   JobCardActions,
   JobPanel,
   JobViewHeader,
+  TailorLink,
   loadJobView,
   type KnownApplication,
 } from "../../jobs/[jobId]/job-view";
@@ -57,23 +59,15 @@ export async function generateMetadata({
   const { jobId } = await params;
   const { job, error } = await getJobListing(jobId);
   if (job) return { title: `${job.title} at ${job.company}` };
-  const closed = error == null ? await getClosedApplication(jobId) : null;
+  const closed = error == null ? await getTracked(jobId) : null;
   return { title: closed ? `${closed.job.title} at ${closed.job.company}` : "Application" };
 }
 
-/** The seeker's tracked application for a job posting that has
- *  closed, for its title (GET .../applications/{job_id}, unscored); null
- *  when there is none or it can't be read. */
-async function getClosedApplication(jobId: string): Promise<Stored | null> {
-  try {
-    const { id, token } = await getApplicantSession();
-    const res = await apiGet(`/applicants/${id}/applications/${encodeURIComponent(jobId)}`, token);
-    if (!res.ok) return null;
-    const app = (await res.json()) as Stored;
-    return app.stage === "skipped" ? null : app;
-  } catch {
-    return null;
-  }
+/** The seeker's tracked application for a job the Jobs page doesn't have;
+ *  null for one Auto Apply skipped. */
+async function getTracked(jobId: string) {
+  const app = await getApplication(jobId);
+  return app?.stage === "skipped" ? null : app;
 }
 
 /** What the application sent, or the draft kept while it is in progress
@@ -190,11 +184,12 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
   const written = answers && answers !== "failed" ? splitAnswers(answers.answers).rest : [];
   const base = `/applications/${encodeURIComponent(jobId)}`;
   const missing = noDescription(app);
-  const description = job ? null : (await getClosedApplication(jobId))?.description;
+  const description = job ? null : (await getTracked(jobId))?.description;
   // A saved or queued job with an open posting still has something to do:
   // Apply, Tailor, Save. The tabs sit beside Back either way, as the job page's do.
   const unstarted = app.storedStage === "saved" || app.storedStage === "queued";
   const actionable = job != null && unstarted;
+  const added = job == null && app.open !== false;
   const continueHref =
     app.stage === "in_progress" && !unstarted ? (app.continueHref ?? null) : null;
 
@@ -205,6 +200,9 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
         tabs={<ApplicationTabs base={base} prep={interviewing} />}
       >
         {actionable && <JobViewActions view={view} job={job} />}
+        {added && !hasApplied(app.storedStage) && (
+          <TailorLink jobId={jobId} tailored={view.tailored} />
+        )}
         {continueHref && (
           <a
             href={continueHref}
@@ -290,38 +288,41 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
               <JobViewBody view={view} job={job} descriptionOnly />
             </JobPanel>
           ) : (
-            <Section title="Overview">
-              {description ? (
-                <p className="text-body text-ink mt-3 wrap-anywhere whitespace-pre-line">
-                  {description}
-                </p>
-              ) : (
-                <p className="text-body text-ink-meta mt-3">
-                  {missing.closed ? (
-                    "This posting has closed, so its description is no longer on HireLoop."
-                  ) : (
-                    <>
-                      HireLoop doesn&apos;t have this job&apos;s description.
-                      {missing.href && (
-                        <>
-                          {" "}
-                          <a
-                            href={missing.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-brand hover:text-brand-hover underline"
-                          >
-                            Open the posting
-                            <span className="sr-only"> (opens in a new tab)</span>
-                          </a>{" "}
-                          to read it.
-                        </>
-                      )}
-                    </>
-                  )}
-                </p>
-              )}
-            </Section>
+            <>
+              <Section title="Overview">
+                {description ? (
+                  <p className="text-body text-ink mt-3 wrap-anywhere whitespace-pre-line">
+                    {description}
+                  </p>
+                ) : (
+                  <p className="text-body text-ink-meta mt-3">
+                    {missing.closed ? (
+                      "This posting has closed, so its description is no longer on HireLoop."
+                    ) : (
+                      <>
+                        HireLoop doesn&apos;t have this job&apos;s description.
+                        {missing.href && (
+                          <>
+                            {" "}
+                            <a
+                              href={missing.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-brand hover:text-brand-hover underline"
+                            >
+                              Open the posting
+                              <span className="sr-only"> (opens in a new tab)</span>
+                            </a>{" "}
+                            to read it.
+                          </>
+                        )}
+                      </>
+                    )}
+                  </p>
+                )}
+              </Section>
+              {added && <AtsScorePanel jobPostingId={jobId} className="mt-8" />}
+            </>
           )
         }
       />

@@ -379,7 +379,7 @@
     const fields = isForm ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
-    if (!ns.unfilled || ns.unfilled.url !== location.href) ns.unfilled = { url: location.href, text: pageText() };
+    if (!ns.unfilled || ns.unfilled.url !== location.href) ns.unfilled = { url: location.href, text: ns.job.jobText(document) };
     if (isTop && ns.job.closedPosting(location.href, pageText())) {
       if (ctl !== ns.control) return;
       ns.review.show({ job: currentJob(), embedded: [], targetOf: ns.fill.targetOf, onRefill: () => run(), onClose: () => {}, error: "This job posting is closed." });

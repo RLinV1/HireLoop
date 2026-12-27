@@ -147,7 +147,7 @@ export async function loadJobView(
     stage,
     applied,
     sent: sentHere,
-    tailored: resumes.data?.some((r) => r.job_posting_id === job?.id) ?? false,
+    tailored: resumes.data?.some((r) => r.job_posting_id === jobId) ?? false,
     requirements,
     company,
     match,
@@ -177,13 +177,7 @@ export function JobViewActions({ view, job }: { view: JobView; job: JobListing }
             Tailor's metadata reads GET /jobs/{id}, and in view this link
             was prefetched twice per open job, two reads of a job the page
             had just read (KAN-916). */}
-        <IntentLink
-          href={`/jobs/${encodeURIComponent(job.id)}/tailor`}
-          className={buttonClasses({ variant: "secondary", size: "sm", className: "shrink-0" })}
-        >
-          <TailorIcon className="size-4" />
-          <TailorLabel jobId={job.id} tailored={tailored} />
-        </IntentLink>
+        <TailorLink jobId={job.id} tailored={tailored} />
         <WriteLetterButton jobId={job.id} />
       </div>
       {/* One Apply where auto apply can fill the form (Greenhouse for now):
@@ -212,6 +206,18 @@ export function JobViewActions({ view, job }: { view: JobView; job: JobListing }
         />
       )}
     </>
+  );
+}
+
+export function TailorLink({ jobId, tailored }: { jobId: string; tailored: boolean }) {
+  return (
+    <IntentLink
+      href={`/jobs/${encodeURIComponent(jobId)}/tailor`}
+      className={buttonClasses({ variant: "secondary", size: "sm", className: "shrink-0" })}
+    >
+      <TailorIcon className="size-4" />
+      <TailorLabel jobId={jobId} tailored={tailored} />
+    </IntentLink>
   );
 }
 

@@ -45,6 +45,7 @@ from typing import Literal
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.applications import Job_Application
 from app.models.autofill_answers import Autofill_Answers
 from app.models.bank import Bank_Bullet_Variant, Bank_Skill, Experience_Bank
 from app.models.built_resume import (
@@ -465,7 +466,7 @@ class TailoredPosting:
     and its page answers 404, so the card drops the link. The resume stays
     usable; only Tailor needs a listed posting."""
 
-    title: str
+    title: str | None
     company: str | None
     closed: bool
     # The company's logo and website, for the card's logo tile, as a job
@@ -478,14 +479,21 @@ async def tailored_postings(session: AsyncSession, applicant_id: uuid.UUID) -> d
     """Each of the applicant's tailored resumes' postings, by resume id."""
     rows = await session.execute(
         select(
-            Built_Resume.id, Job_Post.title, Job_Post.company_name, LISTED.label("listed"),
-            Job_Post.company_logo_url, Job_Post.company_domain,
+            Built_Resume.id, LISTED.label("listed"), postings.ADDED.label("added"),
+            Job_Application.job_id.is_not(None).label("tracked"),
+            postings.typed_text(Job_Post.title, Job_Application.title),
+            postings.typed_text(Job_Post.company_name, Job_Application.company_name),
+            postings.typed_logo(Job_Post.company_logo_url), postings.typed_logo(Job_Post.company_domain),
         )
         .join(Job_Post, Job_Post.id == Built_Resume.job_posting_id)
+        .outerjoin(Job_Application, postings.own_application(applicant_id))
         .where(Built_Resume.applicant_id == applicant_id)
     )
     return {
-        r.id: TailoredPosting(r.title, r.company_name, not r.listed, r.company_logo_url, r.company_domain)
+        r.id: TailoredPosting(None, None, closed=True)
+        if r.added and not r.tracked
+        else TailoredPosting(r.title, r.company_name, not (r.listed or r.added),
+                             r.company_logo_url, r.company_domain)
         for r in rows
     }
 
@@ -974,7 +982,7 @@ async def fit_scores(session: AsyncSession, resume: Built_Resume, view: ResumeVi
     reads the cached keywords only: Fit spends no AI use extracting any."""
     if resume.job_posting_id is None:
         return None
-    job = await postings.listed(session, resume.job_posting_id, keywords=True)
+    job = await postings.for_resume(session, resume.job_posting_id, resume.applicant_id)
     if job is None or tailor.weak_match(job):
         return None
     text = tailor.posting_text(job, kw.cached(job) or [])

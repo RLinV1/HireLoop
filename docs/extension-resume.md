@@ -79,8 +79,8 @@ page's message.
 
 `POST /autofill/ats-score` calls the same code as
 `POST /applicants/{id}/ats-score`. A listed posting is scored by id (its
-cached keywords; Get AI suggestions caches what the model reads). A tracked
-one is scored from its saved title and description. With no match, the
+cached keywords; Get AI suggestions caches what the model reads), and so is a
+job the user added with a description. Any other tracked one is scored from its saved title and description. With no match, the
 page's title and visible text are used. An application form usually holds no
 description, so the panel then says so instead of scoring keywords: open
 the posting page and press Fill or Add to Tracker there, or save the job in

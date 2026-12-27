@@ -23,7 +23,7 @@ from app.models.sent_resume import Sent_Resume
 from app.queries.jobs.filters import LISTED, OPEN
 from app.services.added_logos import added_logo
 from app.services.autofill import named_form_links
-from app.services.postings import tracked_by, typed_text
+from app.services.postings import ADDED, tracked_by, typed_text
 
 # mark_applied's default: leave the application's sent resume as it is.
 KEEP: Any = object()
@@ -200,7 +200,8 @@ async def save_job(
 async def start_job(
     db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID
 ) -> application_stage | None:
-    listed = await db.scalar(select(Job_Post.id).where(Job_Post.id == job_id, LISTED))
+    listed = await db.scalar(
+        select(Job_Post.id).where(Job_Post.id == job_id, or_(LISTED, and_(ADDED, tracked_by(applicant_id)))))
     if listed is None:
         return None
     await db.execute(

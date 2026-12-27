@@ -77,6 +77,8 @@ class Job_Application(Base):
     company_name: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text, deferred=True)
+    keywords: Mapped[list[dict] | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
+    keywords_hash: Mapped[str | None] = mapped_column(Text, deferred=True)
     # The consent boxes the extension ticked on this application's form
     # (Settings > Auto Apply, "Tick terms and privacy boxes"), by their
     # labels, so the applicant sees what was accepted for them. At most 30

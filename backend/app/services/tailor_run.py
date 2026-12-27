@@ -33,6 +33,7 @@ from app.schemas.tailor import TailorReading, TailorRun, TailorRunResult, Tailor
 from app.services import built_resumes, keywords, postings, tailor
 from app.services.ai_messages import AIMessages
 from app.services.bank import Bank, NotFound, load_bank
+from app.services.postings import AddedJob
 from app.services.resume_view import Choices, ResumeView, build_view
 
 logger = logging.getLogger(__name__)
@@ -74,7 +75,7 @@ class Prepared:
     """What a run read before the model call. `save` reads it again, so the
     rank, the prompt, the proposals and the match agree."""
 
-    job: Job_Post
+    job: Job_Post | AddedJob
     existing: Built_Resume | None
     source: Choices
     template: str
@@ -96,8 +97,8 @@ def own(body: TailorSource) -> list[uuid.UUID]:
     return [body.built_resume_id] if body.built_resume_id else []
 
 
-async def posting(session: AsyncSession, posting_id: uuid.UUID) -> Job_Post:
-    job = await postings.listed(session, posting_id, keywords=True)
+async def posting(session: AsyncSession, applicant_id: uuid.UUID, posting_id: uuid.UUID) -> Job_Post | AddedJob:
+    job = await postings.for_resume(session, posting_id, applicant_id)
     if job is None:
         raise Refused(404, "Job posting not found")
     return job
@@ -134,7 +135,7 @@ async def prepare(
     keyword extraction it made (the posting's cache, kept even if the run
     fails). `keywords_llm` may be None when the keywords must be cached
     already (a Claude run's save: its ask cached them)."""
-    job = await posting(session, body.job_posting_id)
+    job = await posting(session, applicant_id, body.job_posting_id)
     # One tailored resume per posting: a second run replaces it in place.
     existing = await built_resumes.tailored_for(session, applicant_id, job.id)
     if existing is not None and body.built_resume_id == existing.id:
@@ -303,7 +304,7 @@ _BRACKETED = re.compile(r"\s*(\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\})")
 _NAME_LIMIT = 80
 
 
-def name(student: str, job: Job_Post) -> str:
+def name(student: str, job: Job_Post | AddedJob) -> str:
     """The tailored resume's default name, "{student} {company} {title}
     Resume", the title without its bracketed parts. Over the cap, the title
     is cut, so the name still ends in "Resume"."""

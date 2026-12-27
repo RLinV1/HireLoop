@@ -148,8 +148,9 @@ async def page_score(
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Add or build a resume first")
         resume_kind, resume_id = picked.kind, picked.id
     which = {"built_resume_id": resume_id} if resume_kind == "built" else {"resume_id": resume_id}
-    if job is not None and await postings.listed(session, job.id) is not None:
-        # A listed posting: its id, so its cached keywords are used and a
+    seen = await postings.for_resume(session, job.id, applicant_id) if job is not None else None
+    if job is not None and seen is not None and (seen.description or not isinstance(seen, postings.AddedJob)):
+        # A listed posting, or one they added with its text: its id, so its cached keywords are used and a
         # refine caches what the model reads.
         request = AtsScoreRequest(**which, job_posting_id=job.id, refine=body.refine)
     elif job is not None:

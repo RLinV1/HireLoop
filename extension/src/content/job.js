@@ -136,7 +136,66 @@
 
   function pageText(doc) {
     const text = (doc.body && (doc.body.innerText || doc.body.textContent)) || "";
-    return text.slice(0, 40000);
+    return text.slice(0, MAX_TEXT);
+  }
+
+  const MAX_TEXT = 40000;
+  const ENOUGH = 200;
+  const CHROME = "nav, footer, form, script, style, noscript, template, svg, dialog, button, select, textarea, [role=navigation], [role=contentinfo], [role=banner], [role=dialog], [id*=cookie i], [class*=cookie i]";
+  const BLOCK = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGURE|H[1-6]|HEADER|HR|LI|MAIN|OL|P|PRE|SECTION|TABLE|TR|UL)$/;
+
+  function words(root, shown) {
+    let out = "";
+    const read = (node) => {
+      if (node.nodeType === 3) {
+        out += node.data.replace(/\s+/g, " ");
+        return;
+      }
+      if (node.nodeType !== 1 || (node !== root && node.matches(CHROME))) return;
+      if (node.tagName === "HEADER" && !node.closest("main, article, [role=main]")) return;
+      if (shown && node.checkVisibility && !node.checkVisibility()) return;
+      const block = BLOCK.test(node.tagName);
+      if (block || node.tagName === "BR") out += "\n";
+      node.childNodes.forEach(read);
+      if (block) out += "\n";
+    };
+    read(root);
+    return out.replace(/ *\n */g, "\n").replace(/ {2,}/g, " ").replace(/\n{2,}/g, "\n").trim();
+  }
+
+  function postings(value) {
+    if (Array.isArray(value)) return value.flatMap(postings);
+    if (!value || typeof value !== "object") return [];
+    return [].concat(value["@type"]).includes("JobPosting") ? [value] : postings(value["@graph"]);
+  }
+
+  function postedText(doc) {
+    const found = [...doc.querySelectorAll('script[type="application/ld+json"]')].flatMap((script) => {
+      try {
+        return postings(JSON.parse(script.textContent));
+      } catch {
+        return [];
+      }
+    });
+    if (found.length !== 1 || typeof found[0].description !== "string") return "";
+    const plain = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const title = plain(found[0].title);
+    if (!title || !plain(`${doc.querySelector(HEADING)?.textContent} ${doc.title}`).includes(title)) return "";
+    const parse = (html) => words(new doc.defaultView.DOMParser().parseFromString(html, "text/html").body, false);
+    try {
+      const once = parse(found[0].description);
+      return /<\/?[a-z][^>]*>/i.test(once) ? parse(once) : once;
+    } catch {
+      return "";
+    }
+  }
+
+  function jobText(doc) {
+    const posted = postedText(doc);
+    if (posted.length >= ENOUGH) return posted.slice(0, MAX_TEXT);
+    const mains = doc.querySelectorAll("main, [role=main]");
+    const text = doc.body ? words(mains.length === 1 ? mains[0] : doc.body, true) : "";
+    return text.length >= ENOUGH ? text.slice(0, MAX_TEXT) : pageText(doc);
   }
 
   const CLOSED = [
@@ -160,5 +219,5 @@
     return CLOSED.some((c) => c.host.test(u.hostname) && (!c.path || c.path.test(u.pathname)) && (c.query ? c.query.test(u.search) : c.text.test(text || "")));
   }
 
-  return { closedPosting, guessJob, openJob, pageJob, pageText, previewJob, systemOf, pretty, titleFrom, HEADING };
+  return { closedPosting, guessJob, jobText, openJob, pageJob, pageText, previewJob, systemOf, pretty, titleFrom, HEADING };
 });

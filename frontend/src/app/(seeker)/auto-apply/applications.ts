@@ -100,11 +100,17 @@ export async function getApplicationStages(): Promise<Record<string, Application
  *  application for it,
  *  or when it can't be read. */
 export async function getApplicationStage(jobId: string): Promise<ApplicationStage | null> {
+  return (await getApplication(jobId))?.stage ?? null;
+}
+
+/** The seeker's own application for a job posting (GET
+ *  .../applications/{job_id}, unscored), the only read of a job they added
+ *  or one that has closed; null when there is none or it can't be read. */
+export async function getApplication(jobId: string): Promise<Application | null> {
   try {
     const { id, token } = await getApplicantSession();
     const res = await apiGet(`/applicants/${id}/applications/${encodeURIComponent(jobId)}`, token);
-    if (!res.ok) return null;
-    return ((await res.json()) as Application).stage;
+    return res.ok ? ((await res.json()) as Application) : null;
   } catch {
     return null;
   }

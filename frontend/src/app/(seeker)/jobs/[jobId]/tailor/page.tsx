@@ -10,7 +10,7 @@ import { getChoices, listBuiltResumes, renderResumePdf } from "@/lib/built-resum
 import { cn } from "@/lib/cn";
 import { getProfile } from "@/lib/profile-actions";
 
-import { getApplicationStage } from "../../../auto-apply/applications";
+import { getApplication, getApplicationStage } from "../../../auto-apply/applications";
 
 import { SEEKER_GUTTER } from "../../../gutter";
 import { ListingsError } from "../../listing-card";
@@ -20,11 +20,19 @@ import { TailorReviewBar } from "./tailor-header";
 import { TailorReview } from "./tailor-suggestions";
 import { TailorScreen } from "./tailor-screen";
 
+/** The job to tailor for: the Jobs page's, else one the seeker added. */
+async function getTailorJob(jobId: string) {
+  const listed = await getJobListing(jobId);
+  if (listed.job || listed.error != null) return listed;
+  const app = await getApplication(jobId);
+  return { job: app?.open ? app.job : null, error: null };
+}
+
 export async function generateMetadata({
   params,
 }: PageProps<"/jobs/[jobId]/tailor">): Promise<Metadata> {
   const { jobId } = await params;
-  const { job } = await getJobListing(jobId);
+  const { job } = await getTailorJob(jobId);
   return { title: job ? `Tailor for ${job.title}` : "Tailor" };
 }
 
@@ -42,7 +50,7 @@ export default async function TailorPage({
   await connection();
   const { jobId } = await params;
   const [{ job, error }, resumes, query] = await Promise.all([
-    getJobListing(jobId),
+    getTailorJob(jobId),
     listBuiltResumes(),
     searchParams,
   ]);

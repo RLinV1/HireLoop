@@ -144,13 +144,11 @@ from pydantic import ValidationError
 from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import undefer
 from workit_scout.llm import LLM, ScoutUnavailable
 
 from app.db import get_session, get_sessionmaker
 from app.deps import owned_applicant, token_applicant
 from app.models.built_resume import Built_Resume
-from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.schemas.bank import EntryResponse
 from app.schemas.built_resume import (
@@ -766,12 +764,8 @@ async def keyword_match(
     posting_id = job_posting_id or resume.job_posting_id
     if posting_id is None:
         raise HTTPException(422, "Choose a job posting to match against")
-    if posting_id == resume.job_posting_id:
-        # A tailored resume keeps its own posting's match after it closes.
-        job = await session.get(
-            Job_Post, posting_id, options=[undefer(Job_Post.keywords), undefer(Job_Post.keywords_hash)])
-    else:
-        job = await postings.listed(session, posting_id, keywords=True)
+    # A tailored resume keeps its own posting's match after it closes.
+    job = await postings.for_resume(session, posting_id, applicant_id, tailored=posting_id == resume.job_posting_id)
     if job is None:
         raise HTTPException(404, "Job posting not found")
 
