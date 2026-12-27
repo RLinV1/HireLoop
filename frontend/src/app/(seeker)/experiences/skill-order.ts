@@ -151,11 +151,3 @@ export function orderOf<T extends { id: string }>(
     ),
   );
 }
-
-/** Whether two lists of groups hold the same groups and skills in the same
- *  order: the bank read back matches what the dialog drew. */
-export function sameOrder<T extends { id: string }>(a: SkillGroup<T>[], b: SkillGroup<T>[]) {
-  const words = (groups: SkillGroup<T>[]) =>
-    JSON.stringify(groups.map((g) => [g.key, g.skills.map((s) => s.id)]));
-  return words(a) === words(b);
-}

@@ -10,7 +10,6 @@ import {
   orderOf,
   renameGroup,
   sameGroup,
-  sameOrder,
   spotOf,
   stepOf,
   type SkillGroup,
@@ -131,7 +130,7 @@ test("the save lists every skill in order, each with the copies it stands for", 
   );
 });
 
-test("a skill is found after a move, and two arrangements compare by order", () => {
+test("a skill is found after a move", () => {
   const groups = groupSkills(SKILLS);
   const moved = moveSkill(groups, { group: 0, at: 0 }, { group: 1, at: 1 });
   assert.deepEqual(
@@ -142,6 +141,4 @@ test("a skill is found after a move, and two arrangements compare by order", () 
     spotOf(moved, (s) => s.id === "Nope"),
     null,
   );
-  assert.ok(sameOrder(groups, groupSkills([...SKILLS])));
-  assert.ok(!sameOrder(groups, moved));
 });

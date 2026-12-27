@@ -23,27 +23,6 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-# Schemas Supabase owns
-SUPABASE_SCHEMAS = frozenset(
-    {
-        "auth",
-        "storage",
-        "realtime",
-        "_realtime",
-        "supabase_functions",
-        "supabase_migrations",
-        "extensions",
-        "graphql",
-        "graphql_public",
-        "vault",
-        "pgbouncer",
-        "pgsodium",
-        "pgsodium_masks",
-        "cron",
-        "net",
-    }
-)
-
 
 def include_name(name: str | None, type_: str, parent_names: dict) -> bool:
     """Filter at the schema level, before reflection descends into it.
