@@ -7,14 +7,15 @@ import { cn } from "@/lib/cn";
 import { matchColor, matchTier } from "@/lib/match";
 
 import { useLoopsHeld, useMediaQuery } from "./hooks";
-import { FillIcon, MatchIcon, TailorIcon, TrackIcon } from "./loop-icons";
+import { AnswerIcon, FillIcon, MatchIcon, TailorIcon, TrackIcon } from "./loop-icons";
 
 const STEP_MS = 4200;
 
 const STEPS = [
-  { name: "Match", Icon: MatchIcon, line: "See how well you fit" },
+  { name: "Find", Icon: MatchIcon, line: "Find jobs that fit you" },
   { name: "Tailor", Icon: TailorIcon, line: "Reword your resume for the job" },
   { name: "Fill", Icon: FillIcon, line: "Let the form fill itself in" },
+  { name: "Answer", Icon: AnswerIcon, line: "Start from a draft, make it yours" },
   { name: "Track", Icon: TrackIcon, line: "Follow it all the way to an offer" },
 ] as const;
 
@@ -24,6 +25,10 @@ const JOBS = [
     company: "Stripe",
     score: 91,
     reasons: ["React and TypeScript", "Internship", "Near you"],
+    answer: [
+      "I built a budgeting app, and its payment form was the hardest part.",
+      "One unclear field made people give up. I want to fix that for everyone.",
+    ],
     bullets: [
       ["Built a budgeting web app", "Built a budgeting app in React and TypeScript"],
       ["Fixed bugs for users", "Fixed 12 payment bugs that users reported"],
@@ -34,6 +39,10 @@ const JOBS = [
     company: "Databricks",
     score: 89,
     reasons: ["Python and SQL", "Internship", "Remote"],
+    answer: [
+      "I modeled city transit data for a class, one slow query at a time.",
+      "I want to learn how to do that when the data is a thousand times bigger.",
+    ],
     bullets: [
       ["Did a class data project", "Modeled city transit data in Python and SQL"],
       ["Made some charts", "Charted ride delays for a class of 40"],
@@ -44,6 +53,10 @@ const JOBS = [
     company: "Figma",
     score: 84,
     reasons: ["React", "Accessibility", "Internship"],
+    answer: [
+      "I built a component library and tested every piece with a keyboard.",
+      "I want to make tools that everyone on a team can use.",
+    ],
     bullets: [
       ["Made buttons for a project", "Built an accessible component library"],
       ["Wrote some tests", "Tested every component with a keyboard"],
@@ -114,7 +127,9 @@ export function TheLoop() {
               <button
                 type="button"
                 aria-current={i === step ? "step" : undefined}
-                onClick={() => setTurn((n) => n + ((i - (n % STEPS.length) + 4) % STEPS.length))}
+                onClick={() =>
+                  setTurn((n) => n + ((i - (n % STEPS.length) + STEPS.length) % STEPS.length))
+                }
               >
                 {item.name}
               </button>
@@ -134,10 +149,11 @@ export function TheLoop() {
             </p>
           </div>
           <div key={turn} className="loop-scene">
-            {step === 0 && <Match job={job} />}
+            {step === 0 && <Find job={job} />}
             {step === 1 && <Tailor job={job} />}
             {step === 2 && <Fill />}
-            {step === 3 && <Track />}
+            {step === 3 && <Answer job={job} />}
+            {step === 4 && <Track />}
           </div>
         </div>
       </div>
@@ -145,7 +161,7 @@ export function TheLoop() {
   );
 }
 
-function Match({ job }: { job: Job }) {
+function Find({ job }: { job: Job }) {
   return (
     <div className="flex items-center gap-5 sm:gap-8">
       <div className="relative grid size-24 flex-none place-items-center sm:size-44">
@@ -234,6 +250,24 @@ function Fill() {
           />
         </div>
       ))}
+    </div>
+  );
+}
+
+function Answer({ job }: { job: Job }) {
+  return (
+    <div className="w-full">
+      <p className="text-ink text-sm font-semibold sm:text-lg">Why {job.company}?</p>
+      <div className="ring-border-strong text-ink mt-2 grid gap-2 rounded-lg p-3 text-sm leading-snug ring-1 sm:mt-3 sm:gap-3 sm:p-4 sm:text-lg">
+        {job.answer.map((line, i) => (
+          <p key={line} className="play-in" style={wait(0.5 + i * 0.9)}>
+            {line}
+          </p>
+        ))}
+      </div>
+      <p className="play-in text-ink-meta mt-2 text-xs sm:mt-3 sm:text-base" style={wait(2.2)}>
+        Edit it before you send it.
+      </p>
     </div>
   );
 }

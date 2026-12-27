@@ -12,9 +12,10 @@ import { ClosingOrbit } from "./closing-orbit";
 import { getStarted, hero, homeDescription, site } from "./data";
 import { DraftLines } from "./draft-lines";
 import { CONTAINER, studioGround, TYPE } from "./layout-parts";
-import { ExtensionSection, SelfHostSection } from "./loop-sections";
+import { ExtensionSection } from "./extension-showcase";
+import { SelfHostSection } from "./loop-sections";
 import { Reviews } from "./reviews";
-import { ProcessSection, ProductSections } from "./row-sections";
+import { ProductSections } from "./row-sections";
 import { SessionSwap } from "./session-swap";
 import { SignUpSwap } from "./sign-up-swap";
 import { EmailSignUpLink, SocialSignUpButton } from "./social-sign-up";
@@ -40,9 +41,9 @@ export const metadata: Metadata = {
 /**
  * The page at / (redrawn 2026-12-26), on the drafting grid, paper white and
  * colour blends: the hero says what HireLoop is over its figure, the loop
- * (the-loop.tsx), where one application goes round four steps; then the whole
- * process in five panels (process-strip.tsx), the four products
- * (row-sections.tsx), what people say (reviews.tsx), the Chrome extension and
+ * (the-loop.tsx), where one application goes round five steps; then the Chrome
+ * extension (extension-showcase.tsx), the four products
+ * (row-sections.tsx), what people say (reviews.tsx),
  * self-hosting (loop-sections.tsx), and get started (closing-cta.tsx), which
  * runs into the footer. Every call
  * to action leads into the app's own sign-up, log-in or OAuth flow.
@@ -145,10 +146,9 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <ProcessSection />
+      <ExtensionSection />
       <ProductSections />
       <Reviews />
-      <ExtensionSection />
       <SelfHostSection />
 
       {/* Get started, the page's last word before the footer

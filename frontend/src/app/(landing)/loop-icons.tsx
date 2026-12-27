@@ -43,6 +43,15 @@ export function FillIcon({ className }: IconProps) {
   );
 }
 
+export function AnswerIcon({ className }: IconProps) {
+  return (
+    <Tile fill="#1f6fd1" className={className}>
+      <path d="M12 14H36V31H24L17 37V31H12Z" />
+      <path d="M19 22.5H29" />
+    </Tile>
+  );
+}
+
 export function TrackIcon({ className }: IconProps) {
   return (
     <Tile fill="#c2359a" className={className}>

@@ -35,9 +35,8 @@ import { WaitlistButton } from "./waitlist-button";
  * links: Features ▾ (the feature pages, features/catalog.ts),
  * Resources ▾ (resources/catalog.ts; archived behind `RESOURCES_IN_NAV`
  * since 2026-11-20), Pricing (hidden behind `PRICING_LIVE`, pricing/live.ts,
- * since 2026-12-08), Download (the Mac app's
- * page, KAN-922, public before the build too: it says Coming soon until
- * then), then Log in and Get started,
+ * since 2026-12-08), Demo, Download (the computer and phone apps),
+ * Extension, then Log in and Get started,
  * or one "Open HireLoop" for a signed-in visitor (KAN-581), from the first
  * paint (session-swap.tsx, KAN-743).
  *
@@ -108,6 +107,11 @@ export function Header() {
               <li>
                 <Link href={site.download.href} className={NAV_ITEM}>
                   {site.download.label}
+                </Link>
+              </li>
+              <li>
+                <Link href={site.extension.href} className={NAV_ITEM}>
+                  {site.extension.label}
                 </Link>
               </li>
             </ul>
@@ -205,6 +209,14 @@ export function Header() {
               className="text-ink hover:bg-surface block rounded-lg px-3 py-3.5 font-medium"
             >
               {site.download.label}
+            </Link>
+          </li>
+          <li>
+            <Link
+              href={site.extension.href}
+              className="text-ink hover:bg-surface block rounded-lg px-3 py-3.5 font-medium"
+            >
+              {site.extension.label}
             </Link>
           </li>
           <li className="flex items-center justify-between py-1 pl-3 font-medium sm:hidden">

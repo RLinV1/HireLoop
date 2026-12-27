@@ -4,6 +4,7 @@ export const PUBLIC = [
   "/demo",
   "/docs/mcp",
   "/download",
+  "/extension",
   "/features/resumes",
   "/features/matching",
   "/features/auto-apply",
