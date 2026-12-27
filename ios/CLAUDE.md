@@ -116,6 +116,10 @@ when the screens change.
   swipe had arrived, or the user changed the job on the website since. A job
   taken off the queue there has none, so its swipe is sent again. A saved swipe that still can't reach the server puts its
   card back on top. Sign-out drops them; at most 100 are kept.
+- **A flick swipes early** (`SwipeGesture`, the website's `throwWay`): past
+  30% of the card's width, or at least 32 points at 0.5 points/ms or more
+  over the last 100 ms. A quick pull back never swipes. Change the numbers in
+  the website's `swipe/card.ts` and both phone apps together.
 - **Back in front** (`willEnterForeground`), an empty deck loads again and
   the Auto Apply tab reads its numbers again (`AppModel.cameBack`).
 - **Only the newest answer shows**: statistics reads go through `Latest`,

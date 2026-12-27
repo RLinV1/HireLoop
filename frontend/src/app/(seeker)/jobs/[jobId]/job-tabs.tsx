@@ -1,10 +1,11 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { useShallowParams } from "@/components/shallow-routing";
 import { TabLinks } from "@/components/ui/tabs";
+import { useEdgeFade } from "@/components/ui/use-edge-fade";
 
 /**
  * A job's Overview, ATS Score, Connections and Company (KAN-519, after Simplify's job page), in ?tab= as
@@ -43,6 +44,8 @@ export function JobTabs({
   const open = useJobTab(shown);
   const params = useShallowParams();
   const path = usePathname();
+  const row = useRef<HTMLDivElement>(null);
+  const maskImage = useEdgeFade(row);
   const href = (tab: JobTab) => {
     const query = new URLSearchParams(params);
     if (tab === "overview") query.delete("tab");
@@ -50,7 +53,11 @@ export function JobTabs({
     return query.size ? `${path}?${query}` : path;
   };
   return (
-    <div className="-mx-1 -mt-1 [scrollbar-width:none] overflow-x-auto overflow-y-hidden px-1 pt-1">
+    <div
+      ref={row}
+      style={{ maskImage }}
+      className="-mx-1 -mt-1 [scrollbar-width:none] overflow-x-auto overflow-y-hidden px-1 pt-1"
+    >
       <TabLinks
         shallow
         ruled
