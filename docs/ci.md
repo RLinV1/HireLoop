@@ -29,7 +29,7 @@ each one yourself.
 | Desktop app against the Compose stack (`desktop-stack.yml`) | when `desktop/**`, the seed, the auth, session or auto apply backend files, or the Compose file change | the desktop app's end-to-end tests against the Compose stack with seeded postings and a throwaway account (`desktop/CLAUDE.md`, Tests) |
 | Android app on an emulator (`android-emulator.yml`) | when `android/**`, the auth, session or auto apply backend files, or the Compose file change | the app's instrumented tests on an Android 14 emulator against the Compose stack with seeded postings and throwaway accounts (`android/CLAUDE.md`, Emulator tests) |
 | iOS app (`ios.yml`) | when `ios/**` changes | HireLoopCore's unit tests, the app's UI tests on an iPhone simulator against a stand-in API, and an unsigned `.ipa` kept as the run's artifact, on a macOS runner (`ios/CLAUDE.md`) |
-| Website tour (`website-tour.yml`) | when `frontend/**`, the seed or the Compose file change | every page of the built website in a real Chromium against the Compose stack, and the 80% floor below ("The website tour") |
+| Website tour (`website-tour.yml`) | Mondays at 09:00 UTC, before the weekly release, and by hand | every page of the built website in a real Chromium against the Compose stack, and the 80% floor below ("The website tour") |
 | Gmail notices in Mailpit (`gmail-mailpit.yml`) | when the Gmail, Auto Apply or config backend files change | sends Auto Apply's emails to a local Mailpit and reads them back |
 | Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
 | Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch |
@@ -48,7 +48,7 @@ loads count as 0%.
 | Scraper | 94% | `ci.yml` | `uvx --with pytest-cov pytest --cov=workit_scraper --cov-fail-under=80` |
 | Extension (unit tests alone) | 88% | `extension/.c8rc.json` | `npm run test:coverage` |
 | Desktop (unit and end to end) | 93% | `desktop/scripts/coverage.mjs` | `npm run test:coverage` |
-| Website (browser and server code) | 81% | `LOWEST` in `frontend/e2e/run.mjs` | the workflow; `npm run test:coverage` needs the stack |
+| Website (browser and server code) | 81% | `LOWEST` in `frontend/e2e/run.mjs` | the weekly workflow; `npm run test:coverage` needs the stack |
 | Android `core` | above 80% | `android/core/build.gradle.kts` | `./gradlew :core:jacocoTestCoverageVerification` |
 | iOS `HireLoopCore` | 87% | `ios.yml` | `swift test --enable-code-coverage` |
 
@@ -63,6 +63,11 @@ loads count as 0%.
   0% that way and is 92%.
 
 ## The website tour
+
+It takes about 30 minutes, so it runs weekly and not on pull requests
+(Raymond's call, 2026-12-27). A page that breaks can go unseen until Monday:
+after a large website change, start it by hand with
+`gh workflow run website-tour.yml --ref <branch>`.
 
 `website-tour.yml` starts the Compose stack without its website, seeds job
 postings, makes two throwaway admins, builds the website with source maps
@@ -107,7 +112,7 @@ while CI was red or still running, as #196 did.
 - **Renaming a required job blocks every merge** until the ruleset has the new
   name. Add a new `ci.yml` job to the ruleset too, or it blocks nothing.
 - **Never require a workflow that runs only for some paths** (Android, Desktop, iOS,
-  Extension in Chromium, Gmail, Infra plan, Website tour): on other pull requests it never
+  Extension in Chromium, Gmail, Infra plan): on other pull requests it never
   reports, and they wait forever.
 - The release pull request gets its results from the Release workflow
   (`docs/releases.md`, "One-time setup on GitHub").

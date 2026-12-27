@@ -54,7 +54,7 @@ scripts with `npm --prefix frontend run <script>`.
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run format` / `format:check` | Prettier |
 | `npm test` | Node's test runner, pure modules only |
-| `npm run test:coverage` | The website tour in a real browser, with the 80% floor. Needs the Compose stack and a `HIRELOOP_COVERAGE=1` build, so let CI run it (`../docs/ci.md`) |
+| `npm run test:coverage` | The website tour in a real browser, with the 80% floor. Needs the Compose stack and a `HIRELOOP_COVERAGE=1` build, so let CI run it, weekly or by hand (`../docs/ci.md`) |
 | `npm run clean` | Removes build output (`scripts/clean.mjs`) |
 | `npm run favicon` | Rebuilds the favicon and the extension icons from `public/hireloop-icon.svg` (`scripts/make-favicon.mjs`) |
 
