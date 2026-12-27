@@ -113,6 +113,7 @@ from app.queries.preferences import fetch_hidden_sites, fetch_preferences
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import (
     MAX_CUSTOM_ROLES,
+    MAX_ROLES,
     CustomRole,
     HomeMatches,
     JobCompany,
@@ -149,7 +150,7 @@ async def read_filters(
     # The rest of the filter row; each repeated for several, any of them.
     work_style: list[dto.work_style] = Query([], max_length=3),
     # job_roles slugs: "software_engineer" (KAN-155). Capped like ?location=.
-    role: list[RoleSlug] = Query([], max_length=60),
+    role: list[RoleSlug] = Query([], max_length=MAX_ROLES),
     # Typed roles job_roles lacks, found in titles (JobFilters.custom_roles).
     custom_role: list[CustomRole] = Query([], max_length=MAX_CUSTOM_ROLES),
     experience: list[Literal["student", "new_grad", "experienced"]] = Query([], max_length=3),

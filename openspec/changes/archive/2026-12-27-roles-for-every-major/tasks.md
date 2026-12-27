@@ -1,0 +1,3 @@
+- [x] Add the roles in a migration and their aliases, with tests
+- [x] Read a field word when a title names no role
+- [x] Update the search doc and add a session note

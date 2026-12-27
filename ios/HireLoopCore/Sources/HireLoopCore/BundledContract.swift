@@ -40,7 +40,7 @@ let bundledContract = #"""
       "title": "Role",
       "kind": "many",
       "options_from": "/jobs/facets#role",
-      "max": 60
+      "max": 100
     },
     {
       "id": "custom_role",

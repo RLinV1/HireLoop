@@ -24,9 +24,9 @@ filters; results are newest first, within the Jobs page's last two weeks
 
 ## Roles: a short, flat, hand-curated list
 
-A flat list of about 50 job titles ("Software Engineer", "Data Scientist",
-"Mechanical Engineer", "Nurse"), grouped for the picker, weighted toward what the
-scraper finds, with some roles outside computing. It lives **in the database,
+A flat list of about 70 job titles ("Software Engineer", "Data Scientist",
+"Nurse", "Attorney", "Customer Service Representative"), for every major and for the
+store, office and service jobs the public lists hold. It lives **in the database,
 seeded by an Alembic migration**, so the tags written by the import, the user's
 picks and the filter options all point at the same rows and the tags have foreign
 keys.
@@ -68,11 +68,16 @@ managers"). It matches **whole words in a row, never substrings** ("sales" is no
    start there, then shorter ones. A match records its slug and uses its words.
 4. **Outright roles win** (`OUTRIGHT`): product manager, product designer, graphic
    designer, industrial designer, project manager, marketing, sales, recruiter,
-   HR specialist, teacher, store manager, real estate agent. If one matched, the
+   HR specialist, teacher, store manager, real estate agent, and most roles outside
+   engineering (attorney, customer service, retail). If one matched, the
    other roles drop ("Technical Recruiter, Software Engineering" is a recruiter job).
    Their aliases name the job, never only its field.
-5. **Tag every role left; no match means no tag.** A bare "Engineer", "Analyst" or
-   "Intern" resolves to nothing.
+5. **Tag every role left.** If none matched, a word for the job's field gives the role
+   (`FIELDS`): "Retail Team Member" is retail. Only then, so "Software Engineer, Legal"
+   stays software alone. A search never uses `FIELDS`.
+6. **No match means no tag.** A bare "Engineer", "Analyst" or "Intern" resolves to
+   nothing. On 2026-12-27, 17% of the public lists' 17,226 recent titles still did,
+   down from 66%.
 
 Noise words ("intern", "summer", "2027") start no alias, so the walk passes over them
 with no stop list.

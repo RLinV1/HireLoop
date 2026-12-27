@@ -19,9 +19,12 @@ How a title is read, start to finish (docs/search.md has the why):
    holds no word "sales".
 4. If an OUTRIGHT role matched, keep only those: "Technical Recruiter,
    Software Engineering" is a recruiter job.
-5. No alias, no role. A bare "Engineer" or "Intern" names nothing, and nothing
-   is forced into a nearest role: a missing tag only means the job is found
-   by keyword, a wrong one shows it in a filter where it doesn't belong.
+5. No alias: a word for the job's field (FIELDS) gives the role, "Retail Team
+   Member" retail_associate. Only then, since "Software Engineer, Legal" is no
+   legal job. No field either, no role. A bare "Engineer" or "Intern" names
+   nothing, and nothing is forced into a nearest role: a missing tag only
+   means the job is found by keyword, a wrong one shows it in a filter where
+   it doesn't belong. A search (read_query) never uses FIELDS.
 
 Words that start no alias ("intern", "summer", "2027") are passed over, so
 there is no list of them to strip.
@@ -62,7 +65,11 @@ WORD_FORMS = {
     "managers": "manager", "mgr": "manager", "programmers": "programmer",
     "researchers": "researcher", "recruiters": "recruiter", "accountants": "accountant",
     "nurses": "nurse", "nursing": "nurse", "teachers": "teacher", "therapists": "therapist",
-    "agents": "agent", "internship": "intern", "internships": "intern",
+    "agents": "agent", "rep": "representative", "reps": "representative",
+    "representatives": "representative", "associates": "associate", "technicians": "technician",
+    "specialists": "specialist", "consultants": "consultant", "attorneys": "attorney",
+    "clerks": "clerk", "assistants": "assistant", "advisors": "advisor", "advisers": "advisor",
+    "adviser": "advisor", "internship": "intern", "internships": "intern",
     "fullstack": "full stack", "frontend": "front end", "backend": "back end",
     "cybersecurity": "cyber security",
 }
@@ -103,7 +110,8 @@ ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "security_engineer": (
         "security", "cyber security", "infosec", "information security", "penetration tester",
-        "pentester", "appsec", "application security",
+        "pentester", "appsec", "application security", "system security officer",
+        "information systems security officer", "information security officer",
     ),
     "qa_engineer": (
         "qa", "quality assurance", "sdet", "software test", "software tester",
@@ -191,7 +199,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "supply_chain_analyst": (
         "supply chain intern", "supply chain associate", "supply chain coordinator",
-        "supply chain planner", "procurement", "sourcing",
+        "supply chain planner", "inventory specialist", "procurement", "sourcing",
         "logistics intern", "logistics analyst", "logistics coordinator", "buyer", "purchasing",
         "demand planning", "inventory analyst",
     ),
@@ -217,7 +225,10 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "accountant": (
         "accounting intern", "accounting associate", "accounting analyst", "staff accountant",
         "cpa", "bookkeeper", "auditor", "audit associate", "tax associate", "audit intern",
-        "tax intern", "audit associate intern",
+        "tax intern", "audit associate intern", "tax preparer", "tax analyst", "tax professional",
+        "tax specialist", "accounts payable", "accounts receivable", "accounting clerk",
+        "accounting assistant", "accounting specialist", "billing specialist",
+        "billing coordinator", "collections specialist", "bookkeeping",
     ),
     "marketing_specialist": (
         "marketing coordinator", "marketing manager", "marketing associate", "marketing intern",
@@ -226,13 +237,20 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "social media intern", "social media coordinator", "social media specialist",
         "copywriter", "content writer", "media planning", "media planner", "media buyer",
         "communications intern", "communications specialist", "public relations",
-        "video buyer", "developer community",
+        "video buyer", "developer community", "marketing representative", "marketing assistant",
+        "social media", "communications associate", "communications coordinator",
     ),
     "sales_representative": (
         "sales rep", "sales associate", "sales intern", "sales manager", "sales specialist",
         "sales development", "sdr", "bdr", "inside sales", "account executive", "account manager",
         "business developer", "business development", "software sales", "technical sales",
-        "partnerships intern", "partnerships associate", "sales partner",
+        "partnerships intern", "partnerships associate", "sales partner", "sales consultant",
+        "sales advisor", "sales agent", "sales executive", "sales professional", "sales assistant",
+        "sales coordinator", "sales expert", "sales support", "sales trainee", "sales analyst",
+        "sales lead", "sales design consultant", "field sales", "outside sales", "retail sales",
+        "customer sales", "insurance sales", "service sales", "expert sales", "account representative",
+        "design consultant", "account coordinator", "brand ambassador", "sales operations",
+        "commission sales", "sales customer service", "appointment setter", "telemarketer",
     ),
     "recruiter": (
         "recruiting coordinator", "recruiting intern", "talent acquisition", "talent partner",
@@ -242,7 +260,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "hr intern", "hr coordinator", "hr generalist", "hr associate",
         "human resources intern", "human resources assistant", "human resources coordinator",
         "people operations", "people partner", "total rewards",
-        "talent scientist",
+        "talent scientist", "hr assistant",
     ),
     # healthcare
     "nurse": ("registered nurse", "rn", "lpn", "nurse practitioner"),
@@ -252,18 +270,148 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "physical therapist", "clinical social worker",
     ),
     # education
-    "teacher": ("teaching assistant", "teaching fellow", "tutor", "instructor", "educator"),
+    "teacher": ("teaching assistant", "teaching fellow", "tutor", "instructor", "educator",
+        "teacher assistant", "paraprofessional", "professor", "lecturer", "early childhood"),
     # retail and real estate
     "store_manager": (
         "assistant store manager", "retail manager", "retail store manager", "shop manager",
-        "store supervisor",
+        "store supervisor", "assistant manager retail", "store lead",
     ),
     "real_estate_agent": (
         "realtor", "real estate associate", "real estate salesperson", "real estate broker",
-        "leasing agent", "leasing consultant",
+        "leasing agent", "leasing consultant", "leasing professional",
     ),
+    # every other field
+    "customer_service_representative": (
+        "customer service", "customer services",
+        "client service", "client services",
+        "client support", "call center",
+        "contact center", "customer advisor", "customer assistant", "customer accounts advisor",
+        "customer associate", "customer representative", "guest service", "guest services",
+        "guest experience", "guest advocate", "member service", "member services",
+        "service representative", "service associate", "service advisor", "service agent",
+        "services representative", "services associate", "service specialist", "services specialist",
+        "service coordinator", "services coordinator",
+        "service desk associate",
+    ),
+    "administrative_assistant": (
+        "administrative support", "administrative specialist",
+        "administrative coordinator", "admin assistant", "executive assistant", "office assistant",
+        "office manager", "office administrator", "office coordinator", "office clerk",
+        "receptionist", "secretary", "front desk", "data entry", "personal assistant",
+        "support assistant", "operations assistant", "records clerk",
+    ),
+    "team_manager": (
+        "management trainee", "assistant manager", "shift leader", "shift lead",
+        "shift supervisor", "shift manager", "team leader", "team lead", "general manager",
+        "associate manager", "manager in training", "manager trainee", "branch manager",
+        "department manager", "department supervisor", "operations manager", "management associate",
+        "management intern", "management development program", "operations supervisor",
+        "restaurant manager", "district manager",
+    ),
+    "consultant": (
+        "management consultant", "associate consultant", "consulting analyst",
+        "strategy consultant",
+    ),
+    "attorney": ("lawyer", "counsel", "law clerk", "associate attorney", "judicial law clerk", "litigation associate"),
+    "paralegal": (
+        "legal assistant", "legal intern", "legal secretary", "legal specialist",
+        "contracts administrator", "contract administrator", "law intern",
+        "legal administrative assistant",
+    ),
+    "policy_analyst": (
+        "public policy", "policy intern", "government affairs",
+        "government relations", "public affairs", "public administration",
+    ),
+    "financial_advisor": (
+        "financial adviser", "financial representative", "financial services representative",
+        "financial service representative", "financial consultant", "wealth advisor",
+        "financial professional", "financial services professional", "financial planner",
+    ),
+    "bank_teller": (
+        "teller", "personal banker", "personal banking associate",
+        "relationship banker", "universal banker", "retail banker", "branch associate",
+        "banking associate",
+    ),
+    "insurance_agent": (
+        "insurance advisor", "insurance representative", "claims adjuster",
+        "claims representative", "agent team member",
+    ),
+    "it_support_specialist": (
+        "it support", "help desk", "helpdesk", "service desk", "service desk analyst",
+        "desktop support", "technical support", "tech support", "it technician",
+        "it support technician", "it specialist", "it intern", "it analyst",
+        "technical support specialist", "support technician",
+        "desktop technician", "it support specialist", "deskside support", "support analyst",
+        "it operations", "it administrator", "data center technician", "help desk technician",
+    ),
+    "technician": (
+        "mechanic", "electrician", "installer", "welder", "machinist", "assembler",
+        "machine operator", "production associate", "production operator",
+        "plumber", "hvac", "field service", "field services",
+        "parts specialist", "production worker",
+    ),
+    "healthcare_assistant": (
+        "medical assistant",
+        "patient service representative", "patient services representative",
+        "patient coordinator", "patient service associate", "patient service specialist",
+        "patient service coordinator", "patient care technician",
+        "optical assistant", "optician", "unit secretary", "dental assistant",
+        "dental office manager", "pharmacy technician", "pharmacist", "caregiver",
+        "medical receptionist", "medical records", "medical secretary", "phlebotomist", "cna",
+        "home health aide", "care coordinator",
+        "health unit coordinator", "laboratory technician", "dispenser",
+        "clinical research coordinator", "medical office assistant",
+    ),
+    "social_worker": (
+        "case manager", "social services", "case worker", "caseworker",
+        "direct support professional", "youth counselor", "community outreach",
+        "youth worker", "residential counselor",
+    ),
+    "writer_editor": (
+        "writer", "editor", "editorial", "journalist", "reporter", "journalism",
+        "technical writer", "technical writing", "proofreader",
+    ),
+    "media_producer": (
+        "video editor", "video producer", "videographer", "photographer",
+        "video production", "media production", "production assistant", "animator",
+        "video intern", "content creator", "production intern",
+    ),
+    "event_planner": (
+        "event coordinator", "events coordinator", "event intern", "events intern",
+        "event manager", "event specialist", "event assistant", "event planning", "events manager",
+        "events assistant",
+    ),
+    "property_manager": (
+        "community manager", "assistant community manager", "assistant property manager",
+        "self storage manager", "storage manager",
+        "customer service self storage manager", "customer service self storage",
+        "leasing manager", "facilities coordinator",
+    ),
+    "retail_associate": (
+        "retail sales associate", "retail customer service", "retail service",
+        "retail service specialist", "retail customer service associate", "retail merchandiser",
+        "seasonal associate", "cashier", "merchandiser", "key holder",
+        "keyholder", "beauty advisor", "beauty consultant", "stylist", "selling associate",
+        "store associate", "general merchandise", "merchandise associate", "fashion associate",
+        "personal shopper", "remodel associate", "overnight associate", "visual merchandiser",
+        "seasonal task associate", "sales floor", "stocker", "stock associate", "sleep expert",
+        "sleep expert sales", "seasonal sales associate", "experience associate", "lot associate",
+        "retail sales consultant",
+    ),
+    "food_service_worker": (
+        "barista", "cook", "crew member", "restaurant crew", "restaurant team member",
+        "food service", "deli", "bakery", "kitchen", "dishwasher", "bartender", "chef",
+        "dairy frozen", "produce clerk", "meat cutter", "grocery clerk", "delivery driver",
+        "guest service specialist", "sandwich artist",
+    ),
+    "warehouse_associate": (
+        "delivery specialist", "material handler", "picker packer",
+        "forklift", "forklift operator", "package handler",
+        "distribution center", "warehouse worker", "shipping clerk", "dispatcher",
+    ),
+    "security_guard": ("security officer", "loss prevention", "asset protection"),
 }
-
 # Phrases that look like a role and aren't, as words to pass over: an alias
 # that tags nothing. "UIUC Research Park" is a place, "Hardware-In-The-Loop" a
 # kind of testing, "(Embedded Science Team)" a team name, and a bank's
@@ -271,8 +419,39 @@ ALIASES: dict[str, tuple[str, ...]] = {
 NOT_ROLES = (
     "research park", "hardware in the loop", "embedded science",
     "infrastructure m a", "infrastructure advisory", "infrastructure finance",
-    "infrastructure investment", "infrastructure investing",
+    "infrastructure investment", "infrastructure investing", "asset health", "financial aid",
 )
+
+FIELDS: dict[str, tuple[str, ...]] = {
+    "accountant": ("accounting", "payroll", "tax", "audit"),
+    "administrative_assistant": ("administrative", "office"),
+    "consultant": ("consulting", "advisory"),
+    "customer_service_representative": ("customer", "client", "guest", "support"),
+    "financial_analyst": ("finance", "financial"),
+    "bank_teller": ("personal banking", "banker"),
+    "food_service_worker": ("grocery", "meat", "food", "restaurant", "server", "culinary", "beverage"),
+    "healthcare_assistant": (
+        "healthcare", "health", "patient", "pharmacy", "medical", "clinical", "dental", "optical",
+    ),
+    "hr_specialist": ("hr", "human resources", "human resource", "recruiting", "recruitment"),
+    "insurance_agent": ("claims",),
+    "media_producer": ("music", "film", "broadcast", "animation", "producer", "video", "media"),
+    "event_planner": ("event", "events", "hospitality", "catering"),
+    "marketing_specialist": ("marketing", "communications"),
+    "operations_analyst": ("operations",),
+    "property_manager": ("property management", "self storage"),
+    "social_worker": ("child care", "childcare"),
+    "paralegal": ("legal", "compliance", "contracts"),
+    "policy_analyst": ("policy", "legislative"),
+    "retail_associate": ("retail", "store", "merchandising", "beauty", "merchandise", "clerk"),
+    "sales_representative": ("sales", "selling"),
+    "supply_chain_analyst": ("supply chain", "logistics", "inventory"),
+    "teacher": ("education", "teaching", "academic"),
+    "technician": ("maintenance", "apprentice", "operator", "inspector", "repair", "installation"),
+    "warehouse_associate": (
+        "warehouse", "shipping", "receiving", "fulfillment", "driver", "delivery",
+    ),
+}
 
 # Roles whose title is the job itself, with any field words only saying which
 # area it serves ("Product Manager, Machine Learning Platform"). When one
@@ -281,6 +460,10 @@ OUTRIGHT = frozenset({
     "product_manager", "product_designer", "graphic_designer", "industrial_designer",
     "project_manager", "marketing_specialist", "sales_representative", "recruiter",
     "hr_specialist", "teacher", "store_manager", "real_estate_agent",
+    "customer_service_representative", "administrative_assistant", "attorney",
+    "paralegal", "financial_advisor", "bank_teller", "insurance_agent",
+    "healthcare_assistant", "social_worker", "event_planner", "property_manager",
+    "retail_associate", "food_service_worker", "security_guard",
 })
 
 # Typo correction in read_query. Words shorter than FUZZY_MIN_LENGTH are left
@@ -370,11 +553,16 @@ class RoleResolver:
         aliases: Mapping[str, Iterable[str]] = ALIASES,
         outright: Iterable[str] = OUTRIGHT,
         not_roles: Iterable[str] = NOT_ROLES,
+        fields: Mapping[str, Iterable[str]] = FIELDS,
     ):
         unknown = (set(aliases) | set(outright)) - set(roles)
         if unknown:
             raise ValueError(f"role aliases name slugs job_roles doesn't hold: {sorted(unknown)}")
         self._outright = frozenset(outright)
+        self._fields = {
+            slug: tuple(" ".join(words(f)) for f in named)
+            for slug, named in fields.items() if slug in roles
+        }
 
         # words -> slug, or "" for a phrase that is no role (NOT_ROLES)
         self._phrases: dict[tuple[str, ...], str] = {}
@@ -391,6 +579,7 @@ class RoleResolver:
                     f"{' '.join(key)!r} is claimed by both {owner or 'NOT_ROLES'} "
                     f"and {slug or 'NOT_ROLES'}"
                 )
+        self._not_roles = tuple(" ".join(key) for key, slug in self._phrases.items() if not slug)
         self._longest = max(map(len, self._phrases), default=0)
         # what a typed word may be corrected to: any word of a phrase, or a
         # WORD_FORMS spelling, which the forms then normalize as usual
@@ -423,7 +612,15 @@ class RoleResolver:
         '''
         the roles a job title names; empty when it names none
         '''
-        return frozenset(slug for slug, _ in self._walk(words(title)))
+        ws = words(title)
+        if named := frozenset(slug for slug, _ in self._walk(ws)):
+            return named
+        text = f" {' '.join(ws)} "
+        for phrase in self._not_roles:
+            text = text.replace(f" {phrase} ", " | ")
+        return frozenset(
+            slug for slug, fields in self._fields.items() if any(f" {f} " in text for f in fields)
+        )
 
     def _correct(self, raw: str) -> str:
         '''
