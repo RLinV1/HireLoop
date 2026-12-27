@@ -86,7 +86,7 @@ test("Fill works after a stop even though Fill loads the page script again, and 
   const dom = load("greenhouse-like.html").window;
   const ns = {
     scan: { scan: () => [], watchEmbedded: () => () => {}, embeddedForms: () => [], isFormAddress: () => true },
-    job: { closedPosting: () => false, pageJob: () => ({}), pageText: () => "" },
+    job: { closedPosting: () => false, pageJob: () => ({}), jobText: () => "", pageText: () => "" },
     questionButton: { remove() {} },
     fill: { targetOf() {}, clearMarks() {} },
     review: { show: (view) => shown.push(view) },
