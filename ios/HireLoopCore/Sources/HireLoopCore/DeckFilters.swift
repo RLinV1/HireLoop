@@ -127,7 +127,7 @@ public struct Pay: Equatable, Sendable {
 
 /// How the Filters sheet lists Location, Role and Start Date, which can run long.
 public enum FilterChoices {
-    /// The rows shown before "Show all": the busiest, by job count.
+    /// The rows shown before "Show all".
     public static let shortList = 12
 
     /// Places by job count, a state as "California, US" so two countries' states can't be confused.
@@ -139,7 +139,7 @@ public enum FilterChoices {
     }
 
     public static func roles(_ options: [RoleOption]) -> [FilterChoice] {
-        options.filter { JobFilter.serverTakes(JobFilter.roles, $0.value) }.sorted { $0.jobs > $1.jobs }.map { FilterChoice(value: $0.value, label: $0.label) }
+        options.filter { JobFilter.serverTakes(JobFilter.roles, $0.value) }.map { FilterChoice(value: $0.value, label: $0.label) }
     }
 
     /// Seasons in the server's calendar order, each in words.

@@ -295,7 +295,7 @@ function RoleSearch({ roles, customRoles, ...props }: RoleProps & { roles: JobFa
 }
 
 /** Role once GET /jobs/facets has answered: the `job_roles` that tag a job,
- *  in the database's order (KAN-155). Its options come from there, so unlike
+ *  in the API's order (KAN-155). Its options come from there, so unlike
  *  the other facets it waits on them, as Location waits on its places,
  *  standing disabled (no options) in its place meanwhile. */
 function RoleFacet({ facets, ...props }: RoleProps & { facets: Promise<JobFacets> }) {

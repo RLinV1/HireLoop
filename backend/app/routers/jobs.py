@@ -308,7 +308,7 @@ async def search_facts(
 
 @router.get("/roles", response_model=list[JobRoleOption])
 async def list_roles(db: AsyncSession = Depends(get_session)) -> list[JobRoleOption]:
-    """Every job_roles role, in its sort_order, with its job count, those with
+    """Every job_roles role, in role_options' order, with its job count, those with
     none included: what onboarding offers. The Role filter reads the ones with
     jobs from GET /jobs/facets."""
     return await fetch_role_options(db, with_jobs_only=False)
