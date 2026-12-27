@@ -8,7 +8,10 @@ IAM roles. The files here are what runs on the instance:
 - `docker-compose.aws.yml` is a Compose override. It runs the images from ECR
   and adds `edge`, a Caddy server that serves HTTPS for the three public
   hostnames.
-- `Caddyfile` is the config of `edge`. On the Supabase hostname it passes
+- `Caddyfile` is the config of `edge`. It holds a request for up to 75 seconds
+  while a deploy restarts the website or the API, so keep `deploy.sh` replacing
+  the API before the rest: both down together lasts longer than that.
+  On the Supabase hostname it passes
   Storage and only the Auth paths a browser opens itself; the rest of
   `/auth/v1` answers 404 (`docs/auth.md`, "The public edge").
 

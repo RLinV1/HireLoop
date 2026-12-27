@@ -103,6 +103,8 @@ export HIRELOOP_VERSION=$SHA
 export HIRELOOP_ECR_API=$ECR_API
 export HIRELOOP_ECR_WEB=$ECR_WEB
 export HIRELOOP_SITE_HOST HIRELOOP_API_HOST HIRELOOP_SUPABASE_HOST
+HIRELOOP_EDGE_CONFIG=$(sha256sum infra/aws/host/Caddyfile | cut -d " " -f 1)
+export HIRELOOP_EDGE_CONFIG
 
 # 2. ECR login. Both repositories are in one registry.
 registry=${ECR_API%%/*}
@@ -135,7 +137,8 @@ if ! "${compose[@]}" pull --quiet; then
 fi
 
 log "Starting the stack (waiting up to ${WAIT_TIMEOUT}s)"
-if ! "${compose[@]}" up -d --wait --wait-timeout "$WAIT_TIMEOUT" --remove-orphans; then
+if ! "${compose[@]}" up -d --wait --wait-timeout "$WAIT_TIMEOUT" api \
+  || ! "${compose[@]}" up -d --wait --wait-timeout "$WAIT_TIMEOUT" --remove-orphans; then
   show_failure
   die "docker compose up failed"
 fi
