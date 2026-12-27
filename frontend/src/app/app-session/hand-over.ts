@@ -7,6 +7,17 @@
 /** A web view code as the API makes it: `secrets.token_urlsafe(32)`. */
 export const CODE = /^[A-Za-z0-9_-]{43}$/;
 
+export function tradeFor(
+  code: string,
+  verifier: string,
+  headers: Headers,
+): { path: string; body: Record<string, string> } | null {
+  if (!CODE.test(code)) return null;
+  if (!verifier) return { path: "/apply-app/web-view-session", body: { code } };
+  if (!CODE.test(verifier) || !/\bElectron\//.test(headers.get("user-agent") ?? "")) return null;
+  return { path: "/apply-app/session", body: { code, verifier } };
+}
+
 /** Where a hand-over goes when the app names no page, or one refused. */
 export const HOME = "/home";
 
@@ -81,6 +92,7 @@ export const PAGE_SCRIPT = `(function () {
   history.replaceState(null, "", location.pathname);
   var form = document.getElementById("hand-over");
   form.elements.code.value = given.get("code") || "";
+  form.elements.verifier.value = given.get("verifier") || "";
   form.elements.next.value = given.get("next") || "";
   form.submit();
 })();`;
@@ -101,7 +113,7 @@ export const PAGE = `<!doctype html>
 <body>
 <p>Opening HireLoop…</p>
 <form id="hand-over" method="post" action="/app-session">
-<input type="hidden" name="code"><input type="hidden" name="next">
+<input type="hidden" name="code"><input type="hidden" name="verifier"><input type="hidden" name="next">
 </form>
 <script>${PAGE_SCRIPT}</script>
 </body>

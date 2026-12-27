@@ -23,6 +23,7 @@ const TITLES = [
   ["/inbox", "Inbox"],
   ["/help", "Help"],
   ["/feedback", "Send Feedback"],
+  ["/desktop", "Desktop App"],
   ["/passwords", "Password Manager"],
   ["/admin", "Admin"],
 ] as const;
@@ -81,9 +82,7 @@ export function BarTitle({ home }: { home: ReactNode }) {
  * own h1.
  */
 const isAutoApplyTab = (pathname: string) =>
-  pathname === "/auto-apply/desktop" ||
-  pathname === "/auto-apply/swipe" ||
-  partOf(pathname) != null;
+  pathname === "/auto-apply/swipe" || partOf(pathname) != null;
 
 /** Apart from the rest because useSearchParams suspends on a prerendered route
  *  (./search/query-field.tsx). */

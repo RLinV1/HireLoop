@@ -73,3 +73,18 @@ On a phone the landing page's menu SHALL open straight under the top bar, which 
 #### Scenario: A small phone
 - **WHEN** an invite-only site's landing page opens in a window 320 pixels wide
 - **THEN** the logo and Menu are both whole, and Join the Waitlist is in the page below
+
+### Requirement: Home recommends the desktop app
+On a computer-wide window Home SHALL show a card that recommends the desktop app and opens the Desktop App page at `/desktop`. The page SHALL offer the newest release's installers for Mac, Windows and Linux and say what each system asks the first time. Home SHALL NOT show the card inside HireLoop's own apps.
+
+#### Scenario: Opening the page from Home
+- **WHEN** a person presses Try the Desktop App on Home
+- **THEN** the Desktop App page opens with installers for Mac, Windows and Linux
+
+#### Scenario: Inside the desktop app
+- **WHEN** Home opens in HireLoop's desktop or phone app
+- **THEN** the card is not there
+
+#### Scenario: An old address
+- **WHEN** a person opens `/auto-apply/desktop`
+- **THEN** the Desktop App page opens

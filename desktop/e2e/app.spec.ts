@@ -1,6 +1,7 @@
 // The desktop app end to end, against the stand-in website: connecting, the
 // website filling the window and its guards, the tray, a relaunch and
 // changing the server.
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -166,6 +167,28 @@ test("links to other sites open in the browser, never in the app", async () => {
   const urls = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => w.getURL()));
   expect(urls).toContain(`${server.url}/jobs`);
   expect(urls.some((u) => u.includes("example.com"))).toBe(false);
+  await app.close();
+});
+
+test("Google sign-in goes through the browser and comes back to the app", async () => {
+  const { app, page } = await launch();
+  const site = await connect(app, page);
+  await site.evaluate(() => document.getElementById("google")!.click());
+  await expect.poll(async () => (await opened(app)).length).toBe(1);
+  const asked = new URL((await opened(app))[0]!);
+  expect(asked.origin + asked.pathname).toBe(`${server.url}/app-sign-in`);
+  expect(asked.searchParams.get("app")).toBe("app");
+  const code = "a".repeat(43);
+  await app.evaluate(
+    ({ app: main }, link) => void main.emit("second-instance", {}, ["HireLoop", link]),
+    `hireloop://signed-in?code=${code}`,
+  );
+  await expect.poll(() => new URL(site.url()).pathname).toBe("/app-session");
+  const given = new URLSearchParams(new URL(site.url()).hash.slice(1));
+  expect(given.get("code")).toBe(code);
+  expect(createHash("sha256").update(given.get("verifier")!).digest("base64url")).toBe(
+    asked.searchParams.get("challenge"),
+  );
   await app.close();
 });
 

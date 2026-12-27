@@ -89,9 +89,11 @@ export function SignInForm({
     if (!paste)
       return (
         <div className="mt-6 flex flex-col gap-3">
-          <Notice Icon={CheckCircleIcon} tone="done">
-            Connected. Go back to the app.
-          </Notice>
+          <div role="status">
+            <Notice Icon={CheckCircleIcon} tone="done">
+              Connected. Go back to the app.
+            </Notice>
+          </div>
           {open}
         </div>
       );
@@ -118,7 +120,9 @@ export function SignInForm({
         >
           Copy Code
         </button>
-        {said && <p className="text-note text-ink-muted text-center">{said}</p>}
+        <p role="status" className="text-note text-ink-muted text-center empty:hidden">
+          {said}
+        </p>
       </div>
     );
   }
