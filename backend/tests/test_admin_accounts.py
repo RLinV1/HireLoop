@@ -207,7 +207,6 @@ async def test_me_says_who_is_an_admin(people, who, admin, owner):
     "/admin/fill-health",
     "/admin/scrape-health",
     "/admin/resume-reading",
-    "/admin/apply-reports",
 ])
 async def test_app_health_and_reports_are_the_owners_alone(people, path):
     people.as_("maya")

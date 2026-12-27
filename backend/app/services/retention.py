@@ -88,7 +88,7 @@ RETENTION: tuple[Rule, ...] = (
     Rule("resume_readings", "created_at", 90),
     # apply_reports (KAN-837, HireLoop Auto Apply's Send report) has no rule on
     # purpose: the privacy policy says a report is kept until its problem is
-    # fixed, and the team then deletes it (DELETE /admin/apply-reports/{id}).
+    # fixed. Nothing writes or reads the table since 2026-12-27.
 )
 
 

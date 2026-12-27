@@ -71,6 +71,5 @@ system's own (`desktop/CLAUDE.md`).
 ## Not neutralized
 
 - Inherited upstream features whose code is still in the repo but inert
-  (the `/apply-app` routes, the extension-rules and fill-report routes, the
-  desktop download page) depend on pieces that are not here. Do not rely on
+  (the fill-report routes, the desktop download page) depend on pieces that are not here. Do not rely on
   them.

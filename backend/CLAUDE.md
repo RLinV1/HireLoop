@@ -410,8 +410,7 @@ what the account may do. It never hashes a password or signs a token. Read
 - **The browser extension drafts through `POST /autofill/draft`**, one use per
   written question (a draft from the user's own API key is not counted), with
   a prompt that forbids invented facts. Fence tags in
-  untrusted page text are made inert; keep that. Prompts for the inherited
-  `/apply-app` routes are in `app/apply_prompts/` (below).
+  untrusted page text are made inert; keep that.
 
 **Text a local model writes as the applicant is checked in code**
 (`app/auto_apply/truth.py`): a cover letter's body and a contact note carry
@@ -758,18 +757,14 @@ The code came from WorkIt's MIT release. These parts remain in the repo, work
 as before, and have no live counterpart in HireLoop. Do not build on them
 without a decision, and do not delete them in passing:
 
-- **`/apply-app` routes** (`routers/apply_app.py`, `routers/apply_reports.py`,
-  `services/app_sign_in.py`, `app/apply_prompts/`): the server side of a
-  desktop app that is not part of this repo. Two routes are live: `/apply-app/sign-in`
-  and `/apply-app/session` sign the extension in through the website
-  (`docs/auth.md`). `app/apply_prompts/answering/`
-  holds the answering prompts (also read by the auto-apply drafting), whose
-  files are runtime prompts: edit them only to change what the model is told.
-- **Extension rules and fill reports** (`routers/extension_rules.py`,
-  `rules_anomalies.py`, `fill_reports.py`, `fill_events.py`, the
-  `/admin/*` pages): they depend on an engine that was left out. Without
-  `autofiller_extension/fill-engine/dist/rules-table.json` the API still
-  starts and `/extension/rules` answers 503.
+- **`/apply-app` routes** (`routers/apply_app.py`, `services/app_sign_in.py`)
+  are all live: `sign-in`, `session` and the two `web-view` ones sign the
+  extension and the apps in through the website (`docs/auth.md`), and `answered`
+  and `PATCH profile` are Application Info's own answers. The rest served a
+  desktop app that is not part of this repo and went on 2026-12-27, with
+  `/extension/rules` and `app/apply_prompts/`.
+- **Fill reports** (`routers/fill_reports.py`, `fill_events.py`, the
+  `/admin/*` pages): they depend on an engine that was left out.
 - **The desktop download page** in the web app, which reads
   `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`.
 

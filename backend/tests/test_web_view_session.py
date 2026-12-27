@@ -1,6 +1,6 @@
 """
 HireLoop Auto Apply's web view gets a session of its own (D36), and only the
-app's own session downloads the Fill engine (D28): app/services/app_sign_in.py
+app's own session gets the code for one (D28): app/services/app_sign_in.py
 and routers/apply_app.py, on the real-Postgres test database with a fake
 Supabase whose every session has a new session_id, as Supabase's do.
 
@@ -163,27 +163,12 @@ async def test_only_the_apps_own_session_gets_a_web_view_code(student):
             assert refused.headers["WWW-Authenticate"] == "Bearer"
 
 
-async def test_only_the_apps_own_session_downloads_the_fill_engine(student):
-    async with _api() as api:
-        app_token = await _app_token(api)
-        web_view = await _web_view_token(api, app_token)
-        expires_at = int(NOW.timestamp()) + 60
-        ask = {"key_id": "k" * 22, "expires_at": expires_at}
-        for token in (web_view, BROWSER):
-            # Refused before Storage is read: no build is needed to see the 401.
-            assert (await api.get("/apply-app/engine", params={"app_version": "0.1.0"},
-                                  headers=_as(token))).status_code == 401
-            assert (await api.post("/apply-app/engine-key", json=ask, headers=_as(token))).status_code == 401
-        assert (await api.post("/apply-app/engine-key", json=ask, headers=_as(app_token))).status_code == 200
-
-
-async def test_an_app_session_of_another_account_downloads_nothing(student, database):
+async def test_an_app_session_of_another_account_gets_no_web_view_code(student, database):
     async with _api() as api:
         app_token = await _app_token(api)
         other = await _seed(database, "alex@example.com")
         app.dependency_overrides[get_current_account] = lambda: other
-        ask = {"key_id": "k" * 22, "expires_at": int(NOW.timestamp()) + 60}
-        assert (await api.post("/apply-app/engine-key", json=ask, headers=_as(app_token))).status_code == 401
+        assert (await _web_view_code(api, app_token)).status_code == 401
 
 
 async def test_a_web_view_session_cannot_start_an_app_sign_in(student):

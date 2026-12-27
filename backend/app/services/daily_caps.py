@@ -33,11 +33,6 @@ class Capped(StrEnum):
     FILL_EVENT = "fill_event"
     # A job a student added from its form (KAN-515, POST /jobs/added-by-link).
     ADDED_JOB = "added_job"
-    # The Fill engine's Rules table (KAN-756, routers/extension_rules.py): a site token, and a fetch with one.
-    RULES_TOKEN = "rules_token"
-    RULES_FETCH = "rules_fetch"
-    # HireLoop Auto Apply's Send report (KAN-837, routers/apply_reports.py).
-    APPLY_REPORT = "apply_report"
     # What an application sent (W11, routers/sent_applications.py), and the answers kept while it is in progress.
     SENT_APPLICATION = "sent_application"
     SENT_APPLICATION_DRAFT = "sent_application_draft"
@@ -48,8 +43,6 @@ class Capped(StrEnum):
     FEEDBACK = "feedback"
 
 
-_OPENED = "You've opened a lot of applications today. Try again tomorrow."
-
 # What the 429 says, which the extension shows as it is.
 REFUSALS = {
     Capped.FILL_REPORT: "You've sent a lot of reports today. Try again tomorrow.",
@@ -57,9 +50,6 @@ REFUSALS = {
     # Never shown: the extension drops a refused fill event.
     Capped.FILL_EVENT: "This account sent its fill numbers for today.",
     Capped.ADDED_JOB: "You've added a lot of jobs today. Write this answer yourself, or try again tomorrow.",
-    Capped.RULES_TOKEN: _OPENED,
-    Capped.RULES_FETCH: _OPENED,
-    Capped.APPLY_REPORT: "You've sent a lot of reports today. Try again tomorrow.",
     # Never shown: the app keeps the write and sends it after the reset (apply.workit.CapReached).
     Capped.SENT_APPLICATION: "HireLoop kept what your applications sent today. Try again tomorrow.",
     Capped.SENT_APPLICATION_DRAFT: "HireLoop kept the answers of your applications in progress today. Try again tomorrow.",
