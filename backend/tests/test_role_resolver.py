@@ -31,7 +31,13 @@ _MORE = _SEED.with_name("d7e2b9c4a610_roles_for_every_major.py")
 _more_spec = importlib.util.spec_from_file_location("roles_for_every_major", _MORE)
 _more = importlib.util.module_from_spec(_more_spec)
 _more_spec.loader.exec_module(_more)
-ROLES = {slug: name for slug, name, _ in (*_seed.JOB_ROLES, *_more.JOB_ROLES)}
+_NEW = _SEED.with_name("a8f3d5c7e214_architect_and_compliance_roles.py")
+_new_spec = importlib.util.spec_from_file_location("architect_and_compliance_roles", _NEW)
+_new = importlib.util.module_from_spec(_new_spec)
+_new_spec.loader.exec_module(_new)
+ROLES = {
+    slug: name for slug, name, _ in (*_seed.JOB_ROLES, *_more.JOB_ROLES, *_new.JOB_ROLES)
+}
 
 # The job titles of the bundled feed as it stood on 2026-10-11 (1,096 jobs):
 # a fixed sample, so the coverage floor below measures the aliases and not
@@ -384,6 +390,40 @@ def test_titles_are_never_corrected(resolver):
     ("Member Support Specialist", {"customer_service_representative"}),
     ("Team Member", set()),
     ("Associate", set()),
+    ("Registered Clinical Social Work Intern (RCSWI) - Remote", {"social_worker"}),
+    ("Licensed Clinical Social Worker", {"social_worker"}),
+    ("R&D Junior Formulation Developer", {"research_scientist"}),
+    ("Agent Apprentice", {"insurance_agent"}),
+    ("Agent Trainee", {"insurance_agent"}),
+    ("Maintenance Apprentice", {"technician"}),
+    ("Oncology Medical Affairs Intern", {"research_scientist"}),
+    ("Clinical Development (Neurology) Intern", {"research_scientist"}),
+    ("Entry Level Architecture Designer", {"architect"}),
+    ("Graduate Architect", {"architect"}),
+    ("Junior Architectural Technologist", {"architect"}),
+    ("Intern/Co-op - Landscape Architecture + Planning (Summer 2027)", {"architect"}),
+    ("Solution Architect Intern", {"solutions_engineer"}),
+    ("Junior Software Architect", {"software_engineer"}),
+    ("Cloud Architect", {"infrastructure_engineer"}),
+    ("Data Architect", {"data_engineer"}),
+    ("Switch Architecture Intern", set()),
+    ("Enterprise Architecture Co-Op", set()),
+    ("Early Career - Family Medicine Physician", {"clinician"}),
+    ("Physician Assistant", {"clinician"}),
+    ("Biostatistics Intern", {"data_scientist"}),
+    ("Biostatistician I", {"data_scientist"}),
+    ("Biometrics Intern", {"data_scientist"}),
+    ("Customer Service (Biometric Enrollment) Specialist", {"customer_service_representative"}),
+    ("Regulatory Affairs Intern", {"compliance_specialist"}),
+    ("Clinical Compliance Intern", {"compliance_specialist"}),
+    ("MDR Compliance Associate", {"compliance_specialist"}),
+    ("Commercial Legal Intern", {"paralegal"}),
+    ("Software Engineer, Compliance", {"software_engineer"}),
+    ("Environmental Scientist I", {"research_scientist"}),
+    ("Junior Data Scientist", {"data_scientist"}),
+    ("Intern Chemist", {"research_scientist"}),
+    ("Partnership Associate (Intern)", {"sales_representative"}),
+    ("Demand Gen Associate", {"marketing_specialist"}),
 ])
 def test_jobs_outside_software_resolve(resolver, title, roles):
     assert resolver.resolve(title) == roles
