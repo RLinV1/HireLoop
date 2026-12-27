@@ -55,7 +55,7 @@ export function ExtensionNotice({ className }: { className?: string }) {
 }
 
 /** Whether the extension is in this Chrome: null until it answers. */
-function useExtensionInstalled() {
+export function useExtensionInstalled() {
   const [installed, setInstalled] = useState<boolean | null>(null);
   useEffect(() => {
     let stopped = false;

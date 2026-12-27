@@ -1,3 +1,4 @@
+import { QuestionIcon } from "@phosphor-icons/react/ssr";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -7,9 +8,11 @@ import { ScoutPanel } from "@/components/scout/scout-panel";
 import { RailSidebarProvider } from "@/components/app-sidebar";
 import { SidebarInset, SidebarTrigger } from "@/components/shadcn/sidebar";
 import { Skeleton } from "@/components/shadcn/skeleton";
+import Link from "@/components/intent-link";
 import { ShallowRouting } from "@/components/shallow-routing";
 import { AppModeProvider, AppNavigation, AppPageReport } from "@/components/workit-app";
 import { FINISH_SETUP_PATH, needsAccountSetup } from "@/lib/account-setup";
+import { cn } from "@/lib/cn";
 import { getCurrentAccount, getSessionUser } from "@/lib/session";
 import { getAppMode, getFakeAppShim } from "@/lib/workit-app-server";
 
@@ -220,6 +223,18 @@ export default async function AppLayout({
             end={
               <>
                 {SCOUT_LAUNCHER_LIVE && <ScoutLauncher className={BAR_ICON} />}
+
+                <Link
+                  href="/help"
+                  aria-label="Help"
+                  title="Help"
+                  className={cn(
+                    BAR_ICON,
+                    "focus-visible:ring-brand-ring hidden items-center justify-center focus-visible:ring-2 focus-visible:outline-none sm:inline-flex",
+                  )}
+                >
+                  <QuestionIcon aria-hidden className="size-6" />
+                </Link>
 
                 <SeekerNotificationsBell className={BAR_ICON} />
 
