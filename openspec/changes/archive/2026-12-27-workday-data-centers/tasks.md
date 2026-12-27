@@ -1,0 +1,2 @@
+- [x] Count refusals per data center, with a test
+- [x] Update the scraper docs and add a session note

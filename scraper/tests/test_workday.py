@@ -488,13 +488,13 @@ class TestRefusals:
             with pytest.raises(providers.Refused):
                 providers.fetch._fetched(self.URL, fetch)
         assert len(asked) == 25
-        assert providers.fetch.given_up("myworkdayjobs.com")
+        assert providers.fetch.given_up("workday", "a.wd1/s")
 
     def test_an_answer_between_refusals_starts_the_count_over(self) -> None:
         for _ in range(20):
             fetch, _asked = self.answers(self.refusal(), self.refusal(), b"{}")
             providers.fetch._fetched(self.URL, fetch)
-        assert not providers.fetch.given_up("myworkdayjobs.com")
+        assert not providers.fetch.given_up("workday", "a.wd1/s")
 
     def test_a_lane_given_up_leaves_its_boards_for_later(self, monkeypatch) -> None:
         def refuse(url: str, payload: dict, **kwargs) -> bytes:
@@ -509,7 +509,7 @@ class TestRefusals:
         assert stats.unread == {}
 
     def test_a_given_up_lane_reads_no_board_and_no_page(self, monkeypatch) -> None:
-        providers.fetch._refusals["myworkdayjobs.com"] = 25
+        providers.fetch._refusals["wd1.myworkdayjobs.com"] = 25
         monkeypatch.setattr(run, "_scrape_one", lambda b, robots: pytest.fail("read"))
         board = providers.Board("workday", "a.wd1/s", "A")
         robots = SimpleNamespace(
@@ -520,8 +520,20 @@ class TestRefusals:
         job = Job("workday", board.token, "A", "/job/1", "Software Engineer Intern", "u")
         assert run.with_page(job, robots) is job
 
+    def test_a_data_center_that_refuses_does_not_end_the_others(self, monkeypatch) -> None:
+        refused, _ = self.answers(self.refusal())
+        for _ in range(8):
+            with pytest.raises(providers.Refused):
+                providers.fetch._fetched(self.URL, refused)
+        assert providers.fetch.given_up("workday", "b.wd1/s")
+        assert not providers.fetch.given_up("workday", "b.wd12/s")
+        monkeypatch.setattr(run, "_scrape_one", lambda b, robots: (run.Outcome.OK, [], None))
+        boards = [providers.Board("workday", f"b.{center}/s", "B") for center in ("wd1", "wd12")]
+        lane = run._lane(boards, SimpleNamespace(), {})
+        assert [outcome for outcome, _ in lane[0]] == [run.Outcome.DEFERRED, run.Outcome.OK]
+
     def test_a_new_run_asks_again(self, monkeypatch) -> None:
-        providers.fetch._refusals["myworkdayjobs.com"] = 25
+        providers.fetch._refusals["wd1.myworkdayjobs.com"] = 25
         monkeypatch.setattr(run, "_scrape_one", lambda b, robots: (run.Outcome.OK, [], None))
         board = providers.Board("workday", "a.wd1/s", "A")
         _, stats, _, _ = run.scrape([board], SimpleNamespace(), {})

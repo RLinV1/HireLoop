@@ -70,6 +70,12 @@ after refusals, 27 cut off by the cap; 168 of the 300 requests were refused (56%
 going round ~1,650 boards takes 10 or more runs. At one run every 6 hours that is
 days, and a posting appears or closes that late.
 
+**From cloud servers Workday answers far less.** Of the 16 snapshot runs on GitHub up
+to 2026-12-26, one read 24 boards and most read none, and the live site's Google Cloud
+server had read 13 of 1,731 boards in its first day. The same code on a home network
+read 12 of 20 in a minute. Jobs on Workday still reach those servers through Simplify's
+list (`lists.py`): 634 of the live site's 779 stored Workday jobs came that way.
+
 ## Politeness
 
 Every tenant has its own robots.txt. Most name their careers sites
@@ -91,9 +97,17 @@ reached. So a refused request waits 1, 2, 4, 4, then 4 s (`Provider.refusal_wait
 and is asked up to five more times, without holding the other boards; a
 `Retry-After` does hold the host, up to a minute, requests already waiting included.
 A board still refused then is deferred: no failure is recorded and it never rests
-for it. After 25 refusals with no answer between them
-(`Provider.refusal_limit`) the site is taken to be blocking us: the lane ends, its
-other boards are deferred, and the next run asks again. Never go round a refusal.
+for it. After 25 refusals with no answer between them from one Workday data center (`wd1`, `wd5`, `wd12` and so on, the token's second part;
+`Provider.refusal_limit`) that data center is taken to be blocking us: its other boards
+are deferred and the next run asks again, while the other data centers are still read.
+One count for all of Workday used to end the lane for them too. On 2026-12-27, from the
+live site's Google Cloud server, the newer data centers (not `wd1`, `wd3` or `wd5`)
+answered 23 of 24 requests. The refusals carry `cf-mitigated: challenge`: they are
+Cloudflare's bot check. That day `Origin`, `Referer` and `Accept-Language` headers, IPv4
+and cookies from the careers page did no better than a plain request (3, 3 and 4 of 14
+answered, against 3), and one request every 10 s did no better than one every 6 s.
+Never go round a refusal: no proxies, no copied browser headers and no client that
+imitates a browser's connection.
 
 ## The card's facts
 

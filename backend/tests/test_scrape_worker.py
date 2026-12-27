@@ -1080,7 +1080,7 @@ async def test_a_board_not_read_this_cycle_is_counted_and_records_nothing(
         return BoardRead(ReadStatus.FAILED, reason="refused"), [], 0.0
 
     monkeypatch.setattr(worker, "read_board_listing", read)
-    monkeypatch.setitem(fetch._refusals, "myworkdayjobs.com", refusals)
+    monkeypatch.setitem(fetch._refusals, "wd1.myworkdayjobs.com", refusals)
     results, summary = asyncio.Queue(), {"boards_deferred": 0}
     started = {"workday": time.monotonic() - 13 * 60} if spent else {}
 
@@ -1101,9 +1101,9 @@ async def test_a_refused_description_is_neither_asked_nor_stamped(monkeypatch):
         raise providers.Refused("x")
 
     monkeypatch.setattr(descriptions.providers, "describe", refuse)
-    monkeypatch.setitem(fetch._refusals, "myworkdayjobs.com", 0)
+    monkeypatch.setitem(fetch._refusals, "wd1.myworkdayjobs.com", 0)
     results = [descriptions._describe_one(row, robots)]
-    fetch._refusals["myworkdayjobs.com"] = 25
+    fetch._refusals["wd1.myworkdayjobs.com"] = 25
     silent = SimpleNamespace(
         allows=lambda url: pytest.fail("asked"), pace=lambda url: pytest.fail("paced")
     )

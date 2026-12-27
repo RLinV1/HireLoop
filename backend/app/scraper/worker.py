@@ -260,7 +260,7 @@ async def _reader(
 
         first = started.setdefault(schedule.ats, time.monotonic())
         spent = provider.budget_s is not None and time.monotonic() - first > provider.budget_s
-        if spent or (provider.subdomains and fetch.given_up(provider.subdomains)):
+        if spent or fetch.given_up(schedule.ats, schedule.token):
             summary["boards_deferred"] += 1
             continue
 
