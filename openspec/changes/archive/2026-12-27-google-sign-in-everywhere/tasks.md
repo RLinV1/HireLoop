@@ -1,0 +1,4 @@
+- [x] Note a set password on the account and read it in Settings
+- [x] Turn on manual linking in the Compose stack
+- [x] Name Google in the extension's config and show the button
+- [x] Update the docs

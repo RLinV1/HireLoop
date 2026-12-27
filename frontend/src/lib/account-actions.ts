@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
 import type { OAuthProvider } from "@/lib/oauth-actions";
+import { PASSWORD_SET } from "@/lib/has-password";
 import { PASSWORD_MIN_LENGTH } from "@/lib/password-rules";
 import { startPasswordSession } from "@/lib/password-session";
 import { startGoogleFlow } from "@/lib/google-oauth-start";
 import { requestOrigin } from "@/lib/request-origin";
-import { getAccessToken, getSignInProviders } from "@/lib/session";
+import { getAccessToken, getSignInMethods } from "@/lib/session";
 import { supabaseUrlForBrowser } from "@/lib/supabase/public-url";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -45,9 +46,9 @@ function text(formData: FormData, name: string): string {
  * a password must give the current one first, checked by signing in with
  * it, so a session left open on a shared computer cannot change it and lock
  * the owner out; the fresh sign-in also meets Supabase's "recent sign-in"
- * rule when that is on. A Google- or LinkedIn-only account has no current
- * password, so it sets one without. The server decides which from the
- * account's identities, never from what the form sends.
+ * rule when that is on. An account made with Google or LinkedIn has no current
+ * password until it sets one here (lib/has-password.ts). The server decides
+ * which from the account, never from what the form sends.
  */
 export async function changePassword(
   _prev: PasswordState,
@@ -70,7 +71,11 @@ export async function changePassword(
   const email = data?.claims?.email;
   if (typeof email !== "string") redirect("/login");
 
-  if ((await getSignInProviders()).includes("email")) {
+  const methods = await getSignInMethods();
+  if (!methods) {
+    return { error: "Couldn't read your sign-in methods. Please try again.", changed: false };
+  }
+  if (methods.hasPassword) {
     const signIn = await startPasswordSession(
       supabase,
       email,
@@ -86,7 +91,7 @@ export async function changePassword(
     }
   }
 
-  const { error } = await supabase.auth.updateUser({ password: next });
+  const { error } = await supabase.auth.updateUser({ password: next, data: PASSWORD_SET });
   if (error) {
     const same = error.code === "same_password";
     return {

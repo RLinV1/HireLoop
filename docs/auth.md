@@ -233,11 +233,16 @@ All are in `frontend/src/lib/account-actions.ts`.
   what the form sends.
 - **Set Password** is the same action for an account with only Google. There
   is nothing to check, so an open Google-only session can set a password.
-  Still open: telling a set password apart (GoTrue exposes no flag).
+  GoTrue exposes no flag and adds no `email` identity for it, so every place
+  that sets a password also saves `password_set` in the user's metadata
+  (`PASSWORD_SET` in `frontend/src/lib/has-password.ts`), and `hasPassword`
+  reads both. Without it Settings said "Not set" for ever and never asked for
+  the current password.
 - **Change Email** calls `updateUser({ email })`. GoTrue sends a confirm link,
   and a second to the old address when "secure email change" is on.
 - **Connect and Disconnect Google** use `linkIdentity()` and
-  `unlinkIdentity()`. Linking needs manual linking on in GoTrue. Disconnect
+  `unlinkIdentity()`. Linking needs manual linking on in GoTrue
+  (`GOTRUE_SECURITY_MANUAL_LINKING_ENABLED`, on in the Compose stack). Disconnect
   is refused for the last identity.
 - **The callback's `?next=`** is followed only for a path under `/settings/`.
 - **Delete Account** is `DELETE /auth/me`: Storage files first, then the auth
@@ -277,7 +282,9 @@ it). `POST /autofill/session/refresh` renews it, and
 `POST /autofill/session/logout` revokes the refresh token at GoTrue. The
 extension keeps the refresh token in its own IndexedDB, never
 `chrome.storage.local`, which content scripts can read. See
-`extension/README.md`. The popup also offers **Sign In on the Website**, next.
+`extension/README.md`. The popup also offers **Sign In on the Website**, next,
+and **Continue with Google**, the same way in, where `GET /autofill/config`
+names `google` in `sign_in` (`GOOGLE_AUTH_ENABLED`).
 
 ## Signing the apps and the extension in through the website
 
