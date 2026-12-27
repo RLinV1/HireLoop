@@ -12,7 +12,7 @@ function Window({ title, note, children }: { title: string; note: string; childr
   return (
     <div
       aria-hidden="true"
-      className="text-ink relative h-[400px] w-[540px] shrink-0 overflow-hidden rounded-2xl bg-white text-left text-[15px] leading-snug shadow-[0_0_0_1px_rgb(15_23_42/0.06),0_30px_60px_-24px_rgb(15_23_42/0.35)]"
+      className="text-ink bg-panel relative h-[400px] w-[540px] shrink-0 overflow-hidden rounded-2xl text-left text-[15px] leading-snug shadow-[0_0_0_1px_var(--mk-hairline),0_30px_60px_-24px_rgb(15_23_42/0.35)]"
     >
       <div className="flex h-12 items-center gap-1.5 border-b border-slate-900/10 bg-slate-50 px-4">
         {["#ff5f57", "#febc2e", "#28c840"].map((light) => (
@@ -40,7 +40,7 @@ export function JobsScene() {
         {LISTINGS.map(([title, company, domain, score, x, y, r], i) => (
           <div
             key={domain}
-            className="play-gather flex h-[74px] items-center gap-3.5 rounded-xl bg-white px-4 shadow-[0_0_0_1px_rgb(15_23_42/0.1),0_4px_12px_-6px_rgb(15_23_42/0.15)]"
+            className="play-gather bg-panel flex h-[74px] items-center gap-3.5 rounded-xl px-4 shadow-[0_0_0_1px_var(--mk-hairline),0_4px_12px_-6px_rgb(15_23_42/0.15)]"
             style={{ "--x": x, "--y": y, "--r": r } as CSSProperties}
           >
             <FaviconLogo domain={domain} className="size-10" />
@@ -87,7 +87,7 @@ export function ResumeScene() {
           ))}
         </div>
         <div className="bg-slate-100 p-4">
-          <div className="h-full rounded-md bg-white p-5 shadow-sm">
+          <div className="bg-panel h-full rounded-md p-5 shadow-sm">
             <b className="block text-center text-lg font-semibold">Alex Morgan</b>
             <span className="text-ink-meta block text-center text-[12px]">
               Northview University
@@ -214,7 +214,7 @@ export function TrackerScene() {
                   <div
                     key={company}
                     className={cn(
-                      "rounded-lg bg-white p-3 shadow-sm",
+                      "bg-panel rounded-lg p-3 shadow-sm",
                       newest ? "play-gather ring-brand ring-2" : "play-in",
                     )}
                     style={

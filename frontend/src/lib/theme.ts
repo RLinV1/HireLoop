@@ -7,8 +7,8 @@
  * each browser's own. THEME_SCRIPT runs in <head> before the first paint
  * (app/layout.tsx), so a dark page never flashes white.
  *
- * The palette is ../app/theme-dark.css. A page kept light (the landing page,
- * the sign-in pages, onboarding) carries data-light-only and stays light whatever is picked.
+ * The palette is ../app/theme-dark.css. Every page follows the pick, the
+ * landing page, the sign-in pages and onboarding included.
  */
 
 export const THEMES = ["system", "light", "dark"] as const;

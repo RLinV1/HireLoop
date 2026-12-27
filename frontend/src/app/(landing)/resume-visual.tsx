@@ -166,7 +166,7 @@ function BankScene() {
           >
             {/* On a white pill: straight on the blue backdrop it read at
                 4.4:1. */}
-            <span className="rounded-full bg-white/85 px-2 py-0.5">
+            <span className="bg-panel/85 rounded-full px-2 py-0.5">
               Experience bank · {resumeFeature.bank.length} entries
             </span>
           </motion.p>
@@ -213,7 +213,7 @@ function TemplateScene() {
             >
               <div
                 className={cn(
-                  "relative h-[150px] w-[112px] rounded-lg bg-white p-2.5 shadow-[0_12px_28px_-16px_rgb(16_48_94/0.55)] ring-1 transition-[box-shadow,--tw-ring-color] duration-300",
+                  "bg-panel relative h-[150px] w-[112px] rounded-lg p-2.5 shadow-[0_12px_28px_-16px_rgb(16_48_94/0.55)] ring-1 transition-[box-shadow,--tw-ring-color] duration-300",
                   picked && chosen ? "ring-advanced ring-2" : "ring-slate-900/5",
                 )}
               >
@@ -433,7 +433,7 @@ function ResumeScene({ tailored }: { tailored: boolean }) {
   // its line count to keep time.
   const paper = (
     <div
-      className="rounded-md bg-white px-4 py-4 text-[9px] leading-[1.4] text-slate-900 shadow-[0_18px_40px_-22px_rgb(16_48_94/0.6)] ring-1 ring-slate-900/5"
+      className="bg-panel rounded-md px-4 py-4 text-[9px] leading-[1.4] text-slate-900 shadow-[0_18px_40px_-22px_rgb(16_48_94/0.6)] ring-1 ring-slate-900/5"
       style={{ fontFamily: JAKES_FACE, width: PAPER_W }}
     >
       <motion.p
@@ -544,7 +544,7 @@ function ResumeScene({ tailored }: { tailored: boolean }) {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3, ease: GLIDE }}
             >
-              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white ring-1 ring-slate-900/5">
+              <span className="bg-panel grid size-7 shrink-0 place-items-center rounded-lg ring-1 ring-slate-900/5">
                 <Image
                   src={`https://www.google.com/s2/favicons?domain=${job.domain}&sz=64`}
                   alt=""
@@ -657,7 +657,7 @@ function WriteStatus({
           ) : (
             <motion.span
               key="writing"
-              className="text-advanced absolute inset-0 grid place-items-center rounded-lg bg-white ring-1 ring-slate-900/5"
+              className="text-advanced bg-panel absolute inset-0 grid place-items-center rounded-lg ring-1 ring-slate-900/5"
               exit={{ opacity: 0, scale: 0.8 }}
             >
               <FileTextIcon aria-hidden className="size-3.5" />

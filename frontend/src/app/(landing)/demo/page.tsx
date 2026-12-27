@@ -18,8 +18,8 @@ type Site = { name: string; status: string; tone: Tone; detail: string };
 
 /** The status badge's colours: green for checked live, down to grey. */
 const TONE: Record<Tone, string> = {
-  live: "bg-emerald-50 text-emerald-700",
-  partly: "bg-amber-50 text-amber-700",
+  live: "bg-positive-tint text-positive-ink",
+  partly: "bg-warning-tint text-warning",
   practice: "bg-slate-100 text-slate-600",
   effort: "bg-slate-100 text-slate-600",
 };

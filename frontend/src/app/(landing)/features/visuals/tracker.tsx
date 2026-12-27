@@ -50,11 +50,11 @@ export function ListVisual() {
     <Vignette className="px-3">
       <div className="surface-card rounded-2xl p-3">
         <div className="flex items-center gap-2">
-          <span className="text-ink-meta flex flex-1 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[10px] ring-1 ring-slate-900/10">
+          <span className="text-ink-meta bg-panel flex flex-1 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] ring-1 ring-slate-900/10">
             <MagnifyingGlassIcon className="size-3.5" />
             Search applications
           </span>
-          <span className="text-ink inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold ring-1 ring-slate-900/10">
+          <span className="text-ink bg-panel inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-semibold ring-1 ring-slate-900/10">
             <FunnelSimpleIcon className="size-3.5" />
             Status
             <CaretDownIcon className="size-3" />
@@ -69,7 +69,7 @@ export function ListVisual() {
           {rows.map(({ job, stage, date }) => (
             <div
               key={job.id}
-              className="flex min-w-0 items-center rounded-xl bg-white px-2 py-1.5 ring-1 ring-slate-900/5"
+              className="bg-panel flex min-w-0 items-center rounded-xl px-2 py-1.5 ring-1 ring-slate-900/5"
             >
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 <FaviconLogo domain={job.domain} className="size-7" />
@@ -119,13 +119,13 @@ export function AskedVisual() {
                 "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] ring-1 ring-inset",
                 i === 0
                   ? "bg-brand-tint text-brand-ink ring-brand/40 font-semibold"
-                  : "text-ink bg-white ring-slate-900/10",
+                  : "text-ink bg-panel ring-slate-900/10",
               )}
             >
               <span
                 className={cn(
                   "grid size-3.5 place-items-center rounded-full ring-1 ring-inset",
-                  i === 0 ? "bg-brand ring-brand" : "bg-white ring-slate-400",
+                  i === 0 ? "bg-brand ring-brand" : "bg-panel ring-slate-400",
                 )}
               >
                 {i === 0 && <span className="size-1.5 rounded-full bg-white" />}
@@ -135,7 +135,7 @@ export function AskedVisual() {
           ))}
         </div>
         <div className="mt-3 flex justify-end gap-2">
-          <span className="text-ink rounded-lg bg-white px-3 py-1.5 text-[11px] font-semibold ring-1 ring-slate-900/10">
+          <span className="text-ink bg-panel rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ring-slate-900/10">
             Not Yet
           </span>
           <span className="bg-brand rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white">
@@ -159,7 +159,7 @@ export function StageVisual() {
             <p className="text-ink truncate text-[13px] font-semibold">{followedJob.title}</p>
             <p className="text-ink-meta text-[10px]">{followedJob.company} · Applied Oct 1</p>
           </div>
-          <span className="text-ink inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-slate-900/10">
+          <span className="text-ink bg-panel inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ring-1 ring-slate-900/10">
             Interviewing
             <CaretDownIcon className="size-3" />
           </span>
@@ -167,7 +167,7 @@ export function StageVisual() {
         <div className="mt-4 flex gap-3">
           <div className="min-w-0 flex-1">
             <Label>Interviews &amp; Dates</Label>
-            <div className="mt-1.5 flex items-center gap-2.5 rounded-xl bg-white px-2.5 py-2 ring-1 ring-slate-900/5">
+            <div className="bg-panel mt-1.5 flex items-center gap-2.5 rounded-xl px-2.5 py-2 ring-1 ring-slate-900/5">
               <span className="bg-advanced-tint text-advanced grid size-8 shrink-0 place-items-center rounded-lg">
                 <CalendarBlankIcon className="size-4" />
               </span>
@@ -179,7 +179,7 @@ export function StageVisual() {
               </span>
             </div>
           </div>
-          <div className="w-[120px] shrink-0 rounded-xl bg-white p-1 shadow-[0_14px_28px_-12px_rgb(15_23_42/0.25)] ring-1 ring-slate-900/8">
+          <div className="bg-panel w-[120px] shrink-0 rounded-xl p-1 shadow-[0_14px_28px_-12px_rgb(15_23_42/0.25)] ring-1 ring-slate-900/8">
             {(Object.keys(STAGES) as Stage[]).map((stage) => (
               <p
                 key={stage}

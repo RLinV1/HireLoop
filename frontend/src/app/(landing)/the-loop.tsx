@@ -197,7 +197,7 @@ function Tailor({ job }: { job: Job }) {
             </span>
           </p>
           <p
-            className="play-wipe text-ink mt-1.5 rounded-lg bg-[#dcebff] px-3 py-2 text-sm leading-snug font-semibold sm:text-lg"
+            className="play-wipe text-ink bg-brand-tint mt-1.5 rounded-lg px-3 py-2 text-sm leading-snug font-semibold sm:text-lg"
             style={wait(0.9 + i * 1.1)}
           >
             {after}
@@ -221,7 +221,7 @@ function Fill() {
       {FIELDS.map(([label, value], i) => (
         <div
           key={label}
-          className="flex h-10 items-center rounded-lg px-2.5 text-xs ring-1 ring-slate-900/15 sm:h-13 sm:px-4 sm:text-base"
+          className="ring-border-strong flex h-10 items-center rounded-lg px-2.5 text-xs ring-1 sm:h-13 sm:px-4 sm:text-base"
         >
           <span className="text-ink-meta w-12 flex-none sm:w-20">{label}</span>
           <span className="play-wipe text-ink font-medium" style={wait(0.5 + i * 0.5)}>

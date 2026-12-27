@@ -49,7 +49,7 @@ export function FeaturePage({ feature }: { feature: Feature }) {
             </div>
 
             <div className="mx-auto mt-10 max-w-5xl px-2 pb-2 sm:mt-14 sm:px-6 sm:pb-6">
-              <div className="rounded-[1.5rem] bg-white/30 ring-1 ring-white/60 lg:rounded-[2rem]">
+              <div className="bg-panel/30 ring-panel/60 rounded-[1.5rem] ring-1 lg:rounded-[2rem]">
                 <FeatureStage>
                   <Animation />
                 </FeatureStage>

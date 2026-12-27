@@ -60,7 +60,7 @@ export function BankVisual() {
           {BANK.map(({ section, icon: Icon, title, detail }) => (
             <div
               key={title}
-              className="flex items-center gap-2.5 rounded-xl bg-white px-2.5 py-1 ring-1 ring-slate-900/5"
+              className="bg-panel flex items-center gap-2.5 rounded-xl px-2.5 py-1 ring-1 ring-slate-900/5"
             >
               <span className="bg-advanced-tint text-advanced grid size-7 shrink-0 place-items-center rounded-lg">
                 <Icon className="size-4" />
@@ -134,7 +134,7 @@ function PageSection({
  *  Resume editor, "Click a line and type"). */
 function TypedLine({ text }: { text: string }) {
   return (
-    <span className="ring-advanced text-ink relative -mx-1 block rounded-[3px] bg-white px-1 py-0.5 text-[8px] leading-tight ring-[1.5px]">
+    <span className="ring-advanced text-ink bg-panel relative -mx-1 block rounded-[3px] px-1 py-0.5 text-[8px] leading-tight ring-[1.5px]">
       • {text}
       <span
         aria-hidden="true"
@@ -150,7 +150,7 @@ export function BuildVisual() {
   return (
     <Vignette className="items-center">
       <div
-        className="w-[230px] bg-white px-5 py-4 shadow-[0_24px_48px_-24px_rgb(15_23_42/0.3)] ring-1 ring-slate-900/8"
+        className="bg-panel w-[230px] px-5 py-4 shadow-[0_24px_48px_-24px_rgb(15_23_42/0.3)] ring-1 ring-slate-900/8"
         style={{ fontFamily: JAKES_FACE }}
       >
         <p className="text-ink text-center text-[15px] font-bold">{candidate.name}</p>
@@ -202,7 +202,7 @@ export function FitVisual() {
   return (
     <Vignette className="items-start pl-5">
       <div
-        className="w-[192px] bg-white px-4 py-3.5 shadow-[0_24px_48px_-24px_rgb(15_23_42/0.3)] ring-1 ring-slate-900/8"
+        className="bg-panel w-[192px] px-4 py-3.5 shadow-[0_24px_48px_-24px_rgb(15_23_42/0.3)] ring-1 ring-slate-900/8"
         style={{ fontFamily: JAKES_FACE }}
       >
         <p className="text-ink text-center text-[14px] font-bold">{candidate.name}</p>
@@ -218,7 +218,7 @@ export function FitVisual() {
         {/* The page break, as the editor's pages meet: what is under it
             runs onto page 2. */}
         <div className="relative -mx-4 mt-3 border-t border-dashed border-slate-400">
-          <span className="text-ink-muted absolute -top-[7px] left-2 bg-white px-1 font-sans text-[8px] font-semibold">
+          <span className="text-ink-muted bg-panel absolute -top-[7px] left-2 px-1 font-sans text-[8px] font-semibold">
             Page 2
           </span>
         </div>
@@ -233,7 +233,7 @@ export function FitVisual() {
           <p className="text-ink-meta mt-0.5 text-[9.5px] leading-snug">
             About 4 lines run onto page 2.
           </p>
-          <span className="bg-ink mt-2 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-semibold whitespace-nowrap text-white">
+          <span className="bg-inverse text-on-inverse mt-2 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-semibold whitespace-nowrap">
             <ScissorsIcon className="size-3" />
             Fit to One Page
           </span>
@@ -297,7 +297,7 @@ export function TailorVisual() {
                       "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset",
                       picked
                         ? "bg-advanced-tint text-advanced ring-advanced/40"
-                        : "text-ink bg-white ring-slate-900/10",
+                        : "text-ink bg-panel ring-slate-900/10",
                     )}
                   >
                     {picked ? (
@@ -311,13 +311,13 @@ export function TailorVisual() {
               </div>
             </div>
           ))}
-          <span className="bg-ink mt-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white">
+          <span className="bg-inverse text-on-inverse mt-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold">
             <SparkleIcon className="size-3.5" />
             Tailor Resume
           </span>
         </div>
       </div>
-      <div className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-900/5">
+      <div className="bg-panel flex items-center gap-3 rounded-xl px-3 py-2 ring-1 ring-slate-900/5">
         <p className="text-ink min-w-0 flex-1 text-[11px] leading-snug">
           <span className="bg-advanced-tint rounded-[3px] px-0.5">
             Built a budget tracker in TypeScript and React on a REST API
@@ -357,7 +357,7 @@ export function SentResumeVisual() {
           {rows.map(({ job, date, file }, i) => (
             <div
               key={job.id}
-              className="flex min-w-0 items-center rounded-xl bg-white px-2 py-1.5 ring-1 ring-slate-900/5"
+              className="bg-panel flex min-w-0 items-center rounded-xl px-2 py-1.5 ring-1 ring-slate-900/5"
             >
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 <FaviconLogo domain={job.domain} className="size-7" />

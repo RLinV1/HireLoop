@@ -55,7 +55,7 @@ source of truth.
   `src/shared-ui/base.css`) is bound to it, and `src/lib/theme.ts` sets it
   from the student's pick or the computer's setting. Prefer a token over a
   `dark:` utility: the dark palette (`src/app/theme-dark.css`) already
-  changes every role. On a page marked `data-light-only` neither applies.
+  changes every role.
 
 ## There is one Button
 

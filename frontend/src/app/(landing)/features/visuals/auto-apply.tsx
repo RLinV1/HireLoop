@@ -61,7 +61,7 @@ export function QueueVisual() {
                     <span className="rounded-full bg-slate-100 px-2 py-0.5">{name}</span>
                   </Label>
                 )}
-                <div className="flex items-center gap-2.5 rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-slate-900/5">
+                <div className="bg-panel flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 ring-1 ring-slate-900/5">
                   <FaviconLogo domain={job.domain} className="size-7" />
                   <div className="min-w-0 flex-1">
                     <p className="text-ink truncate text-[11px] font-semibold">{job.title}</p>
@@ -107,14 +107,14 @@ function Field({ id, className }: { id: string; className?: string }) {
 /** A company's own application window: its address bar and its form. */
 function Window({ children }: { children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-2xl bg-white shadow-[0_24px_48px_-24px_rgb(15_23_42/0.3)] ring-1 ring-slate-900/8">
+    <div className="bg-panel overflow-hidden rounded-2xl shadow-[0_24px_48px_-24px_rgb(15_23_42/0.3)] ring-1 ring-slate-900/8">
       <div className="flex items-center gap-2 bg-slate-50 px-3 py-2">
         <span className="flex gap-1">
           {[0, 1, 2].map((dot) => (
             <span key={dot} className="size-2 rounded-full bg-slate-200" />
           ))}
         </span>
-        <span className="text-ink-meta flex-1 truncate rounded-md bg-white px-2 py-0.5 text-[10px] ring-1 ring-slate-900/5">
+        <span className="text-ink-meta bg-panel flex-1 truncate rounded-md px-2 py-0.5 text-[10px] ring-1 ring-slate-900/5">
           {autoApplyFeature.url}
         </span>
       </div>
@@ -161,7 +161,7 @@ export function AttachVisual() {
           <Logo size="mark" decorative className="h-5" />
           <p className="text-ink text-[13px] font-semibold">Resume</p>
         </div>
-        <div className="mt-3 flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-900/8">
+        <div className="bg-panel mt-3 flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ring-slate-900/8">
           <span className="bg-danger-tint text-danger grid size-9 shrink-0 place-items-center rounded-lg">
             <FilePdfIcon className="size-5" />
           </span>
@@ -173,10 +173,10 @@ export function AttachVisual() {
           </div>
         </div>
         <div className="mt-3 flex gap-2">
-          <span className="text-ink rounded-lg bg-white px-3 py-1.5 text-[11px] font-semibold ring-1 ring-slate-900/10">
+          <span className="text-ink bg-panel rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ring-slate-900/10">
             Change
           </span>
-          <span className="text-ink rounded-lg bg-white px-3 py-1.5 text-[11px] font-semibold ring-1 ring-slate-900/10">
+          <span className="text-ink bg-panel rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ring-slate-900/10">
             Preview
           </span>
         </div>
@@ -204,7 +204,7 @@ export function SubmitVisual() {
             <CheckIcon className="size-3.5" />
             Ready to Submit
           </span>
-          <span className="relative rounded-lg bg-slate-900 px-4 py-2 text-[12px] font-semibold text-white">
+          <span className="bg-inverse text-on-inverse relative rounded-lg px-4 py-2 text-[12px] font-semibold">
             Submit application
             <CursorClickIcon
               weight="fill"

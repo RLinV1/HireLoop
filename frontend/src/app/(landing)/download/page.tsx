@@ -182,7 +182,7 @@ export default function DownloadPage() {
           </div>
 
           <div className="mx-auto mt-10 max-w-5xl px-2 pb-2 sm:mt-14 sm:px-6 sm:pb-6">
-            <div className="rounded-[1.5rem] bg-white/30 p-4 ring-1 ring-white/60 sm:p-10 lg:rounded-[2rem]">
+            <div className="bg-panel/30 ring-panel/60 rounded-[1.5rem] p-4 ring-1 sm:p-10 lg:rounded-[2rem]">
               <div className="mx-auto max-w-3xl">
                 <AppWindowScene />
               </div>
