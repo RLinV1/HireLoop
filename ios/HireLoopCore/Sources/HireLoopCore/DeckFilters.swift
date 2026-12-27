@@ -169,7 +169,7 @@ public enum FilterChoices {
 public struct FilterLists: Equatable, Sendable {
     private let lists: [String: [FilterChoice]]
 
-    /// From the API's answers: checked, busiest first, labelled.
+    /// From the API's answers: checked, in order, labelled.
     public init(locations: [LocationOption], facets: Facets) {
         lists = [
             JobFilter.places: FilterChoices.places(locations),
