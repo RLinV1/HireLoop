@@ -32,12 +32,12 @@
  * indigo" lives in the surfaces (tints, the rail); the action colour itself
  * has to stay deep enough to carry a white label at AA.
  * THE ORBIT REVAMP (2026-12-13, openspec/changes/archive/*-brand-revamp).
- * The brand moved to #4b3df5, a bluer, brighter indigo, with the new Orbit
- * mark (shared-ui/logo.tsx). Ink went a step deeper (#0e1320) and the
+ * The brand moved to #4b3df5, a bluer, brighter indigo, with the Orbit
+ * mark (the logo until 2026-12-26). Ink went a step deeper (#0e1320) and the
  * positive green to mint (#14c08a), the colour HireLoop uses only for work
  * it finished for the student (a filled field, a sent application). Every
  * tint kept its role and moved to the new hue. --color-mint (below) is the
- * filled mint dot from the mark, never under a word.
+ * filled mint dot from that mark, never under a word.
  * ------------------------------------------------------------------------- */
 
 @theme static {
@@ -101,7 +101,7 @@
   /* Brand --------------------------------------------------------------- */
   --color-brand: #4b3df5; /* primary fill and links — white on it is 6.39:1 */
   --color-on-brand: #ffffff; /* label sitting on a brand fill */
-  --color-mint: #7ef0c4; /* the Orbit mark's dot and "done for you" marks on ink; never under a word */
+  --color-mint: #7ef0c4; /* "done for you" marks on ink; never under a word */
   --color-brand-hover: #3a2de0; /* derived: one step deeper */
   --color-brand-active: #2f23bf; /* derived: two steps deeper */
   --text-color-brand: var(--color-brand);

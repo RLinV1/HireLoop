@@ -1,13 +1,14 @@
 // Builds every raster copy of the app icon from public/hireloop-icon.svg:
-// src/app/favicon.ico and the Chrome extension's ../extension/icons/*.png.
+// src/app/favicon.ico, the Chrome extension's ../extension/icons/*.png, the
+// desktop app's icon and tray images, and the iOS app icon.
 //
-// The icon is the logo's Orbit mark (a white open ring and a mint dot) on an
+// The icon is the logo's Signature mark (a white handwritten h) on an
 // indigo rounded square, so it carries its own background and reads on a
 // light or a dark tab strip alike. Run `npm run favicon` after the icon
 // changes, and commit the files it writes.
 //
 // Plain Node so it behaves identically in bash, zsh, PowerShell and cmd.exe.
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import sharp from "sharp";
@@ -27,7 +28,7 @@ const SIZES = [16, 32, 48, 256];
  * The SVG declares itself 512px, so sharp rasterises it at 512 and every frame
  * is a downscale of that: drawing a 16px frame directly gives a ragged edge.
  *
- * Indigo, white, the mint dot and their antialiasing blends quantise for free: against
+ * Indigo, white and their antialiasing blends quantise for free: against
  * truecolor a palette is a third of the bytes and under 1/255 mean error on
  * every pixel you can actually see.
  */
@@ -82,3 +83,25 @@ for (const size of EXTENSION_SIZES) {
   writeFileSync(join(extensionIcons, `icon${size}.png`), png);
 }
 console.log(`wrote extension/icons -- ${EXTENSION_SIZES.join(", ")}px`);
+
+const repo = join(root, "..");
+const tile = readFileSync(source, "utf8");
+const square = tile.replace(' rx="26"', "");
+const template = tile
+  .replace(/<rect[^>]*>/, "")
+  .replace('viewBox="0 0 100 100"', 'viewBox="10.5 9.3 80 80"')
+  .replace("#ffffff", "#000000");
+
+async function appIcon(svg, size, path, opaque = false) {
+  const image = sharp(Buffer.from(svg), { density: 144 }).resize(size, size);
+  await (opaque ? image.removeAlpha() : image)
+    .png({ compressionLevel: 9 })
+    .toFile(join(repo, ...path.split("/")));
+  console.log(`wrote ${path} -- ${size}px`);
+}
+
+await appIcon(tile, 1024, "desktop/assets/icon.png");
+await appIcon(tile, 32, "desktop/src/tray/tray.png");
+await appIcon(template, 16, "desktop/src/tray/trayTemplate.png");
+await appIcon(template, 32, "desktop/src/tray/trayTemplate@2x.png");
+await appIcon(square, 1024, "ios/HireLoop/Assets.xcassets/AppIcon.appiconset/AppIcon.png", true);

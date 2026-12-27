@@ -25,8 +25,8 @@ Node and esbuild.
   encrypt the sign-in (`keeps-secrets.ts`), and the menu bar or tray icon
   with its background check (`tray.ts`).
 - `src/tray/`: the icon's images: a template image for the Mac's menu bar
-  (black on clear, 16 and 32 px) and a color one for Windows, drawn from
-  the Orbit mark like `assets/icon.png`.
+  (black on clear, 16 and 32 px) and a color one for Windows, made
+  by `npm run favicon` like `assets/icon.png`.
 - `src/preload/`: the window's only bridge to the main process.
 - `src/shared/ipc.ts`: the bridge's contract.
 - `src/renderer/`: the page under the website, seen only when there is no
@@ -34,9 +34,9 @@ Node and esbuild.
   DOM, no framework. Never add a screen here; add it to the website.
 - `e2e/`: Playwright tests that drive the built app, and the stand-in
   website they run against (`stand-in.mjs`).
-- `assets/icon.png`: the app icon, the Orbit mark from
-  `frontend/public/hireloop-icon.svg` at 1024 px (drawn with ImageMagick from
-  the same shapes). electron-builder makes the `.icns` and `.ico` from it.
+- `assets/icon.png`: the app icon, the Signature mark from
+  `frontend/public/hireloop-icon.svg` at 1024 px, written by `npm run favicon`
+  in `frontend/`; never edit it by hand. electron-builder makes the `.icns` and `.ico` from it.
 
 ## Commands
 

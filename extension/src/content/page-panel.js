@@ -56,10 +56,7 @@
       if (event.isTrusted) set(true);
     });
     const logo = shape("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" });
-    logo.append(
-      shape("path", { d: "M73.6 39A26 26 0 1 1 47.7 24.1", fill: "none", stroke: "#fff", "stroke-width": "11.5", "stroke-linecap": "round" }),
-      shape("circle", { cx: "63", cy: "27.5", r: "7.5", fill: "#7ef0c4" }),
-    );
+    logo.append(shape("path", { d: "M17 68C36 58 55 37 52 21C49.5 9 37 14 36.5 34L35 83C36 62 46 49 56 49C67 49 65 61 64 70C63.3 80 73 83 84 72", fill: "none", stroke: "#fff", "stroke-width": "8.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
     icon.append(logo);
     cross = document.createElement("button");
     cross.type = "button";
