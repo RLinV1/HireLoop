@@ -1,6 +1,6 @@
 "use strict";
 
-const test = require("node:test");
+const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -117,33 +117,35 @@ test("a written location preference question is drafted, never given the home ad
   assert.equal(match(d("Location preference*", "text")).via, "preference");
 });
 
-for (const [name, control] of [
-  ["list buttons", (id) => `<button type="button" id="${id}" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l${id}"></button>`],
-  ["comboboxes", (id) => `<input id="${id}" role="combobox" aria-expanded="false" aria-labelledby="l${id}">`],
-]) {
-  test(`shared lists that open late never answer a sensitive question the wrong way (${name})`, { timeout: 120000 }, async () => {
-    const questions = [["a", AUTHORIZED, "Yes"], ["b", "Will you now or in the future require sponsorship?", "No"], ["c", "Do you have a disability?", "No"]];
-    for (const delay of [1500, 1800]) {
-      const doc = page(`<form>${questions.map(([id, label]) => `<div><label id="l${id}">${label}</label>${control(id)}</div>`).join("")}</form><div id="portal"></div>`);
-      const got = {};
-      for (const [id] of questions) {
-        const box = doc.getElementById(id);
-        box.addEventListener("click", () => setTimeout(() => {
-          const portal = doc.getElementById("portal");
-          portal.innerHTML = '<ul role="listbox"><li role="option">Yes</li><li role="option">No</li></ul>';
-          box.setAttribute("aria-expanded", "true");
-          for (const o of portal.querySelectorAll("li")) o.addEventListener("click", () => { got[id] = o.textContent; portal.innerHTML = ""; box.setAttribute("aria-expanded", "false"); });
-        }, delay));
+describe("shared lists that open late", { concurrency: true }, () => {
+  for (const [name, control] of [
+    ["list buttons", (id) => `<button type="button" id="${id}" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l${id}"></button>`],
+    ["comboboxes", (id) => `<input id="${id}" role="combobox" aria-expanded="false" aria-labelledby="l${id}">`],
+  ]) {
+    test(`shared lists that open late never answer a sensitive question the wrong way (${name})`, { timeout: 120000 }, async () => {
+      const questions = [["a", AUTHORIZED, "Yes"], ["b", "Will you now or in the future require sponsorship?", "No"], ["c", "Do you have a disability?", "No"]];
+      for (const delay of [1500, 1800]) {
+        const doc = page(`<form>${questions.map(([id, label]) => `<div><label id="l${id}">${label}</label>${control(id)}</div>`).join("")}</form><div id="portal"></div>`);
+        const got = {};
+        for (const [id] of questions) {
+          const box = doc.getElementById(id);
+          box.addEventListener("click", () => setTimeout(() => {
+            const portal = doc.getElementById("portal");
+            portal.innerHTML = '<ul role="listbox"><li role="option">Yes</li><li role="option">No</li></ul>';
+            box.setAttribute("aria-expanded", "true");
+            for (const o of portal.querySelectorAll("li")) o.addEventListener("click", () => { got[id] = o.textContent; portal.innerHTML = ""; box.setAttribute("aria-expanded", "false"); });
+          }, delay));
+        }
+        const results = await fillAll(scan(doc), FACTS, {});
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        questions.forEach(([id, , answer], i) => {
+          assert.ok(got[id] === undefined || got[id] === answer, `${delay} ms ${id}: ${got[id]}`);
+          if (results[i].status === "filled" || results[i].status === "kept") assert.equal(got[id], answer, `${delay} ms ${id} counted as ${results[i].status}`);
+        });
       }
-      const results = await fillAll(scan(doc), FACTS, {});
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      questions.forEach(([id, , answer], i) => {
-        assert.ok(got[id] === undefined || got[id] === answer, `${delay} ms ${id}: ${got[id]}`);
-        if (results[i].status === "filled" || results[i].status === "kept") assert.equal(got[id], answer, `${delay} ms ${id} counted as ${results[i].status}`);
-      });
-    }
-  });
-}
+    });
+  }
+});
 
 test("an open accordion or site menu does not stop a list that never says it opened", async () => {
   for (const control of [BUTTON, COMBO]) {
@@ -277,39 +279,41 @@ const SIX = [
   ["f", "Do you have a disability?", ["Yes", "No"], "No"],
 ];
 
-for (const [name, control, opensOn] of [
-  ["list buttons", (id) => `<button type="button" id="${id}" aria-haspopup="listbox" aria-labelledby="l${id}"></button>`, "click"],
-  ["comboboxes", (id) => `<input id="${id}" role="combobox" aria-labelledby="l${id}">`, "click"],
-  ["comboboxes opening on mousedown", (id) => `<input id="${id}" role="combobox" aria-labelledby="l${id}">`, "mousedown"],
-]) {
-  test(`shared lists with no aria-expanded never answer the wrong way (${name})`, { timeout: 170000 }, async () => {
-    for (const delay of [600, 1500, 1800]) {
-      const doc = page(`<form>${SIX.map(([id, label]) => `<div><label id="l${id}">${label}</label>${control(id)}</div>`).join("")}</form><div id="portal"></div>`);
-      const got = {};
-      for (const [id, , choices] of SIX) {
-        const box = doc.getElementById(id);
-        box.addEventListener(opensOn, () => setTimeout(() => {
-          const portal = doc.getElementById("portal");
-          portal.innerHTML = `<ul role="listbox">${choices.map((c) => `<li role="option">${c}</li>`).join("")}</ul>`;
-          for (const o of portal.querySelectorAll("li")) o.addEventListener("click", () => {
-            got[id] = o.textContent;
-            box[box.tagName === "INPUT" ? "value" : "textContent"] = o.textContent;
-            portal.innerHTML = "";
-          });
-        }, delay));
+describe("shared lists with no aria-expanded", { concurrency: true }, () => {
+  for (const [name, control, opensOn] of [
+    ["list buttons", (id) => `<button type="button" id="${id}" aria-haspopup="listbox" aria-labelledby="l${id}"></button>`, "click"],
+    ["comboboxes", (id) => `<input id="${id}" role="combobox" aria-labelledby="l${id}">`, "click"],
+    ["comboboxes opening on mousedown", (id) => `<input id="${id}" role="combobox" aria-labelledby="l${id}">`, "mousedown"],
+  ]) {
+    test(`shared lists with no aria-expanded never answer the wrong way (${name})`, { timeout: 170000 }, async () => {
+      for (const delay of [600, 1500, 1800]) {
+        const doc = page(`<form>${SIX.map(([id, label]) => `<div><label id="l${id}">${label}</label>${control(id)}</div>`).join("")}</form><div id="portal"></div>`);
+        const got = {};
+        for (const [id, , choices] of SIX) {
+          const box = doc.getElementById(id);
+          box.addEventListener(opensOn, () => setTimeout(() => {
+            const portal = doc.getElementById("portal");
+            portal.innerHTML = `<ul role="listbox">${choices.map((c) => `<li role="option">${c}</li>`).join("")}</ul>`;
+            for (const o of portal.querySelectorAll("li")) o.addEventListener("click", () => {
+              got[id] = o.textContent;
+              box[box.tagName === "INPUT" ? "value" : "textContent"] = o.textContent;
+              portal.innerHTML = "";
+            });
+          }, delay));
+        }
+        const results = await fillAll(scan(doc), { ...FACTS, gender: "declined", race: "asian", hispanic_latino: "no", veteran_status: "not_veteran" }, {});
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        SIX.forEach(([id, , , answer], i) => {
+          const at = `${delay} ms ${id}: ${results[i].status} ${got[id]}`;
+          assert.ok(got[id] === undefined || got[id] === answer, at);
+          if (delay === 600) assert.equal(got[id], answer, at);
+          if (got[id] === undefined) assert.equal(results[i].status, "needs", at);
+          assert.notEqual(results[i].status, "kept", at);
+        });
       }
-      const results = await fillAll(scan(doc), { ...FACTS, gender: "declined", race: "asian", hispanic_latino: "no", veteran_status: "not_veteran" }, {});
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      SIX.forEach(([id, , , answer], i) => {
-        const at = `${delay} ms ${id}: ${results[i].status} ${got[id]}`;
-        assert.ok(got[id] === undefined || got[id] === answer, at);
-        if (delay === 600) assert.equal(got[id], answer, at);
-        if (got[id] === undefined) assert.equal(results[i].status, "needs", at);
-        assert.notEqual(results[i].status, "kept", at);
-      });
-    }
-  });
-}
+    });
+  }
+});
 
 for (const [name, beside] of [["beside the field", true], ["at the end of the page, on fields that say they are open", false]]) {
   test(`a list with no options does not leave the later lists blank (options ${name})`, async () => {
