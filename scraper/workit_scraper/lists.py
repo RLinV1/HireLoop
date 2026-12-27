@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from . import polite, web
+from .shortlist import in_english
 
 RAW = "https://raw.githubusercontent.com"
 
@@ -122,6 +123,8 @@ def parse_simplify(data: object, *, student: bool, now: dt.datetime) -> list[Lis
         url, title, company = item.get("url"), item.get("title"), item.get("company_name")
         if not (isinstance(url, str) and url.startswith("http") and title and company):
             continue
+        if not in_english(str(title)):
+            continue
         terms = item.get("terms") or []
         out.append(Listed(
             source="simplify",
@@ -184,7 +187,7 @@ def parse_jobright(markdown: str, *, student: bool, today: dt.date) -> list[List
             found = _LINK.search(cells[0])
             company = (found.group("text") if found else cells[0]).strip("* ").strip()
             domain = _domain(found.group("url")) if found else None
-        if not company:
+        if not company or not in_english(title_link.group("text")):
             continue
         url = clean_url(title_link.group("url"))
         out.append(Listed(

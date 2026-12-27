@@ -779,3 +779,16 @@ When a job's posting date from one source moves forward by more than 7 days, or 
 #### Scenario: One known date
 - **WHEN** a job has had one date only, or its date moved by a few days
 - **THEN** its page shows no such note
+
+### Requirement: English postings only
+
+HireLoop SHALL leave out a posting whose title is not in English, from the public lists
+and from company job boards.
+
+#### Scenario: A title in another language
+- **WHEN** a list or a board names a posting titled "Préposé au service à la clientèle"
+- **THEN** it is not added
+
+#### Scenario: An English title with a foreign name
+- **WHEN** a board names a posting titled "Brand Manager Intern - Nestlé Waters"
+- **THEN** it is kept

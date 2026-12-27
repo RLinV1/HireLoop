@@ -26,3 +26,18 @@ posting the list gives no date SHALL be added.
 #### Scenario: Turned off
 - **WHEN** `JOBS_LISTS` is `0`
 - **THEN** the round reads no list and adds no list posting
+
+## ADDED Requirements
+
+### Requirement: English postings only
+
+HireLoop SHALL leave out a posting whose title is not in English, from the public lists
+and from company job boards.
+
+#### Scenario: A title in another language
+- **WHEN** a list or a board names a posting titled "Préposé au service à la clientèle"
+- **THEN** it is not added
+
+#### Scenario: An English title with a foreign name
+- **WHEN** a board names a posting titled "Brand Manager Intern - Nestlé Waters"
+- **THEN** it is kept

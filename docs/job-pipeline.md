@@ -80,6 +80,9 @@ postings on company sites (Amazon, Apple, Microsoft) and boards HireLoop does no
 read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
 `jobright` and the list's facts, with no description.
 
+- **English only, for now** (Raymond's call, 2026-12-27): a posting whose title is in
+  another language is left out, from the lists and from company job boards alike
+  (`shortlist.in_english`, read by the live site, every install and the GitHub snapshot).
 - A posting a board read found wins: same link, same posting number, or the same job
   by company, title and place (`backend/app/scraper/same_job.py`). Titles are compared
   as words, without season, year, work style and "new grad" synonyms; any other word

@@ -12,6 +12,7 @@ through those lists.
   software ones.
 - Only jobs from the last two weeks are added, the window the Jobs page shows. A
   job already stored stays until its list drops it.
+- A posting whose title is not in English is left out, from boards and lists.
 
 ## Capabilities
 

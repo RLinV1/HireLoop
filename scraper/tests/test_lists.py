@@ -137,3 +137,25 @@ class TestEveryMajor:
                       "Sales", "Support", "Management"):
             assert (f"2026-{field}-Internship", True) in read
             assert (f"2026-{field}-New-Grad", False) in read
+
+    def test_a_job_not_in_english_is_left_out(self) -> None:
+        def titles(*names: str) -> list[str]:
+            rows = "\n".join(
+                f"| Acme | [{name}](https://jobright.ai/jobs/info/{n}) | Remote | Remote | Dec 11 |"
+                for n, name in enumerate(names)
+            )
+            return [j.title for j in lists.parse_jobright(rows, student=False, today=NOW.date())]
+
+        assert titles(
+            "(CAN) Associ\u00e9 de nuit",
+            "Pr\u00e9pos\u00e9(e) au service \u00e0 la client\u00e8le",
+            "Commis du bar \u00e0 caf\u00e9", "Jefe de almac\u00e9n",
+            "ASSISTANT(E)-G\u00c9RANT(E) -ACT",
+            "Associe\u0301, viande",
+        ) == []
+        english = [
+            "Restaurant Host - Marketplace Caf\u00e9", "Administrative Assistant in La Jolla",
+            "Consultant, M\u00e9tis Candidates", "Bilingual French/English Help Desk Analyst",
+            "Teller - Chicago, IL", "Entry Level Account Executive - Chapel-en-le-Frith",
+        ]
+        assert titles(*english) == english
