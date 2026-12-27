@@ -3,7 +3,9 @@
 What a self-hosted HireLoop can still contact, and how to turn each one off.
 With the defaults below, nothing in `backend/`, `scout/`, `scraper/`,
 `frontend/` or `extension/` contacts a server run by the HireLoop authors or
-by the WorkIt project it was built on. There is no analytics or tracking
+by the WorkIt project it was built on, with one exception: the extension offers
+the live site (`gethireloop.me`) as its server. It contacts it only if you press
+**Connect** without setting your own address in its **Settings**. There is no analytics or tracking
 script.
 
 ## Defaults that used to point elsewhere

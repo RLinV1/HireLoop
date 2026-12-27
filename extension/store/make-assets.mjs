@@ -177,7 +177,7 @@ async function capturePanel(browser, scenario) {
 async function capturePopup(browser) {
   const page = await browser.newPage({ viewport: { width: 340, height: 640 }, deviceScaleFactor: 2 });
   await page.addInitScript(() => {
-    const status = { connected: true, signedIn: true, email: "sam.rivera@example.com", apiUrl: "http://localhost:8000", webUrl: "http://localhost:3000", defaultApiUrl: "http://localhost:8000" };
+    const status = { connected: true, signedIn: true, email: "sam.rivera@example.com", apiUrl: "http://localhost:8000", webUrl: "http://localhost:3000" };
     window.chrome = {
       runtime: { lastError: null, sendMessage: (m, cb) => setTimeout(() => cb(m.type === "status" ? { ok: true, data: status } : { ok: false, error: "stub" }), 0) },
       commands: { getAll: (cb) => cb([{ name: "fill-form", shortcut: "Alt+Shift+F" }]) },
@@ -240,14 +240,14 @@ ${card(ICONS.hand, "You stay in charge", "It never presses Submit, Next or Sign 
 function popupSlide(popup) {
   return shotPage({
     headline: "Connect once. Fill with one click.",
-    sub: "Sign in to your own HireLoop server, then press Fill this page or Alt+Shift+F.",
+    sub: "Sign in to HireLoop, then press Fill this page or Alt+Shift+F.",
     inner: `<div style="display:flex;gap:60px;align-items:flex-start;margin-top:60px;justify-content:center">
 <div style="width:340px;border-radius:14px;background:#fff;border:1px solid #d0d5f1;box-shadow:0 24px 60px rgba(70,35,150,.22);padding:0;overflow:hidden"><img style="display:block;width:340px" src="${pngUri(popup)}"></div>
 <div style="width:560px;padding-top:30px;font-size:24px;line-height:1.5;color:#282a4a">
-<p style="margin-bottom:22px"><b style="color:${VIOLET}">1.</b> Enter your HireLoop API address, such as <code style="background:#e7ecfe;border-radius:6px;padding:1px 8px">localhost:8000</code>.</p>
+<p style="margin-bottom:22px"><b style="color:${VIOLET}">1.</b> Press <b>Connect</b>. Run your own server? Set its address in Settings.</p>
 <p style="margin-bottom:22px"><b style="color:${VIOLET}">2.</b> Sign in with your HireLoop email and password.</p>
 <p style="margin-bottom:22px"><b style="color:${VIOLET}">3.</b> Open a job application and press <b>Fill this page</b>.</p>
-<p style="font-size:19px;color:#505578">Chrome asks once to let the extension reach that one address. It reaches no other server.</p></div></div>`,
+<p style="font-size:19px;color:#505578">Chrome asks once to let the extension reach the server you connect to.</p></div></div>`,
   });
 }
 

@@ -63,7 +63,8 @@ You stay in charge of every application.
   Taleo, SuccessFactors), it fills your email and a strong password your
   server makes and saves first. On that site's **sign-in** page it fills
   the saved one. See "Job site accounts and the Password Manager" below.
-- It talks to **one host**: the server you configured.
+- It talks to **one server**: the live site (`gethireloop.me`) unless you set your
+  own, and nothing until you press **Connect**.
 
 It is written for this repository and shares no code with any other autofill
 extension. The server side is `backend/app/routers/autofill.py`.
@@ -100,9 +101,16 @@ the check.
 
 ## Connect it to your server
 
-1. Run HireLoop (`selfhost/README.md`). The extension needs the **API**
-   address, such as `http://localhost:8000`, not the web app's address.
-2. Click the toolbar icon, enter the API address and press **Connect**.
+1. For the live site, click the toolbar icon and press **Connect**.
+   Chrome asks once for the site and its API, so the website can tell the
+   extension is there. The addresses are `DEFAULT_API_URL` and
+   `DEFAULT_WEB_URL` in `src/shared/server.js`; a fork with its own site
+   changes them there and in `src/popup/popup.html`.
+2. For your own server (`selfhost/README.md`), press **Settings** first, enter
+   the **API** address, such as `http://localhost:8000`, not the web app's
+   address, and press **Connect**. To switch later, press **Change** beside the
+   server's address in Settings. That signs you out. A saved server is never
+   replaced by the live one.
    Chrome asks to let the extension reach that one address. Allow it. Plain
    `http://` works only for this computer and private networks. Use `https://`
    for anything else.

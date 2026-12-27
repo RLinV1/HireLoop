@@ -1,4 +1,4 @@
-// The side panel: connect to the self-hosted server (asking Chrome for that one
+// The side panel: connect to the live site or a self-hosted server (asking Chrome for that one
 // host permission), sign in, and fill the current tab.
 /* global jfhServer */
 "use strict";
@@ -23,7 +23,9 @@ function say(text, error = false) {
 }
 
 function show(id) {
-  for (const section of ["connect", "sign-in", "ready"]) $(section).hidden = section !== id;
+  for (const section of ["connect", "server", "sign-in", "ready"]) $(section).hidden = section !== id;
+  $("server-settings").hidden = id !== "connect" && id !== "server";
+  $("server-settings").textContent = id === "server" ? "Back" : "Settings";
   if (id !== "ready") {
     $("claude").open = false;
     $("claude-setup").hidden = true;
@@ -49,8 +51,9 @@ function draw(status) {
   $("server-b").textContent = status.apiUrl;
   webPattern = jfhServer.normalizeServer(status.webUrl || "").pattern || "";
   if (!status.connected) {
-    $("api-url").value = status.apiUrl || status.defaultApiUrl;
-    show("connect");
+    const own = status.apiUrl && status.apiUrl !== jfhServer.DEFAULT_API_URL;
+    $("api-url").value = own ? status.apiUrl : "";
+    show(own ? "server" : "connect");
   } else if (!status.signedIn) {
     if (status.email) $("email").value = status.email;
     show("sign-in");
@@ -123,20 +126,32 @@ async function refresh() {
   else say(reply.error, true);
 }
 
-$("connect-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const button = event.submitter || $("connect-form").querySelector("button");
-  busy(button, async () => {
+function connectTo(address, button, web) {
+  return busy(button, async () => {
     say("");
-    const server = jfhServer.normalizeServer($("api-url").value);
+    const server = jfhServer.normalizeServer(address);
     if (!server.ok) return say(server.error, true);
     // Asked here, in the click: Chrome only shows the prompt for a user gesture.
-    const granted = await chrome.permissions.request({ origins: [server.pattern] });
+    const granted = await chrome.permissions.request({
+      origins: [server.pattern, ...(web ? [jfhServer.normalizeServer(web).pattern] : [])],
+    });
     if (!granted) return say("The extension needs to reach your server to work.", true);
     const reply = await send({ type: "connect", apiUrl: server.base });
     if (!reply.ok) return say(reply.error, true);
     draw(reply.data);
   });
+}
+
+$("connect-live").addEventListener("click", (event) => connectTo(jfhServer.DEFAULT_API_URL, event.currentTarget, jfhServer.DEFAULT_WEB_URL));
+
+$("connect-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  connectTo($("api-url").value, event.submitter || $("connect-form").querySelector("button"));
+});
+
+$("server-settings").addEventListener("click", () => {
+  say("");
+  show($("server").hidden ? "server" : "connect");
 });
 
 $("sign-in-form").addEventListener("submit", (event) => {
@@ -207,6 +222,11 @@ $("sign-out").addEventListener("click", async () => {
 async function forget() {
   const reply = await send({ type: "disconnect" });
   if (reply.ok) draw(reply.data);
+  return reply.ok;
+}
+
+async function changeServer() {
+  if (await forget()) show("server");
 }
 
 // Connect Claude: a personal token for the HireLoop MCP server, and the two
@@ -347,6 +367,7 @@ $("panel-place").addEventListener("change", (event) => {
 });
 
 $("disconnect").addEventListener("click", forget);
-$("change-server").addEventListener("click", forget);
+$("change-server").addEventListener("click", changeServer);
+$("change-server-home").addEventListener("click", changeServer);
 
 refresh();

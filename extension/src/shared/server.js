@@ -1,4 +1,4 @@
-// The self-hosted server's address: checked, normalized, and turned into the
+// The server's address, the live site's unless the applicant sets their own: checked, normalized, and turned into the
 // one host permission the extension asks for. Pure; shared by the side panel and
 // the service worker, and unit tested.
 (function (root, factory) {
@@ -8,7 +8,8 @@
 })(globalThis, function () {
   "use strict";
 
-  const DEFAULT_API_URL = "http://localhost:8000";
+  const DEFAULT_API_URL = "https://api.gethireloop.me";
+  const DEFAULT_WEB_URL = "https://gethireloop.me";
 
   // Plain http is allowed only where it can't cross the internet: this
   // computer and private networks. Anywhere else a password would travel in
@@ -48,5 +49,5 @@
     return { ok: true, base: `${origin}${path}`, origin, pattern: `${url.protocol}//${url.hostname}/*` };
   }
 
-  return { normalizeServer, isLocalHost, DEFAULT_API_URL };
+  return { normalizeServer, isLocalHost, DEFAULT_API_URL, DEFAULT_WEB_URL };
 });
