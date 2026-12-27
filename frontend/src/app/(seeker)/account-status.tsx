@@ -1,18 +1,13 @@
-import {
-  ChatCircleTextIcon,
-  GearIcon,
-  QuestionIcon,
-  ShieldIcon,
-  UserIcon,
-} from "@phosphor-icons/react/ssr";
+import { GearIcon, QuestionIcon, ShieldIcon, UserIcon } from "@phosphor-icons/react/ssr";
 
 import { signOut } from "@/app/actions";
-import { AccountMenu, type AccountMenuItem } from "@/components/account-menu";
+import type { AccountMenuItem } from "@/components/account-menu";
 import { getAdminCounts } from "@/lib/admin-account-queries";
 import { getAvatar } from "@/lib/avatar-actions";
 import { getCurrentAccount, getSessionUser } from "@/lib/session";
 
 import { AccountChip } from "../../shared-ui/shell.tsx";
+import { SeekerAccountMenu } from "./seeker-account-menu";
 import { VersionNote } from "./version-note";
 
 /**
@@ -67,11 +62,6 @@ const MENU_ITEMS: AccountMenuItem[] = [
     label: "Help",
     icon: <QuestionIcon aria-hidden className="size-4" />,
   },
-  {
-    href: "/feedback",
-    label: "Send Feedback",
-    icon: <ChatCircleTextIcon aria-hidden className="size-4" />,
-  },
 ];
 
 export async function SeekerAccount() {
@@ -84,30 +74,29 @@ export async function SeekerAccount() {
   if (!account) {
     const user = await getSessionUser();
     return (
-      <AccountMenu
+      <SeekerAccountMenu
         items={MENU_ITEMS}
         onSignOut={signOut}
         label="Signed In, account menu"
         footer={<VersionNote />}
       >
         <AccountChip email={user?.email} />
-      </AccountMenu>
+      </SeekerAccountMenu>
     );
   }
 
-  const items = account.is_admin ? [...MENU_ITEMS, await adminItem()] : MENU_ITEMS;
-
   return (
-    <AccountMenu
+    <SeekerAccountMenu
       name={account.full_name}
       email={account.email}
       src={avatar.url}
-      items={items}
+      items={MENU_ITEMS}
+      admin={account.is_admin ? await adminItem() : undefined}
       onSignOut={signOut}
       footer={<VersionNote />}
     >
       <AccountChip name={account.full_name} email={account.email} src={avatar.url} />
-    </AccountMenu>
+    </SeekerAccountMenu>
   );
 }
 

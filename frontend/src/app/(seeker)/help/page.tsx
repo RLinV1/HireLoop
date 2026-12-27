@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { TextLink } from "@/components/ui/text-link";
 import { cn } from "@/lib/cn";
 
 import { SEEKER_GUTTER } from "../gutter";
+import { FeedbackButton } from "./feedback-button";
 
 export const metadata: Metadata = {
   title: "Help",
@@ -46,7 +46,9 @@ const PAGES = [
   },
 ];
 
-export default function HelpPage() {
+export default async function HelpPage({ searchParams }: PageProps<"/help">) {
+  const { feedback } = await searchParams;
+
   return (
     <div
       className={cn(
@@ -120,9 +122,7 @@ export default function HelpPage() {
 
       <Guide id="more" title="Still Stuck?">
         <p>Tell us what went wrong or what you were looking for.</p>
-        <ButtonLink href="/feedback" variant="secondary" className="mt-4">
-          Send Feedback
-        </ButtonLink>
+        <FeedbackButton defaultOpen={feedback === "1"} />
       </Guide>
     </div>
   );

@@ -277,10 +277,12 @@ The business side is hidden behind `/coming-soon`. The code exists: `/company` (
 
 **Stats** (`?tab=stats`, `admin/stats.tsx`, `GET /admin/stats`) shows Online Now and Jobs in Progress, then a chart a day for daily active users, new users, applications filled and sent, failures and fields left to the user, over 7 or 30 days, a table by hiring system and the same days as a table. Totals only, never who. The numbers sat above every tab until the user asked for them in the charts (2026-12-26). Daily active users come from `daily_counts` (`active`), so they start on the day of the upgrade.
 
-**Feedback** (`?tab=feedback`) lists what people sent from **Send Feedback** in the profile menu (`/feedback`), New or Done, with who sent it. The Admin row's count in the profile menu adds new feedback to waiting requests.
+**Feedback** (`?tab=feedback`) lists what people sent from **Send Feedback** in the profile menu, New or Done, with who sent it. The Admin row's count in the profile menu adds new feedback to waiting requests.
 
 For accounts the API marks as admins. **Scrape Health** shows the scraper's runs by day and the failed reads by reason, for the period the title row sets (held in the address). Its **Jobs from Public Lists** card counts the open jobs only Simplify or Jobright gave: a job a board read also found counts as the board's. **Resume Reading** shows, for each uploaded resume, whether a model or the rule-based parser read it, and answers first whether models are reading at all.
 
 ## Help (`/help`)
 
 Guides to the pages, adding the Chrome extension and filling a form. The **?** beside the bell opens it on every page (from sm up), and so does Help in the account menu. `/help#extension` is where Home's extension suggestion goes until `NEXT_PUBLIC_EXTENSION_INSTALL_URL` is set; then both offer the Chrome Web Store.
+
+**Send Feedback** is a popup (`(seeker)/feedback-dialog.tsx`), not a page. The account menu and Help's last card open it over the page the user is on. Closing it keeps what was typed until the page is left. The old address, `/feedback`, forwards to `/help?feedback=1`, which opens it; keep that forward for old links.

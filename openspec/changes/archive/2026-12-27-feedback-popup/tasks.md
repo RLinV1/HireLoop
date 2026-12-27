@@ -1,0 +1,5 @@
+- [x] Forward the old address, with a test
+- [x] Open the form in the app's dialog from the account menu and Help
+- [x] Remove the page, its bar title and its tour entry
+- [x] Cover the popup in the website tour, on a wide window and a phone's width
+- [x] Update the screens doc and add a session note

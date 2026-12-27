@@ -533,3 +533,48 @@ test("the landing page's loop, panels and reviews move when they are used", asyn
   await expect.poll(left).toBeGreaterThan(300);
   expect(problems).toEqual([]);
 });
+
+test("feedback is sent from a popup over the page", async ({ page, problems, account }) => {
+  await signIn(page, account);
+  await page.goto("/jobs");
+  const menu = page.getByRole("button", { name: /account menu/ });
+  const dialog = page.getByRole("dialog", { name: "Send Feedback" });
+  const open = async () => {
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Send Feedback" }).click();
+    await expect(dialog).toBeVisible();
+  };
+  await open();
+  expect(new URL(page.url()).pathname).toBe("/jobs");
+  await dialog.getByLabel("Your Feedback").fill("Sort by pay");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(menu).toBeFocused();
+
+  await page.setViewportSize({ width: 375, height: 667 });
+  await open();
+  const box = await dialog.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(375);
+  await expect(dialog.getByLabel("Your Feedback")).toHaveValue("Sort by pay");
+  await dialog.getByRole("button", { name: "Send Feedback" }).click();
+  const thanks = page.getByRole("dialog", { name: "Thank You" });
+  await expect(thanks).toBeVisible();
+  await thanks.getByRole("button", { name: "Close" }).last().click();
+  await expect(thanks).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe("/jobs");
+  expect(problems).toEqual([]);
+});
+
+test("the old feedback address opens the popup on Help", async ({ page, problems, account }) => {
+  await signIn(page, account);
+  await page.goto("/feedback");
+  const dialog = page.getByRole("dialog", { name: "Send Feedback" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/help$/);
+  await page.getByRole("button", { name: "Send Feedback" }).click();
+  await expect(dialog).toBeVisible();
+  expect(problems).toEqual([]);
+});
