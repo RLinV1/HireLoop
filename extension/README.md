@@ -34,8 +34,9 @@ You stay in charge of every application.
   under the box says so. A small box asks for a draft of its size.
 - Written questions ("Why do you want to work here?") get an **Autofill with
   HireLoop AI** button inside the top right corner of their empty box, after
-  a fill. One press drafts that one answer from your saved experience into
-  the box, for you to edit. Nothing is drafted until you press. A box with
+  a fill, and drafts an answer from your saved experience into each one for
+  you to edit. Turn off **Answer Written Questions Automatically** in
+  Settings and nothing is drafted until you press a button. A box with
   text never gets one, and neither do cover letter fields or questions that
   check for a bot (CAPTCHA-like puzzles, "prove you are not a bot"): those
   are yours. "HireLoop AI" is the model your server uses: your own API key,
@@ -295,12 +296,22 @@ This is one narrow exception to "never a card drawn over the page", which
 the user approved: the review itself stays in HireLoop's panel, and the
 button and its note are the only other things drawn on the page.
 
+- **Answer Written Questions Automatically** (Settings, on by default): after
+  a fill, every empty box that gets a button is drafted by itself, one after
+  another, once your saved answers from last time are back. The first draft
+  that fails, or a spent daily limit, stops the rest and says why under its
+  box. Pressing Fill again, or closing the review, stops them too.
+- **A form with an answer HireLoop AI wrote is never submitted for you**, even
+  with Submit for me on: it waits for you to read it. A queued form that is
+  complete without its optional questions is submitted with them blank, as
+  before, so nothing is drafted on it.
 - A real press only counts. A script's click does nothing.
 - It uses your own API key first. Otherwise the writer you chose in Settings
   > AI Models, local or Claude, when that one can answer, else the other.
-  With the local model each press is one daily draft. With Claude, that one
-  question goes through the Claude path, the extension polls for the answer,
-  and the button reads **Stop waiting** until it arrives or you press it.
+  With the local model each answer is one daily draft. With Claude, a fill
+  sends all the form's empty questions (up to 40) in one request and a press
+  sends that one; the extension polls for the answers, types each as Claude
+  saves it, and the buttons read **Stop waiting**, which ends the request.
 - The answer lands in the box only if it is still empty. A box with text
   never shows the button, and your own typing while HireLoop AI writes is
   kept.
@@ -557,8 +568,9 @@ Routes (`backend/app/routers/site_accounts.py`):
 - A saved job-site password goes only to the page of the site it belongs
   to, and only when you press Fill there.
 - Your data is fetched when you fill a page and cached in session storage for
-  two minutes. Nothing from the page goes anywhere, except when you press
-  **Autofill with HireLoop AI** on a written question: the question and the
+  two minutes. Nothing from the page goes anywhere, except when a written
+  question is drafted (by a fill, or by your press of **Autofill with
+  HireLoop AI** with the automatic setting off): the question and the
   page text go to your server, which passes them to the model it is set up
   with, after the server removes identity details. With your own API key,
   that model is Anthropic's or OpenAI's, under your account. Auto-track
