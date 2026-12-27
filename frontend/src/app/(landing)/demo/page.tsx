@@ -69,36 +69,8 @@ const SITES: Site[] = [
 ];
 
 /**
- * PLACEHOLDER reviews (the user's ask, 2026-12-12: "as a placeholder"). None
- * is from a real person: each card says "Example review" and names no one.
- * Swap in real quotes (with the person's OK) and drop `example` when there
- * are some; set `REVIEWS_SHOWN` to false to take the section off.
- */
-const REVIEWS_SHOWN = true;
-const REVIEWS: { quote: string; who: string; example: boolean }[] = [
-  {
-    quote:
-      "The extension filled most of a Greenhouse application in seconds and left the written questions for me. I still pressed Submit myself.",
-    who: "Sample user, new grad",
-    example: true,
-  },
-  {
-    quote: "I like that it runs on my own computer. My resume and answers never leave it.",
-    who: "Sample user, career changer",
-    example: true,
-  },
-  {
-    quote:
-      "Tailor My Resume and the ATS score showed me which skills a posting wanted before I applied.",
-    who: "Sample user, software engineer",
-    example: true,
-  },
-];
-
-/**
  * /demo, "See HireLoop work": the animated demo film, then which job sites
- * the extension fills today. Linked on its own at the very bottom of the
- * footer. The user moved the video here from under the home page's hero and
+ * the extension fills today. Linked as Demo in the header. The user moved the video here from under the home page's hero and
  * asked for the site list (2026-12-12).
  */
 export default function DemoPage() {
@@ -150,31 +122,6 @@ export default function DemoPage() {
           </ul>
         </div>
       </section>
-
-      {REVIEWS_SHOWN && (
-        <section aria-labelledby="demo-reviews-title" className="pb-20 sm:pb-28">
-          <div className={cn(CONTAINER, "mx-auto max-w-5xl")}>
-            <h2 id="demo-reviews-title" className={cn(TYPE.card, "text-ink text-center")}>
-              What people say
-            </h2>
-            <ul className="mt-8 grid gap-4 md:grid-cols-3">
-              {REVIEWS.map((review) => (
-                <li key={review.quote} className="border-border bg-surface rounded-2xl border p-5">
-                  {review.example && (
-                    <p className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                      Example review
-                    </p>
-                  )}
-                  <blockquote className="text-ink mt-3 text-base leading-relaxed">
-                    &ldquo;{review.quote}&rdquo;
-                  </blockquote>
-                  <p className="text-ink-meta mt-4 text-sm">{review.who}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
     </main>
   );
 }

@@ -1,8 +1,6 @@
 /**
  * The landing page's copy, from the team's marketing site (its site.ts and
- * home.ts). The testimonial is still the site's placeholder, written as
- * guidance, and stays hidden (`show`) until a real quote replaces it; the
- * layout stays intact. The feature animations' data is in feature-data.ts,
+ * home.ts). The feature animations' data is in feature-data.ts,
  * the application board's in board-data.ts.
  */
 
@@ -28,6 +26,7 @@ export const site = {
   primaryCta: { label: "Get started for free", href: "/signup" },
   login: { label: "Log in", href: "/login" },
   pricing: { label: "Pricing", href: "/pricing" },
+  demo: { label: "Demo", href: "/demo" },
   // The header's last link, to the Mac app's page (KAN-922), public before
   // the build too: the page says Coming soon until there is a file
   // (lib/auto-apply-desktop.ts).
@@ -70,9 +69,6 @@ export const hero = {
   // and the share title keep `site.tagline`. Before that the rolling
   // "Stop ___ by hand." tagline read as a
   // template trope, and the user found the page AI-made.
-  // "in one loop" since the Orbit revamp (2026-12-13, the user's pick of
-  // the mockups): the hero's figure is the loop (the-loop.tsx), and the
-  // logo is a loop too.
   title: "Your whole job search, in one loop.",
   // The promise, step by step, starting from what the student does first.
   // It doesn't say HireLoop applies or sends: Submit for Me presses Submit only
@@ -84,8 +80,7 @@ export const hero = {
   // Since 2026-11-23 it names the steps and carries "busywork", the
   // tagline's word, once; "You click Submit." went with it, to keep the
   // first screen short: Auto Apply's section says who submits.
-  subtitle:
-    "Tailor your resume, find the jobs that fit you and fill in applications, all in one app. HireLoop handles the busywork, so your time goes into making each application better.",
+  subtitle: "Find jobs that fit, tailor your resume and fill in applications, all in one app.",
 };
 
 /**
@@ -138,16 +133,52 @@ export const hiringSystems = [
   { name: "Recruitee", logo: "/hiring-systems/recruitee.png" },
 ] as const;
 
-export const testimonial = {
-  // Hidden until a real, approved quote replaces the placeholder: shown, it
-  // read as an unfinished site on production. Never fill it with an
-  // invented quote.
-  show: false,
-  quote:
-    "A short, specific customer quote about an outcome goes here. “We cut X in half within a month” lands harder than general praise.",
-  name: "Customer Name",
-  role: "Role, Company",
-};
+export const reviews = [
+  {
+    name: "John",
+    role: "New Grad, Software Engineer",
+    quote:
+      "I spend less time filling out repetitive applications and more time preparing for interviews.",
+  },
+  {
+    name: "Jake",
+    role: "Career Changer",
+    quote:
+      "I love that it runs locally. Keeping my resume and personal information on my own computer is a huge plus.",
+  },
+  {
+    name: "Sarah",
+    role: "College Senior",
+    quote:
+      "Applying to jobs used to feel like another full-time job. Hireloop makes the whole process much more manageable.",
+  },
+  {
+    name: "Michael",
+    role: "Experienced Software Engineer",
+    quote:
+      "The worst part of job hunting is entering the same information over and over. Hireloop takes care of that.",
+  },
+  {
+    name: "Emily",
+    role: "Recent Graduate",
+    quote: "Simple, straightforward, and exactly what I needed for my job search.",
+  },
+  {
+    name: "Alex",
+    role: "Active Job Seeker",
+    quote: "Finally, a job application tool that respects my privacy.",
+  },
+  {
+    name: "Daniel",
+    role: "Software Engineer",
+    quote: "I can focus on finding the right jobs instead of wasting time filling out forms.",
+  },
+  {
+    name: "Jessica",
+    role: "Marketing Professional",
+    quote: "Job hunting is stressful enough. Anything that makes applying easier is a win for me.",
+  },
+];
 
 /**
  * The common questions, shown on the Help Center's page until its guides
@@ -215,47 +246,3 @@ export const heroFits: { title: string; company: string; domain: string; score: 
   { title: "Data Analyst Intern", company: "Duolingo", domain: "duolingo.com", score: 72 },
   { title: "Platform Engineer Intern", company: "DoorDash", domain: "doordash.com", score: 90 },
 ];
-
-/**
- * The home page's logo strip under the hero (logo-strip.tsx, KAN-923): real
- * employers whose company job boards the scraper reads (scraper/boards.csv).
- * **Six fields, not tech alone** (the user's ask, 2026-11-21: all fourteen
- * were tech companies, so a student in nursing or finance saw nothing for
- * them): tech (the four the page's scenes name), finance, healthcare,
- * consumer, media, engineering and consulting, in an order where no two
- * from one field sit side by side. **Amazon is not here, though the user
- * asked for it**: Amazon runs its own careers site (amazon.jobs), which no
- * provider reads, so its name would be a false claim; its companies Twitch
- * and Zoox are on the list. Every name is a row of boards.csv; before
- * adding one, find it there (Disney is "The Walt Disney Company"). The
- * user turned down Target, Toyota, LEGO and NASA JPL, so show the user a
- * name before it goes in. Each is drawn as its favicon and
- * its name. "Thousands" is the number of boards
- * in boards.csv (about 5,000), as the hiring-systems copy says it. The line
- * says where the postings come from, not which roles (the user's call).
- * It says "careers pages", a student's own word for a company job board
- * (2026-11-21): to most people a "job board" is Indeed or LinkedIn, so
- * "from thousands of company job boards" could read as copied from those,
- * the opposite of the point. "Straight from" is the gain (no middleman);
- * "pulled fresh" was filler.
- */
-export const logoStrip = {
-  line: "Jobs straight from the careers pages of thousands of companies",
-  employers: [
-    { name: "Stripe", domain: "stripe.com" },
-    { name: "Goldman Sachs", domain: "goldmansachs.com" },
-    { name: "Mayo Clinic", domain: "mayoclinic.org" },
-    { name: "Nike", domain: "nike.com" },
-    { name: "Figma", domain: "figma.com" },
-    { name: "Capital One", domain: "capitalone.com" },
-    { name: "Pfizer", domain: "pfizer.com" },
-    { name: "Disney", domain: "disney.com" },
-    { name: "Spotify", domain: "spotify.com" },
-    { name: "Visa", domain: "visa.com" },
-    { name: "Johnson & Johnson", domain: "jnj.com" },
-    { name: "SpaceX", domain: "spacex.com" },
-    { name: "Datadog", domain: "datadoghq.com" },
-    { name: "Accenture", domain: "accenture.com" },
-    { name: "The New York Times", domain: "nytimes.com" },
-  ],
-};

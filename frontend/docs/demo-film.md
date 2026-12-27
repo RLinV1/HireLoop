@@ -6,8 +6,8 @@ second, with music and on-screen text and no voice. The code is in
 `extension/test/browser/film/`.
 
 The "See HireLoop work" page at `/demo` plays it
-(`frontend/src/app/(landing)/demo-video.tsx`, linked at the bottom of the
-footer), muted and looping. Raymond chose it over the recorded tour
+(`frontend/src/app/(landing)/demo-video.tsx`, linked as **Demo** in the
+header), muted and looping. Raymond chose it over the recorded tour
 (`demo-video.md`) on 2026-12-23. The page uses the web copy in
 `frontend/public/demo/`: the same picture size at 30 frames a second, under 15
 MB, because it ships in the repo and in the web image. The app serves both
@@ -109,6 +109,11 @@ scores change, change the two numbers in `film.js` as well.
   fails if a page is not at its own width.
 - Flat pieces at the same depth in a `preserve-3d` scene cut into each other.
   Use the flat `sheet` layer, or give each piece its own depth.
+
+- **Few swells.** The first sound had 16 whooshes and 6 long noise risers,
+  which Raymond found too many (2026-12-26). Only two short swells are left,
+  before the drops at 6.5 and 26.5 seconds. A new sound needs no new render:
+  run `music.mjs` and swap the audio track with `ffmpeg -c:v copy`.
 
 ## Licenses
 

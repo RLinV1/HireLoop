@@ -122,10 +122,6 @@ const FX = {
       return Math.tanh(Math.sin(phase * TAU) * 1.8) * Math.exp(-t * 2.6) + f(noise(), 2600 * Math.exp(-t * 5) + 80) * 0.7 * Math.exp(-t * 4);
     }, { gain: 0.5, send: 0.35 });
   },
-  whoosh: (at) => {
-    const f = lowpass(0.3);
-    play(at - 0.2, 0.6, (t) => f(noise(), 350 + 4200 * Math.sin((t / 0.6) * Math.PI) ** 2) * Math.sin((t / 0.6) * Math.PI) ** 2, { gain: 0.3, send: 0.25 });
-  },
   suck: (at) => riser(at - 0.1, 0.6, 0.4),
   tick: (at) => play(at, 0.09, (t) => Math.sin(t * TAU * 1900) * Math.exp(-t * 60) + Math.sin(t * TAU * 2850) * 0.5 * Math.exp(-t * 80), { gain: 0.22, send: 0.25 }),
   click: (at) => play(at, 0.05, (t) => (noise() * 0.6 + Math.sin(t * TAU * 1100)) * Math.exp(-t * 130), { gain: 0.45, send: 0.1 }),
@@ -168,7 +164,6 @@ for (let bar = 0; bar < LENGTH / 2; bar++) {
 }
 const LEAD = [[0, 76], [0.75, 74], [1, 72], [1.5, 74], [2, 72], [3, 69], [4, 79], [4.75, 76], [5, 74], [5.5, 76], [6, 74], [7, 71]];
 for (const from of [36, 44, 56, 66]) for (const [at, note] of LEAD) if (!between(from + at, 51, 52) && from + at < 78) pluck(from + at, note + 12, 0.13, 0, 1.2);
-for (const at of [6, 18, 34, 54, 64, 72]) riser(at, at === 6 ? 0.5 : 2);
 for (const [at, kind] of SOUNDS) FX[kind](Math.max(0.2, at));
 
 function reverb(input, spread) {

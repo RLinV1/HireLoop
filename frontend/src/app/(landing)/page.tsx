@@ -9,16 +9,15 @@ import { SHARE_DEFAULTS, SHARE_IMAGE } from "@/lib/share-card";
 import { PrimaryButton, SecondaryButton } from "./buttons";
 import { ClosingCta } from "./closing-cta";
 import { ClosingOrbit } from "./closing-orbit";
-import { getStarted, hero, homeDescription, site, testimonial } from "./data";
+import { getStarted, hero, homeDescription, site } from "./data";
 import { DraftLines } from "./draft-lines";
-import { GrowIn } from "./grow-in";
-import { CONTAINER, PANEL, PANEL_INSET, studioGround, TYPE } from "./layout-parts";
-import { LogoStrip } from "./logo-strip";
-import { ExtensionSection, FourStops, ProblemSection, SelfHostSection } from "./loop-sections";
+import { CONTAINER, studioGround, TYPE } from "./layout-parts";
+import { ExtensionSection, SelfHostSection } from "./loop-sections";
+import { Reviews } from "./reviews";
+import { ProcessSection, ProductSections } from "./row-sections";
 import { SessionSwap } from "./session-swap";
 import { SignUpSwap } from "./sign-up-swap";
 import { EmailSignUpLink, SocialSignUpButton } from "./social-sign-up";
-import { Testimonial } from "./testimonial";
 import { TheLoop } from "./the-loop";
 import { ApprovedLink, WaitlistButton } from "./waitlist-button";
 
@@ -39,16 +38,13 @@ export const metadata: Metadata = {
 };
 
 /**
- * The page at /, rebuilt in the Orbit revamp (2026-12-13, the user's pick
- * of the mockups; docs/sessions/2026-12-13-brand-revamp.md) on the same
- * drafting grid, paper white and colour blends: the hero says what HireLoop
- * is over its figure, the loop (the-loop.tsx), where one application goes
- * round the four products; then where the jobs come from (the logo strip),
- * the problem against the loop, the four stops (each a link to its feature
- * page), the Chrome extension, self-hosting, and get started (closing-cta.tsx),
- * which runs into the footer. The sections this replaced (the city hero,
- * the problems, That's why HireLoop exists, the product sections) are off
- * the page and their files stay, as every earlier scene's did. Every call
+ * The page at / (redrawn 2026-12-26), on the drafting grid, paper white and
+ * colour blends: the hero says what HireLoop is over its figure, the loop
+ * (the-loop.tsx), where one application goes round four steps; then the whole
+ * process in five panels (process-strip.tsx), the four products
+ * (row-sections.tsx), what people say (reviews.tsx), the Chrome extension and
+ * self-hosting (loop-sections.tsx), and get started (closing-cta.tsx), which
+ * runs into the footer. Every call
  * to action leads into the app's own sign-up, log-in or OAuth flow.
  */
 export default function LandingPage() {
@@ -149,15 +145,9 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Real employers, drifting: logo-strip.tsx. The page's one word on
-          where the jobs come from: a hiring-systems section at the foot
-          said it again and went (the team's call, 2026-11-23). */}
-      <LogoStrip />
-
-      {/* The Orbit revamp's sections (loop-sections.tsx): the problem
-          against the loop, the four stops, the extension, self-hosting. */}
-      <ProblemSection />
-      <FourStops />
+      <ProcessSection />
+      <ProductSections />
+      <Reviews />
       <ExtensionSection />
       <SelfHostSection />
 
@@ -174,18 +164,6 @@ export default function LandingPage() {
           backdrop={<ClosingOrbit />}
         />
       </div>
-
-      {/* Testimonial, read word by word: testimonial.tsx. Hidden until a
-          real quote replaces the placeholder (`testimonial.show`). */}
-      {testimonial.show && (
-        <section className={cn(PANEL_INSET, "mt-2 sm:mt-6")}>
-          <GrowIn className={cn(PANEL, "bg-surface py-20 sm:py-28")}>
-            <div className={CONTAINER}>
-              <Testimonial />
-            </div>
-          </GrowIn>
-        </section>
-      )}
     </main>
   );
 }
