@@ -57,6 +57,9 @@ loads count as 0%.
   tests.
 - Python measures with `core = "sysmon"`. The default tracer slowed
   `test_a_hostile_file_finishes_fast` past its 5 second limit.
+- A slow extension test that mostly waits on timers belongs in a
+  `describe(..., { concurrency: 8 })`, as in `workday.test.js`. One after
+  another, those tests alone took over 10 minutes of every pull request.
 - A test that runs an extension file from its text goes through `runFile` or
   `compileFile` (`extension/test/helpers.js`), which name the file. Run with
   `eval` or `new Function`, its lines count as never run: `background.js` read
