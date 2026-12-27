@@ -64,6 +64,10 @@ loads count as 0%.
   `compileFile` (`extension/test/helpers.js`), which name the file. Run with
   `eval` or `new Function`, its lines count as never run: `background.js` read
   0% that way and is 92%.
+- A test waits for the result it checks, never for a fixed time (`until` in
+  `extension/test/security.test.js`). A 20 ms wait was too short on a slow
+  runner on 2026-12-27: CI on `main` failed and held back a deploy. Keep a
+  fixed wait only to check that nothing happened.
 
 ## The website tour
 
