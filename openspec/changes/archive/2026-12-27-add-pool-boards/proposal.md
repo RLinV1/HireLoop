@@ -6,7 +6,7 @@ Their jobs were tagged correctly; the boards HireLoop reads just hold few of the
 
 ## What Changes
 
-- 131 company job boards join `scraper/boards.csv`, from the two pools of known
+- 87 company job boards join `scraper/boards.csv`, from the two pools of known
   boards. Each listed an early-career posting from the last two weeks and is
   named by its own hiring system (`docs/adr/0007-trust-the-hiring-systems-name.md`).
 
