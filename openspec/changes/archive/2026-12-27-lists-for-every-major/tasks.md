@@ -1,0 +1,3 @@
+- [x] Read every Simplify category and every Jobright field, with tests
+- [x] Add only jobs from the last two weeks, with a test
+- [x] Update the docs and add a session note

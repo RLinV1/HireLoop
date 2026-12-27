@@ -13,6 +13,11 @@ from tests.test_job_lists import _copy, _reader
 
 pytestmark = pytest.mark.anyio
 
+
+@pytest.fixture(autouse=True)
+def _any_age(monkeypatch):
+    monkeypatch.setattr("app.scraper.lists.window_opens", lambda: None)
+
 URL = "https://boards.example.com/acme/1"
 
 
