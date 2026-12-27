@@ -20,7 +20,7 @@ Each part has its own toolchain. Nothing is installed at the repo root.
 | --- | --- | --- |
 | `backend/` | `cd backend && uv sync` | `uv run pytest` (see below for the test database), `uv run ruff check .` |
 | `scout/` | installed by `backend/`'s `uv sync` | from `backend/`: `uv run pytest ../scout/tests`, `uv run ruff check ../scout` |
-| `frontend/` | `cd frontend && npm install` | `npm test`, `npm run lint`, `npm run typecheck`, `npm run format:check` |
+| `frontend/` | `cd frontend && npm install` | `npm test`, `npm run lint`, `npm run typecheck`, `npm run format:check`; CI tours every page in a browser (`docs/ci.md`) |
 | `extension/` | `cd extension && npm install` | `npm test`, `npm run lint` |
 | `scraper/` | nothing: standard library only | `cd scraper && uvx pytest`, `uvx ruff check .` |
 | `android/` | a JDK 17+; the Android SDK for the app itself | `cd android && ./gradlew :core:test` (no SDK: add `-Phireloop.coreOnly=true`), `./gradlew :app:assembleDebug` |
