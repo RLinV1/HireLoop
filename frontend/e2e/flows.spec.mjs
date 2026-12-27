@@ -137,6 +137,16 @@ test("a new student goes through setup with a resume", async ({ page, problems, 
   const title = page.locator("h1").first();
   const press = (name) => page.getByRole("button", { name, exact: true }).click();
   await expect(title).toHaveText("What role are you looking for?");
+  const role = (name) => page.getByRole("button", { name, exact: true });
+  for (const name of ["Accountant", "Nurse", "Teacher"]) await expect(role(name)).toBeVisible();
+  const usual = page.viewportSize();
+  await page.setViewportSize({ width: 1366, height: 680 });
+  const column = page.locator("[data-panel-scroll]");
+  expect(await column.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await page.setViewportSize(usual);
+  await expect(role("Consultant")).toHaveCount(0);
+  await press("Show More Roles");
+  await expect(role("Consultant")).toBeVisible();
   await press("Software Engineer");
   await press("Continue");
   await expect(title).toHaveText("What kind of job do you want?");

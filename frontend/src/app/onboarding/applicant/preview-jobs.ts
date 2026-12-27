@@ -327,6 +327,190 @@ const ROLES: Record<string, { pay: number; employers: Employer[] }> = {
     pay: 65_000,
     employers: [TARGET, APPLE, e("Trader Joe's", "traderjoes.com", "Monrovia, CA")],
   },
+  real_estate_agent: {
+    pay: 65_000,
+    employers: [
+      e("CBRE", "cbre.com", "Dallas, TX"),
+      e("Compass", "compass.com", "New York, NY"),
+      e("Redfin", "redfin.com", "Seattle, WA"),
+    ],
+  },
+  customer_service_representative: {
+    pay: 45_000,
+    employers: [
+      e("Delta Air Lines", "delta.com", "Atlanta, GA"),
+      e("Hilton", "hilton.com", "McLean, VA"),
+      e("Chewy", "chewy.com", "Plantation, FL"),
+    ],
+  },
+  administrative_assistant: {
+    pay: 50_000,
+    employers: [
+      e("Harvard University", "harvard.edu", "Cambridge, MA"),
+      e("JLL", "jll.com", "Chicago, IL"),
+      e("YMCA", "ymca.org", "Chicago, IL"),
+    ],
+  },
+  team_manager: {
+    pay: 65_000,
+    employers: [
+      e("Marriott", "marriott.com", "Bethesda, MD"),
+      e("Costco", "costco.com", "Issaquah, WA"),
+      e("Enterprise Mobility", "enterprisemobility.com", "St. Louis, MO"),
+    ],
+  },
+  consultant: {
+    pay: 100_000,
+    employers: [
+      e("McKinsey & Company", "mckinsey.com", "New York, NY"),
+      e("Boston Consulting Group", "bcg.com", "Boston, MA"),
+      e("Booz Allen Hamilton", "boozallen.com", "McLean, VA"),
+    ],
+  },
+  attorney: {
+    pay: 190_000,
+    employers: [
+      e("Latham & Watkins", "lw.com", "New York, NY"),
+      e("ACLU", "aclu.org", "New York, NY"),
+      e("Kirkland & Ellis", "kirkland.com", "Chicago, IL"),
+    ],
+  },
+  paralegal: {
+    pay: 65_000,
+    employers: [
+      e("Skadden", "skadden.com", "New York, NY"),
+      e("Legal Aid Society", "legalaidnyc.org", "New York, NY"),
+      e("Ropes & Gray", "ropesgray.com", "Boston, MA"),
+    ],
+  },
+  policy_analyst: {
+    pay: 75_000,
+    employers: [
+      e("Brookings Institution", "brookings.edu", "Washington, DC"),
+      e("RAND", "rand.org", "Santa Monica, CA"),
+      e("Urban Institute", "urban.org", "Washington, DC"),
+    ],
+  },
+  financial_advisor: {
+    pay: 75_000,
+    employers: [
+      e("Charles Schwab", "schwab.com", "Westlake, TX"),
+      e("Edward Jones", "edwardjones.com", "St. Louis, MO"),
+      e("Northwestern Mutual", "northwesternmutual.com", "Milwaukee, WI"),
+    ],
+  },
+  bank_teller: {
+    pay: 42_000,
+    employers: [
+      e("Bank of America", "bankofamerica.com", "Charlotte, NC"),
+      e("PNC", "pnc.com", "Pittsburgh, PA"),
+      e("U.S. Bank", "usbank.com", "Minneapolis, MN"),
+    ],
+  },
+  insurance_agent: {
+    pay: 60_000,
+    employers: [
+      e("Progressive", "progressive.com", "Mayfield, OH"),
+      e("Allstate", "allstate.com", "Northbrook, IL"),
+      e("GEICO", "geico.com", "Chevy Chase, MD"),
+    ],
+  },
+  it_support_specialist: {
+    pay: 60_000,
+    employers: [
+      e("Dell", "dell.com", "Round Rock, TX"),
+      e("CDW", "cdw.com", "Vernon Hills, IL"),
+      e("Best Buy", "bestbuy.com", "Richfield, MN"),
+    ],
+  },
+  technician: {
+    pay: 60_000,
+    employers: [
+      e("GE Aerospace", "geaerospace.com", "Cincinnati, OH"),
+      e("Siemens", "siemens.com", "Washington, DC"),
+      e("Carrier", "carrier.com", "Palm Beach Gardens, FL"),
+    ],
+  },
+  healthcare_assistant: {
+    pay: 42_000,
+    employers: [
+      e("HCA Healthcare", "hcahealthcare.com", "Nashville, TN"),
+      e("Mount Sinai", "mountsinai.org", "New York, NY"),
+      e("DaVita", "davita.com", "Denver, CO"),
+    ],
+  },
+  social_worker: {
+    pay: 60_000,
+    employers: [
+      e("Boys & Girls Clubs", "bgca.org", "Atlanta, GA"),
+      e("Catholic Charities", "catholiccharitiesusa.org", "Alexandria, VA"),
+      e("Covenant House", "covenanthouse.org", "New York, NY"),
+    ],
+  },
+  writer_editor: {
+    pay: 65_000,
+    employers: [
+      e("The New York Times", "nytimes.com", "New York, NY"),
+      e("Penguin Random House", "penguinrandomhouse.com", "New York, NY"),
+      e("National Geographic", "nationalgeographic.com", "Washington, DC"),
+    ],
+  },
+  media_producer: {
+    pay: 70_000,
+    employers: [
+      e("NPR", "npr.org", "Washington, DC"),
+      e("Disney", "disney.com", "Burbank, CA"),
+      e("NBCUniversal", "nbcuniversal.com", "New York, NY"),
+    ],
+  },
+  event_planner: {
+    pay: 58_000,
+    employers: [
+      e("Live Nation", "livenation.com", "Beverly Hills, CA"),
+      e("Hyatt", "hyatt.com", "Chicago, IL"),
+      e("Eventbrite", "eventbrite.com", "San Francisco, CA"),
+    ],
+  },
+  property_manager: {
+    pay: 62_000,
+    employers: [
+      e("Greystar", "greystar.com", "Charleston, SC"),
+      e("Public Storage", "publicstorage.com", "Glendale, CA"),
+      e("Cushman & Wakefield", "cushmanwakefield.com", "Chicago, IL"),
+    ],
+  },
+  retail_associate: {
+    pay: 38_000,
+    employers: [
+      e("Sephora", "sephora.com", "San Francisco, CA"),
+      e("REI", "rei.com", "Seattle, WA"),
+      e("Gap", "gap.com", "San Francisco, CA"),
+    ],
+  },
+  food_service_worker: {
+    pay: 36_000,
+    employers: [
+      e("Starbucks", "starbucks.com", "Seattle, WA"),
+      e("Chipotle", "chipotle.com", "Newport Beach, CA"),
+      e("Sodexo", "sodexo.com", "Gaithersburg, MD"),
+    ],
+  },
+  warehouse_associate: {
+    pay: 42_000,
+    employers: [
+      e("DHL", "dhl.com", "Westerville, OH"),
+      e("Home Depot", "homedepot.com", "Atlanta, GA"),
+      e("Sysco", "sysco.com", "Houston, TX"),
+    ],
+  },
+  security_guard: {
+    pay: 42_000,
+    employers: [
+      e("Allied Universal", "aus.com", "Conshohocken, PA"),
+      e("Securitas", "securitasinc.com", "Parsippany, NJ"),
+      e("Brink's", "brinks.com", "Richmond, VA"),
+    ],
+  },
 };
 
 /** Each employer's pay against its role's: the first a little above, the
@@ -386,6 +570,29 @@ const TEAMS: Record<string, [string, string, string]> = {
   clinician: ["Primary Care", "Urgent Care", "MinuteClinic"],
   teacher: ["Math", "Science", "Content"],
   store_manager: ["Store Operations", "Retail", "Crew"],
+  real_estate_agent: ["Leasing", "Residential", "Home Sales"],
+  customer_service_representative: ["Reservations", "Guest Support", "Customer Care"],
+  administrative_assistant: ["Academic Affairs", "Office Services", "Front Office"],
+  team_manager: ["Guest Services", "Warehouse", "Branch"],
+  consultant: ["Strategy", "Operations", "Public Sector"],
+  attorney: ["Corporate", "Civil Rights", "Litigation"],
+  paralegal: ["Litigation", "Housing", "Corporate"],
+  policy_analyst: ["Economic Studies", "Public Health", "Housing"],
+  financial_advisor: ["Client Service", "Branch", "Planning"],
+  bank_teller: ["Financial Center", "Branch", "Branch Banking"],
+  insurance_agent: ["Auto", "Home", "Claims"],
+  it_support_specialist: ["Help Desk", "Service Desk", "Geek Squad"],
+  technician: ["Engine Assembly", "Field Service", "HVAC"],
+  healthcare_assistant: ["Patient Care", "Outpatient", "Dialysis"],
+  social_worker: ["Youth Services", "Family Services", "Housing"],
+  writer_editor: ["Newsroom", "Editorial", "Magazine"],
+  media_producer: ["Podcasts", "Studio Production", "News"],
+  event_planner: ["Concerts", "Weddings", "Conferences"],
+  property_manager: ["Apartments", "Self Storage", "Office Buildings"],
+  retail_associate: ["Beauty", "Outdoor Gear", "Sales Floor"],
+  food_service_worker: ["Cafe", "Kitchen", "Campus Dining"],
+  warehouse_associate: ["Fulfillment", "Distribution", "Receiving"],
+  security_guard: ["Corporate Campus", "Events", "Transport"],
 };
 
 /** The teams for roles with no row of their own, beside `ANY`. */

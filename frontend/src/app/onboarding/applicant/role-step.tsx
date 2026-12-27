@@ -33,6 +33,7 @@ import {
 import { cn } from "@/lib/cn";
 
 import { formatPay, payAmount } from "./pay-format";
+import { hasMoreRole, roleTiles } from "./popular-roles";
 import { SearchDialog } from "./search-dialog";
 
 /**
@@ -95,32 +96,9 @@ export function RolePicker({
 }
 
 /**
- * The roles onboarding's Role page shows as tiles, in order, by `job_roles`
- * slug: picked by hand (2026-11-16), for the students HireLoop serves. Each
- * main group of students (CS, data, product, business and finance, the
- * classic engineering majors) finds its role in one click, and each has
- * enough postings that a first feed is not empty. The eight with the most
- * postings were tried first and read wrong: Sales Representative (1,271) and
- * Nurse (826) are posted in bulk, but no student had picked either, while 13
- * of 22 saved profiles picked Software Engineer and 8 AI/ML Engineer. Revisit
- * by what students pick once a few hundred have signed up. A slug the API
- * no longer lists is skipped.
- */
-const POPULAR_ROLES = [
-  "software_engineer",
-  "ai_ml_engineer",
-  "data_scientist",
-  "data_analyst",
-  "product_manager",
-  "financial_analyst",
-  "mechanical_engineer",
-  "electrical_engineer",
-];
-
-/**
- * Onboarding's Role question (2026-11-16): the hand-picked roles above as
+ * Onboarding's Role question (2026-11-16): the hand-picked roles (./popular-roles) as
  * tiles, picked with one click as Figma's role page offers its roles, and a
- * search of the rest under them. The Role filter has 48 roles, too many to
+ * search of the rest under them. The Role filter has 71 roles, too many to
  * show as tiles and too many to scroll through in a list, which was all the
  * page had. A tile's pick is not shown again as a pill under the search, so
  * no role shows twice. Settings keeps `RolePicker`, the search alone.
@@ -137,7 +115,8 @@ export function PopularRoleChoices({
   roles,
   labelledBy,
 }: PieceProps & { roles: PickOption[] }) {
-  const popular = POPULAR_ROLES.flatMap((slug) => roles.filter((r) => r.value === slug));
+  const [more, setMore] = useState(() => hasMoreRole(answers.roles));
+  const popular = roleTiles(roles, more);
   const isPopular = (value: string) => popular.some((r) => r.value === value);
   return (
     <>
@@ -153,7 +132,14 @@ export function PopularRoleChoices({
           </Choice>
         ))}
       </Choices>
-      <MoreRoles answers={answers} set={set} roles={roles} isPopular={isPopular} />
+      <div className="short:lg:mt-4 mt-6 flex flex-wrap items-center gap-2">
+        {!more && (
+          <Button variant="secondary" onClick={() => setMore(true)}>
+            Show More Roles
+          </Button>
+        )}
+        <MoreRoles answers={answers} set={set} roles={roles} isPopular={isPopular} />
+      </div>
     </>
   );
 }
@@ -171,7 +157,6 @@ function MoreRoles({
 }) {
   return (
     <SearchDialog
-      className="short:lg:mt-4 mt-6"
       button="Search All Roles"
       title="Find Your Role"
       description="Search every role HireLoop lists, or type your own if you don't see it."
@@ -485,7 +470,7 @@ export function PlacesPicker({
  *  the states with the most postings on that day (California 4,551, Texas
  *  2,892, New York 2,189, Illinois 1,779, Florida 1,547, Virginia 1,498,
  *  Massachusetts 1,484), with Washington (1,056) for its tech employers.
- *  Revisit by what students pick, as POPULAR_ROLES. */
+ *  Revisit by what students pick, as POPULAR_ROLES (./popular-roles). */
 const POPULAR_PLACES = [
   "US-CA",
   "US-NY",
