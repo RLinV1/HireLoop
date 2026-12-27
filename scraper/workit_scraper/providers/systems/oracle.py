@@ -22,8 +22,10 @@ from workit_scraper.providers.text import (
 ORACLE_PAGE = 200
 
 
-#: The largest Oracle board read, 25 requests, as Workday's `WORKDAY_MAX`.
-ORACLE_MAX = 5000
+#: The largest Oracle board read, 38 requests, about 95 seconds of one worker.
+#: JP Morgan Chase lists about 6,250. The boards past it are stores and hotels:
+#: AutoZone's 9,557 held no early-career posting (2026-12-27).
+ORACLE_MAX = 7500
 
 
 def oracle(
@@ -34,11 +36,13 @@ def oracle(
     first.
 
     A read is whole when its distinct postings reach the count Oracle gave, less
-    one in 500 (at least one). A grocer's board (hdhe.fa.em3) counted 404 and listed
-    403 on every way of paging it, both sort orders and two page sizes; of six
-    boards read that day, four added up exactly and one listed 2,541 of 2,543.
-    Strict, the grocer's board would never be read. Fewer is `Incomplete`, a
-    failed read, evidence of nothing."""
+    a few (at least one, at most 3 or one in 500). A grocer's board (hdhe.fa.em3)
+    counted 404 and listed 403 on every way of paging it, both sort orders and two
+    page sizes; of six boards read that day, four added up exactly and one listed
+    2,541 of 2,543. Strict, the grocer's board would never be read. Four more
+    boards list 2 or 3 fewer than their count, the same postings on every read
+    (108 of 110, 1,090 of 1,093; 2026-12-27), so up to 3 may be missing where that
+    is 2% or less. Fewer is `Incomplete`, a failed read, evidence of nothing."""
     url = listing_url("oracle", token)
     rows: dict[str, dict] = {}
     total, offset = None, 0
@@ -68,7 +72,7 @@ def oracle(
         if not page:
             break
         offset += ORACLE_PAGE
-    if (total and not rows) or len(rows) < total - max(1, total // 500):
+    if (total and not rows) or len(rows) < total - max(1, min(3, total // 50), total // 500):
         raise Incomplete(f"read {len(rows):,} distinct postings of {total:,}")
 
     parts = _parts("oracle", token)
