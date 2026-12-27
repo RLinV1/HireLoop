@@ -104,7 +104,9 @@ Python tooling.
   `extension/test/never-submit.test.js` enforces it). It always ticks terms,
   privacy-policy and data-processing boxes, on account pages too, never a box
   that states a fact about the user (Raymond's call, 2026-12-25). It never touches a CAPTCHA,
-  and talks only to the server the user configured. `extension/README.md`.
+  and talks only to the server the user connected to: the live site by default,
+  or their own, set in the panel's Settings (Raymond's call, 2026-12-26).
+  `extension/README.md`.
 - `android/`: the Android app (Kotlin, Jetpack Compose). Its HireLoop tab
   is the website itself in an in-app view, so every web page is on the
   phone. Its own screens: swipe right on a match to queue it for auto apply,

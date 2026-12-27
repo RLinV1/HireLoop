@@ -1,5 +1,5 @@
 // The extension's service worker: the only part that talks to the network,
-// and only to the self-hosted server the applicant configured. It keeps the
+// and only to the server the applicant connected to. It keeps the
 // sign-in tokens, answers the side panel and the on-demand content script, and
 // injects the filler into the active tab when asked (toolbar or shortcut).
 /* global importScripts, jfhServer, jfhQueue, __jfh */
@@ -606,7 +606,6 @@ async function status() {
   const { apiUrl, webUrl, refreshToken, email } = await settings();
   return {
     apiUrl: apiUrl || "",
-    defaultApiUrl: jfhServer.DEFAULT_API_URL,
     webUrl: webUrl || "",
     connected: Boolean(apiUrl) && (await hasPermission(apiUrl)),
     signedIn: Boolean(refreshToken),

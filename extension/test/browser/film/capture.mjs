@@ -93,6 +93,7 @@ const popup = await context.newPage();
 await popup.setViewportSize({ width: 420, height: 900 });
 await popup.goto(`chrome-extension://${new URL(worker.url()).host}/src/popup/popup.html`);
 await popup.waitForSelector("#connect:not([hidden])");
+await popup.click("#server-settings");
 await popup.fill("#api-url", API.replace("127.0.0.1", "localhost"));
 await popup.click("#connect-form button[type=submit]");
 await popup.waitForSelector("#sign-in:not([hidden])");
