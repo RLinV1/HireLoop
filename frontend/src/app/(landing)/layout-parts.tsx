@@ -83,7 +83,7 @@ export const TYPE = {
  *  "For internships and new-grad roles" removed): frosted white, no border, one look on every
  *  page. Pricing's was violet glass in capitals. */
 export const HERO_PILL =
-  "text-ink inline-flex items-center gap-2 rounded-full bg-white/70 px-3.5 py-1.5 text-sm font-medium shadow-[var(--mk-shadow-float)] backdrop-blur-sm";
+  "text-ink inline-flex items-center gap-2 rounded-full bg-panel/70 px-3.5 py-1.5 text-sm font-medium shadow-[var(--mk-shadow-float)] backdrop-blur-sm";
 
 export function SectionHeading({
   id,
@@ -186,12 +186,12 @@ export function studioGround({
 }) {
   const mix = (amount: number, into: string) => `color-mix(in oklab, ${glow} ${amount}%, ${into})`;
   const [ground, low, high, light] = MESH[glow] ?? [
-    mix(80, "white"),
-    mix(55, "white"),
+    mix(80, "var(--mk-ground)"),
+    mix(55, "var(--mk-ground)"),
     mix(85, "var(--color-ink)"),
-    mix(30, "white"),
+    mix(30, "var(--mk-ground)"),
   ];
-  const tone = (color: string) => `color-mix(in oklab, ${color} ${strength}%, white)`;
+  const tone = (color: string) => `color-mix(in oklab, ${color} ${strength}%, var(--mk-ground))`;
   return [
     `radial-gradient(62% 58% at 84% -6%, ${tone(high)}, transparent 72%)`,
     `radial-gradient(78% 72% at -10% 70%, ${tone(low)}, transparent 68%)`,

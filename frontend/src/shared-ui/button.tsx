@@ -119,7 +119,8 @@ import { cn } from "./cn.ts";
  * happened; see frontend/docs/motion.md.
  */
 /** A filled variant's disabled look (above). */
-const DISABLED_FILL = "disabled:bg-ink/8 disabled:text-ink-subtle disabled:opacity-100";
+const DISABLED_FILL =
+  "disabled:bg-ink/8 disabled:text-ink-subtle dark:disabled:text-ink-meta disabled:opacity-100";
 
 export const buttonVariants = cva(
   "hit-area relative inline-flex items-center justify-center font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out focus-visible:outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",

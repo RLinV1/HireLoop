@@ -175,7 +175,7 @@ function Notice({ scene, hidden }: { scene: Scene; hidden: boolean }) {
           <span className="relative shrink-0">
             <FaviconLogo domain={domain} eager className="rounded-xl" />
             <span
-              className="absolute -right-1 -bottom-1 grid size-[18px] place-items-center rounded-full text-white ring-2 ring-white"
+              className="ring-panel absolute -right-1 -bottom-1 grid size-[18px] place-items-center rounded-full text-white ring-2"
               style={{ background: color }}
             >
               <Icon className="size-2.5" aria-hidden="true" />
@@ -212,7 +212,7 @@ function ApplicationCard({ landed }: { landed: number }) {
             className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
             style={{
               color: current.ink,
-              background: `color-mix(in oklab, ${current.color} 14%, white)`,
+              background: `color-mix(in oklab, ${current.color} 14%, var(--color-panel))`,
             }}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -250,8 +250,8 @@ function ApplicationCard({ landed }: { landed: number }) {
                   i === reached ? "scale-115" : "scale-100",
                 )}
                 style={{
-                  background: lit ? step.color : "white",
-                  color: lit ? "white" : "#94a3b8",
+                  background: lit ? step.color : "var(--color-panel)",
+                  color: lit ? "white" : "var(--color-ink-meta)",
                   transitionDelay: lit && i === reached ? "250ms" : "0ms",
                 }}
               >
@@ -280,7 +280,7 @@ function ViewedUpdate() {
   return (
     <div className={PANEL}>
       {/* The application's resume, a recruiter's eye on it. */}
-      <div className="relative h-[136px] w-[104px] shrink-0 rounded-md bg-white p-2.5 shadow-[0_12px_28px_-16px_rgb(16_48_94/0.55)] ring-1 ring-slate-900/5">
+      <div className="bg-panel relative h-[136px] w-[104px] shrink-0 rounded-md p-2.5 shadow-[0_12px_28px_-16px_rgb(16_48_94/0.55)] ring-1 ring-slate-900/5">
         <span className="mx-auto block h-[5px] w-1/2 rounded-full bg-slate-500" />
         <span className="mx-auto mt-1 block h-[3px] w-3/4 rounded-full bg-slate-200" />
         {[0, 1, 2].map((k) => (
@@ -394,7 +394,7 @@ function MessageUpdate() {
                     "rounded-full px-3 py-1.5 text-[12px] font-medium ring-1",
                     i === 0
                       ? "bg-brand-tint text-brand-ink ring-brand/30"
-                      : "text-ink-meta bg-white ring-slate-900/10",
+                      : "text-ink-meta bg-panel ring-slate-900/10",
                   )}
                 >
                   {reply}
@@ -499,7 +499,7 @@ function OfferUpdate() {
       className={cn(PANEL, "ring-positive/30")}
       style={{
         background:
-          "radial-gradient(80% 120% at 0% 0%, color-mix(in oklab, var(--color-positive) 16%, white), white 70%)",
+          "radial-gradient(80% 120% at 0% 0%, color-mix(in oklab, var(--color-positive) 16%, var(--color-panel)), var(--color-panel) 70%)",
       }}
     >
       <span className="relative grid size-16 shrink-0 place-items-center">
@@ -525,7 +525,7 @@ function OfferUpdate() {
           <span className="bg-positive-ink rounded-full px-3 py-1 text-[12px] font-semibold text-white">
             Review offer
           </span>
-          <span className="text-ink rounded-full bg-white px-3 py-1 text-[12px] font-medium ring-1 ring-slate-900/10">
+          <span className="text-ink bg-panel rounded-full px-3 py-1 text-[12px] font-medium ring-1 ring-slate-900/10">
             Reply by {replyBy}
           </span>
         </div>

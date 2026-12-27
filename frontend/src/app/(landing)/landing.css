@@ -14,7 +14,11 @@
    * read as AI-made. Colour lives in the hero and inside framed boxes; the
    * page, its cards and its buttons are white, ink and grey.
    */
-  --mk-hairline: rgb(15 23 42 / 0.08);
+  --mk-hairline: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  /* What a pastel ground is mixed with, and the page itself. */
+  --mk-ground: #ffffff;
+  --mk-page: #ffffff;
+  --mk-sheen: rgb(255 255 255 / 0.9);
   /* The light grey panels' ground (the problems band, the footer): a step
      below the white page, so each reads as its own block in the page's
      own light family and white cards stand on it. Both were dark: the
@@ -31,13 +35,39 @@
     0 12px 32px -16px rgb(15 23 42 / 0.16);
   /* A piece of UI floating over colour (inside a StudioBox, a chip). */
   --mk-shadow-float:
-    0 0 0 1px rgb(15 23 42 / 0.05), 0 1px 2px rgb(15 23 42 / 0.06),
+    0 0 0 1px color-mix(in srgb, var(--color-ink) 5%, transparent), 0 1px 2px rgb(15 23 42 / 0.06),
     0 14px 30px -14px rgb(15 23 42 / 0.28);
   /* The app's own face, Inter (globals.css), as the marketing site had it;
    * the headlines take Plus Jakarta Sans (below). */
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   color: var(--color-ink);
-  background: white;
+  background: var(--mk-page);
+}
+
+/* The dark theme (../theme-dark.css) for the few colours these pages do not
+ * take from the kit's tokens. The slate steps are turned over, so a tint of
+ * slate-900 or a pale bar keeps its place against the ground behind it. */
+:root.dark .landing {
+  --mk-hairline: color-mix(in srgb, var(--color-ink) 13%, transparent);
+  --mk-ground: #171a22;
+  --mk-page: var(--color-canvas);
+  --mk-mist: #151821;
+  --mk-well: #0b0d13;
+  --mk-sheen: rgb(255 255 255 / 0.08);
+  --color-slate-50: #1b1f28;
+  --color-slate-100: #222733;
+  --color-slate-200: #2d3340;
+  --color-slate-300: #3f4757;
+  --color-slate-400: #6e7484;
+  --color-slate-500: #808a9c;
+  --color-slate-600: #a2aaba;
+  --color-slate-700: #c4c8d2;
+  --color-slate-900: #e9ebf1;
+  --color-landing-brand-500: #968eff;
+  --color-landing-brand-700: #aaa3ff;
+  --color-landing-brand-800: #bdb8ff;
+  --color-landing-brand-900: #dcd9ff;
+  --color-landing-brand-950: #e9ebf1;
 }
 
 /* Headlines in Plus Jakarta Sans (app/fonts.ts, 2026-11-10), Jobright's
@@ -103,7 +133,7 @@ html:has(.landing) {
   left: 0;
   z-index: -1;
   border-radius: 0.75rem;
-  background: rgb(15 23 42 / 0.05);
+  background: color-mix(in srgb, var(--color-ink) 5%, transparent);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s;
@@ -135,7 +165,7 @@ html:has(.landing) {
   position: absolute;
   inset: auto 0 0;
   height: 1px;
-  background: rgb(15 23 42 / 0.08);
+  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
   opacity: 0;
   transition: opacity 0.3s;
 }
@@ -162,7 +192,7 @@ html:has(.landing) {
     top: 0;
     bottom: 0;
     width: 1px;
-    background: rgb(15 23 42 / 0.08);
+    background: color-mix(in srgb, var(--color-ink) 8%, transparent);
   }
   .header-marks > i {
     top: 100%;
@@ -228,8 +258,8 @@ html:has(.landing) {
   /* Ink since the Orbit revamp (2026-12-13): the page's one main action
      reads as ink on paper, and indigo is left to the brand's own marks. */
   .primary-btn {
-    background: var(--color-ink);
-    color: white;
+    background: var(--color-inverse);
+    color: var(--color-on-inverse);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.16),
       0 1px 2px rgb(15 23 42 / 0.2);
@@ -238,7 +268,7 @@ html:has(.landing) {
       transform 150ms ease;
   }
   .primary-btn:hover {
-    background: #262d3d;
+    background: color-mix(in oklab, var(--color-inverse) 88%, var(--color-on-inverse));
   }
   .primary-btn:active {
     transform: scale(0.98);
@@ -257,7 +287,7 @@ html:has(.landing) {
     height: 1.75rem;
     overflow: hidden;
     border-radius: 0.3125rem;
-    background: rgb(255 255 255 / 0.16);
+    background: color-mix(in srgb, var(--color-on-inverse) 16%, transparent);
   }
   .primary-btn-arrow > svg {
     grid-area: 1 / 1;
@@ -303,7 +333,7 @@ html:has(.landing) {
  */
 @layer components {
   .surface-card {
-    background: white;
+    background: var(--color-panel);
     box-shadow: var(--mk-shadow-card);
   }
 }
@@ -315,11 +345,11 @@ html:has(.landing) {
  * with a violet ring.
  */
 .glass-card {
-  background: rgb(255 255 255 / 0.72);
+  background: color-mix(in srgb, var(--color-panel) 72%, transparent);
   backdrop-filter: blur(12px) saturate(1.4);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 0 0 1px rgb(15 23 42 / 0.06),
+    inset 0 1px 0 var(--mk-sheen),
+    0 0 0 1px color-mix(in srgb, var(--color-ink) 6%, transparent),
     0 12px 28px -14px rgb(15 23 42 / 0.3);
 }
 
@@ -750,7 +780,7 @@ html:has(.landing) {
 .draft-h,
 .draft-v {
   position: absolute;
-  background: rgb(15 23 42 / 0.08);
+  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
 }
 .draft-h {
   left: -100vw;
@@ -1313,17 +1343,17 @@ html:has(.landing) {
 /* An empty field turns filled. */
 @keyframes sc-fill {
   0% {
-    background-color: #fff;
+    background-color: var(--color-panel);
     border-color: var(--color-border);
   }
   9%,
   86% {
-    background-color: #effcf6;
-    border-color: #9be8cb;
+    background-color: var(--color-positive-tint);
+    border-color: color-mix(in srgb, var(--color-positive) 50%, transparent);
   }
   94%,
   100% {
-    background-color: #fff;
+    background-color: var(--color-panel);
     border-color: var(--color-border);
   }
 }

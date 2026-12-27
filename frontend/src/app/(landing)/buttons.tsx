@@ -110,7 +110,7 @@ export function OnFillButton({ href, size = "md", prefetch, className, children 
       className={cn(
         BUTTON_SHAPE,
         BUTTON_SIZES[size],
-        "text-ink bg-white shadow-[var(--mk-shadow-float)] transition-colors hover:bg-slate-50",
+        "text-ink bg-panel shadow-[var(--mk-shadow-float)] transition-colors hover:bg-slate-50",
         className,
       )}
     >

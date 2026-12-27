@@ -55,7 +55,7 @@ export function GroundNote({ children, className }: { children: ReactNode; class
   return (
     <p
       className={cn(
-        "text-ink mx-auto flex w-fit items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold shadow-[var(--mk-shadow-float)]",
+        "text-ink bg-panel/90 mx-auto flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-[var(--mk-shadow-float)]",
         className,
       )}
     >
