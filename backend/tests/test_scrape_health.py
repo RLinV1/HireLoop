@@ -14,6 +14,8 @@ from sqlalchemy import text
 from app.config import get_settings
 from app.deps import get_current_account
 from app.main import app
+from app.models import dto
+from app.models.jobs import Job_Post
 from app.queries import scrape_health
 from app.schemas.auth import AccountType, AuthenticatedAccount
 
@@ -122,3 +124,27 @@ async def test_scrape_health_groups_failed_reads_by_reason(database, monkeypatch
         ("robots.txt", 1, 1, "globex", "robots.txt"),
     ]
     assert datetime.datetime.fromisoformat(answer["errors"][0]["last_at"]) == now - 3 * minute
+
+
+async def test_scrape_health_counts_open_jobs_only_the_public_lists_gave(database, monkeypatch):
+    monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
+    scrape_health.forget()
+    async with database() as s:
+        for url, source, status in (
+            ("https://a/1", "simplify", "published"),
+            ("https://a/2", "simplify", "published"),
+            ("https://a/3", "simplify", "closed"),
+            ("https://a/4", None, "published"),
+        ):
+            s.add(Job_Post(title="Software Intern", company_name="Acme", apply_url=url, source=source,
+                           status=dto.job_post_status[status]))
+        await s.commit()
+
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as api:
+            _as(ADMIN)
+            answer = (await api.get("/admin/scrape-health")).json()
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+    assert answer["lists"] == [{"source": "simplify", "jobs": 2}, {"source": "jobright", "jobs": 0}]

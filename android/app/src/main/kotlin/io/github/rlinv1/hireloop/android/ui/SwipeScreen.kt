@@ -299,7 +299,7 @@ private fun FilterFields(filter: JobFilter, picked: DeckFilters, options: Filter
     }
 }
 
-/** A group that can run long (Location, Role): the busiest choices, then Show all. Hidden while it has nothing to show. */
+/** A group that can run long (Location, Role): the first choices, then Show all. Hidden while it has nothing to show. */
 @Composable
 private fun LongFilterGroup(
     title: String,

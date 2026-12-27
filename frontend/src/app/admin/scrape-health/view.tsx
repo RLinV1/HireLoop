@@ -5,6 +5,7 @@ import { datesOf, statusOf, type Window } from "@/lib/scrape-status";
 import { when } from "../format";
 import { ADMIN_FRAME } from "../panel";
 import { NeedsAttention } from "./needs-attention";
+import { PublicLists } from "./public-lists";
 import { ReadsChart } from "./reads-chart";
 import { ReadsExplorer } from "./reads-explorer";
 import { StatusLine } from "./status-line";
@@ -59,6 +60,7 @@ export function ScrapeView({
           failingTotal={all.boards.failing}
           errors={all.errors}
         />
+        <PublicLists lists={all.lists} />
         <ReadsExplorer systems={all.systems} rows={rows} />
       </div>
     </main>

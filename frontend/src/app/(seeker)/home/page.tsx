@@ -9,6 +9,7 @@ import { getTrackerUnscored } from "../applications/data";
 import { FollowUps } from "../applications/follow-ups";
 import { getAppliedApplications, getHeadline } from "./data";
 import { DesktopOffer } from "./desktop-offer";
+import { ExtensionTip } from "./extension-tip";
 import { HomeFrame } from "./frame";
 import { Headline, HeadlineSkeleton } from "./headline";
 import { InstalledToast } from "./installed-toast";
@@ -139,9 +140,12 @@ export default async function HomePage() {
         </Suspense>
       }
       followUps={
-        <Suspense fallback={null}>
-          <HomeFollowUps />
-        </Suspense>
+        <>
+          <ExtensionTip className="min-w-0 flex-1 basis-80 max-md:hidden" />
+          <Suspense fallback={null}>
+            <HomeFollowUps />
+          </Suspense>
+        </>
       }
       tiles={
         <Suspense fallback={<HeadlineSkeleton />}>

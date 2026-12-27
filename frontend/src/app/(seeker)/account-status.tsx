@@ -48,13 +48,6 @@ import { VersionNote } from "./version-note";
  * Spans, not a div and paragraphs: the whole block sits inside the menu's
  * <button>, which may only hold inline content.
  */
-/** Whether the menu offers Help (KAN-826). Off until /help has guides: it
- *  opened a placeholder ("Help Is on the Way"), and a control that does not
- *  work is not drawn, as the Scout buttons are not (`ASK_SCOUT_LIVE`). The
- *  page stays at /help (./help/page.tsx), unlinked. Set it to true to bring
- *  the row back. */
-const HELP_LIVE = false;
-
 /** The menu's rows, above Sign Out: what used to be the panel's General
  *  group. Elements, not components, since they cross into the client menu
  *  (see `icon` in @/components/account-menu). */
@@ -69,9 +62,11 @@ const MENU_ITEMS: AccountMenuItem[] = [
     label: "Settings",
     icon: <GearIcon aria-hidden className="size-4" />,
   },
-  ...(HELP_LIVE
-    ? [{ href: "/help", label: "Help", icon: <QuestionIcon aria-hidden className="size-4" /> }]
-    : []),
+  {
+    href: "/help",
+    label: "Help",
+    icon: <QuestionIcon aria-hidden className="size-4" />,
+  },
   {
     href: "/feedback",
     label: "Send Feedback",
