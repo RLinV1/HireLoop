@@ -495,7 +495,7 @@ test("service worker: aiStatus reads GET /autofill/ai from the configured server
   });
   const reply = await send({ type: "aiStatus" });
   assert.equal(reply.ok, true, reply.error);
-  assert.deepEqual({ ...reply.data }, READY);
+  assert.deepEqual({ ...reply.data }, { ...READY, auto: true });
   assert.deepEqual(seen, [{ url: "http://localhost:8000/autofill/ai", method: "GET" }]);
 });
 

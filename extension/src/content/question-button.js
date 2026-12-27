@@ -16,6 +16,7 @@
   const HOST_ID = scan.QUESTION_HOST_ID;
   const POLL_MS = 4000;
   const POLL_FOR_MS = 30 * 60 * 1000;
+  const MAX_ASKED = 40;
   const KINDS = ["textarea", "editable", "text"];
   const LABEL = "Autofill with HireLoop AI";
   const HAS_TEXT = "This box already has text. Clear it to have HireLoop AI write one.";
@@ -100,10 +101,11 @@
     active = null;
     state.dead = true;
     state.cleanup.forEach((undo) => undo());
-    for (const q of state.items) {
-      clearTimeout(q.timer);
-      if (q.claudeId) Promise.resolve(state.hooks.cancel(q.claudeId)).catch(() => {});
+    for (const batch of state.batches) {
+      clearTimeout(batch.timer);
+      Promise.resolve(state.hooks.cancel(batch.id)).catch(() => {});
     }
+    state.batches.clear();
     state.host.remove();
   }
 
@@ -117,7 +119,7 @@
     const style = doc.createElement("style");
     style.textContent = CSS;
     shadow.appendChild(style);
-    const state = { dead: false, host, hooks, items: [], cleanup: [] };
+    const state = { dead: false, host, hooks, items: [], batches: new Set(), cleanup: [], answerAll: async () => {} };
     active = state;
     const writable = (results || []).filter(canWrite);
     if (!writable.length) return shadow;
@@ -131,7 +133,7 @@
     }
 
     function paint(q) {
-      const waiting = Boolean(q.claudeId);
+      const waiting = Boolean(q.batch);
       q.btn.disabled = q.busy && !waiting;
       q.btn.classList.toggle("open", waiting);
       q.label.textContent = waiting ? "Stop waiting" : LABEL;
@@ -164,77 +166,135 @@
         held.size && [`Replace ${[...held].join(", ")} with your own details before you submit.`, "warn"]);
     }
 
-    function stop(q) {
-      const id = q.claudeId;
-      q.claudeId = null;
-      clearTimeout(q.timer);
+    function settle(q) {
+      q.batch.items.delete(q);
+      q.batch = null;
       done(q);
-      say(q, "Stopped waiting. Claude won't see this question.");
-      Promise.resolve(hooks.cancel(id)).catch(() => {});
     }
 
-    function poll(q, id) {
-      q.timer = setTimeout(async () => {
-        if (q.claudeId !== id || state.dead) return;
-        if (Date.now() - q.started > POLL_FOR_MS) {
-          q.claudeId = null;
-          done(q);
-          say(q, "Stopped waiting after 30 minutes. Press the button again when you're ready.");
-          return;
+    function end(batch, line) {
+      clearTimeout(batch.timer);
+      state.batches.delete(batch);
+      for (const q of [...batch.items.keys()]) {
+        settle(q);
+        say(q, line);
+      }
+    }
+
+    function stop(batch) {
+      end(batch, "Stopped waiting. Claude won't see this question.");
+      Promise.resolve(hooks.cancel(batch.id)).catch(() => {});
+    }
+
+    function poll(batch) {
+      batch.timer = setTimeout(async () => {
+        if (!state.batches.has(batch)) return;
+        if (Date.now() - batch.started > POLL_FOR_MS) {
+          return end(batch, "Stopped waiting after 30 minutes. Press the button again when you're ready.");
         }
         let res = null;
         try {
-          res = await hooks.answers(id);
+          res = await hooks.answers(batch.id);
         } catch (err) {
-          say(q, `${reason(err)} Trying again...`);
+          if (state.batches.has(batch)) say([...batch.items.keys()][0], `${reason(err)} Trying again...`);
         }
-        if (q.claudeId !== id || state.dead) return;
-        const answer = res && res.answers && res.answers.q1;
-        if (answer || (res && res.done)) {
-          q.claudeId = null;
-          done(q);
-          if (answer) deliver(q, { answer: String(answer) });
-          else say(q, "Claude finished without answering this question.");
+        if (!state.batches.has(batch)) return;
+        for (const [q, id] of [...batch.items]) {
+          const answer = res && res.answers && res.answers[id];
+          if (!answer) continue;
+          settle(q);
+          deliver(q, { answer: String(answer) });
+        }
+        if (!batch.items.size || (res && res.done)) return end(batch, "Claude finished without answering this question.");
+        poll(batch);
+      }, hooks.pollMs || POLL_MS);
+    }
+
+    function start(q) {
+      q.busy = true;
+      paint(q);
+      say(q, "HireLoop AI is writing...");
+    }
+
+    async function askClaude(items) {
+      items.forEach(start);
+      try {
+        const ids = new Map(items.map((q, i) => [q, `q${i + 1}`]));
+        const { id } = await hooks.askClaude({ questions: items.map((q) => ({ id: ids.get(q), r: q.r })) });
+        if (state.dead) {
+          Promise.resolve(hooks.cancel(id)).catch(() => {});
           return;
         }
-        poll(q, id);
-      }, hooks.pollMs || POLL_MS);
+        const batch = { id, items: ids, started: Date.now(), timer: 0 };
+        state.batches.add(batch);
+        for (const q of items) {
+          q.batch = batch;
+          say(q, 'HireLoop AI is writing... Open Claude and say "Answer my HireLoop questions".');
+          paint(q);
+        }
+        poll(batch);
+      } catch (err) {
+        if (state.dead) return;
+        items.forEach(done);
+        say(items[0], reason(err));
+        items.slice(1).forEach((q) => say(q, ""));
+      }
+    }
+
+    async function draft(q) {
+      start(q);
+      try {
+        const res = await hooks.draft(q.r);
+        if (!state.dead) deliver(q, res);
+        return true;
+      } catch (err) {
+        if (!state.dead) say(q, reason(err));
+        return false;
+      } finally {
+        done(q);
+      }
     }
 
     async function press(q) {
       if (state.dead) return;
-      if (q.claudeId) return stop(q);
+      if (q.batch) return stop(q.batch);
       if (q.busy) return;
       if (boxText(q.r.d.el)) return say(q, HAS_TEXT);
-      q.busy = true;
-      paint(q);
-      say(q, "HireLoop AI is writing...");
+      start(q);
+      let ai;
       try {
-        const ai = await hooks.aiStatus();
-        if (state.dead) return;
-        const writer = pickWriter(ai);
-        if (!writer) return say(q, noWriterNote(ai));
-        if (writer === "claude") {
-          const { id } = await hooks.askClaude({ questions: [{ id: "q1", r: q.r }] });
-          if (state.dead) {
-            Promise.resolve(hooks.cancel(id)).catch(() => {});
-            return;
-          }
-          q.claudeId = id;
-          q.started = Date.now();
-          say(q, 'HireLoop AI is writing... Open Claude and say "Answer my HireLoop questions".');
-          paint(q);
-          poll(q, id);
-          return;
-        }
-        const res = await hooks.draft(q.r);
-        if (!state.dead) deliver(q, res);
+        ai = await hooks.aiStatus();
       } catch (err) {
+        done(q);
         if (!state.dead) say(q, reason(err));
-      } finally {
-        if (!q.claudeId) done(q);
+        return;
       }
+      if (state.dead) return;
+      const writer = pickWriter(ai);
+      if (!writer) {
+        done(q);
+        return say(q, noWriterNote(ai));
+      }
+      await (writer === "claude" ? askClaude([q]) : draft(q));
     }
+
+    state.answerAll = async () => {
+      const ai = await state.ready;
+      if (state.dead || !ai || !ai.auto) return;
+      const waits = (q) => !q.busy && !q.batch && !boxText(q.r.d.el);
+      const left = state.items.filter(waits);
+      if (!left.length) return;
+      const writer = pickWriter(ai);
+      if (!writer) {
+        if (ai.local) say(left[0], noWriterNote(ai));
+        return;
+      }
+      if (writer === "claude") return askClaude(left.slice(0, MAX_ASKED));
+      for (const q of left) {
+        if (state.dead) return;
+        if (waits(q) && !(await draft(q))) return;
+      }
+    };
 
     function place() {
       if (state.dead) return;
@@ -244,7 +304,7 @@
         const rect = el.isConnected ? el.getBoundingClientRect() : null;
         const on = Boolean(rect) && rect.width > 0 && rect.height > 0 && scan.visible(el)
           && rect.bottom > 0 && rect.top < win.innerHeight && rect.right > 0 && rect.left < view.clientWidth;
-        q.btn.hidden = !on || (Boolean(boxText(el)) && !q.claudeId);
+        q.btn.hidden = !on || (Boolean(boxText(el)) && !q.batch);
         q.note.hidden = !on;
         if (!on) continue;
         const edgeX = el.clientLeft || 0;
@@ -278,7 +338,7 @@
     function draw() {
       if (state.dead) return;
       for (const r of writable) {
-        const q = { r, name: name(r), busy: false, claudeId: null, timer: 0, started: 0 };
+        const q = { r, name: name(r), busy: false, batch: null };
         q.btn = make("button", "b");
         q.btn.type = "button";
         q.btn.title = LABEL;
@@ -311,16 +371,27 @@
         for (const q of state.items) sizes.observe(q.r.d.el);
         state.cleanup.push(() => sizes.disconnect());
       }
+      const leaving = (event) => event.persisted || remove();
+      win.addEventListener("pagehide", leaving);
+      state.cleanup.push(() => win.removeEventListener("pagehide", leaving));
       state.cleanup.push(() => frame && win.cancelAnimationFrame(frame));
       place();
     }
 
-    Promise.resolve().then(() => hooks.aiStatus()).then(
-      (ai) => (ai && ai.off ? !state.dead && remove() : draw()),
-      () => draw(),
-    );
+    state.ready = Promise.resolve().then(() => hooks.aiStatus()).catch(() => null).then((ai) => {
+      if (state.dead) return null;
+      if (ai && ai.off) remove();
+      else draw();
+      return ai;
+    });
     return shadow;
   }
 
-  return { show, remove, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
+  const answerAll = async () => active && active.answerAll();
+
+  function holdsWritten(results) {
+    return (results || []).some((r) => r.d && r.d.el && written.has(r.d.el) && Boolean(boxText(r.d.el)));
+  }
+
+  return { show, remove, answerAll, holdsWritten, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
 });

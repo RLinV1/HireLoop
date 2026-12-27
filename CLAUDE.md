@@ -88,8 +88,12 @@ Python tooling.
   its top right corner, and a note under it. One real press drafts that one
   answer into the box for the user to edit (`GET /autofill/ai` picks the
   writer). A box with text never gets one, nor do cover letter fields or
-  questions that check for a bot. Nothing is drafted until the press. The
-  user can hide the buttons in Settings. It
+  questions that check for a bot. With **Answer Written Questions
+  Automatically** (Settings, on by default, Raymond's call, 2026-12-26) Fill
+  also drafts every empty one by itself; off, nothing is drafted until the
+  press. A form holding an answer HireLoop AI wrote is never submitted for the
+  user (`holdsWritten`). The user can hide the buttons in Settings, which
+  stops both. It
   never presses Next or Sign In. It presses Create Account only for Create
   Accounts for Me (on by default, Raymond's call, 2026-12-25): a form it
   filled from the account saved on the server, every required box filled, no

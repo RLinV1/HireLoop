@@ -18,7 +18,7 @@ receive nothing.
 | Your HireLoop email and password | You type them in the side panel | Sent only to your server to sign in. The password is never saved. |
 | Sign-in tokens | Your server | The short-lived token is kept in memory (session storage) and is cleared when the browser closes. The refresh token is kept in the extension's own storage on your computer, which web pages cannot read. |
 | Your profile, application answers, experience and resume | Your server | Held in memory while you fill a form, then dropped |
-| The form on the page you choose to fill (field labels, the written questions) | The page, only after you click **Fill this page** or press the shortcut | Read in your browser. A written question goes to your server only when you press **Autofill with HireLoop AI** in its box. Nothing is drafted on its own. |
+| The form on the page you choose to fill (field labels, the written questions) | The page, only after you click **Fill this page** or press the shortcut | Read in your browser. When you fill a page, its empty written questions go to your server to be drafted. With **Answer Written Questions Automatically** off in Settings, a question goes only when you press **Autofill with HireLoop AI** in its box. |
 | Your saved cover letters | Your server | The letter for the job you are filling is read, put into the form or attached as a file, then dropped. When you press **Write a cover letter**, the page's job text, company and title go to your server to write it. |
 | The job you started or submitted (page address, company, title) | The page you filled, when you press Fill, and after you press its Submit yourself | The address, company and title go to your server, which adds the job to your tracker as In Progress, then Applied. |
 | Your answers to the form's questions, and whether the page says the application went in | The form, after you press Fill and as you type, and the page's text after you submit | The page's text is read in your browser only. The questions and your answers are saved to your server only, a few seconds after you stop typing, so you don't lose them if you never press Submit. They show in HireLoop, and the typed ones go back into the form's empty boxes when you press Fill on it again. Once the site confirms your submit, the final answers replace them, with which resume and cover letter the form took. They go to no one else. Turn all of this off with **Track my applications and save my answers** in the side panel. |
@@ -63,10 +63,11 @@ of your profile to that model. With your own API key, the server sends them to
 that provider under your account; the key itself stays encrypted on the
 server and never reaches the extension. That happens on your
 server under your settings, not in the extension. The
-extension calls this model "HireLoop AI". It drafts only
-when you press **Autofill with HireLoop AI** in a written question's box,
-which it shows after you fill a page; hide the button in the side panel's
-Settings ("Show Autofill with HireLoop AI on job questions").
+extension calls this model "HireLoop AI". It drafts a
+form's empty written questions when you fill the page. Turn off **Answer
+Written Questions Automatically** in the side panel's Settings and it drafts
+only when you press **Autofill with HireLoop AI** in a question's box. Turn
+off "Show Autofill with HireLoop AI on job questions" and it drafts nothing.
 
 ## Your control
 
