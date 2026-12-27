@@ -18,17 +18,19 @@ def _simplify():
 
 
 def _jobright():
-    text = (FIXTURES / "jobright-new-grad.md").read_text()
+    text = (FIXTURES / "jobright-new-grad.md").read_text(encoding="utf-8")
     return lists.parse_jobright(text, student=False, today=NOW.date())
 
 
 class TestSimplify:
-    def test_keeps_active_recent_software_only(self):
+    def test_keeps_active_recent_jobs_of_every_category(self):
         urls = [job.apply_url for job in _simplify()]
-        # Not AI/ML/Data, not an inactive one, not one older than MAX_AGE_DAYS.
+        # Not an inactive one, not one older than MAX_AGE_DAYS.
         assert urls == [
             "https://apply.workable.com/neurohire-dot-a-i/j/631557F101/apply",
             "https://apply.workable.com/nology/j/9CD3F3714E/apply",
+            "https://argonne.wd1.myworkdayjobs.com/Argonne_Careers/job/Lemont-IL-USA/"
+            "Predoctoral-Appointee---SI-Analytics-Services_423826",
         ]
 
     def test_reads_the_row(self):
@@ -117,3 +119,43 @@ class TestRead:
         monkeypatch.setattr(lists.web, "get", get)
         found = lists.read(now=NOW, robots=self._Robots())
         assert found.complete == set() and found.jobs == []
+
+
+class TestEveryMajor:
+    def test_every_simplify_category_is_kept(self) -> None:
+        rows = [
+            {"active": True, "category": category, "date_posted": NOW.timestamp(),
+             "url": f"https://acme.wd5.myworkdayjobs.com/jobs/job/x_{n}", "title": "Intern",
+             "company_name": "Acme"}
+            for n, category in enumerate(("Software", "AI/ML/Data", "Hardware", "Product", "Quant"))
+        ]
+        assert len(lists.parse_simplify(rows, student=True, now=NOW)) == 5
+
+    def test_jobright_is_read_for_fields_beyond_software(self) -> None:
+        read = {(url.split("/")[4], student) for url, student in lists.JOBRIGHT}
+        for field in ("Account", "Marketing", "Legal", "HR", "Education", "Design", "Public-Sector",
+                      "Sales", "Support", "Management"):
+            assert (f"2026-{field}-Internship", True) in read
+            assert (f"2026-{field}-New-Grad", False) in read
+
+    def test_a_job_not_in_english_is_left_out(self) -> None:
+        def titles(*names: str) -> list[str]:
+            rows = "\n".join(
+                f"| Acme | [{name}](https://jobright.ai/jobs/info/{n}) | Remote | Remote | Dec 11 |"
+                for n, name in enumerate(names)
+            )
+            return [j.title for j in lists.parse_jobright(rows, student=False, today=NOW.date())]
+
+        assert titles(
+            "(CAN) Associ\u00e9 de nuit",
+            "Pr\u00e9pos\u00e9(e) au service \u00e0 la client\u00e8le",
+            "Commis du bar \u00e0 caf\u00e9", "Jefe de almac\u00e9n",
+            "ASSISTANT(E)-G\u00c9RANT(E) -ACT",
+            "Associe\u0301, viande",
+        ) == []
+        english = [
+            "Restaurant Host - Marketplace Caf\u00e9", "Administrative Assistant in La Jolla",
+            "Consultant, M\u00e9tis Candidates", "Bilingual French/English Help Desk Analyst",
+            "Teller - Chicago, IL", "Entry Level Account Executive - Chapel-en-le-Frith",
+        ]
+        assert titles(*english) == english

@@ -154,6 +154,26 @@ class TestClassify:
         }
 
 
+class TestEnglishOnly:
+    @pytest.mark.parametrize("title", [
+        "Werkstudent/in Recruiting", "Junior Projektör inom Gata/Mark", "人資實習生 HR Intern",
+        "Intern/Estagiário Contábil", "Ingeniero de procesos junior",
+        "Stage - Junior Influence Manager",
+        "Chef(fe) de Projet junior Menu & Innovation - H/F", "Technicienne au soutien TI junior",
+    ])
+    def test_a_title_in_another_language_is_not_kept(self, title: str) -> None:
+        assert classify(title) == ()
+        assert classify_with_description(title, "No experience required.") == ()
+
+    @pytest.mark.parametrize("title", [
+        "Brand Manager Intern - Nestlé Waters", "Field Applications Engineering Intern m/f/d",
+        "Junior Manager Digital Media (m/w/d)", "Junior Sous Chef",
+        "Late Stage Startup Sales Intern",
+    ])
+    def test_a_name_or_a_legal_tag_does_not_make_it_foreign(self, title: str) -> None:
+        assert classify(title) != ()
+
+
 class TestStage:
     """Who fills the role, read from the title (KAN-172 added the last two)."""
 
@@ -210,8 +230,6 @@ class TestStage:
             "intern",
             "software",
         )  # Uncountable
-        assert classify("DSP Engineer - Werkstudent") == ("intern", "hardware")  # Axon
-        assert classify("Werkstudent/in Recruiting") == ("intern", "hr")  # Clera
         assert classify("Contract Student Worker - Data Scientist") == (
             "intern",
             "data_ai",

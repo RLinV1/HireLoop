@@ -252,6 +252,11 @@ through the same robots and pacing.
 
 ## Filter changes need a real title
 
+**English titles only, for now** (Raymond's call, 2026-12-27): `in_english` drops a title
+with a letter from another script or a word in `_NOT_ENGLISH`, for boards here and on each
+stack's worker, and for the public lists. An accent alone is no sign ("Nestlé"), nor is
+Germany's "(m/w/d)".
+
 `shortlist.py` is where a bug is most silent: a loose pattern fills the Jobs page
 with senior roles, a tight one empties it, and both look like a working
 scraper. Every string in `tests/test_shortlist.py` was seen on a live board; add

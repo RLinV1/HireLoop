@@ -1,5 +1,5 @@
-"""Software job postings straight from two public GitHub lists: Simplify's and
-Jobright's.
+"""Early-career job postings for every major straight from two sets of public
+GitHub lists: Simplify's and Jobright's.
 
 Board reads (`providers`) only reach companies in `boards.csv` on a hiring
 system HireLoop can read. These lists also name postings on company sites
@@ -9,8 +9,9 @@ source (`backend/app/scraper/lists.py`). A posting a board read already found
 wins over the same posting from a list.
 
 - **Simplify** publishes each list as JSON (`.github/scripts/listings.json`)
-  with the employer's own apply link. We keep the Software category only.
-- **Jobright** publishes only a Markdown table in each README. Its links go to
+  with the employer's own apply link. Every category is kept.
+- **Jobright** has one list per field and level (`JOBRIGHT`).
+  It publishes only a Markdown table in each README. Its links go to
   jobright.ai's own page for the job, which is behind a bot check, so the
   employer's link is not known here; `backend/app/scraper/lists.py` finds some on
   the company's own board. Jobright lists old jobs again as new, so a job is
@@ -32,6 +33,7 @@ from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from . import polite, web
+from .shortlist import in_english
 
 RAW = "https://raw.githubusercontent.com"
 
@@ -40,14 +42,18 @@ SIMPLIFY = (
     (f"{RAW}/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json", True),
     (f"{RAW}/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json", False),
 )
-JOBRIGHT = (
-    (f"{RAW}/jobright-ai/2026-Software-Engineer-Internship/master/README.md", True),
-    (f"{RAW}/jobright-ai/2026-Software-Engineer-New-Grad/master/README.md", False),
+_FIELDS = (
+    "Software-Engineer", "Data-Analysis", "Product-Management", "Business-Analyst", "Consultant",
+    "Account", "Management", "Marketing", "Sales", "Support", "HR", "Legal", "Public-Sector",
+    "Education", "Design", "Art",
 )
-
-# Simplify's software categories; it renamed "Software Engineering" to
-# "Software", and older rows keep the old name.
-SIMPLIFY_SOFTWARE = frozenset({"Software", "Software Engineering"})
+JOBRIGHT = tuple(
+    (f"{RAW}/jobright-ai/2026-{name}/master/README.md", student)
+    for name, student in (
+        *((f"{field}-Internship", True) for field in (*_FIELDS, "Engineer")),
+        *((f"{field}-New-Grad", False) for field in (*_FIELDS, "Engineering")),
+    )
+)
 # Simplify keeps a listing active until someone reports it closed, so very old
 # ones are often gone. Older than this is left out.
 MAX_AGE_DAYS = 120
@@ -111,13 +117,13 @@ def parse_simplify(data: object, *, student: bool, now: dt.datetime) -> list[Lis
             continue
         if not item.get("active") or not item.get("is_visible", True):
             continue
-        if item.get("category") not in SIMPLIFY_SOFTWARE:
-            continue
         posted = item.get("date_posted")
         if not isinstance(posted, (int, float)) or posted < oldest:
             continue
         url, title, company = item.get("url"), item.get("title"), item.get("company_name")
         if not (isinstance(url, str) and url.startswith("http") and title and company):
+            continue
+        if not in_english(str(title)):
             continue
         terms = item.get("terms") or []
         out.append(Listed(
@@ -181,7 +187,7 @@ def parse_jobright(markdown: str, *, student: bool, today: dt.date) -> list[List
             found = _LINK.search(cells[0])
             company = (found.group("text") if found else cells[0]).strip("* ").strip()
             domain = _domain(found.group("url")) if found else None
-        if not company:
+        if not company or not in_english(title_link.group("text")):
             continue
         url = clean_url(title_link.group("url"))
         out.append(Listed(
@@ -218,7 +224,7 @@ def read(now: dt.datetime | None = None, robots: polite.Robots | None = None) ->
                 jobs = parse_jobright(body.decode("utf-8", "replace"), student=student,
                                       today=now.date())
             if not jobs:
-                raise ValueError("listed no software postings")
+                raise ValueError("listed no postings")
             result.jobs.extend(jobs)
         except (OSError, ValueError, PermissionError, urllib.error.HTTPError) as error:
             ok[source] = False

@@ -1,4 +1,4 @@
-"""Software job postings from Simplify's and Jobright's public GitHub lists.
+"""Job postings for every major from Simplify's and Jobright's public GitHub lists.
 
 The board worker (`run_cycle`) reads only companies in `scraper/boards.csv`
 on a hiring system HireLoop can read. These lists also name postings on
@@ -35,6 +35,9 @@ Rules, each against a silent failure:
   listing.
 - **A job a user works with never closes for another copy** (`_USED_BY`), a
   board's too: it closes once neither its list nor a board has the job.
+- **Only the last two weeks are added** (`without_old`): the lists hold about
+  56,000 rows and the Jobs page shows two weeks. A job already stored stays
+  until its list drops it, so a saved job never closes for its age.
 - **Only a list read whole closes its jobs.** A list that failed or listed
   nothing proves nothing. A round that would close more than half of one
   list's open jobs (over `CLOSE_FLOOR`) closes none of them and says so.
@@ -208,6 +211,22 @@ def _one_job(copies: list[lists.Listed], open_urls: set[str], used: set[str]) ->
     return [replace(job, posted_at=first, relisted_at=again) for job in keep]
 
 
+def window_opens() -> dt.datetime | None:
+    return dt.datetime.now(dt.UTC) - dt.timedelta(days=RECENT_DAYS)
+
+
+def without_old(
+    kept: dict[str, lists.Listed], stored: set[str], since: dt.datetime | None
+) -> dict[str, lists.Listed]:
+    """`kept` without the jobs first listed before `since` that are not stored yet."""
+    if since is None:
+        return kept
+    return {
+        url: job for url, job in kept.items()
+        if url in stored or (parse_posted_at(job.posted_at) or since) >= since
+    }
+
+
 async def refresh_lists(
     engine: AsyncEngine, *, read: Callable[[], lists.ListRead] = lists.read,
     seen: dict[str, BoardPostings] | None = None,
@@ -307,6 +326,7 @@ async def refresh_lists(
                 keep = {job.apply_url: job for job in _one_job(group, open_urls, used)}
                 kept |= keep
                 replaced |= {job.apply_url for job in group} - keep.keys()
+        kept = without_old(kept, {row.apply_url for row in rows}, window_opens())
         summary["kept"] = len(kept)
 
         links = [listing.apply_url for listing in direct.values()]
