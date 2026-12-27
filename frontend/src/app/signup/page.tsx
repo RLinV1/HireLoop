@@ -64,6 +64,7 @@ export default async function SignUpPage({ searchParams }: PageProps<"/signup">)
       <AuthAlternatives
         providers={await signInProviders()}
         label="Or sign up with email"
+        verb="Sign up"
         next={back ?? undefined}
       />
 

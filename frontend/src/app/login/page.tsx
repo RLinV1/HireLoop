@@ -93,6 +93,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         providers={providers}
         next={typeof next === "string" ? next : undefined}
         label="Or sign in with email"
+        verb="Continue"
       />
 
       {/* It sits above the form rather than inside it, so its value
