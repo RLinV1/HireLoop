@@ -740,6 +740,7 @@ async def run_cycle(
         "descriptions_fetched": 0,
         "descriptions_failed": 0,
         "jobs_closed": 0,
+        "jobs_abroad": 0,
         "dry_run": dry_run,
     }
 
@@ -899,6 +900,10 @@ async def run_cycle(
                 )
             elif summary["boards_ok"] > 0:
                 summary["jobs_closed"] = await detect_and_close(conn)
+                await conn.commit()
+                from app.scripts.import_jobs import keep_us_jobs
+
+                summary["jobs_abroad"] = await keep_us_jobs(conn, resolver)
                 await conn.commit()
             else:
                 logger.info("No boards read; skipping closure detection")

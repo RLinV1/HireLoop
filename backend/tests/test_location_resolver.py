@@ -153,6 +153,17 @@ CASES = [
     ("Austin, New York, USA", ["US-TX", "US-NY"]),
     ("Cambridge, MA, USA", ["US-MA"]),
     ("Vancouver, WA", ["US-WA"]),
+    ("Mechanicsburg, PA, United States", ["US-PA"]),
+    ("Petrolia, PA, US, 16050", ["US-PA"]),
+    ("Cairo, GA, United States", ["US-GA"]),
+    ("Delhi, IA, US, 52223", ["US-IA"]),
+    ("Delhi, Michigan, United States", ["US-MI"]),
+    ("Hamburg, NY, United States", ["US-NY"]),
+    ("Warsaw, NY, United States", ["US-NY"]),
+    ("Northern New England, United States", ["US"]),
+    ("South SF", ["US-CA"]),
+    ("Panama City, Panama", ["ZZ"]),
+    ("Chongqing, CQ, CN, 400700", ["ZZ"]),
 ]
 
 
