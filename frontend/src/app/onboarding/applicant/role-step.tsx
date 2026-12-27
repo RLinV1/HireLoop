@@ -98,7 +98,7 @@ export function RolePicker({
 /**
  * Onboarding's Role question (2026-11-16): the hand-picked roles (./popular-roles) as
  * tiles, picked with one click as Figma's role page offers its roles, and a
- * search of the rest under them. The Role filter has 71 roles, too many to
+ * search of the rest under them. The Role filter has 73 roles, too many to
  * show as tiles and too many to scroll through in a list, which was all the
  * page had. A tile's pick is not shown again as a pill under the search, so
  * no role shows twice. Settings keeps `RolePicker`, the search alone.

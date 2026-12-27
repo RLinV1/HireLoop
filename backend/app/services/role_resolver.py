@@ -91,7 +91,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "web developer", "web engineer", "ui engineer", "mobile engineer", "mobile developer",
         "ios engineer", "ios developer", "android engineer", "android developer",
         "application developer", "app developer", "software development", "web development",
-        "computer science",
+        "computer science", "software architect", "application architect",
     ),
     "ai_ml_engineer": (
         "machine learning", "machine learning engineer", "ml", "ml engineer", "ai ml", "ml ai",
@@ -101,16 +101,17 @@ ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "data_engineer": (
         "data engineer", "engineer data", "data platform", "analytics engineer", "etl",
-        "database engineer", "big data",
+        "database engineer", "big data", "data architect",
     ),
     "infrastructure_engineer": (
         "infrastructure", "devops", "developer ops", "sre", "site reliability", "platform engineer",
         "cloud engineer", "cloud infrastructure", "systems administrator", "system administrator",
         "sysadmin", "network engineer", "database administrator", "dba", "cloud operations",
+        "cloud architect", "infrastructure architect", "network architect",
     ),
     "security_engineer": (
         "security", "cyber security", "infosec", "information security", "penetration tester",
-        "pentester", "appsec", "application security", "system security officer",
+        "pentester", "appsec", "security architect", "application security", "system security officer",
         "information systems security officer", "information security officer",
     ),
     "qa_engineer": (
@@ -124,7 +125,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "solutions_engineer": (
         "solutions engineer", "solution engineer", "forward deployed", "sales engineer",
         "customer engineer", "implementation engineer", "field application engineer",
-        "field applications engineer", "fde",
+        "field applications engineer", "fde", "solutions architect", "solution architect",
     ),
     "hardware_engineer": (
         "hardware", "asic", "fpga", "silicon", "chip", "vlsi", "rtl", "design verification",
@@ -149,7 +150,8 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "manufacturing", "process engineer", "production engineer", "tooling engineer",
     ),
     "industrial_engineer": ("industrial engineer", "industrial and systems engineer"),
-    "systems_engineer": ("systems engineer", "system engineer", "systems engineering intern"),
+    "systems_engineer": ("systems engineer", "system engineer", "systems engineering intern", "systems architect",
+        "system architect"),
     "chemical_engineer": ("chemical", "materials engineer", "nuclear engineer"),
     "civil_engineer": (
         "civil", "transportation engineer", "geotechnical", "water resources engineer",
@@ -157,13 +159,22 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "water infrastructure",
     ),
     "structural_engineer": ("structural", "structures engineer"),
+    "architect": (
+        "architectural", "landscape architecture", "landscape architect", "architecture designer",
+        "architecture intern", "graduate of architecture",
+    ),
     # data and research
-    "data_scientist": ("data science", "applied scientist", "decision scientist"),
+    "data_scientist": (
+        "data science", "applied scientist", "decision scientist", "biostatistics",
+        "biostatistician", "statistician", "biometrics",
+    ),
     "data_analyst": (
         "analytics", "data analytics", "business intelligence", "bi analyst", "research analyst",
     ),
     "research_scientist": (
         "research", "researcher", "research intern", "applied research", "ai scientist",
+        "scientist", "chemist", "biologist", "postdoctoral", "formulation",
+        "formulation developer", "medical affairs", "clinical development",
     ),
     "research_engineer": ("research software engineer", "research and development"),
     "quantitative_analyst": (
@@ -238,13 +249,14 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "copywriter", "content writer", "media planning", "media planner", "media buyer",
         "communications intern", "communications specialist", "public relations",
         "video buyer", "developer community", "marketing representative", "marketing assistant",
-        "social media", "communications associate", "communications coordinator",
+        "social media", "demand gen", "demand generation", "communications associate", "communications coordinator",
     ),
     "sales_representative": (
         "sales rep", "sales associate", "sales intern", "sales manager", "sales specialist",
         "sales development", "sdr", "bdr", "inside sales", "account executive", "account manager",
         "business developer", "business development", "software sales", "technical sales",
-        "partnerships intern", "partnerships associate", "sales partner", "sales consultant",
+        "partnerships intern", "partnerships associate", "partnership intern",
+        "partnership associate", "sales partner", "sales consultant",
         "sales advisor", "sales agent", "sales executive", "sales professional", "sales assistant",
         "sales coordinator", "sales expert", "sales support", "sales trainee", "sales analyst",
         "sales lead", "sales design consultant", "field sales", "outside sales", "retail sales",
@@ -267,7 +279,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "psychologist": ("psychology", "clinical psychologist", "school psychologist"),
     "clinician": (
         "therapist", "counselor", "physician assistant", "occupational therapist",
-        "physical therapist", "clinical social worker",
+        "physical therapist", "physician",
     ),
     # education
     "teacher": ("teaching assistant", "teaching fellow", "tutor", "instructor", "educator",
@@ -319,6 +331,11 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "contracts administrator", "contract administrator", "law intern",
         "legal administrative assistant",
     ),
+    "compliance_specialist": (
+        "compliance analyst", "compliance associate", "compliance officer", "compliance intern",
+        "compliance coordinator", "regulatory affairs", "regulatory compliance",
+        "regulatory analyst", "regulatory intern",
+    ),
     "policy_analyst": (
         "public policy", "policy intern", "government affairs",
         "government relations", "public affairs", "public administration",
@@ -335,7 +352,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "insurance_agent": (
         "insurance advisor", "insurance representative", "claims adjuster",
-        "claims representative", "agent team member",
+        "claims representative", "agent team member", "agent apprentice", "agent trainee",
     ),
     "it_support_specialist": (
         "it support", "help desk", "helpdesk", "service desk", "service desk analyst",
@@ -364,6 +381,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "clinical research coordinator", "medical office assistant",
     ),
     "social_worker": (
+        "social work", "clinical social work", "clinical social worker",
         "case manager", "social services", "case worker", "caseworker",
         "direct support professional", "youth counselor", "community outreach",
         "youth worker", "residential counselor",
@@ -420,6 +438,10 @@ NOT_ROLES = (
     "research park", "hardware in the loop", "embedded science",
     "infrastructure m a", "infrastructure advisory", "infrastructure finance",
     "infrastructure investment", "infrastructure investing", "asset health", "financial aid",
+    "switch architecture", "enterprise architecture", "data architecture", "software architecture",
+    "system architecture", "systems architecture", "technology architecture",
+    "network architecture", "security architecture", "solution architecture",
+    "solutions architecture", "computer architecture", "cloud architecture",
 )
 
 FIELDS: dict[str, tuple[str, ...]] = {
@@ -441,7 +463,8 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "operations_analyst": ("operations",),
     "property_manager": ("property management", "self storage"),
     "social_worker": ("child care", "childcare"),
-    "paralegal": ("legal", "compliance", "contracts"),
+    "compliance_specialist": ("compliance", "regulatory"),
+    "paralegal": ("legal", "contracts"),
     "policy_analyst": ("policy", "legislative"),
     "retail_associate": ("retail", "store", "merchandising", "beauty", "merchandise", "clerk"),
     "sales_representative": ("sales", "selling"),
