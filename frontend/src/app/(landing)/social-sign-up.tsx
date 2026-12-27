@@ -62,7 +62,7 @@ export function SocialSignUpButton({
   known,
 }: {
   provider: OAuthProvider;
-  /** "Continue" on the auth screens, where the same button signs a
+  /** "Continue" on /login, where the same button signs a
    *  returning student in (components/auth-alternatives.tsx). */
   verb?: string;
   /** /login's page to go back to (lib/sign-in-next.ts). */

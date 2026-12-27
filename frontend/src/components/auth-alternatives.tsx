@@ -47,10 +47,12 @@ export function SoonBadge() {
 export function AuthAlternatives({
   next,
   label,
+  verb,
   providers,
 }: {
   next?: string;
   label: string;
+  verb: "Continue" | "Sign up";
   providers: SignInProviders;
 }) {
   if (!Object.values(providers).some(Boolean)) return null;
@@ -58,19 +60,13 @@ export function AuthAlternatives({
     <>
       <div className="auth-rows mt-7 grid gap-2">
         {providers.google && (
-          <SocialSignUpButton provider="google" verb="Continue" next={next ?? null} wide known />
+          <SocialSignUpButton provider="google" verb={verb} next={next ?? null} wide known />
         )}
         {providers.linkedin_oidc && (
-          <SocialSignUpButton
-            provider="linkedin_oidc"
-            verb="Continue"
-            next={next ?? null}
-            wide
-            known
-          />
+          <SocialSignUpButton provider="linkedin_oidc" verb={verb} next={next ?? null} wide known />
         )}
         {providers.github && (
-          <SocialSignUpButton provider="github" verb="Continue" next={next ?? null} wide known />
+          <SocialSignUpButton provider="github" verb={verb} next={next ?? null} wide known />
         )}
       </div>
 
