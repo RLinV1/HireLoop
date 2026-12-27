@@ -7,6 +7,8 @@ import { Arrive } from "./arrive";
 import { CONTAINER, PANEL, PANEL_INSET, TYPE } from "./layout-parts";
 import { Scene } from "./scene";
 import { at } from "./scene-at";
+import { SignUpSwap } from "./sign-up-swap";
+import { WaitlistButton } from "./waitlist-button";
 
 /**
  * The home page's self-hosting section. Each figure is
@@ -85,6 +87,21 @@ export function SelfHostSection() {
                 </span>
               </Scene>
             </pre>
+            <SignUpSwap
+              open={null}
+              inviteOnly={
+                <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4">
+                  <p className="min-w-0 flex-1 basis-64 text-[#aab1c3]">
+                    <strong className="block font-semibold text-white">
+                      Don&apos;t want to set it up?
+                    </strong>
+                    Try HireLoop here on the website. It&apos;s in limited beta, so spots open a few
+                    at a time.
+                  </p>
+                  <WaitlistButton />
+                </div>
+              }
+            />
           </div>
           <ul className="grid gap-4">
             {FACTS.map(([icon, title, body], i) => (
