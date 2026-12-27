@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The hero shows how HireLoop works
-The landing page's hero SHALL show one application going through Find, Tailor, Fill, Answer and Track, with an icon and an example for each step. It SHALL hold still while it is pointed at, focused or off screen, and when the visitor asks for reduced motion.
+The landing page's hero SHALL show one application going through Find, Tailor, Fill, Answer and Track, with an icon, a line on what the step does and an example for each step, spaced evenly round the ring. It SHALL hold still while it is pointed at, focused or off screen, and when the visitor asks for reduced motion.
 
 #### Scenario: A visitor presses a step
 - **WHEN** a visitor presses "Fill" on the loop
@@ -25,13 +25,20 @@ The landing page SHALL show only reviews from real people who agreed to be quote
 - **THEN** the row moves on by one review every few seconds
 
 ### Requirement: The page claims only what HireLoop does
-The landing page SHALL NOT say that only a person can submit an application while Submit for Me can submit one. Where it says HireLoop submits, it SHALL say that this is for queued jobs and can be turned off.
+The landing page SHALL NOT say that only a person can submit an application while Submit for Me can submit one. Where it says HireLoop submits, it SHALL say that this is for queued jobs, and the Extension page SHALL say that it can be turned off.
 
 #### Scenario: The extension section
 - **WHEN** a visitor reads the extension section
-- **THEN** it says Auto Apply submits each queued one-page form it can finish, that this can be turned off, and that the rest wait for the visitor
+- **THEN** it says Auto Apply submits the queued applications it can finish
 
 ## ADDED Requirements
+
+### Requirement: The four features share one row of panels
+The landing page SHALL show Job Matching, Resume Builder, Auto Apply and Application Tracker as panels, one open at a time, each with a line, a picture and a link to its page. The panels SHALL open in turn by themselves, hold for about three seconds after a visitor opens one, and stand still while they have keyboard focus, are off screen, or the visitor asks for reduced motion.
+
+#### Scenario: A visitor opens a panel
+- **WHEN** a visitor presses "Auto Apply"
+- **THEN** that panel opens, the others close, and the next one opens a few seconds later
 
 ### Requirement: The top bar leads to the apps and the extension
 The public pages' top bar, phone menu and footer SHALL link to a Download page and to an Extension page. The Download page SHALL offer the Windows, Mac and Linux apps and SHALL say how to install the Android and iPhone apps, and that they are not in a store while that is true.

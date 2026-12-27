@@ -493,21 +493,37 @@ test("a token for Claude is made, copied and revoked", async ({ page, problems, 
   expect(problems).toEqual([]);
 });
 
-test("the landing page's loop and reviews move when they are used", async ({ page, problems }) => {
+test("the landing page's loop, panels and reviews move when they are used", async ({
+  page,
+  problems,
+}) => {
   await page.goto("/");
   const loop = page.getByRole("figure", { name: "How one application goes round HireLoop" });
   const step = (name) => loop.getByRole("button", { name, exact: true });
   await expect(step("Tailor")).toHaveAttribute("aria-current", "step", { timeout: 15_000 });
   for (const [name, line] of [
-    ["Fill", "Let the form fill itself in"],
-    ["Track", "Follow it all the way to an offer"],
-    ["Answer", "Start from a draft, make it yours"],
+    ["Fill", "Skip the retyping"],
+    ["Track", "Know where you stand"],
+    ["Answer", "Start from a draft"],
     ["Find", "Find jobs that fit you"],
   ]) {
     await step(name).click();
     await expect(step(name)).toHaveAttribute("aria-current", "step");
     await expect(loop.getByText(line)).toBeVisible();
   }
+
+  const panels = page.getByRole("region", { name: "Find it. Tailor it. Send it." });
+  for (const name of ["Resume Builder", "Application Tracker", "Job Matching"]) {
+    const panel = panels.getByRole("button", { name, exact: true });
+    await panel.click();
+    await expect(panel).toHaveAttribute("aria-expanded", "true");
+    await expect(panels.locator('button[aria-expanded="true"]')).toHaveCount(1);
+  }
+  await expect(panels.getByRole("button", { name: "Resume Builder" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+    { timeout: 10_000 },
+  );
 
   const reviews = page.locator('[role="region"][tabindex="0"][aria-labelledby="reviews-title"]');
   const left = () => reviews.evaluate((el) => el.scrollLeft);

@@ -1353,17 +1353,120 @@ html:has(.landing) {
     background-size: 0 1.5px;
   }
 }
-.row-fill {
-  animation: row-fill linear both;
+.panels {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
-@keyframes row-fill {
-  from {
-    transform: scaleX(0);
+.panels > li {
+  position: relative;
+  overflow: hidden;
+  height: 4.5rem;
+  border-radius: 1.5rem;
+  background: var(--ground);
+  transition:
+    flex-grow 0.8s cubic-bezier(0.65, 0, 0.15, 1),
+    height 0.8s cubic-bezier(0.65, 0, 0.15, 1);
+}
+.panels > li[data-open="true"] {
+  height: 30rem;
+}
+.panels button {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1.1rem 1.5rem;
+  display: flex;
+  align-items: flex-start;
+  text-align: left;
+  font-family: var(--font-jakarta-sans), var(--font-sans), sans-serif;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+.panels button:focus-visible {
+  outline-offset: -4px;
+  border-radius: 1.5rem;
+}
+.panel-body {
+  position: absolute;
+  top: 3.75rem;
+  bottom: 1.25rem;
+  left: 1.5rem;
+  right: 1.5rem;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  pointer-events: none;
+  opacity: 0;
+  color: var(--color-ink);
+  transition: opacity 0.25s;
+}
+.panel-body a {
+  pointer-events: auto;
+}
+[data-open="true"] > .panel-body {
+  opacity: 1;
+  transition: opacity 0.4s 0.4s;
+}
+.panel-visual {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (min-width: 40rem) {
+  .panels > li[data-open="true"] {
+    height: 34rem;
+  }
+}
+@media (min-width: 64rem) {
+  .panels {
+    flex-direction: row;
+    height: 35.5rem;
+  }
+  .panels > li,
+  .panels > li[data-open="true"] {
+    flex: 0 1 6.5rem;
+    height: auto;
+    background-size: 47rem 100%;
+  }
+  .panels > li[data-open="true"] {
+    flex-grow: 1;
+  }
+  .panels button {
+    font-size: 2.5rem;
+    right: auto;
+    width: 6.5rem;
+    writing-mode: vertical-rl;
+    align-items: center;
+    padding: 1.6rem 0;
+  }
+  .panels [data-open="true"] button {
+    right: 0;
+    width: auto;
+    writing-mode: horizontal-tb;
+    align-items: flex-start;
+    padding: 1.5rem 2rem;
+  }
+  .panel-body {
+    top: 5rem;
+    bottom: 2rem;
+    left: 2rem;
+    right: auto;
+    width: calc(min(100vw, 72rem) - 30rem);
+    font-size: 1.125rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .row-fill {
-    animation: none;
+  .panels > li,
+  .panel-body {
+    transition: none;
   }
 }
 
@@ -1454,7 +1557,7 @@ html:has(.landing) {
   position: absolute;
   inset: 76px 66px 64px;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template: auto 1fr / minmax(0, 1fr);
   gap: 1.25rem;
   text-align: left;
 }
@@ -1511,61 +1614,50 @@ html:has(.landing) {
     border-radius: 206px;
   }
   .loop-stop {
-    width: 72px;
-    height: 72px;
-    offset-path: path("M300 42H750A248 248 0 0 1 750 538H290A248 248 0 0 1 290 42Z");
+    width: 76px;
+    height: 76px;
+    offset-path: path("M520 42H750A248 248 0 0 1 750 538H290A248 248 0 0 1 290 42Z");
   }
-  .loop-stop[data-step="1"] {
-    --stop: 6.66%;
-  }
-  .loop-stop[data-step="2"] {
-    --stop: 13.92%;
-  }
-  .loop-stop[data-step="3"] {
-    --stop: 53.31%;
-  }
-  .loop-stop[data-step="4"] {
-    --stop: 67.76%;
+  .loop-marker {
+    border-radius: 22px;
   }
   .loop-icon {
-    width: 46px;
-    height: 46px;
+    width: 38px;
+    height: 38px;
+    transform: translateY(-11px);
   }
   .loop-core {
     inset: 120px 160px;
-    grid-template: 1fr / 330px 1fr;
+    grid-template: 1fr / 330px minmax(0, 1fr);
     align-items: center;
     gap: 3.5rem;
   }
   .loop-steps {
     position: static;
   }
-  .loop-steps button[aria-current="step"] {
-    color: #0e1320;
-  }
   .loop-steps li {
     position: absolute;
     top: 0;
-    left: 332px;
-  }
-  .loop-steps li:nth-child(2) {
-    left: 498px;
-  }
-  .loop-steps li:nth-child(3) {
-    left: 678px;
-  }
-  .loop-steps li:nth-child(4) {
-    left: 692px;
-  }
-  .loop-steps li:nth-child(n + 4) {
-    top: 496px;
+    left: 0;
+    width: 76px;
+    height: 76px;
+    offset-path: path("M520 42H750A248 248 0 0 1 750 538H290A248 248 0 0 1 290 42Z");
+    offset-rotate: 0deg;
+    offset-distance: calc(var(--step) * 20%);
   }
   .loop-steps button {
-    height: 84px;
-    padding: 0 1rem 0 0.75rem;
-    font-size: 2rem;
-    font-weight: 500;
-    letter-spacing: -0.03em;
+    width: 100%;
+    height: 100%;
+    padding: 0 0 6px;
+    display: grid;
+    place-items: end center;
+    font-size: 1.125rem;
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .loop-steps button,
+  .loop-steps button[aria-current="step"] {
     color: #0e1320;
   }
 }

@@ -11,18 +11,9 @@ import { Scene } from "./scene";
 import { at } from "./scene-at";
 
 const POINTS = [
-  {
-    title: "Fills with one shortcut",
-    body: "Press Alt+Shift+F. Your details and your resume go in, field by field.",
-  },
-  {
-    title: "Submits for you",
-    body: "Auto Apply opens the jobs you queue and submits each one-page form it can finish. You can turn this off.",
-  },
-  {
-    title: "Leaves you the rest",
-    body: "Missing answers and AI drafts wait for you to check. It never presses Sign In or solves a CAPTCHA.",
-  },
+  { title: "Fills with one shortcut", body: "Press Alt+Shift+F on any application." },
+  { title: "Submits for you", body: "Queued one-page forms it can finish. You can turn this off." },
+  { title: "Leaves you the rest", body: "Missing answers and AI drafts wait for you." },
 ];
 
 export function ExtensionSection() {
@@ -39,9 +30,7 @@ export function ExtensionSection() {
             It fills the form. It&nbsp;submits&nbsp;for&nbsp;you.
           </h2>
           <p className="text-ink-muted mt-4 text-pretty">
-            Press Alt+Shift+F and the HireLoop extension fills the page. Auto Apply submits each
-            queued one-page form it can finish, and leaves the rest for you to check. You can turn
-            this off.
+            One shortcut fills it. Auto Apply submits the queued ones it can finish.
           </p>
           <SecondaryButton href={EXTENSION_INSTALL_URL} className="mt-6">
             Add to Chrome
@@ -102,15 +91,15 @@ function BrowserMock() {
         </kbd>
       </div>
       <div className="grid sm:grid-cols-[minmax(0,1fr)_13.5rem]">
-        <div className="p-4 sm:p-5">
+        <div className="p-5 sm:p-6">
           <b className="text-base font-semibold">Software Engineer Intern</b>
           <p className="text-ink-meta text-xs">Stripe, San Francisco</p>
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-4">
             {FIELDS.map(([label, value], i) => (
               <div key={label} className="min-w-0">
                 <p className="text-ink-muted mb-1 text-xs">{label}</p>
                 <div
-                  className="sc sc-fill border-positive/50 bg-positive-tint flex h-9 items-center rounded-lg border px-2.5 text-[13px]"
+                  className="sc sc-fill border-positive/50 bg-positive-tint flex h-11 items-center rounded-lg border px-2.5 text-[13px]"
                   style={at(fillAt(i))}
                 >
                   <span className="sc sc-type truncate" style={at(fillAt(i))}>
@@ -120,7 +109,7 @@ function BrowserMock() {
               </div>
             ))}
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
             <span
               className="sc sc-press bg-ink text-panel rounded-lg px-3 py-2 text-[13px] font-semibold"
               style={at(SENT_AT)}
@@ -144,7 +133,7 @@ function BrowserMock() {
 
 function SidePanel() {
   return (
-    <div className="border-border-subtle bg-panel border-t p-3.5 text-xs sm:border-t-0 sm:border-l">
+    <div className="border-border-subtle bg-panel border-t p-4 text-xs sm:border-t-0 sm:border-l">
       <div className="flex items-center gap-2 text-sm font-semibold">
         <Image src="/hireloop-icon.svg" alt="" width={20} height={20} />
         HireLoop
@@ -152,10 +141,10 @@ function SidePanel() {
           Settings
         </span>
       </div>
-      <p className="bg-brand mt-3 rounded-lg py-2 text-center text-[13px] font-semibold text-white">
+      <p className="bg-brand mt-4 rounded-lg py-2.5 text-center text-[13px] font-semibold text-white">
         Fill again
       </p>
-      <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+      <div className="mt-3 grid grid-cols-3 gap-1.5">
         <Count className="bg-positive-tint text-positive-ink" label="Filled">
           <span className="block h-[1.15em] overflow-hidden">
             <span className="sc sc-count flex [translate:0_-3.45em] flex-col">
@@ -174,7 +163,7 @@ function SidePanel() {
           0
         </Count>
       </div>
-      <div className="border-border-subtle mt-3 border-t pt-3">
+      <div className="border-border-subtle mt-4 border-t pt-4">
         <p className="flex items-center gap-1.5 font-medium">
           <FileTextIcon className="text-ink-meta size-4 flex-none" />
           <span className="truncate">Alex_Morgan.pdf</span>
@@ -198,7 +187,7 @@ function Count({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("rounded-lg px-1 py-1.5 text-center", className)}>
+    <div className={cn("rounded-lg px-1 py-2.5 text-center", className)}>
       <b className="block text-lg leading-[1.15] font-bold">{children}</b>
       <span className="text-ink-muted block text-[10px] font-medium whitespace-nowrap">
         {label}

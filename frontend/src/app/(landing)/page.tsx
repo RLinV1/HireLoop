@@ -13,9 +13,9 @@ import { getStarted, hero, homeDescription, site } from "./data";
 import { DraftLines } from "./draft-lines";
 import { CONTAINER, studioGround, TYPE } from "./layout-parts";
 import { ExtensionSection } from "./extension-showcase";
+import { FeatureSection } from "./feature-section";
 import { SelfHostSection } from "./loop-sections";
 import { Reviews } from "./reviews";
-import { ProductSections } from "./row-sections";
 import { SessionSwap } from "./session-swap";
 import { SignUpSwap } from "./sign-up-swap";
 import { EmailSignUpLink, SocialSignUpButton } from "./social-sign-up";
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
  * colour blends: the hero says what HireLoop is over its figure, the loop
  * (the-loop.tsx), where one application goes round five steps; then the Chrome
  * extension (extension-showcase.tsx), the four products
- * (row-sections.tsx), what people say (reviews.tsx),
+ * in panels (feature-section.tsx), what people say (reviews.tsx),
  * self-hosting (loop-sections.tsx), and get started (closing-cta.tsx), which
  * runs into the footer. Every call
  * to action leads into the app's own sign-up, log-in or OAuth flow.
@@ -147,7 +147,7 @@ export default function LandingPage() {
       </section>
 
       <ExtensionSection />
-      <ProductSections />
+      <FeatureSection />
       <Reviews />
       <SelfHostSection />
 

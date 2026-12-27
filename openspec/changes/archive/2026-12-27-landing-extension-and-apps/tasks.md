@@ -1,6 +1,6 @@
 # Tasks
 
-- [x] 1.1 Loop with five steps, step cards removed
+- [x] 1.1 Loop with five even steps, panels hold the four features
 - [x] 1.2 Extension section with the panel and automatic submit
 - [x] 1.3 Reviews centered and moving
 - [x] 1.4 Download page for computers and phones

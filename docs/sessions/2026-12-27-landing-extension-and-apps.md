@@ -5,8 +5,10 @@ extension shown as it looks with its automatic submit, wanted the reviews
 centered and moving, and wanted the top bar to lead to the Windows and Mac app,
 the mobile app and, as its own tab, the extension.
 
-**Changed:** the loop has five steps, the cards are gone, the extension section
-took their place, and `/extension` is new. `/download` offered a Mac app that
+**Changed:** the loop has five evenly spaced steps, each with a line on what it
+does. Raymond liked the sliding panels but not their content, so they now hold
+the four features in place of four long sections (`feature-section.tsx`). The
+extension section is one compact row, and `/extension` is new. `/download` offered a Mac app that
 was never released; it now has the desktop and phone apps.
 
 **Decided:** no stock photos on the reviews. The reviewers are real people, so a
