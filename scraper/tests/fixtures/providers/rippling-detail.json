@@ -1,0 +1,35 @@
+{
+  "uuid": "1a3cfbeb-973a-4528-8fc6-43c04e179ea8",
+  "name": "Data Scientist I",
+  "description": {
+    "company": "<div><p><b><strong style=\"background-color:inherit;font-size:11pt;white-space:pre-wrap;\">Location</strong></b><span style=\"background-color:inherit;font-size:11pt;white-space:pre-wrap;\">: Chicago, IL </span></p><p><b><strong style=\"font-size:11pt;white-space:pre-wrap;\">About Tavern Research</strong></b></p><p><span style=\"color:rgb(0,0,0);font-size:11pt;white-space:pre-wrap;\">Tavern Research is a political tech startup building tools and insights to help our customers win elections and make better, evidence-based decisions. We specialize in bringing a strategic lens to the tools of political communication (polling, content generation, ad placement, and beyond) for campaigns and organizations working to strengthen democratic participation. We’re a venture-backed, mission-driven, fast-moving, and mostly technical team. We’re experimental by design, and we expect everyone to keep improving how they work with new tools and technology. Everything else is on our</span><a href=\"https://tavernresearch.com/\" target=\"_blank\" class=\"css-173makr-linkStyle\" style=\"color:rgb(30,74,169);cursor:pointer;\"><span style=\"color:rgb(0,0,0);font-size:11pt;white-space:pre-wrap;\"> </span><u><span style=\"color:rgb(17,85,204);font-size:11pt;text-decoration:underline;white-space:pre-wrap;\">website</span></u></a><span style=\"color:rgb(0,0,0);font-size:11pt;white-space:pre-wrap;\">. If you still have questions, let us know when you apply!</span></p></div>",
+    "role": "<div><p><b><strong style=\"font-size:11pt;white-space:pre-wrap;\">About You</strong></b></p><p><span style=\"color:rgb(0,0,0);font-size:11pt;white-space:pre-wrap;\">You’re endlessly curious, adaptable, and detail-obsessed in the best way. You love rolling up your sleeves to wrestle messy data into shape, making it clean, usable, and ready to reveal its secrets. You’re excited to learn from seasoned teammates but are also comfortable working independently on well-defined problems from day one.</span><br><br></p></div>"
+  },
+  "workLocations": [
+    "Chicago, IL"
+  ],
+  "department": {
+    "name": "Technology",
+    "base_department": "Technology",
+    "department_tree": [
+      "Technology"
+    ]
+  },
+  "employmentType": {
+    "label": "SALARIED_FT",
+    "id": "Salaried, full-time"
+  },
+  "createdOn": "2026-01-19T07:59:15.209000-08:00",
+  "url": "https://ats.rippling.com/tavernresearch/jobs/1a3cfbeb-973a-4528-8fc6-43c04e179ea8",
+  "payRangeDetails": [
+    {
+      "location": "Chicago, IL",
+      "currency": "USD",
+      "frequency": "YEAR",
+      "rangeStart": 95500.0,
+      "rangeEnd": 113500.0,
+      "isRemote": false
+    }
+  ],
+  "companyName": "Tavern Research"
+}

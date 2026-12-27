@@ -7,8 +7,10 @@ fields the reader uses. The one exception is marked where it appears.
 
 from __future__ import annotations
 
+import json
 import urllib.error
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -19,6 +21,8 @@ from workit_scraper.details import Facts, Pay
 from workit_scraper.providers import BoardNotFound, Job, Page
 from workit_scraper.shortlist import classify, classify_with_description
 from workit_scraper.store import RunStats
+
+FIXTURES = Path(__file__).parent / "fixtures" / "providers"
 
 
 def serve(monkeypatch, payload: object) -> list[str]:
@@ -408,52 +412,14 @@ class TestBambooHR:
 
 
 class TestRippling:
-    """Real responses from 2026-10-26, trimmed. Rippling's list states the work
-    model and its job's own record does not, so the list's is carried to the page."""
+    """Real responses from api.rippling.com, 2026-12-22, trimmed. Rippling's list
+    states the work model and its job's own record does not, so the list's is
+    carried to the page."""
 
-    # Kraken Robotics lists one internship once per office, under one id.
-    KRAKEN = {
-        "items": [
-            {
-                "id": "cf84fc0e-616f-4c5a-8f44-1ba6ab761e87",
-                "name": "Internships Opportunities",
-                "url": "https://ats.rippling.com/kraken-robotics-inc/jobs/cf84fc0e-616f-4c5a-8f44-1ba6ab761e87",
-                "department": {"name": "People & Culture"},
-                "locations": [{"name": city, "workplaceType": "ON_SITE"}],
-            }
-            for city in ("Mount Pearl, Canada", "Dartmouth, Canada")
-        ],
-        "page": 0,
-        "pageSize": 1000,
-        "totalItems": 2,
-        "totalPages": 1,
-    }
-    # Tavern Research's Data Scientist I, from its own record.
-    TAVERN = {
-        "uuid": "1a3cfbeb-973a-4528-8fc6-43c04e179ea8",
-        "name": "Data Scientist I",
-        "description": {
-            "company": "<meta><p><b><strong>Data Scientist I</strong></b></p>"
-            "<p>Location: Chicago, IL</p><p><b><strong>About Tavern Research</strong></b></p>"
-            "<p>Tavern Research is a political tech startup building tools and insights.</p>",
-            "role": "<meta><p><b><strong>About You</strong></b></p>"
-            "<ul><li><span>You love rolling up your sleeves to wrestle messy data into shape."
-            "</span></li></ul>",
-        },
-        "workLocations": ["Chicago, IL"],
-        "employmentType": {"label": "SALARIED_FT", "id": "Salaried, full-time"},
-        "createdOn": "2026-01-19T07:59:15.209000-08:00",
-        "payRangeDetails": [
-            {
-                "location": "Chicago, IL",
-                "currency": "USD",
-                "frequency": "YEAR",
-                "rangeStart": 95500.0,
-                "rangeEnd": 113500.0,
-                "isRemote": False,
-            }
-        ],
-    }
+    API = "https://api.rippling.com/platform/api/ats/v2/board"
+    KRAKEN = json.loads((FIXTURES / "rippling-list.json").read_text(encoding="utf-8"))
+    TAVERN = json.loads((FIXTURES / "rippling-detail.json").read_text(encoding="utf-8"))
+    CREATIVE = "2f495761-358c-443c-a8ab-94c932979f4b"
 
     def listed(self, work_style: str | None = "On site") -> Job:
         return Job(
@@ -470,15 +436,19 @@ class TestRippling:
     def test_one_job_in_two_offices_is_one_posting(self, monkeypatch) -> None:
         asked = serve(monkeypatch, self.KRAKEN)
         [job] = providers.rippling("kraken-robotics-inc", "Kraken Robotics")
-        assert asked == [
-            "https://ats.rippling.com/api/v2/board/kraken-robotics-inc/jobs?page=0&pageSize=1000"
-        ]
-        assert job.key == "rippling/kraken-robotics-inc#cf84fc0e-616f-4c5a-8f44-1ba6ab761e87"
-        assert job.location == "Mount Pearl, Canada; Dartmouth, Canada"
-        assert job.department == "People & Culture"
+        assert asked == [f"{self.API}/kraken-robotics-inc/jobs?page=0&pageSize=1000"]
+        assert job.key == f"rippling/kraken-robotics-inc#{self.CREATIVE}"
+        assert job.location == "Yateley, United Kingdom; Dartmouth, Canada"
+        assert job.department == "Marketing"
         assert job.work_style == "On site"
+        assert job.apply_url == (
+            f"https://ats.rippling.com/kraken-robotics-inc/jobs/{self.CREATIVE}"
+        )
         # Its record is read once it is kept, like a Greenhouse posting's page.
         assert (job.page, job.posted_at) == (None, None)
+
+    def test_robots_is_asked_about_the_open_api_only(self) -> None:
+        assert providers.robots_urls("rippling", "acme") == [f"{self.API}/acme/jobs"]
 
     def test_a_job_remote_in_one_office_is_remote(self, monkeypatch) -> None:
         # As on Recruitee: one that can be done remotely is what a remote filter wants.
@@ -491,9 +461,7 @@ class TestRippling:
     def test_its_record_gives_text_date_type_and_pay(self, monkeypatch) -> None:
         asked = serve(monkeypatch, self.TAVERN)
         job = providers.describe(self.listed())
-        assert asked == [
-            "https://ats.rippling.com/api/v2/board/tavernresearch/jobs/1a3cfbeb-973a-4528-8fc6-43c04e179ea8"
-        ]
+        assert asked == [f"{self.API}/tavernresearch/jobs/1a3cfbeb-973a-4528-8fc6-43c04e179ea8"]
         assert job.posted_at == "2026-01-19T15:59:15.209000+00:00"
         facts = job.facts
         assert (facts.work_style, facts.job_type) == ("On site", "full_time")
@@ -501,11 +469,21 @@ class TestRippling:
         # Both parts are read, the company's first, as the posting's page shows them;
         # the sections then file each line under its heading.
         assert job.description == (
-            "Data Scientist I\nRequirements\n"
-            "• You love rolling up your sleeves to wrestle messy data into shape.\n"
+            "Requirements\n"
+            "You’re endlessly curious, adaptable, and detail-obsessed in the best way. You love "
+            "rolling up your sleeves to wrestle messy data into shape, making it clean, usable, "
+            "and ready to reveal its secrets. You’re excited to learn from seasoned teammates but "
+            "are also comfortable working independently on well-defined problems from day one.\n"
             "Details\nChicago, IL\n"
             "About the Company\n"
-            "Tavern Research is a political tech startup building tools and insights."
+            "Tavern Research is a political tech startup building tools and insights to help our "
+            "customers win elections and make better, evidence-based decisions. We specialize in "
+            "bringing a strategic lens to the tools of political communication (polling, content "
+            "generation, ad placement, and beyond) for campaigns and organizations working to "
+            "strengthen democratic participation. We’re a venture-backed, mission-driven, "
+            "fast-moving, and mostly technical team. We’re experimental by design, and we expect "
+            "everyone to keep improving how they work with new tools and technology. Everything "
+            "else is on our website. If you still have questions, let us know when you apply!"
         )
 
     def test_no_such_board_is_not_found(self, monkeypatch) -> None:
@@ -521,6 +499,33 @@ class TestRippling:
         # would be evidence of nothing, so it is not read at all.
         serve(monkeypatch, {**self.KRAKEN, "totalItems": 1500, "totalPages": 2})
         with pytest.raises(providers.TooLarge):
+            providers.rippling("kraken-robotics-inc", "Kraken Robotics")
+
+    def test_an_empty_board_has_no_postings(self, monkeypatch) -> None:
+        serve(monkeypatch, {"items": [], "page": 0, "totalItems": 0, "totalPages": 0})
+        assert providers.rippling("acme", "Acme") == []
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            {},
+            {"ok": False},
+            {"items": [], "totalItems": None},
+            {"items": [], "totalItems": False},
+            {"items": [], "totalItems": "0"},
+            {"totalItems": 0},
+            {"items": None, "totalItems": 0},
+            {"items": {}, "totalItems": 0},
+        ],
+    )
+    def test_an_answer_without_a_count_or_a_list_is_incomplete(self, monkeypatch, answer) -> None:
+        serve(monkeypatch, answer)
+        with pytest.raises(providers.Incomplete):
+            providers.rippling("acme", "Acme")
+
+    def test_fewer_rows_than_counted_is_incomplete(self, monkeypatch) -> None:
+        serve(monkeypatch, {**self.KRAKEN, "totalItems": 3})
+        with pytest.raises(providers.Incomplete):
             providers.rippling("kraken-robotics-inc", "Kraken Robotics")
 
     def test_an_apply_link_names_its_board(self) -> None:

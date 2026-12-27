@@ -1,0 +1,50 @@
+{
+  "items": [
+    {
+      "id": "2f495761-358c-443c-a8ab-94c932979f4b",
+      "name": "Creative Director",
+      "url": "https://ats.rippling.com/kraken-robotics-inc/jobs/2f495761-358c-443c-a8ab-94c932979f4b",
+      "department": {
+        "name": "Marketing",
+        "displayName": "Marketing"
+      },
+      "locations": [
+        {
+          "name": "Yateley, United Kingdom",
+          "country": "United Kingdom",
+          "countryCode": "GB",
+          "state": "England",
+          "stateCode": "ENG",
+          "city": "Yateley",
+          "workplaceType": "ON_SITE"
+        }
+      ],
+      "language": "en-US"
+    },
+    {
+      "id": "2f495761-358c-443c-a8ab-94c932979f4b",
+      "name": "Creative Director",
+      "url": "https://ats.rippling.com/kraken-robotics-inc/jobs/2f495761-358c-443c-a8ab-94c932979f4b",
+      "department": {
+        "name": "Marketing",
+        "displayName": "Marketing"
+      },
+      "locations": [
+        {
+          "name": "Dartmouth, Canada",
+          "country": "Canada",
+          "countryCode": "CA",
+          "state": "Nova Scotia",
+          "stateCode": "NS",
+          "city": "Dartmouth",
+          "workplaceType": "ON_SITE"
+        }
+      ],
+      "language": "en-US"
+    }
+  ],
+  "page": 0,
+  "pageSize": 1000,
+  "totalItems": 2,
+  "totalPages": 1
+}
