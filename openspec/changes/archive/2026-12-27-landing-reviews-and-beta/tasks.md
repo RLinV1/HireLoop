@@ -1,0 +1,3 @@
+- [x] Glide the reviews with CSS and remove the buttons
+- [x] Update the website tour's check
+- [x] Say in the self-hosting section that the website is in limited beta
