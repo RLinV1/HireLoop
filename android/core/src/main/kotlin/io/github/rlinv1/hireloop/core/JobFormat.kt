@@ -12,8 +12,14 @@ import kotlin.math.roundToLong
 /** How a job card says its facts, one short line each. */
 object JobFormat {
     private val PERIOD = mapOf("year" to "year", "month" to "month", "week" to "week", "hour" to "hour", "day" to "day")
+    private val LEVEL = mapOf("student" to "Student", "new_grad" to "New Grad", "experienced" to "Experienced")
+    private val VISA = mapOf(
+        "sponsors" to "Sponsors Visas",
+        "no_sponsorship" to "No Visa Sponsorship",
+        "citizens_only" to "US Citizens Only",
+    )
 
-    /** Place and work style, the job type and start, the pay, when it was posted and where. Empty facts are left out. */
+    /** Place and work style, the job type and start, the experience and visa, the pay, when it was posted and where. Empty facts are left out. */
     fun facts(
         card: JobCard,
         today: LocalDate = LocalDate.now(),
@@ -22,9 +28,13 @@ object JobFormat {
     ): List<String> = listOfNotNull(
         listOfNotNull(card.place, card.workStyle?.let { contract.label("work_style", it) ?: it }).joinToString(" · ").ifEmpty { null },
         listOfNotNull(card.jobType?.let { contract.label("job_type", it) ?: it }, card.startTerm).joinToString(" · ").ifEmpty { null },
+        listOfNotNull(years(card), LEVEL[card.experienceLevel], VISA[card.sponsorship]).joinToString(" · ").ifEmpty { null },
         pay(card),
         listOfNotNull(posted(card.postedAt, today, zone), site(card, contract)).joinToString(" · ").ifEmpty { null },
     )
+
+    private fun years(card: JobCard): String? =
+        card.minYearsExperience?.takeIf { it > 0 && card.jobType != "internship" }?.let { "$it+ yrs exp" }
 
     /**
      * Where the posting came from and the site its link opens, as the web

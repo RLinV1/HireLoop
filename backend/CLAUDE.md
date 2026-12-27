@@ -683,8 +683,9 @@ applications for them. The consent page is in the web app
   The local model writes only the body (300-400 words, `cover_letters.WORDS`,
   asked once more under `SHORT`, or a user's `max_words` limit); `framed` adds the header, date, "Dear Hiring
   Manager," and "Sincerely," with the name, so never ask the model for them.
-- **The extension's Claude path.** When Claude is the writer, a press of
-  **Autofill with HireLoop AI** hands that one question over through
+- **The extension's Claude path.** When Claude is the writer, a fill hands
+  over all the form's empty written questions, and a press of **Autofill with
+  HireLoop AI** that one question, through
   `routers/claude_requests.py` (table `claude_requests`); Claude's saves land
   on that row, and the page reads them back by polling.
 - **Drafts are cleaned on the server.** `routers/autofill.py` `draft` runs the

@@ -8,6 +8,7 @@
     "build": "npm --prefix frontend run build",
     "start": "npm --prefix frontend run start",
     "lint": "npm --prefix frontend run lint",
+    "test:coverage": "npm --prefix frontend run test:coverage",
     "lint:fix": "npm --prefix frontend run lint:fix",
     "typecheck": "npm --prefix frontend run typecheck",
     "format": "npm --prefix frontend run format",

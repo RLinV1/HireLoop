@@ -27,15 +27,20 @@ export type Connections = {
   contacts: PostingContact[];
   searches: SearchLink[];
   job_posting_id: string | null;
-  /** A live web search model is set, so "Search the web" is offered. */
+  /** The user can search the web for people here: their own API key, or the
+   *  server's search model. */
   web_search?: boolean;
   known?: KnownPerson[];
   known_total?: number;
   can_import?: boolean;
+  found?: FoundPerson[];
+  found_at?: string | null;
+  claude_prompt?: string | null;
+  company_domain?: string | null;
 };
 
 /** Someone a live web search found (`POST /connections/search`), with the
- *  page that names them. Shown once; HireLoop keeps no copy. */
+ *  page that names them. Kept for the user who asked. */
 export type FoundPerson = {
   name: string;
   title: string;
@@ -79,6 +84,19 @@ export function noteTarget(link: SearchLink): { kind: ConnectionKind; school: st
   if (link.kind !== "alumni") return { kind: link.kind, school: null };
   const at = link.label.lastIndexOf(" alumni at ");
   return { kind: "alumni", school: at > 0 ? link.label.slice(0, at) : null };
+}
+
+/** Someone's LinkedIn: their profile when `href` is one, else a LinkedIn
+ *  search for their name at the company, never a guessed profile. */
+export function linkedInFor(name: string, company: string, href: string | null) {
+  if (href) {
+    const { hostname, pathname } = new URL(href);
+    if (/(^|\.)linkedin\.com$/.test(hostname) && pathname.startsWith("/in/")) {
+      return { href, profile: true };
+    }
+  }
+  const query = new URLSearchParams({ keywords: `${name} ${company}` });
+  return { href: `https://www.linkedin.com/search/results/people/?${query}`, profile: false };
 }
 
 /** A web search's source page, when it is an https address; else null.

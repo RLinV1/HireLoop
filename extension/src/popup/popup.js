@@ -18,6 +18,7 @@ function send(message) {
 }
 
 function say(text, error = false) {
+  $("message").setAttribute("aria-live", error ? "assertive" : "polite");
   $("message").textContent = text || "";
   $("message").className = error ? "error" : "";
 }
@@ -310,11 +311,17 @@ $("auto-track").addEventListener("change", (event) => {
 
 // Autofill with HireLoop AI buttons on written questions: on unless turned off here.
 // Off, no button is drawn.
-chrome.storage.local.get("autoDraft").then(({ autoDraft }) => {
+chrome.storage.local.get(["autoDraft", "answerOnFill"]).then(({ autoDraft, answerOnFill }) => {
   $("auto-draft").checked = autoDraft !== false;
+  $("answer-on-fill").checked = answerOnFill !== false;
+  $("answer-on-fill").disabled = autoDraft === false;
 });
 $("auto-draft").addEventListener("change", (event) => {
   chrome.storage.local.set({ autoDraft: event.currentTarget.checked });
+  $("answer-on-fill").disabled = !event.currentTarget.checked;
+});
+$("answer-on-fill").addEventListener("change", (event) => {
+  chrome.storage.local.set({ answerOnFill: event.currentTarget.checked });
 });
 
 let pageTab = null;

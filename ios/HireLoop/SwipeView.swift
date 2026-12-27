@@ -347,6 +347,7 @@ struct SwipeableCard: View {
     let onSwiped: (Swipe) -> Void
     @State private var offset: CGSize = .zero
     @State private var gone = false
+    @State private var path: [DragPoint] = []
 
     var body: some View {
         GeometryReader { geo in
@@ -372,12 +373,16 @@ struct SwipeableCard: View {
                 .rotationEffect(.degrees(Double(offset.width / max(width, 1)) * 12))
                 .gesture(
                     DragGesture()
-                        .onChanged { if !gone { offset = $0.translation } }
+                        .onChanged { value in
+                            guard !gone else { return }
+                            offset = value.translation
+                            path = Array(path.suffix(19)) + [DragPoint(x: value.translation.width, at: milliseconds(value.time))]
+                        }
                         .onEnded { value in
-                            if value.translation.width > threshold {
-                                flyOut(.right, width)
-                            } else if value.translation.width < -threshold {
-                                flyOut(.left, width)
+                            let speed = SwipeGesture.speed(path, now: milliseconds(value.time))
+                            path = []
+                            if let way = SwipeGesture.way(value.translation.width, threshold: threshold, speed: speed) {
+                                flyOut(way, width)
                             } else {
                                 withAnimation(.spring()) { offset = .zero }
                             }
@@ -391,6 +396,10 @@ struct SwipeableCard: View {
                 .accessibilityAction(named: "Add to the auto-apply queue") { flyOut(.right, width) }
                 .accessibilityAction(named: "Skip this job") { flyOut(.left, width) }
         }
+    }
+
+    private func milliseconds(_ time: Date) -> Double {
+        time.timeIntervalSinceReferenceDate * 1000
     }
 
     private func flyOut(_ direction: Swipe, _ width: CGFloat) {
@@ -446,7 +455,7 @@ struct JobCardView: View {
                     .padding(.top, 8)
                     if !card.highlights.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Why it matches").font(.subheadline.weight(.semibold))
+                            Text("Why It Fits").font(.subheadline.weight(.semibold))
                             ForEach(Array(card.highlights.enumerated()), id: \.offset) { _, h in
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                                     Text(h.met ? "✓" : "✗").bold().foregroundStyle(h.met ? Brand.mint : Brand.muted)

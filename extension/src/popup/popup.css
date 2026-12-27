@@ -1,70 +1,74 @@
 /* The Orbit look (2026-12-13, frontend/src/shared-ui/tokens.css): indigo brand and main
    action, mint only for what HireLoop finished, a white panel on a pale well. */
-:root { --brand: #4b3df5; --brand-dark: #3a2de0; --tint: #efedff; --ink: #0e1320; --muted: #4a5163; --line: #e7e9ee; --well: #f6f7f9; --mint: #14c08a; --mint-tint: #e3f8ef; }
+:root { color-scheme: light dark; --panel: #fff; --well: #f6f7f9; --ink: #0e1320; --muted: #4a5163; --line: #e7e9ee; --edge: #d5d9e1; --off: #e7e9ee; --tint: #efedff; --brand: #4b3df5; --brand-dark: #3a2de0; --link: #4b3df5; --link-hover: #3a2de0; --danger: #b91c1c; --mint: #14c08a; }
+/* The website's dark palette (frontend/src/app/theme-dark.css), when the computer is set to dark. */
+@media (prefers-color-scheme: dark) {
+  :root { --panel: #171a22; --well: #0f1117; --ink: #e9ebf1; --muted: #a2aaba; --line: #2a2f3a; --edge: #6e7484; --off: #252a35; --tint: #26224f; --brand: #6256f2; --brand-dark: #5347e0; --link: #968eff; --link-hover: #b3adff; --danger: #f4717e; }
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; font: 13px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--well); overflow-wrap: anywhere; }
 main { height: 100dvh; display: flex; flex-direction: column; }
 /* The panel's own header: the Orbit tile and the name, then the version and
    Settings, on white over the panel's pale well. */
-.brand { display: flex; align-items: center; gap: 9px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: #fff; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .brand img { width: 24px; height: 24px; border-radius: 7px; }
 h1 { font-size: 15px; font-weight: 700; flex: 1; margin: 0; color: var(--ink); letter-spacing: -.02em; }
 .version { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
-#settings { margin: 0; padding: 5px 12px; border-radius: 99px; border-color: var(--line); background: #fff; color: var(--ink); font-weight: 600; font-size: 12px; }
-#fold { flex: none; width: 30px; height: 30px; margin: 0; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; }
-#close-panel { flex: none; width: 30px; height: 30px; margin: 0; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; color: var(--muted); font-size: 20px; line-height: 1; }
+#settings { min-height: 32px; margin: 0; padding: 5px 12px; border-radius: 99px; border-color: var(--line); background: var(--panel); color: var(--ink); font-weight: 600; font-size: 12px; }
+#fold { flex: none; width: 44px; height: 44px; margin: -7px 0; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; }
+#close-panel { flex: none; width: 44px; height: 44px; margin: -7px -10px -7px -9px; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; color: var(--muted); font-size: 20px; line-height: 1; }
 #close-panel[hidden] { display: none; }
 #close-panel:hover { background: var(--tint); }
 #fold:hover { background: var(--tint); }
 #fold::before { content: ""; width: 8px; height: 8px; margin-left: -4px; border: solid var(--muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
-#settings:hover { background: var(--tint); color: var(--brand-dark); }
+#settings:hover { background: var(--tint); color: var(--link-hover); }
 #connect, #sign-in, #home { padding: 16px; overflow: auto; }
 #ready, #reviews, .review, #home { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 #reviews > select { margin: 10px 18px 0; padding: 6px; font: inherit; }
 #connect, #sign-in, #home { width: min(100%, 520px); margin-inline: auto; }
 h2 { font-size: 17px; margin: 0 0 6px; letter-spacing: -.025em; }
-button.primary:disabled { opacity: 1; background: #e7e9ee; border-color: #e7e9ee; color: var(--muted); box-shadow: none; }
-.tracking { margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+button.primary:disabled { opacity: 1; background: var(--off); border-color: var(--off); color: var(--muted); box-shadow: none; }
+.tracking { margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .tracking .check + .hint + .check { margin-top: 12px; }
 fieldset.tracking { margin-inline: 0; min-width: 0; }
 fieldset.tracking legend { padding: 0; float: left; width: 100%; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
 fieldset.tracking legend + * { clear: both; }
 .tracking .hint { margin: 4px 0 0 25px; }
 #auto-apply-row { margin-top: 12px; }
-footer { padding: 14px; margin-top: 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+footer { padding: 14px; margin-top: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 footer p:last-child { margin-bottom: 0; }
 label { display: block; margin: 10px 0 4px; font-weight: 600; }
-form input { width: 100%; padding: 9px 10px; border: 1px solid #d5d9e1; border-radius: 8px; font: inherit; background: #fff; }
-:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
-button { font: inherit; font-weight: 500; color: inherit; cursor: pointer; border: 1px solid #d5d9e1; background: #fff; border-radius: 8px; padding: 7px 12px; margin-top: 10px; }
+form input { width: 100%; color: inherit; padding: 9px 10px; border: 1px solid var(--edge); border-radius: 8px; font: inherit; background: var(--panel); }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; border-color: var(--link); }
+button { font: inherit; font-weight: 500; color: inherit; cursor: pointer; border: 1px solid var(--edge); background: var(--panel); border-radius: 8px; padding: 7px 12px; margin-top: 10px; }
 button:hover { background: var(--well); }
 /* The main action is the Orbit indigo, as in the in-page panel (panel.js), so the
    whole extension matches (Raymond's pick, 2026-12-13). */
 button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 button.primary:hover { background: var(--brand-dark); }
 button.big { width: 100%; padding: 11px; font-size: 14px; margin-top: 14px; border-radius: 10px; box-shadow: 0 6px 16px -8px rgb(75 61 245 / .55); }
-button.link { border: none; background: none; color: var(--brand); padding: 0; margin: 0 8px 0 0; }
+button.link { min-height: 24px; border: none; background: none; color: var(--link); padding: 0; margin: 0 8px 0 0; }
 button.link:hover { background: none; text-decoration: underline; }
 button:disabled { opacity: .6; cursor: default; }
 .hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
 .who { margin: 0 0 4px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-a { color: var(--brand); margin-right: 8px; }
+a { color: var(--link); margin-right: 8px; }
 #message:empty { display: none; }
 #message { max-height: 25vh; overflow: auto; margin: 0; padding: 10px 16px; background: var(--tint); }
-#message.error { color: #b91c1c; }
-kbd { border: 1px solid #d5d9e1; border-radius: 4px; padding: 0 4px; background: var(--well); }
-details { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+#message.error { color: var(--danger); }
+kbd { border: 1px solid var(--edge); border-radius: 4px; padding: 0 4px; background: var(--well); }
+details { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 summary { list-style: none; display: flex; align-items: center; gap: 6px; font-size: 14px; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; flex: none; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
   width: 7px; height: 7px; margin: 0 4px 3px auto; transform: rotate(45deg); }
 details[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
-summary:hover { color: var(--brand-dark); }
+summary:hover { color: var(--link-hover); }
 #claude { margin-bottom: 12px; }
 summary { cursor: pointer; font-weight: 600; }
-textarea { width: 100%; font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid #d5d9e1; border-radius: 8px; padding: 6px; resize: vertical; }
+textarea { width: 100%; color: inherit; background: var(--panel); font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--edge); border-radius: 8px; padding: 6px; resize: vertical; }
 
 label.check { display: flex; gap: 9px; align-items: center; font-weight: 600; margin: 0; cursor: pointer; }
 label.check input { flex: none; margin: 0; width: 16px; height: 16px; accent-color: var(--mint); }

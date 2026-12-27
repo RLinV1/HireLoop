@@ -12,7 +12,7 @@ stack is still possible through `SCOUT_*`, see `../scout/CLAUDE.md`.
 | | Local Model (Ollama) | My Claude (MCP) |
 |---|---|---|
 | What runs it | The stack's Ollama | The user's Claude Desktop or Claude Code, on their own plan |
-| Covers | Every AI feature: resume reading, job keywords, ATS score, Scout, Tailor, drafted answers | Tailor Resume, and written answers the user asks for with **Autofill with HireLoop AI** in the extension, cover letters and interview prep |
+| Covers | Every AI feature: resume reading, job keywords, ATS score, Scout, Tailor, drafted answers | Tailor Resume, and written answers in the extension (Fill, or **Autofill with HireLoop AI**), cover letters and interview prep |
 | Needs | Enough memory for the model | Claude open, a personal token (`claude-mcp.md`) |
 | Privacy | Nothing leaves the machine | The profile, questions and the resume being tailored go to the user's own Claude |
 
@@ -74,8 +74,10 @@ The key is sealed with AES-256-GCM under a subkey of `SITE_ACCOUNTS_KEY`
 (`models/ai_settings.py`). It is never logged or sent back: the API shows the
 provider, the last four characters and the model it drafts with.
 
-With a key, a press of **Autofill with HireLoop AI** drafts that question
-with it, ahead of Local AI or Claude, and counts nothing against
+With a key, the extension drafts written questions with it: every empty one
+when it fills a page (**Answer Written Questions Automatically**, on by
+default in the extension's Settings), or one for each press of **Autofill
+with HireLoop AI**. The key goes ahead of Local AI or Claude, and counts nothing against
 `AI_AUTOFILL_CAP`: each answer is billed to the user's account with the
 provider. The models are `AI_KEY_ANTHROPIC_MODEL` (default `claude-opus-5-5`,
 with the provider's server-side fallback when it declines) and

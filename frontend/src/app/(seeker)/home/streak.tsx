@@ -315,7 +315,8 @@ export function Streak({
           <canvas
             ref={canvasRef}
             tabIndex={0}
-            role="img"
+            role="application"
+            aria-roledescription="chart"
             aria-label={`${counted(stats.total)} between ${span(stats.first, stats.last, true)}, shown as a ${is3d ? "3D skyline" : "heat map"}. Use the arrow keys to read individual days, and Enter to list a day's applications.`}
             className="absolute top-0 left-0 block max-w-none outline-none"
             style={{ touchAction: is3d ? "pan-y" : "auto" }}

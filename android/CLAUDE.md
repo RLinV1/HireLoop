@@ -164,9 +164,15 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   rest, drags included. A button press names the card it was made on. A
   card put back on top bumps `DeckState.returns`, which keys the top card,
   so it is drawn afresh in the middle, never where it flew out to.
+- **A flick swipes early** (`core/SwipeGesture`, the website's `throwWay`):
+  past 30% of the card's width, or at least 32 dp at 0.5 dp/ms or more over
+  the last 100 ms. A quick pull back never swipes. Change the numbers in the
+  website's `swipe/card.ts` and both phone apps together.
+- **The card's title and facts scroll with its highlights**, so a long title
+  or large text never pushes View posting off the card.
 - **TalkBack**: the top card has two custom actions (Add to the auto-apply
   queue, Skip this job), the same words as the buttons; the card under it
-  and the company's letter are hidden; a "Why it matches" line reads
+  and the company's letter are hidden; a "Why It Fits" line reads
   "Meets: ..." or "Doesn't meet: ...".
 - **Auto Apply's switches** (`core/AutoApplyPanel.kt`): one save at a
   time (a second tap while one is on its way does nothing), each a read of

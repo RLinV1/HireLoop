@@ -3,6 +3,7 @@ package io.github.rlinv1.hireloop.android.ui
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -89,6 +90,7 @@ import io.github.rlinv1.hireloop.core.AppContract
 import io.github.rlinv1.hireloop.core.Choice
 import io.github.rlinv1.hireloop.core.JobFilter
 import io.github.rlinv1.hireloop.core.DeckFilters
+import io.github.rlinv1.hireloop.core.DragPoint
 import io.github.rlinv1.hireloop.core.Pay
 import io.github.rlinv1.hireloop.core.FilterChoices
 import io.github.rlinv1.hireloop.android.FilterOptions
@@ -96,6 +98,7 @@ import io.github.rlinv1.hireloop.core.JobCard
 import io.github.rlinv1.hireloop.core.JobFormat
 import io.github.rlinv1.hireloop.core.Swipe
 import io.github.rlinv1.hireloop.core.SwipeDeck
+import io.github.rlinv1.hireloop.core.SwipeGesture
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -462,16 +465,18 @@ private fun SwipeableCard(card: JobCard, contract: AppContract, fling: Swipe?, o
                     rotationZ = offsetX.value / width * 12f
                 }
                 .pointerInput(card.id) {
+                    var path = emptyList<DragPoint>()
                     detectDragGestures(
+                        onDragStart = { path = emptyList() },
                         onDragEnd = {
+                            val speed = SwipeGesture.speed(path, SystemClock.uptimeMillis())
                             if (!leaving) scope.launch {
-                                when {
-                                    offsetX.value > threshold -> flyOut(Swipe.RIGHT)
-                                    offsetX.value < -threshold -> flyOut(Swipe.LEFT)
-                                    else -> {
-                                        launch { offsetY.animateTo(0f, spring()) }
-                                        offsetX.animateTo(0f, spring())
-                                    }
+                                val way = SwipeGesture.way(offsetX.value / density, threshold / density, speed)
+                                if (way != null) {
+                                    flyOut(way)
+                                } else {
+                                    launch { offsetY.animateTo(0f, spring()) }
+                                    offsetX.animateTo(0f, spring())
                                 }
                             }
                         },
@@ -483,6 +488,8 @@ private fun SwipeableCard(card: JobCard, contract: AppContract, fling: Swipe?, o
                         },
                     ) { change, drag ->
                         change.consume()
+                        val x = (path.lastOrNull()?.x ?: 0f) + drag.x / density
+                        path = path.takeLast(19) + DragPoint(x, change.uptimeMillis)
                         if (!leaving) scope.launch {
                             offsetX.snapTo(offsetX.value + drag.x)
                             offsetY.snapTo(offsetY.value + drag.y)
@@ -535,15 +542,15 @@ fun JobCardView(card: JobCard, contract: AppContract, modifier: Modifier = Modif
             card.match?.let { MatchBadge(it) }
         }
         Spacer(Modifier.height(16.dp))
-        Text(card.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(8.dp))
-        JobFormat.facts(card, contract = contract).forEach { fact ->
-            Text(fact, color = Brand.Muted, style = MaterialTheme.typography.bodyMedium)
-        }
-        Spacer(Modifier.height(16.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(card.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Column {
+                JobFormat.facts(card, contract = contract).forEach { fact ->
+                    Text(fact, color = Brand.Muted, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             if (card.highlights.isNotEmpty()) {
-                Text("Why it matches", fontWeight = FontWeight.SemiBold)
+                Text("Why It Fits", fontWeight = FontWeight.SemiBold)
                 card.highlights.forEach { h ->
                     // Read as one line, "Meets: ..." or "Doesn't meet: ...", not a symbol's name.
                     Row(Modifier.clearAndSetSemantics { contentDescription = "${if (h.met) "Meets" else "Doesn't meet"}: ${h.text}" }) {

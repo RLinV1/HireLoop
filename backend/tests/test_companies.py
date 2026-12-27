@@ -122,6 +122,8 @@ def test_connections_are_recruiters_alumni_team_pages_and_posting_contacts(clien
         [_row("Acme", domain="acme.com")])))
     monkeypatch.setattr(jobs_route, "people_at", AsyncMock(return_value=([], 0)))
     monkeypatch.setattr(jobs_route, "summary", AsyncMock(return_value=(0, None)))
+    monkeypatch.setattr(jobs_route, "can_search", AsyncMock(return_value=False))
+    monkeypatch.setattr(jobs_route, "saved_people", AsyncMock(return_value=None))
 
     signed_out = client.get("/companies/acme/connections").json()
     assert [link["kind"] for link in signed_out["searches"]] == ["recruiter", "company"]
@@ -147,6 +149,8 @@ def test_a_company_names_the_people_the_signed_in_applicant_knows(client, monkey
     people_at = AsyncMock(return_value=(known, people))
     monkeypatch.setattr(jobs_route, "people_at", people_at)
     monkeypatch.setattr(jobs_route, "summary", AsyncMock(return_value=(imported, None)))
+    monkeypatch.setattr(jobs_route, "can_search", AsyncMock(return_value=False))
+    monkeypatch.setattr(jobs_route, "saved_people", AsyncMock(return_value=None))
 
     signed_out = client.get("/companies/acme/connections").json()
     assert (signed_out["known"], signed_out["known_total"], signed_out["can_import"]) == ([], 0, False)
