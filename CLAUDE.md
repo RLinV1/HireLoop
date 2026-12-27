@@ -289,8 +289,16 @@ of its files. When you learn something the hard way, write it into the nearest
 ## Conventions
 
 - One pull request per change, each with its own OpenSpec change (above).
-  Branch off `main` and open a pull request to `main`. Pull requests merge
-  once their checks pass.
+  Branch off `main` and open a pull request to `main`.
+- **Turn on auto-merge for every pull request you open**, right after you open
+  it: `gh pr merge <number> --auto --squash`. GitHub then merges it once the
+  required checks pass, so never start a task to wait for checks. Raymond asked
+  for this (2026-12-27) because pull requests without it sat waiting.
+  - Open it only when it is finished: a green `main` deploys to the live site by
+    itself. Tell the user about any migration or risk when you open it.
+  - Auto-merge does not wait for the website tour, which is not a required
+    check. If the tour fails, fix it, in a new pull request if this one merged.
+  - Only your own pull requests, and never the release one (below).
 - **Branch names say what the branch does:** `<type>/<topic>`, where `type`
   is the pull request's Conventional Commit type and `topic` is a few
   lowercase kebab-case words (`feat/auto-track-submit`,
