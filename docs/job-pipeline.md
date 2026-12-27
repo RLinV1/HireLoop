@@ -83,6 +83,13 @@ read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
 - **English only, for now** (Raymond's call, 2026-12-27): a posting whose title is in
   another language is left out, from the lists and from company job boards alike
   (`shortlist.in_english`, read by the live site, every install and the GitHub snapshot).
+- **US jobs only, for now** (Raymond's call, 2026-12-27): a job whose every place is outside
+  the US is left out, from the lists, the boards and the snapshot alike (`outside_us` in
+  `backend/app/scripts/import_jobs.py`). A job with a US place among others stays, and so does
+  one that names no place HireLoop can read ("Remote"). Each round also closes stored jobs
+  abroad (`keep_us_jobs`), reading their place again first, so a place the resolver once
+  misread moves back instead. A job a user saved, applied to or made a document for stays
+  open, and a job a user adds by link is never touched.
 - A posting a board read found wins: same link, same posting number, or the same job
   by company, title and place (`backend/app/scraper/same_job.py`). Titles are compared
   as words, without season, year, work style and "new grad" synonyms; any other word

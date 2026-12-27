@@ -4,13 +4,15 @@ from the scraper's closings.json. Against real Postgres (backend/CLAUDE.md,
 for a bad close to the wrong cause, so each case is one way it could be."""
 
 import json
+import uuid
 
 import pytest
 from sqlalchemy import text
 
 from app.db import get_engine
 from app.schemas.jobs import JobListing
-from app.scripts.import_jobs import import_feed, read_closings
+from app.scraper.worker import _build_resolvers
+from app.scripts.import_jobs import import_feed, keep_us_jobs, read_closings
 
 pytestmark = pytest.mark.anyio
 
@@ -132,3 +134,69 @@ async def test_a_partial_feed_closes_nothing(database):
         report = await import_feed(conn, [_listing(STAYS)], close_missing=False)
     assert await _rows() == {STAYS: ("published", None), GONE: ("published", None)}
     assert report.closed == 0
+
+
+async def _place(url: str, raw: str, country: str) -> None:
+    async with get_engine().begin() as conn:
+        await conn.execute(
+            text("UPDATE job_postings SET location_raw = :raw WHERE apply_url = :url"),
+            {"raw": raw, "url": url},
+        )
+        await conn.execute(
+            text(
+                "UPDATE job_locations SET country = :country, state = NULL WHERE job_id ="
+                " (SELECT id FROM job_postings WHERE apply_url = :url)"
+            ),
+            {"country": country, "url": url},
+        )
+
+
+async def _keep_us() -> int:
+    async with get_engine().begin() as conn:
+        resolver, _ = await _build_resolvers(conn)
+        return await keep_us_jobs(conn, resolver)
+
+
+async def test_a_job_that_moved_abroad_closes_and_stays_closed(database):
+    await _import([STAYS, GONE])
+    abroad = _listing(GONE).model_copy(update={"location": "Toronto, ON, Canada"})
+    for _ in range(2):
+        async with get_engine().begin() as conn:
+            await import_feed(conn, [_listing(STAYS), abroad], close_missing=False)
+        assert await _rows() == {STAYS: ("published", None), GONE: ("closed", "filtered_out")}
+
+
+async def test_stored_jobs_outside_the_us_close(database):
+    await _import([STAYS, GONE])
+    await _place(GONE, "London, UK", "ZZ")
+    assert await _keep_us() == 1
+    assert await _rows() == {STAYS: ("published", None), GONE: ("closed", "filtered_out")}
+    assert await _keep_us() == 0
+
+
+async def test_a_us_job_filed_abroad_by_mistake_moves_back(database):
+    await _import([STAYS])
+    await _place(STAYS, "Mechanicsburg, PA, United States", "ZZ")
+    assert await _keep_us() == 0
+    assert await _rows() == {STAYS: ("published", None)}
+    async with get_engine().connect() as conn:
+        assert (await conn.execute(text("SELECT country, state FROM job_locations"))).all() == [
+            ("US", "US-PA")
+        ]
+
+
+async def test_a_job_a_user_works_with_stays_open(database):
+    await _import([GONE])
+    await _place(GONE, "London, UK", "ZZ")
+    user = {"id": uuid.uuid4()}
+    async with get_engine().begin() as conn:
+        await conn.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), user)
+        await conn.execute(text(
+            "INSERT INTO applicant_profiles (id, email, full_name) VALUES (:id, 'a@example.com', 'A')"
+        ), user)
+        await conn.execute(text(
+            "INSERT INTO job_applications (applicant_id, job_id, stage)"
+            " SELECT :id, id, 'saved' FROM job_postings"
+        ), user)
+    assert await _keep_us() == 0
+    assert await _rows() == {GONE: ("published", None)}

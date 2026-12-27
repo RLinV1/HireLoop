@@ -108,9 +108,14 @@ from workit_scraper.shortlist import _REPOST_DAYS
 from app.config import get_settings
 from app.db import get_engine
 from app.models import dto
+from app.models.applications import Job_Application
+from app.models.built_resume import Built_Resume
+from app.models.cover_letters import Cover_Letter
 from app.models.job_roles import Job_Role, Job_Role_Tag
 from app.models.jobs import Job_Location, Job_Post
 from app.models.locations import Country, State
+from app.models.sent_resume import Sent_Resume
+from app.models.tailor_requests import Tailor_Request
 from app.queries.applications import bare_link, greenhouse_job
 from app.schemas.jobs import JobListing
 from app.scraper.constants import MASS_CLOSE_FLOOR, MASS_CLOSE_SHARE
@@ -127,6 +132,9 @@ _FEED = TypeAdapter(list[JobListing])
 _jobs = Job_Post.__table__
 _locations = Job_Location.__table__
 _tags = Job_Role_Tag.__table__
+
+USED_BY = (Job_Application.job_id, Built_Resume.job_posting_id, Cover_Letter.job_id,
+           Sent_Resume.job_posting_id, Tailor_Request.job_posting_id)
 
 # The columns the feed owns, compared to decide whether a known job changed.
 _FEED_COLUMNS = (
@@ -192,6 +200,7 @@ class Prepared:
     untagged: dict[str, int] = field(default_factory=dict)
     no_place: int = 0
     duplicates: int = 0
+    abroad: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -214,6 +223,7 @@ class Report:
     # The jobs step 3 inserted or changed: the only ones a scheduled run
     # embeds and reads keywords for; the rest are the backfills'.
     touched: list[uuid.UUID] = field(default_factory=list)
+    abroad: int = 0
     locations_changed: int = 0
     roles_changed: int = 0
     duplicates: int = 0
@@ -259,6 +269,11 @@ def parse_posted_at(value: str | None) -> datetime.datetime | None:
     return parsed if parsed <= datetime.datetime.now(tz=datetime.UTC) else None
 
 
+def outside_us(places: Iterable[Place]) -> bool:
+    countries = {place.country for place in places}
+    return bool(countries) and "US" not in countries
+
+
 def prepare(
     listings: Iterable[JobListing], resolver: LocationResolver, role_resolver: RoleResolver
 ) -> Prepared:
@@ -274,9 +289,10 @@ def prepare(
     unresolved: dict[str, tuple[str, ...]] = {}
     untagged: dict[str, int] = {}
     no_place = duplicates = 0
+    abroad: dict[str, None] = {}
 
     for listing in listings:
-        if listing.apply_url in places:
+        if listing.apply_url in places or listing.apply_url in abroad:
             duplicates += 1
             continue
         if listing.location not in resolved:
@@ -285,6 +301,9 @@ def prepare(
             if result.unresolved and not result.places:
                 unresolved[listing.location] = result.unresolved
         found = resolved[listing.location].places
+        if outside_us(found):
+            abroad[listing.apply_url] = None
+            continue
         if not found:
             no_place += 1
         places[listing.apply_url] = found
@@ -320,7 +339,7 @@ def prepare(
             "form_url": listing.form_url,
             **_pay(listing),
         })
-    return Prepared(rows, places, role_tags, unresolved, untagged, no_place, duplicates)
+    return Prepared(rows, places, role_tags, unresolved, untagged, no_place, duplicates, list(abroad))
 
 
 def _pay(listing: JobListing) -> dict:
@@ -548,6 +567,48 @@ async def _sync_roles(
         await conn.execute(insert(_tags).values(fresh[start:start + _CHUNK * 2]))
 
 
+async def _close_outside_us(conn: AsyncConnection, urls: list[str]) -> int:
+    if not urls:
+        return 0
+    now = func.now()
+    result = await conn.execute(
+        update(_jobs).where(
+            _jobs.c.company_id.is_(None), _jobs.c.added_by_student.is_(False),
+            _jobs.c.status == dto.job_post_status.published,
+            _jobs.c.apply_url == any_(_text_array(urls)),
+            *(_jobs.c.id.not_in(select(column).where(column.is_not(None))) for column in USED_BY),
+        ).values(
+            status=dto.job_post_status.closed,
+            closes_at=func.least(func.coalesce(_jobs.c.closes_at, now), now),
+            closed_reason="filtered_out",
+            updated_at=now,
+            embedding=None,
+        )
+    )
+    return result.rowcount or 0
+
+
+async def keep_us_jobs(conn: AsyncConnection, resolver: LocationResolver) -> int:
+    in_us = select(_locations.c.job_id).where(_locations.c.country == "US")
+    rows = (await conn.execute(
+        select(_jobs.c.id, _jobs.c.apply_url, _jobs.c.location_raw).where(
+            _jobs.c.company_id.is_(None), _jobs.c.added_by_student.is_(False),
+            _jobs.c.status == dto.job_post_status.published,
+            _jobs.c.location_raw.is_not(None),
+            _jobs.c.id.in_(select(_locations.c.job_id)), _jobs.c.id.not_in(in_us),
+        )
+    )).all()
+    read = {text: resolver.resolve(text).places for text in {row.location_raw for row in rows}}
+    abroad = [row.apply_url for row in rows if outside_us(read[row.location_raw])]
+    moved = {
+        row.apply_url: read[row.location_raw] for row in rows
+        if read[row.location_raw] and not outside_us(read[row.location_raw])
+    }
+    if moved:
+        await _sync_locations(conn, moved, {row.apply_url: row.id for row in rows}, Report())
+    return await _close_outside_us(conn, abroad)
+
+
 async def _close_missing(
     conn: AsyncConnection, urls: list[str], report: Report, *, allow_mass_close: bool,
     closings: dict[str, str] | None = None,
@@ -669,8 +730,9 @@ async def import_feed(
     await _sync_roles(conn, prepared.role_tags, ids, report)
     if close_missing:
         await _close_missing(
-            conn, list(prepared.places), report, allow_mass_close=allow_mass_close, closings=closings
+            conn, [*prepared.places, *prepared.abroad], report, allow_mass_close=allow_mass_close, closings=closings
         )
+    report.abroad = await _close_outside_us(conn, prepared.abroad)
     return report
 
 
@@ -825,6 +887,7 @@ def _print_report(report: Report, *, dry_run: bool) -> None:
         print(f"  no closings.json beside the feed: every close this run is {UNKNOWN}")
     if report.strange_reasons:
         print(f"  reasons this import does not know, filed as {UNKNOWN}: {', '.join(sorted(report.strange_reasons))}")
+    print(f"  jobs outside the US closed {report.abroad}")
     print(f"  jobs whose locations changed {report.locations_changed}")
     print(f"  jobs whose job_role_tags changed {report.roles_changed}")
     if report.duplicates:

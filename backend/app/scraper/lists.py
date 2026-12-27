@@ -33,7 +33,7 @@ Rules, each against a silent failure:
   a listing first added before the close is left out.
 - **Jobright's own copies in one place are one job**, dated by the first
   listing.
-- **A job a user works with never closes for another copy** (`_USED_BY`), a
+- **A job a user works with never closes for another copy** (`USED_BY`), a
   board's too: it closes once neither its list nor a board has the job.
 - **Only the last two weeks are added** (`without_old`): the lists hold about
   56,000 rows and the Jobs page shows two weeks. A job already stored stays
@@ -63,12 +63,7 @@ from workit_scraper import lists
 from workit_scraper.shortlist import _REPOST_DAYS
 
 from app.models import dto
-from app.models.applications import Job_Application
-from app.models.built_resume import Built_Resume
-from app.models.cover_letters import Cover_Letter
 from app.models.jobs import Job_Post
-from app.models.sent_resume import Sent_Resume
-from app.models.tailor_requests import Tailor_Request
 from app.schemas.jobs import JobListing
 from app.scraper.constants import RECENT_DAYS
 from app.scraper.same_job import (
@@ -80,7 +75,7 @@ from app.scraper.same_job import (
     read_title,
 )
 from app.scraper.worker import _build_resolvers
-from app.scripts.import_jobs import import_feed, parse_posted_at
+from app.scripts.import_jobs import USED_BY, import_feed, parse_posted_at
 
 logger = logging.getLogger(__name__)
 
@@ -88,8 +83,6 @@ _jobs = Job_Post.__table__
 ORDER = ("simplify", "jobright")
 WINDOW_SLACK_DAYS = 3
 CLOSE_FLOOR = 50
-_USED_BY = (Job_Application.job_id, Built_Resume.job_posting_id, Cover_Letter.job_id,
-            Sent_Resume.job_posting_id, Tailor_Request.job_posting_id)
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![0-9a-z])(?:[a-z]{0,3}[-_]?)?(\d{5,})(?![0-9])", re.IGNORECASE)
 # Hosts where a posting number is only unique within one company's site.
@@ -265,7 +258,7 @@ async def refresh_lists(
                               posting.apply_url, posting)
         used = set((await conn.scalars(select(_jobs.c.apply_url).where(
             _jobs.c.source.is_not(None),
-            or_(*(_jobs.c.id.in_(select(column)) for column in _USED_BY)),
+            or_(*(_jobs.c.id.in_(select(column)) for column in USED_BY)),
         ))).all())
         now = dt.datetime.now(dt.UTC)
 

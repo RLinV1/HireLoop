@@ -198,3 +198,22 @@ def test_company_domain_is_carried_to_its_column(resolver, role_resolver):
         [listing("https://x/1", company_domain="goldmansachs.com")], resolver, role_resolver
     )
     assert prepared.rows[0]["company_domain"] == "goldmansachs.com"
+
+
+@pytest.mark.parametrize("location", ["Toronto, ON, Canada", "London; Berlin", "EMEA", "Singapore"])
+def test_a_job_only_outside_the_us_is_left_out(resolver, role_resolver, location):
+    prepared = prepare([listing("https://x/1", location)], resolver, role_resolver)
+    assert prepared.rows == []
+    assert prepared.places == {}
+    assert prepared.role_tags == {}
+    assert prepared.abroad == ["https://x/1"]
+
+
+@pytest.mark.parametrize("location", [
+    "Austin, TX", "London; New York, NY", "United States", "Remote", None, "RWC HQ", "San Juan, PR",
+    "Mechanicsburg, PA, United States",
+])
+def test_a_job_in_the_us_or_nowhere_named_is_kept(resolver, role_resolver, location):
+    prepared = prepare([listing("https://x/1", location)], resolver, role_resolver)
+    assert [row["apply_url"] for row in prepared.rows] == ["https://x/1"]
+    assert prepared.abroad == []

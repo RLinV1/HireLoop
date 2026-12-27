@@ -67,6 +67,7 @@ _COUNTRY_ALIASES = {
 _METRO_ALIASES = {
     "san francisco bay area": "san francisco", "sf bay area": "san francisco",
     "bay area": "san francisco", "silicon valley": "san jose",
+    "south sf": "south san francisco",
 }
 
 # Words that describe the arrangement rather than the place ("Remote - US",
@@ -427,19 +428,20 @@ class LocationResolver:
         return code[2] if country != "US" else _city_label(found, place)
 
     def _names_us_city(self, piece: _Piece) -> bool:
-        return not piece.countries and any(
+        return CITY in piece.ranks and not piece.countries and any(
             self._is_us(c.country) and (not piece.regions or self._fits(c, piece))
             for c in piece.all_cities
         )
 
     def _in_us(self, piece: _Piece, keep_major: bool) -> _Piece:
-        if piece.regions or piece.countries:
+        in_us = any(country == "US" for country, _ in piece.regions)
+        if piece.countries or in_us or (piece.regions and keep_major):
             return piece
         own, alternate = (
             [c for c in tier if self._is_us(c.country) or (keep_major and c.population >= _MAJOR_CITY)]
             for tier in piece.cities
         )
-        return replace(piece, cities=(own, alternate))
+        return replace(piece, cities=(own, alternate), regions=set())
 
     def _segments(self, text: str) -> list[str]:
         out = []
@@ -596,7 +598,7 @@ class LocationResolver:
             # no city's own ("SF", "NYC") falls back to its alternates.
             return self._pick_city(head.cities[0] or head.cities[1])
 
-        if head.all_cities:
+        if CITY in head.ranks:
             for tier in head.cities:
                 fitting = [c for c in tier if all(self._fits(c, q) for q in quals)]
                 if fitting:
