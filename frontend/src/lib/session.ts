@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { apiFetch, homePath, type AccountType, type AuthenticatedAccount } from "@/lib/auth";
+import { hasPassword } from "@/lib/has-password";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -67,14 +68,21 @@ export const getSessionUser = cache(
 /** How the signed-in account signs in: its Supabase identities' providers
  *  ("email", "google", "linkedin_oidc"), asked of Supabase Auth so a method
  *  linked or unlinked a moment ago shows at once (the token's
- *  `app_metadata.providers` waits for a refresh). Settings' Sign-In &
- *  Security reads it, and Change Password checks the current password only
- *  when "email" is in it. Empty when signed out or Supabase can't say. */
-export async function getSignInProviders(): Promise<string[]> {
+ *  `app_metadata.providers` waits for a refresh), and whether it has a
+ *  password (lib/has-password.ts). Settings' Sign-In & Security reads it.
+ *  Null when signed out or Supabase can't say. */
+export async function getSignInMethods(): Promise<{
+  providers: string[];
+  hasPassword: boolean;
+} | null> {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.getUserIdentities();
-  if (error || !data) return [];
-  return [...new Set(data.identities.map((identity) => identity.provider))];
+  const { data, error } = await supabase.auth.getUser();
+  if (error) return null;
+  const identities = data.user.identities ?? [];
+  return {
+    providers: [...new Set(identities.map((identity) => identity.provider))],
+    hasPassword: hasPassword(data.user),
+  };
 }
 
 /** The signed-in account as the API knows it (GET /auth/me): the real name

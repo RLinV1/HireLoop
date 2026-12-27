@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { OAuthProvider } from "@/lib/oauth-actions";
-import { getSessionUser, getSignInProviders } from "@/lib/session";
+import { getSessionUser, getSignInMethods } from "@/lib/session";
 import { signInProviders } from "@/lib/sign-in-providers-server";
 
 import { EmailButton } from "./email-step";
@@ -32,7 +32,7 @@ const PROVIDERS: {
  * Sign-In & Security (KAN-326): each setting is a row, and its form opens
  * from the row's button as a step of the modal (../settings-step.tsx),
  * since most visits change nothing. The sign-in
- * methods come from Supabase's identities (getSignInProviders), so one
+ * methods come from Supabase's identities (getSignInMethods), so one
  * linked a moment ago shows at once. Disconnect never offers to remove the
  * last method. The notice at the top (./notice) is what the auth callback
  * brings back from a link or a confirm email.
@@ -43,13 +43,14 @@ const PROVIDERS: {
  * button, with no heading that says "Sign Out" twice.
  */
 export async function SecuritySection() {
-  const [user, providers, available] = await Promise.all([
+  const [user, current, available] = await Promise.all([
     getSessionUser(),
-    getSignInProviders(),
+    getSignInMethods(),
     signInProviders(),
   ]);
   const email = user?.email ?? "";
-  const hasPassword = providers.includes("email");
+  const providers = current?.providers ?? [];
+  const hasPassword = current?.hasPassword ?? true;
   const methods = PROVIDERS.filter(
     ({ provider }) => providers.includes(provider) || available[provider],
   );

@@ -8,7 +8,8 @@ one host permission: sign-in goes through here to Supabase Auth rather than
 from the browser to Supabase.
 
 GET  /autofill/config          public. {"service": "workit-autofill",
-                               "version", "web_url", "sign_in": ["password"]}:
+                               "version", "web_url", "sign_in": ["password"]
+                               and "google" where it is on}:
                                lets the helper check the address it was given
                                before it sends a password.
 POST /autofill/session         {"email", "password"} -> HelperSession. A
@@ -219,7 +220,9 @@ def _session(data: dict[str, Any]) -> HelperSession:
 
 @router.get("/config", response_model=HelperConfig)
 async def get_config() -> HelperConfig:
-    return HelperConfig(web_url=get_settings().web_url)
+    settings = get_settings()
+    ways = ["password", "google"] if settings.google_auth_enabled else ["password"]
+    return HelperConfig(web_url=settings.web_url, sign_in=ways)
 
 
 @router.post("/session", response_model=HelperSession)

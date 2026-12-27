@@ -115,8 +115,10 @@ the check.
    Chrome asks to let the extension reach that one address. Allow it. Plain
    `http://` works only for this computer and private networks. Use `https://`
    for anything else.
-3. Sign in with your HireLoop email and password, or press **Sign In on the
-   Website** to use Google, LinkedIn or GitHub there and press **Connect**.
+3. Press **Continue with Google** (shown when your server has Google sign-in
+   on), sign in with your HireLoop email and password, or press **Sign In on
+   the Website** to use LinkedIn or GitHub. Google and the website button open
+   HireLoop in a tab: sign in there and press **Connect**.
    Chrome asks to let the extension reach the website's address the first time.
 
 | Route | Use |

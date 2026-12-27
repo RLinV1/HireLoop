@@ -58,6 +58,9 @@ function draw(status) {
   } else if (!status.signedIn) {
     if (status.email) $("email").value = status.email;
     show("sign-in");
+    send({ type: "signInWays" }).then((reply) => {
+      $("google-sign-in").hidden = !(reply.ok && Array.isArray(reply.data) && reply.data.includes("google"));
+    });
   } else {
     if (!$("sign-in").hidden) say("");
     $("who").textContent = status.email || "your account";
@@ -168,7 +171,7 @@ $("sign-in-form").addEventListener("submit", (event) => {
   });
 });
 
-$("browser-sign-in").addEventListener("click", (event) => {
+function signInOnWebsite(event) {
   busy(event.currentTarget, async () => {
     if (!webPattern) return say("Your server doesn't name its website. Sign in with your password.", true);
     const granted = await chrome.permissions.request({ origins: [webPattern] });
@@ -177,7 +180,9 @@ $("browser-sign-in").addEventListener("click", (event) => {
     if (!reply.ok) return say(reply.error, true);
     say("Finish signing in on the page that opened.");
   });
-});
+}
+$("browser-sign-in").addEventListener("click", signInOnWebsite);
+$("google-button").addEventListener("click", signInOnWebsite);
 
 function showRestart() {
   $("restart").hidden = false;
