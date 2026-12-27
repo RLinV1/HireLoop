@@ -235,7 +235,7 @@ export function SignupForm({ formId }: { formId: string }) {
                 aria-describedby="password-hint"
               />
               <p id="password-hint" className="text-note text-ink-meta">
-                At least {PASSWORD_MIN_LENGTH} characters
+                At least {PASSWORD_MIN_LENGTH} characters, and hard to guess
               </p>
             </div>
 

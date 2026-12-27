@@ -25,7 +25,7 @@ BODY = {
     "accountType": "applicant",
     "name": "Sam Lee",
     "email": "sam.signup@example.com",
-    "password": "password123",
+    "password": "purple-tiger-lamp",
 }
 
 

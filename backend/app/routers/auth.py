@@ -50,11 +50,13 @@ from app.schemas.auth import (
     AuthenticatedAccount,
     CompanySignup,
     OAuthStatus,
+    PasswordCheck,
     SignedUpAccount,
     SignupRequest,
     VerifiedIdentity,
 )
 from app.services.names import name_columns
+from app.services.password_strength import TOO_EASY, is_strong
 from app.services.turnstile import verify_turnstile
 
 logger = logging.getLogger(__name__)
@@ -86,6 +88,11 @@ async def _require_invite(db: AsyncSession, email: str) -> None:
             status.HTTP_403_FORBIDDEN,
             "This HireLoop is invite-only. Join the waitlist on the home page, or use the email that was approved.",
         )
+
+
+async def _require_strong(password: str, email: str, full_name: str | None) -> None:
+    if not await asyncio.to_thread(is_strong, password, email, full_name):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, TOO_EASY)
 
 
 def _signup_error(exc: AuthError) -> HTTPException:
@@ -148,6 +155,7 @@ async def signup(
 
     await verify_turnstile(body.captcha_token, "signup")
     await _require_invite(db, body.email)
+    await _require_strong(body.password, body.email, body.full_name)
     settings = get_settings()
     if settings.auth_autoconfirm and body.email.lower() in settings.admins:
         raise HTTPException(
@@ -273,6 +281,13 @@ async def me(account: AuthenticatedAccount = Depends(get_current_account)) -> Au
     after front end signs in with supabase, this function returns the user information
     '''
     return account.model_copy(update={"is_admin": is_admin(account), "is_owner": is_owner(account)})
+
+
+@router.post("/password-check", status_code=status.HTTP_204_NO_CONTENT)
+async def password_check(
+    body: PasswordCheck, account: AuthenticatedAccount = Depends(get_current_account)
+) -> None:
+    await _require_strong(body.password, account.email, account.full_name)
 
 
 @router.get("/oauth/status", response_model=OAuthStatus)

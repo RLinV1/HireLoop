@@ -91,7 +91,8 @@ login    Next action --POST /autofill/session--> FastAPI --password--> GoTrue
 
 reset    /login/reset-password --resetPasswordForEmail--> GoTrue (email)
          /auth/confirm --verifyOtp(recovery)--> session set
-         /login/new-password --updateUser({password})--> GoTrue
+         /login/new-password --POST /auth/password-check--> FastAPI
+         then --updateUser({password})--> GoTrue
 
 request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
          Server code --Authorization: Bearer <access token>--> FastAPI
@@ -108,6 +109,13 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
   user. A flush outside it could fail on a constraint and leave an auth user
   with no profile. That email would then answer 409 on every retry and sign
   in to nothing.
+- **Easy passwords are refused** (Raymond's call, 2026-12-27). `is_strong`
+  (`backend/app/services/password_strength.py`) takes the person's name, email and
+  "hireloop" out of the password and scores the rest with `zxcvbn`, which knows common
+  passwords, names, dates and keyboard runs; under 3 of 4 is refused. It runs inside the
+  API and sends nothing anywhere. Sign-up checks it itself; the reset page and Settings
+  ask `POST /auth/password-check` before they call GoTrue, whose own rule is only the
+  length. Passwords set before this keep working.
 - **A taken email returns the same 201** with a dummy id and no profile row,
   so a caller cannot tell whether an address is registered. The frontend
   always goes to check-email.

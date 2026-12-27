@@ -163,7 +163,7 @@ async def test_signup_stores_the_parts(database, monkeypatch):
                 "middleName": "J",
                 "lastName": "Lee",
                 "email": "sam.parts@example.com",
-                "password": "password123",
+                "password": "purple-tiger-lamp",
             },
         )
     assert res.status_code == 201

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
 import type { OAuthProvider } from "@/lib/oauth-actions";
 import { PASSWORD_SET } from "@/lib/has-password";
+import { passwordProblem } from "@/lib/password-check";
 import { PASSWORD_MIN_LENGTH } from "@/lib/password-rules";
 import { startPasswordSession } from "@/lib/password-session";
 import { startGoogleFlow } from "@/lib/google-oauth-start";
@@ -70,6 +71,11 @@ export async function changePassword(
   const { data } = await supabase.auth.getClaims();
   const email = data?.claims?.email;
   if (typeof email !== "string") redirect("/login");
+
+  const token = await getAccessToken();
+  if (!token) redirect("/login");
+  const problem = await passwordProblem(next, token);
+  if (problem) return { error: problem, field: "newPassword", changed: false };
 
   const methods = await getSignInMethods();
   if (!methods) {

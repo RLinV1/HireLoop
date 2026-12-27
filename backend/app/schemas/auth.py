@@ -91,8 +91,12 @@ class SignupRequest(AccountTypeSelection):
     middle_name: str | None = Field(None, alias="middleName", max_length=50)
     last_name: str | None = Field(None, alias="lastName", max_length=50)
     email: NormalizedEmail
-    password: str = Field(min_length=8)
+    password: str = Field(min_length=8, max_length=1000)
     captcha_token: str | None = Field(None, alias="captchaToken")
+
+
+class PasswordCheck(BaseModel):
+    password: str = Field(min_length=8, max_length=1000)
 
 
 class AuthenticatedAccount(BaseModel):
