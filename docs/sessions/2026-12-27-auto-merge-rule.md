@@ -7,6 +7,5 @@
 
 ## Still open
 
-- The website tour is not a required check, so a pull request can merge before
-  the tour ends. Adding it to the "Main checks" ruleset would close that gap and
-  make each merge slower.
+- The website tour runs weekly since #439, so a broken page can reach the live
+  site before Monday unless the tour is started by hand (`docs/ci.md`).

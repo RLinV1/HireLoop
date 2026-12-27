@@ -296,8 +296,9 @@ of its files. When you learn something the hard way, write it into the nearest
   for this (2026-12-27) because pull requests without it sat waiting.
   - Open it only when it is finished: a green `main` deploys to the live site by
     itself. Tell the user about any migration or risk when you open it.
-  - Auto-merge does not wait for the website tour, which is not a required
-    check. If the tour fails, fix it, in a new pull request if this one merged.
+  - The website tour runs weekly, not on pull requests. After a large website
+    change, start it by hand and read its result before you turn on auto-merge
+    (`docs/ci.md`, "The website tour").
   - Only your own pull requests, and never the release one (below).
 - **Branch names say what the branch does:** `<type>/<topic>`, where `type`
   is the pull request's Conventional Commit type and `topic` is a few
