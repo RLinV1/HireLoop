@@ -535,24 +535,17 @@ test("the landing page's loop, panels and reviews move when they are used", asyn
     { timeout: 10_000 },
   );
 
-  const reviews = page.locator('[role="region"][tabindex="0"][aria-labelledby="reviews-title"]');
-  const left = () => reviews.evaluate((el) => el.scrollLeft);
+  const reviews = page.getByRole("region", { name: "What people say" });
+  const left = async () => (await reviews.locator("ul").first().boundingBox()).x;
   await reviews.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
   const start = await left();
-  expect(start).toBeGreaterThan(300);
-  await page.getByRole("button", { name: "Next Review" }).click();
-  await expect.poll(left).toBeGreaterThan(start + 300);
-  await page.getByRole("button", { name: "Previous Review" }).click();
-  await expect.poll(left).toBeLessThan(start + 5);
-  await expect.poll(left, { timeout: 10_000 }).toBeGreaterThan(start + 300);
-  const box = await reviews.boundingBox();
-  await page.mouse.move(box.x + 900, box.y + 80);
-  await page.waitForTimeout(1000);
+  await expect.poll(left).toBeLessThan(start - 20);
+  await expect(reviews.getByRole("button")).toHaveCount(0);
+  await reviews.hover();
   const held = await left();
-  await page.mouse.down();
-  await page.mouse.move(box.x + 300, box.y + 80, { steps: 8 });
-  await page.mouse.up();
-  await expect.poll(left).toBeGreaterThan(held + 300);
+  await page.waitForTimeout(1000);
+  expect(await left()).toBeCloseTo(held, 0);
   expect(problems).toEqual([]);
 });
 

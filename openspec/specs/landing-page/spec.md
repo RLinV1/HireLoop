@@ -16,17 +16,6 @@ The landing page's hero SHALL show one application going through Find, Tailor, F
 - **WHEN** a visitor who asks for reduced motion opens the page
 - **THEN** the loop stays on its first step until the visitor presses another
 
-### Requirement: Reviews are real and easy to browse
-The landing page SHALL show only reviews from real people who agreed to be quoted, with a first name and a role. The row SHALL keep a review centered and move on by itself, and SHALL stand still while it is pointed at, focused, dragged or off screen, and when the visitor asks for reduced motion. A visitor SHALL be able to move through the reviews by swipe, drag, buttons or keyboard. A picture of a person SHALL be shown only if it is that reviewer's own.
-
-#### Scenario: Next review
-- **WHEN** a visitor presses "Next Review"
-- **THEN** the row moves on by one review
-
-#### Scenario: Nobody touches the row
-- **WHEN** the reviews are on screen and nobody points at them
-- **THEN** the row moves on by one review every few seconds
-
 ### Requirement: The page claims only what HireLoop does
 The landing page SHALL NOT say that only a person can submit an application while Submit for Me can submit one. Where it says HireLoop submits, it SHALL say that this is for queued jobs, and the Extension page SHALL say that it can be turned off.
 
@@ -51,3 +40,29 @@ The public pages' top bar, phone menu and footer SHALL link to a Download page a
 #### Scenario: A visitor wants the extension
 - **WHEN** a visitor presses "Extension" in the top bar
 - **THEN** the page shows the extension filling a form and says when it submits
+
+### Requirement: Reviews are real and glide by themselves
+The landing page SHALL show only reviews from real people who agreed to be quoted, with a first name and a role. The row SHALL glide by itself without stopping, SHALL loop without a jump, and SHALL have no left or right buttons. It SHALL pause while it is pointed at, tapped or has keyboard focus. When the visitor asks for reduced motion it SHALL stand still and SHALL scroll by hand. A picture of a person SHALL be shown only if it is that reviewer's own.
+
+#### Scenario: Nobody touches the row
+- **WHEN** the reviews are on screen and nobody points at them
+- **THEN** the row glides on without stopping, and the first review follows the last
+
+#### Scenario: Reading a review
+- **WHEN** a visitor points at the row
+- **THEN** it pauses, and goes on when they leave
+
+#### Scenario: Reviews with reduced motion
+- **WHEN** a visitor who asks for reduced motion opens the page
+- **THEN** the row stands still, shows each review once and scrolls by hand
+
+### Requirement: The self-hosting section offers the hosted beta
+On an invite-only HireLoop the self-hosting section SHALL say that HireLoop can also be tried on the website, that this is a limited beta, and SHALL offer Join the Waitlist. Where anyone may sign up, it SHALL say nothing about a beta.
+
+#### Scenario: The live site
+- **WHEN** a visitor reads the self-hosting section of an invite-only HireLoop
+- **THEN** it says the website is in limited beta and shows Join the Waitlist
+
+#### Scenario: Someone's own copy
+- **WHEN** a visitor reads it on a HireLoop open to everyone
+- **THEN** it shows only how to run HireLoop

@@ -1471,10 +1471,24 @@ html:has(.landing) {
 }
 
 .review-track {
-  scrollbar-width: none;
+  overflow-x: auto;
 }
-.review-track::-webkit-scrollbar {
-  display: none;
+@media (prefers-reduced-motion: no-preference) {
+  .review-track {
+    overflow-x: clip;
+  }
+  .review-row {
+    animation: review-glide linear infinite;
+  }
+  .review-track:hover .review-row,
+  .review-track:focus-visible .review-row {
+    animation-play-state: paused;
+  }
+}
+@keyframes review-glide {
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 .loop {
