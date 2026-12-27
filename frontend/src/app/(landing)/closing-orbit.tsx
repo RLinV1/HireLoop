@@ -5,7 +5,7 @@ import { at } from "./scene-at";
 
 /**
  * Behind the home page's get started (closing-cta.tsx, 2026-12-13): two
- * faint orbits, the Orbit mark's own idea drawn large, each with one dot
+ * faint orbits, the loop in HireLoop's name drawn large, each with one dot
  * going round it (sc-orbit, a `Scene` of its own), slowly and in opposite
  * directions. Still with reduced motion: the dots rest where they start.
  * A fixed 960 by 360 box, centred, so the dots' paths (CSS offset-path,

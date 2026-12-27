@@ -1,0 +1,6 @@
+- [x] Draw the mark in the website component and the SVG files
+- [x] Make the favicon, extension, desktop, tray and iOS images from it
+- [x] Draw it in the Android launcher icon, inside the safe zone
+- [x] Update the share card and the extension's page icon
+- [x] Look at the results from 16 to 1024 px, on light and dark
+- [x] Update the docs and add a session note

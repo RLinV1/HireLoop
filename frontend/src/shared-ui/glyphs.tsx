@@ -11,7 +11,7 @@ import { cn } from "./cn.ts";
  * One family: a 24-unit grid, a 1.75 stroke with round caps and joins in
  * currentColor, and one small accent per glyph (a dot, a check, a fill) in
  * the brand, or in `--glyph-accent` where a caller sets it. The accent is
- * what makes them HireLoop's: the same dot as the Orbit mark's.
+ * what makes them HireLoop's.
  *
  * Each takes only `className`, so it fits wherever a Phosphor icon is passed
  * as `ComponentType<{ className?: string }>` (the rail's rows).
