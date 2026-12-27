@@ -26,7 +26,7 @@ Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pr
 - Every write asks first or offers Undo in a toast. An error shows where the user acted.
 - Every route group has `loading.tsx` (a skeleton in the page's own shape), `error.tsx` and `not-found.tsx`.
 - Dates print in the viewer's own time zone in the browser (`local-time.tsx`), never the server's.
-- Archived features stay in the code behind a flag. Flags that are off today: `INBOX_LIVE` (`inbox/live.ts`), `CALENDAR_LIVE` (`calendar/live.ts`), `NOT_INTERESTED_LIVE` (`jobs/not-interested-button.tsx`), `PRICING_LIVE` (`(landing)/pricing/live.ts`), `HELP_LIVE` (`account-status.tsx`), `SCOUT_LAUNCHER_LIVE` (`(seeker)/layout.tsx`), `ASK_SCOUT_LIVE` (`components/scout/scout-buttons.tsx`), `FILL_WITH_SCOUT_LIVE` (`components/scout/live.ts`). Flip the flag instead of rebuilding.
+- Archived features stay in the code behind a flag. Flags that are off today: `INBOX_LIVE` (`inbox/live.ts`), `CALENDAR_LIVE` (`calendar/live.ts`), `NOT_INTERESTED_LIVE` (`jobs/not-interested-button.tsx`), `PRICING_LIVE` (`(landing)/pricing/live.ts`), `SCOUT_LAUNCHER_LIVE` (`(seeker)/layout.tsx`), `ASK_SCOUT_LIVE` (`components/scout/scout-buttons.tsx`), `FILL_WITH_SCOUT_LIVE` (`components/scout/live.ts`). Flip the flag instead of rebuilding.
 
 ## Jobs page (`/jobs`) and `/search`
 
@@ -68,6 +68,7 @@ Sign-in lands here. On a computer it fits one screen without scrolling (the user
 - The bar title is the greeting ("Good Evening, Alex", from the user's clock; `(seeker)/greeting.tsx`). Below sm it is "Hi, Alex" with the full line as its `title`.
 - A range switch (`home/range-switch.tsx`, shallow) sets the span the numbers cover. The numbers count the user's applications and matches. **Excellent Matches** counts scores of 80 and up.
 - **A follow-up suggestion** shares the range switch's row, one application at a time, so it adds no height (`applications/follow-ups.tsx`, below).
+- **The Chrome extension is suggested** in that row too (`home/extension-tip.tsx`) while the page cannot see it, from md up, never in the apps' web views. Dismiss hides it for good in that browser: the page sees an installed extension only once Chrome lets it reach the website, so someone who has it can still get the suggestion.
 - **Top Matches** lists the five best-scoring open jobs, up to eight on a tall window (View All opens the rest) (`GET /jobs/recommended/{id}/home`), best first, with no score floor: a thin bank can score every job Weak, and the best weak ones are still where to start. Each row is the compact card's content in a row: logo, title, company in ink, then grey facts (place, work style, type, pay, only where the posting states them) and age. The match is the ring pill with its tier ("81% Excellent Match").
 - **Profile** (`home/profile-card.tsx`) shows the photo, name, headline, email, phone, location and one link, each missing one as an Add link, with **Edit** opening `/profile`. The sidebar has no Profile row: Home is lit there, and the account menu opens it too.
 - **Activity** is a daily streak: a heat grid over the range. A filled day opens that day's applications.
@@ -282,4 +283,4 @@ For accounts the API marks as admins. **Scrape Health** shows the scraper's runs
 
 ## Help (`/help`)
 
-A static help page.
+Guides to the pages, adding the Chrome extension and filling a form. The **?** beside the bell opens it on every page (from sm up), and so does Help in the account menu. `/help#extension` is where Home's extension suggestion goes until `NEXT_PUBLIC_EXTENSION_INSTALL_URL` is set; then both offer the Chrome Web Store.
