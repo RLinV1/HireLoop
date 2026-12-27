@@ -754,6 +754,23 @@ class TestOracle:
         with pytest.raises(providers.Incomplete):
             providers.oracle(self.TOKEN, "Texas Instruments")
 
+    @pytest.mark.parametrize(
+        ("listed", "counted"), [(108, 110), (211, 213), (256, 259), (1090, 1093)]
+    )
+    def test_a_few_jobs_counted_and_never_listed_are_allowed(
+        self, monkeypatch, listed, counted
+    ) -> None:
+        rows = [{**self.ROWS[0], "Id": str(n)} for n in range(listed)]
+        self.pages(monkeypatch, rows, total=counted)
+        assert len(providers.oracle(self.TOKEN, "Texas Instruments")) == listed
+
+    @pytest.mark.parametrize(("listed", "counted"), [(106, 110), (255, 259), (47, 49)])
+    def test_a_larger_shortfall_is_incomplete(self, monkeypatch, listed, counted) -> None:
+        rows = [{**self.ROWS[0], "Id": str(n)} for n in range(listed)]
+        self.pages(monkeypatch, rows, total=counted)
+        with pytest.raises(providers.Incomplete):
+            providers.oracle(self.TOKEN, "Texas Instruments")
+
     def test_a_later_page_not_found_is_incomplete(self, monkeypatch) -> None:
         # Only the first request can say the board is gone. A 404 on a later page
         # is a page we could not read: as "no such board", it closed every posting.

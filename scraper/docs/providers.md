@@ -94,9 +94,10 @@ recorded responses (`tests/fixtures/providers/`).
 - The list is `recruitingCEJobRequisitions` with `finder=findReqs;siteNumber=...,
   limit=200,offset=n`. It answers at most 200 a request; the first page carries
   `TotalJobsCount`. The lane has a 12-minute budget, least recently read first,
-  and a size cap (`ORACLE_MAX`).
-- **The count can run one ahead of the list.** A read is whole when it reaches
-  the count less one in 500 (at least one); fewer is `Incomplete`.
+  and a size cap (`ORACLE_MAX`, 7,500, so JP Morgan Chase fits).
+- **The count can run a few ahead of the list.** BNY counts 1,093 and lists the
+  same 1,090 on every read. A read is whole when it is at most 3 short and that
+  is 2% or less, or one in 500 short, or one; fewer is `Incomplete`.
 - **A careers site's code keeps its case** (`Provider.keeps_case`): a job's record
   leaves out the employer's own fields for any other spelling, and pay is only
   there. Two sites of one tenant list different jobs, so each is its own board.
