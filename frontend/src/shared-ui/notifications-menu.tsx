@@ -49,7 +49,7 @@ export type NotificationItem = {
  * row marks it read (`onRead`), and the unread dot stays until every row
  * is read or Mark All Read is pressed (`onMarkAllRead`).
  *
- * REPEATS ARE ONE ROW (KAN-829, lib/notification-groups.ts): a run of
+ * REPEATS ARE ONE ROW (KAN-829, ./notification-groups.ts): a run of
  * neighbouring items of one kind shows its newest, with a line that counts
  * the earlier ones. A week of daily job alerts stacked seven near-identical
  * "Your 4 Best Matches Today" rows, each opening the same page. The row is
