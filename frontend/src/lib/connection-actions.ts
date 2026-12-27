@@ -46,7 +46,8 @@ export async function draftConnectionNote(input: {
 /**
  * People for one job, found by a model that searches the web live
  * (`POST /connections/search`, docs/connections.md). Only offered when the
- * API says one is set. Nothing is stored and no one is contacted.
+ * API says the user can. The people found are kept for them; no one is
+ * contacted.
  */
 export async function searchConnectionPeople(
   target: ConnectionsTarget,

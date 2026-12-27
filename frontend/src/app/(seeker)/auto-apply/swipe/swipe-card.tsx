@@ -70,27 +70,33 @@ export function SwipeCard({
       {...props}
     >
       <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto @3xl/swipe:grid @3xl/swipe:grid-cols-[20rem_minmax(0,1fr)] @3xl/swipe:overflow-hidden @5xl/swipe:grid-cols-[24rem_minmax(0,1fr)]">
-        <div className="from-brand-tint to-panel @3xl/swipe:to-well flex touch-pan-y flex-col gap-3 bg-linear-to-b p-5 @3xl/swipe:min-h-0 @3xl/swipe:overflow-y-auto @3xl/swipe:p-6">
-          <div className="flex items-center justify-between gap-4">
+        <div className="from-brand-tint to-panel @3xl/swipe:to-well flex touch-pan-y flex-col gap-2 bg-linear-to-b p-4 @3xl/swipe:min-h-0 @3xl/swipe:gap-3 @3xl/swipe:overflow-y-auto @3xl/swipe:p-6">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 @3xl/swipe:items-center">
             <CompanyLogo
               name={job.company}
               src={jobLogo(job)}
-              className="text-title rounded-card size-16 @3xl/swipe:size-20"
+              className="text-title rounded-card size-12 @3xl/swipe:size-20"
             />
+            <div className="min-w-0 @3xl/swipe:col-span-3 @3xl/swipe:row-start-2">
+              <h2
+                title={job.title}
+                className="text-subtitle @3xl/swipe:text-title text-ink line-clamp-3 break-words"
+              >
+                {job.title}
+              </h2>
+              <p className="text-body text-ink-muted truncate">{job.company}</p>
+            </div>
             {job.match != null && (
-              <div className="flex items-center gap-2">
-                <span aria-hidden="true" className="text-label text-ink font-semibold">
+              <div className="flex items-center gap-2 @3xl/swipe:col-start-3 @3xl/swipe:row-start-1">
+                <span
+                  aria-hidden="true"
+                  className="text-label text-ink hidden font-semibold @md/swipe:inline"
+                >
                   {matchTier(job.match)}
                 </span>
                 <MatchScoreRing score={job.match} />
               </div>
             )}
-          </div>
-          <div className="min-w-0">
-            <h2 title={job.title} className="text-title text-ink line-clamp-3 break-words">
-              {job.title}
-            </h2>
-            <p className="text-body text-ink-muted truncate">{job.company}</p>
           </div>
           {pay ? (
             <p className="text-subtitle text-positive-ink flex items-center gap-2">
@@ -152,7 +158,7 @@ export function SwipeCard({
           role="region"
           aria-label="Job Description"
           tabIndex={0}
-          className="border-border-subtle focus-visible:ring-brand-ring touch-pan-y border-t p-5 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @3xl/swipe:min-h-0 @3xl/swipe:overflow-y-auto @3xl/swipe:border-t-0 @3xl/swipe:border-l @3xl/swipe:px-8 @3xl/swipe:py-6 [&>div]:mt-0 [&>div>:first-child]:mt-0"
+          className="border-border-subtle focus-visible:ring-brand-ring touch-pan-y border-t p-4 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @3xl/swipe:min-h-0 @3xl/swipe:overflow-y-auto @3xl/swipe:border-t-0 @3xl/swipe:border-l @3xl/swipe:px-8 @3xl/swipe:py-6 [&>div]:mt-0 [&>div>:first-child]:mt-0"
         >
           <PostingText job={job} pay={pay} posting={posting} />
         </div>

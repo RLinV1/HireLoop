@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
+import { useEdgeFade } from "@/components/ui/use-edge-fade";
 import { cn } from "@/lib/cn";
 
 import { SEEKER_BLEED, SEEKER_GUTTER } from "../gutter";
@@ -55,7 +56,7 @@ export function SectionNav({
   const { current, jump: glide } = useSectionSpy(sections.map((s) => s.id));
   const [stuck, setStuck] = useState(false);
   // Whether links run past the row's start or end, which then fades out.
-  const [more, setMore] = useState({ start: false, end: false });
+  const maskImage = useEdgeFade(rowRef);
 
   useEffect(() => {
     const nav = navRef.current;
@@ -69,24 +70,6 @@ export function SectionNav({
     check();
     scroller.addEventListener("scroll", check, { passive: true });
     return () => scroller.removeEventListener("scroll", check);
-  }, []);
-
-  useEffect(() => {
-    const row = rowRef.current;
-    if (!row) return;
-    const edges = () =>
-      setMore({
-        start: row.scrollLeft > 1,
-        end: row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
-      });
-    // Fires once on observe too, so this is also the first measure.
-    const resize = new ResizeObserver(edges);
-    resize.observe(row);
-    row.addEventListener("scroll", edges, { passive: true });
-    return () => {
-      resize.disconnect();
-      row.removeEventListener("scroll", edges);
-    };
   }, []);
 
   // On a phone the row scrolls sideways: bring the lit link into it. Only
@@ -124,7 +107,7 @@ export function SectionNav({
         // A touch screen swipes the row, so it needs no bar; a mouse
         // needs one, with room under the links.
         className="flex gap-1 overflow-x-auto pb-1 pointer-coarse:[scrollbar-width:none] pointer-coarse:pb-0"
-        style={{ maskImage: fade(more) }}
+        style={{ maskImage }}
       >
         {sections.map(({ id, label, count, mark }) => {
           const Glyph = SECTION_ICONS[mark ?? (id as SectionMarkId)];
@@ -159,14 +142,6 @@ export function SectionNav({
       </ul>
     </nav>
   );
-}
-
-/** The row's mask: 32px of fade at each end with more links past it. */
-function fade({ start, end }: { start: boolean; end: boolean }) {
-  if (!start && !end) return undefined;
-  const from = start ? "transparent, black 32px" : "black";
-  const to = end ? "black calc(100% - 32px), transparent" : "black";
-  return `linear-gradient(to right, ${from}, ${to})`;
 }
 
 /**

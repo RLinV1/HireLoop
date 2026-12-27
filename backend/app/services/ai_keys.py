@@ -13,6 +13,7 @@ Nothing here logs a key, and no exception carries one. A key goes to its
 provider and nowhere else; the API never sends one back to a browser.
 """
 
+import asyncio
 import os
 import uuid
 from dataclasses import dataclass
@@ -207,6 +208,98 @@ class ClaudeDrafter:
             return schema.model_validate_json(text)
         except ValidationError:
             raise DraftFailed("Claude's answer didn't come back in the right shape. Try again.") from None
+
+
+SEARCH_WAIT = 90.0
+SEARCHES = 6
+RESUMES = 3
+_NO_ANSWER = "The web search didn't finish. Try again in a minute."
+
+
+@dataclass(frozen=True)
+class WebAnswer:
+    text: str
+    pages: list[str]
+
+
+async def _claude_search(api_key: str, model: str, messages: list[dict[str, str]]) -> WebAnswer:
+    system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+    turns: list[dict] = [m for m in messages if m["role"] != "system"]
+    pages: list[str] = []
+    text = ""
+    async with anthropic.AsyncAnthropic(
+        api_key=api_key, max_retries=1, timeout=SEARCH_WAIT, http_client=_anthropic_http()
+    ) as client:
+        for _ in range(RESUMES + 1):
+            response = await client.beta.messages.create(
+                model=model,
+                max_tokens=16000,
+                system=system,
+                messages=turns,
+                output_config={"effort": "low"},
+                tools=[{
+                    "type": "web_search_20260318", "name": "web_search", "max_uses": SEARCHES,
+                    "allowed_callers": ["direct"],
+                }],
+                **_fallbacks(model),
+            )
+            for block in response.content:
+                if block.type == "web_search_tool_result" and isinstance(block.content, list):
+                    pages += [result.url for result in block.content]
+            text += "".join(b.text for b in response.content if b.type == "text")
+            if response.stop_reason != "pause_turn":
+                break
+            turns = [*turns, {"role": "assistant", "content": response.content}]
+    if response.stop_reason != "end_turn":
+        raise DraftFailed(_NO_ANSWER)
+    return WebAnswer(text, pages)
+
+
+async def _openai_search(api_key: str, model: str, messages: list[dict[str, str]]) -> WebAnswer:
+    async with AsyncOpenAI(
+        base_url=OPENAI_URL, api_key=api_key, max_retries=1, timeout=SEARCH_WAIT, http_client=_openai_http()
+    ) as client:
+        response = await client.responses.create(
+            model=model,
+            input=messages,
+            tools=[{"type": "web_search"}],
+            tool_choice="required",
+            reasoning={"effort": "low"},
+            include=["web_search_call.action.sources"],
+            store=False,
+        )
+    if response.status != "completed":
+        raise DraftFailed(_NO_ANSWER)
+    pages = [
+        source.url
+        for item in response.output if item.type == "web_search_call"
+        for source in getattr(item.action, "sources", None) or [] if getattr(source, "url", None)
+    ]
+    return WebAnswer(response.output_text, pages)
+
+
+async def search_web(
+    provider: Provider, api_key: str, messages: list[dict[str, str]], *, identity: Identity
+) -> WebAnswer:
+    """The provider's own web search on the applicant's key, with every page it returned."""
+    clean = [{**m, "content": identity.remove(m["content"])} for m in messages]
+    ask = _claude_search if provider == "anthropic" else _openai_search
+    name = NAMES[provider]
+    try:
+        async with asyncio.timeout(SEARCH_WAIT):
+            return await ask(api_key, model_for(provider), clean)
+    except TimeoutError:
+        raise DraftFailed(_NO_ANSWER) from None
+    except (anthropic.APIStatusError, APIStatusError) as exc:
+        if exc.status_code in (401, 403):
+            raise DraftFailed(f"{name} turned down your API key. Check it in AI settings.") from None
+        if exc.status_code == 429:
+            raise DraftFailed(f"Your {name} key is out of credit or rate limited. Try again later.") from None
+        if exc.status_code == 400:
+            raise DraftFailed(f"{name} refused the web search. Check that your account allows web search.") from None
+        raise DraftFailed(f"{name} didn't answer. Try again in a minute.") from None
+    except (anthropic.APIError, APIConnectionError, httpx.HTTPError):
+        raise DraftFailed(f"{name} didn't answer. Try again in a minute.") from None
 
 
 def drafter(provider: Provider, api_key: str):

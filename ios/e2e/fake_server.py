@@ -56,7 +56,8 @@ def job(n: int, title: str, company: str, days_ago: float, match: int, work_styl
         "location_label": "New York, NY",
         "work_style": work_style,
         "experience_level": "experienced",
-        "sponsors_visas": sponsors,
+        "min_years_experience": None,
+        "sponsorship": "sponsors" if sponsors else None,
         "job_type": "full_time",
         "posted_at": iso(days_ago),
         "salary_min": 120000,
@@ -140,7 +141,7 @@ def recent_matches(posted_within: int | None, size: int, query: dict) -> list[di
             continue
         if query.get("experience") and j["experience_level"] not in query["experience"]:
             continue
-        if query.get("visa") == ["sponsors"] and not j["sponsors_visas"]:
+        if query.get("visa") == ["sponsors"] and j["sponsorship"] != "sponsors":
             continue
         places = query.get("location", [])
         if places and not any(j["place"] == p or j["place"].startswith(p + "-") for p in places):

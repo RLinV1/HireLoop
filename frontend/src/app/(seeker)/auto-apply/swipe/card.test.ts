@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { JobListing } from "../../jobs/listings.ts";
-import { cardFacts, cardPay, keyWay, THROW, throwWay } from "./card.ts";
+import { cardFacts, cardPay, dragSpeed, keyWay, THROW, throwWay } from "./card.ts";
 
 const bare: JobListing = {
   id: "a",
@@ -93,6 +93,26 @@ test("a drag throws only past the threshold, to the side it went", () => {
   assert.equal(throwWay(THROW), null);
   assert.equal(throwWay(-THROW), null);
   assert.equal(throwWay(0), null);
+});
+
+test("a quick flick swipes before the threshold; a tap or a pull back does not", () => {
+  assert.equal(throwWay(50, 1), "right");
+  assert.equal(throwWay(-50, -1), "left");
+  assert.equal(throwWay(50, 0.2), null);
+  assert.equal(throwWay(10, 3), null);
+  assert.equal(throwWay(50, -1), null);
+  assert.equal(throwWay(THROW + 1, -1), null);
+});
+
+test("a drag's speed is its last moments, and a pause before letting go is slow", () => {
+  assert.equal(dragSpeed([], 0), 0);
+  const quick = [
+    { x: 0, at: 0 },
+    { x: 10, at: 400 },
+    { x: 60, at: 450 },
+  ];
+  assert.equal(dragSpeed(quick, 450), 1);
+  assert.equal(dragSpeed(quick, 700), 0);
 });
 
 test("a plain arrow key swipes once; a held key or a shortcut never does", () => {

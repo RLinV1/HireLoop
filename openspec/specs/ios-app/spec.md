@@ -240,7 +240,7 @@ The statistics and the Auto Apply switches SHALL show only the answer to the new
 
 ### Requirement: The iOS deck reads well with VoiceOver and large text
 
-VoiceOver SHALL read each "Why it matches" line as "Matches: <text>" or "Missing: <text>" and SHALL say the toast's sentence. At the largest text sizes the card's title and facts SHALL stay inside the card (they scroll with the highlights) and the swipe buttons SHALL stay usable.
+VoiceOver SHALL read each "Why It Fits" line as "Matches: <text>" or "Missing: <text>" and SHALL say the toast's sentence. At the largest text sizes the card's title and facts SHALL stay inside the card (they scroll with the highlights) and the swipe buttons SHALL stay usable.
 
 #### Scenario: Largest text size
 
@@ -327,3 +327,17 @@ Before it sends a swipe saved from before the app was killed, the iOS app SHALL 
 #### Scenario: The swipe had landed
 - **WHEN** the server had taken the swipe but the app was killed before it heard
 - **THEN** the job keeps its stage and Undo is offered for it
+
+### Requirement: A quick flick swipes the card
+A quick flick of at least 32 points SHALL swipe the top card before the drag passes the threshold, by the website's rule. A quick pull back SHALL keep the card.
+
+#### Scenario: A short, quick flick
+- **WHEN** the user flicks a card quickly to the right and lets go
+- **THEN** the job joins the queue
+
+### Requirement: The card states experience and visa
+The card SHALL show the years of experience, level and visa support the posting states, in the website's words, and SHALL leave out what it does not state.
+
+#### Scenario: A posting that sponsors visas
+- **WHEN** a posting asks for 3 years and sponsors visas
+- **THEN** the card reads "3+ yrs exp" and "Sponsors Visas"
