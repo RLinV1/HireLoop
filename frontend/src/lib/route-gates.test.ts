@@ -4,7 +4,7 @@
 // that file. The regex below mirrors how Next compiles a matcher
 // (path-to-regexp, case-insensitive, an optional trailing "/").
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -91,4 +91,10 @@ test("the static marketing pages skip the proxy", () => {
 test("the design kit is dev only", () => {
   const layout = readFileSync(join(SRC, "app", "design-kit", "layout.tsx"), "utf8");
   assert.match(layout, /if \(process\.env\.NODE_ENV === "production"\) notFound\(\);/);
+});
+
+test("the old feedback address opens the popup on Help", () => {
+  const config = readFileSync(join(SRC, "..", "next.config.ts"), "utf8");
+  assert.match(config, /source: "\/feedback", destination: "\/help\?feedback=1"/);
+  assert.ok(!existsSync(join(SRC, "app", "(seeker)", "feedback", "page.tsx")));
 });

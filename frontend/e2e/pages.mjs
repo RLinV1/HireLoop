@@ -36,7 +36,6 @@ export const SIGNED_IN = [
   "/desktop",
   "/cover-letters",
   "/experiences",
-  "/feedback",
   "/help",
   "/inbox",
   "/passwords",
