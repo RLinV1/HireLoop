@@ -483,8 +483,8 @@ an upload replaces the whole import. Rules: `../../../docs/connections.md`,
   one revokes both. Deleted with the account. Personal tokens
   (`connector/personal.py`) are rows here too, under one fixed client.
 - **`claude_requests`** is the hand-over for the extension's Claude path (a
-  press of **Autofill with HireLoop AI** with Claude as the writer): one row
-  per question press, holding the job, the page text and the written questions;
+  fill, or a press of **Autofill with HireLoop AI**, with Claude as the
+  writer): one row per fill or press, holding the job, the page text and the written questions;
   Claude's saved answers and cover letter land on the same row for the panel
   to read back (`routers/claude_requests.py`, `../../../docs/claude-mcp.md`).
 - **`gmail_connections`** is one row per applicant for Gmail notifications

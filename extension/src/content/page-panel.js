@@ -9,7 +9,7 @@
   const CSS = `
     [hidden] { display: none !important; }
     iframe, button { position: fixed; right: 0; z-index: 2147483647; margin: 0; padding: 0; border: 0; }
-    iframe { top: 0; width: min(380px, 100vw); height: 100%; background: #fff; color-scheme: light;
+    iframe { top: 0; width: min(380px, 100vw); height: 100%; background: #fff; color-scheme: light dark;
       box-shadow: -1px 0 0 #e7e9ee, -12px 0 32px -12px rgb(14 19 32 / .28); }
     button { top: 88px; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
       border-radius: 12px 0 0 12px; background: #4b3df5; box-shadow: -2px 3px 12px -3px rgb(14 19 32 / .45); }
@@ -18,6 +18,7 @@
     button.close { top: 78px; right: 32px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #3f4757;
       font: 600 15px/1 system-ui, sans-serif; box-shadow: 0 0 0 1px #c9cdd6, 0 2px 6px -2px rgb(14 19 32 / .45); }
     button.close:hover { background: #eef0f4; color: #0e1320; }
+    @media (prefers-color-scheme: dark) { iframe { background: #0f1117; box-shadow: -1px 0 0 #2a2f3a, -12px 0 32px -12px rgb(0 0 0 / .6); } }
     svg { width: 30px; height: 30px; display: block; }
     @media print { iframe, button { display: none; } }
   `;

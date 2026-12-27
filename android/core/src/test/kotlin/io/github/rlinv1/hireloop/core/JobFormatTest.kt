@@ -26,6 +26,34 @@ class JobFormatTest {
     }
 
     @Test
+    fun experienceAndVisaInTheWebsitesWords() {
+        assertEquals(
+            listOf("5+ yrs exp · Experienced · No Visa Sponsorship"),
+            JobFormat.facts(base.copy(minYearsExperience = 5, experienceLevel = "experienced", sponsorship = "no_sponsorship"), today),
+        )
+        assertEquals(
+            listOf("Internship", "Student · Sponsors Visas"),
+            JobFormat.facts(
+                base.copy(jobType = "internship", minYearsExperience = 1, experienceLevel = "student", sponsorship = "sponsors"),
+                today,
+            ),
+        )
+        assertEquals(
+            listOf("New Grad · US Citizens Only"),
+            JobFormat.facts(base.copy(minYearsExperience = 0, experienceLevel = "new_grad", sponsorship = "citizens_only"), today),
+        )
+        assertEquals(emptyList(), JobFormat.facts(base.copy(experienceLevel = "other", sponsorship = "other"), today))
+    }
+
+    @Test
+    fun theServersExperienceAndVisaAreRead() {
+        val card = HireLoopApi.JSON.decodeFromString<JobCard>(
+            """{"id":"1","title":"t","company":"c","min_years_experience":3,"experience_level":"experienced","sponsorship":"sponsors"}""",
+        )
+        assertEquals(listOf("3+ yrs exp · Experienced · Sponsors Visas"), JobFormat.facts(card, today))
+    }
+
+    @Test
     fun aCardUsesTheWebsitesWords() {
         val card = base.copy(
             applyUrl = "https://jobs.ashbyhq.com/acme/1", site = "ashby", source = "simplify",

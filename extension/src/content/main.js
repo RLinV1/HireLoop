@@ -564,13 +564,18 @@
     // a form this frame filled completely, with one final Submit and no bot
     // check, account form or further steps (src/content/submit.js).
     submitFor = Boolean(data.auto_apply && data.auto_apply.submit_for_me) && !workday && !account && !ctl.stopped;
-    counts.submit = submitFor && !results.some((r) => r.preset) && ns.submit.canSubmit(document);
+    counts.submit = submitFor && !results.some((r) => r.preset) && !ns.questionButton.holdsWritten(results) && ns.submit.canSubmit(document);
     const report = () => ask({ type: "queueFill", counts, page }).then((reply) => {
       if (page && reply.ok && reply.data && !ctl.stopped) awaitForm();
+      return reply.ok ? reply.data : null;
     });
+    let queued = null;
     if (!counts.total && base.embedded.length) setTimeout(report, FRAME_REPORT_MS);
-    else report();
-    keepAnswers(results, account, view);
+    else queued = report();
+    keepAnswers(results, account, view).then(async () => {
+      const submits = counts.submit && (await queued) === "ready";
+      if (ctl === ns.control && !ctl.stopped && !submits) ns.questionButton.answerAll();
+    });
   }
 
   const FRAME_REPORT_MS = 45000;
@@ -585,7 +590,7 @@
    * back so the job shows Needs you.
    */
   function autoSubmit() {
-    if (!submitFor || !ns.submit || ns.running) return false;
+    if (!submitFor || !ns.submit || ns.running || ns.questionButton.holdsWritten(ns.results)) return false;
     watchSubmit();
     const arm = ns.stopWatchingSubmit && ns.stopWatchingSubmit.arm;
     if (!arm) return false;

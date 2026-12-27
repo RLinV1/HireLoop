@@ -47,7 +47,7 @@ from app.models.company_follows import Company_Follow
 from app.models.hidden_companies import Hidden_Company
 from app.queries.companies import Company, listed_directory, postings_of, search
 from app.queries.connections import schools_of
-from app.routers.connections import add_known
+from app.routers.connections import add_found, add_known
 from app.schemas.companies import (
     CompanyHidden,
     CompanyOut,
@@ -130,9 +130,11 @@ async def company_connections(
         contacts=[PostingContactOut(**contact) for contact in contacts],
         searches=[SearchLinkOut(**vars(link)) for link in links if link.kind in COMPANY_SEARCHES],
         web_search=search_enabled(),
+        company_domain=company.company_domain,
     )
     if applicant_id:
         await add_known(db, applicant_id, answer, *company.spellings)
+        await add_found(db, applicant_id, answer, company.name, *company.spellings, domain=company.company_domain)
     return answer
 
 

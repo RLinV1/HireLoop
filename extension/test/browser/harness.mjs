@@ -91,9 +91,9 @@ export function testCopy(hosts, { openPanel = false } = {}) {
   return { work, copy };
 }
 
-// `autoDraft`: off unless asked for, so a run against a real stack with a
+// `autoDraft` and `answerOnFill`: off unless asked for, so a run against a real stack with a
 // model running still sees written questions left blank, as its checks expect.
-export async function launch(copy, work, { args = [], video = null, autoDraft = false } = {}) {
+export async function launch(copy, work, { args = [], video = null, autoDraft = false, answerOnFill = false } = {}) {
   const context = await chromium.launchPersistentContext(path.join(work, "profile"), {
     executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
     headless: true,
@@ -103,7 +103,7 @@ export async function launch(copy, work, { args = [], video = null, autoDraft = 
   });
   let [worker] = context.serviceWorkers();
   if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 15000 });
-  if (!autoDraft) await worker.evaluate(() => chrome.storage.local.set({ autoDraft: false }));
+  await worker.evaluate((settings) => chrome.storage.local.set(settings), { autoDraft, answerOnFill });
   return { context, worker, extensionId: new URL(worker.url()).host };
 }
 

@@ -44,6 +44,11 @@ export default function PrivacyPage() {
           remove them in Settings &gt; Integrations.
         </li>
         <li>
+          If you search the web for people to contact: each person&apos;s name, job title and the
+          public page that names them, kept for you until your next search of that company or until
+          you delete your account.
+        </li>
+        <li>
           If you connect them: your Gmail sign-in, the job-site passwords in the password manager,
           and a Claude token.
         </li>

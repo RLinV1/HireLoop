@@ -3,6 +3,12 @@ import Foundation
 /// How a job card says its facts, one short line each.
 public enum JobFormat {
     static let period = ["year": "year", "month": "month", "week": "week", "hour": "hour", "day": "day"]
+    static let level = ["student": "Student", "new_grad": "New Grad", "experienced": "Experienced"]
+    static let visa = [
+        "sponsors": "Sponsors Visas",
+        "no_sponsorship": "No Visa Sponsorship",
+        "citizens_only": "US Citizens Only",
+    ]
 
     /// Where the posting came from and the site its link opens, as the web
     /// app's job card says it (frontend lib/job-source.ts siteLabel). Nil
@@ -18,19 +24,26 @@ public enum JobFormat {
         return "\(source) · \(site)"
     }
 
-    /// Place and work style, the job type and start, the pay, when it was posted and where. Empty facts are left out.
+    /// Place and work style, the job type and start, the experience and visa, the pay, when it was posted and where. Empty facts are left out.
     public static func facts(
         _ card: JobCard, today: Int? = nil, zone: TimeZone = .current, contract: AppContract = .bundled
     ) -> [String] {
         let today = today ?? Days.of(Date(), in: zone)
         let where_ = [card.place, card.workStyle.map { contract.label("work_style", $0) ?? $0 }].compactMap { $0 }.filter { !$0.isEmpty }
         let kind = [card.jobType.map { contract.label("job_type", $0) ?? $0 }, card.startTerm].compactMap { $0 }.filter { !$0.isEmpty }
+        let needs = [years(card), card.experienceLevel.flatMap { level[$0] }, card.sponsorship.flatMap { visa[$0] }].compactMap { $0 }
         return [
             where_.isEmpty ? nil : where_.joined(separator: " · "),
             kind.isEmpty ? nil : kind.joined(separator: " · "),
+            needs.joined(separator: " · "),
             pay(card),
             [posted(card.postedAt, today: today, zone: zone), site(card, contract)].compactMap { $0 }.joined(separator: " · "),
         ].compactMap { $0 }.filter { !$0.isEmpty }
+    }
+
+    static func years(_ card: JobCard) -> String? {
+        guard let years = card.minYearsExperience, years > 0, card.jobType != "internship" else { return nil }
+        return "\(years)+ yrs exp"
     }
 
     /// "$120k to $150k a year", "$45 an hour". Nil when the posting names no pay.
@@ -75,7 +88,7 @@ public enum JobFormat {
         return c.url
     }
 
-    /// What VoiceOver reads for one "Why it matches" line, where the card
+    /// What VoiceOver reads for one "Why It Fits" line, where the card
     /// draws a check or a cross: "Matches: Python", "Missing: 5 years of Go".
     public static func highlightLabel(_ h: Highlight) -> String {
         "\(h.met ? "Matches" : "Missing"): \(h.text)"

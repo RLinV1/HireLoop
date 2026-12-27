@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { TabLinks, type TabLink } from "@/components/ui/tabs";
+import { useEdgeFade } from "@/components/ui/use-edge-fade";
 import { cn } from "@/lib/cn";
 
 /**
@@ -12,6 +13,7 @@ import { cn } from "@/lib/cn";
  * own row, the rule's line was clipped away. The wrapper's padding leaves the
  * focus ring room. The open tab is scrolled into the row sideways only:
  * `scrollIntoView` moved the page too, on a return to a page scrolled down.
+ * An end with more tabs past it fades out (`useEdgeFade`), as there is no bar.
  */
 export function TabRow({
   label,
@@ -25,6 +27,7 @@ export function TabRow({
   className?: string;
 }) {
   const row = useRef<HTMLDivElement>(null);
+  const maskImage = useEdgeFade(row);
   useEffect(() => {
     const box = row.current;
     const tab = box?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -32,8 +35,8 @@ export function TabRow({
     const show = () => {
       const frame = box.getBoundingClientRect();
       const at = tab.getBoundingClientRect();
-      if (at.left < frame.left) box.scrollLeft -= frame.left - at.left + 16;
-      else if (at.right > frame.right) box.scrollLeft += at.right - frame.right + 16;
+      if (at.left < frame.left + 40) box.scrollLeft -= frame.left - at.left + 40;
+      else if (at.right > frame.right - 40) box.scrollLeft += at.right - frame.right + 40;
     };
     const sized = new ResizeObserver(show);
     sized.observe(box);
@@ -44,6 +47,7 @@ export function TabRow({
   return (
     <div
       ref={row}
+      style={{ maskImage }}
       className={cn("-mx-1 -mt-1 [scrollbar-width:none] overflow-x-auto px-1 pt-1", className)}
     >
       <TabLinks ruled label={label} value={value} className="min-w-max" options={options} />

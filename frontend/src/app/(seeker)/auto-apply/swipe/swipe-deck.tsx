@@ -21,7 +21,7 @@ import {
 
 import type { JobListing } from "../../jobs/listings";
 import { getSwipeMatches, swipePass, swipeQueue, swipeUnpass, swipeUnqueue } from "./actions";
-import { keyWay, THROW, throwWay, type Way } from "./card";
+import { dragSpeed, keyWay, THROW, throwWay, type Way } from "./card";
 import { whenBack } from "./check-again";
 import { refillFrom } from "./refill";
 import { SwipeCard } from "./swipe-card";
@@ -35,7 +35,7 @@ const REFILL_BELOW = 3;
 
 /**
  * The Swipe tab's deck (./page.tsx), the phone apps' swipe screen in the
- * browser: one match at a time, best first. Right (drag, the Queue button
+ * browser: one match at a time, best first. Right (a drag or flick, the Queue button
  * or the right arrow key) queues it for auto apply; left skips it. The card
  * leaves at once; if the server refuses, it comes back on top with the
  * reason. Undo takes back the last swipe. The server's writes go one at a
@@ -68,6 +68,7 @@ export function SwipeDeck({
   const started = useRef(0);
   const saving = useRef(0);
   const start = useRef<number | null>(null);
+  const path = useRef<{ x: number; at: number }[]>([]);
   const swiped = useRef(new Set<string>());
   const deck = useRef<HTMLElement>(null);
 
@@ -189,16 +190,18 @@ export function SwipeDeck({
     if (!event.currentTarget.contains(target)) return;
     if (event.clientX > target.getBoundingClientRect().left + target.clientWidth) return;
     start.current = event.clientX;
+    path.current = [{ x: event.clientX, at: event.timeStamp }];
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onPointerMove(event: PointerEvent<HTMLElement>) {
     if (start.current == null) return;
     if (event.buttons === 0) return onPointerCancel();
+    path.current = [...path.current.slice(-19), { x: event.clientX, at: event.timeStamp }];
     setDrag(event.clientX - start.current);
   }
   function onPointerUp(event: PointerEvent<HTMLElement>) {
     if (start.current == null) return;
-    const way = throwWay(event.clientX - start.current);
+    const way = throwWay(event.clientX - start.current, dragSpeed(path.current, event.timeStamp));
     start.current = null;
     if (way) swipe(way);
     else setDrag(0);

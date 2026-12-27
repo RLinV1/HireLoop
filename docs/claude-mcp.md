@@ -6,9 +6,9 @@ Claude plan. **No Anthropic API key is needed**, and HireLoop calls no model
 for this: your Claude does the writing, and HireLoop only hands it your data
 and keeps what it writes. Ollama stays the built-in option for the
 extension's **Autofill with HireLoop AI** button. With **My Claude** as the
-writer in Settings > AI Models and Claude connected, pressing that button on
-a written question sends that one question to your Claude, and types the
-answer into its empty box as Claude saves it (`extension/README.md`). An own
+writer in Settings > AI Models and Claude connected, a fill sends all the
+form's empty written questions to your Claude at once (or one, when you press
+that button), and types each answer into its empty box as Claude saves it (`extension/README.md`). An own
 API key saved in Settings > AI Models is used first. The live site
 (`HIRELOOP_HOSTED`) has no stack model.
 
@@ -17,13 +17,14 @@ API key saved in Settings > AI Models is used first. The live site
 | Tool | Kind | What it does |
 | --- | --- | --- |
 | `get_my_profile` | read | Your name, contact details, links, saved Application answers, experience bank (each entry with dates and bullets, then skills) and uploaded resumes. |
-| `get_pending_questions` | read | The forms you sent from the extension (one question per press of **Autofill with HireLoop AI**) that still wait: the job, the job page's text, and each written question with its id and length limit. Forms older than 24 hours drop off. |
+| `get_pending_questions` | read | The forms you sent from the extension (all of a form's empty written questions when you fill it, or one per press of **Autofill with HireLoop AI**) that still wait: the job, the job page's text, and each written question with its id and length limit. Forms older than 24 hours drop off. |
 | `save_question_answers` | write | Answers to one form's questions, by question id. |
 | `save_cover_letter` | write | A cover letter for that form's job. It is also saved to the Cover Letters page. |
 | `get_pending_tailoring` | read | Tailor runs you started on the Jobs page with My Claude as your writer: the instructions, the posting and your resume's bullets by handle. Runs older than 24 hours drop off. |
 | `save_tailored_resume` | write | Claude's rewordings and skill placements for one run. HireLoop checks each against your resume (the truth rule), drops any that adds a fact or loses a number, and saves the job's tailored resume. |
 | `get_interviews` | read | Your applications in Interviewing: each job's posting, your experience by handle, and how to prepare. |
 | `save_interview_prep` | write | Likely questions for one of them, each with the handles of your experiences that answer it. HireLoop shows your own words, never Claude's. |
+| `save_people_to_contact` | write | People Claude's own web search found at a company, each with the page that names them. They show under Possible Connections (`connections.md`). |
 
 The prompt **Answer my HireLoop questions** (`answer_my_hireloop_questions`)
 tells Claude how to work through them: facts only from your profile, the
@@ -39,15 +40,18 @@ Claude").
 1. On an application form, press **Fill this page**. Each written
    question's empty box gets an **Autofill with HireLoop AI** button in its
    top right corner.
-2. Press it. With Claude as the writer, that question goes to your HireLoop.
-   The button turns into **Stop waiting**.
+2. With Claude as the writer, all those questions (up to 40) go to your
+   HireLoop as one request, and each button turns into **Stop waiting**. With
+   **Answer Written Questions Automatically** off in the extension's
+   Settings, a question goes only when you press its button.
 3. In Claude, say "Answer my HireLoop questions" (or pick the prompt).
 4. The extension polls your HireLoop and types the answer into the box as
    Claude saves it, with a note under it that HireLoop AI wrote it. Edit it
    yourself.
 
-Nothing is sent until you press the button, and the extension never submits.
-**Stop waiting** takes the question back from Claude. The extension asks for
+Nothing is sent until you fill a page, and a form with an answer Claude wrote
+is never submitted for you. **Stop waiting** takes that request's questions
+back from Claude, and so does closing the page. The extension asks for
 no cover letter; write one on the Cover Letters page.
 
 ## Make a token

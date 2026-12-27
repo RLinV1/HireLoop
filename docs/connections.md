@@ -11,9 +11,8 @@ stays short and the extension keeps nothing about people.
 
 ## Where the people come from
 
-HireLoop itself reads no site to find people. It has three sources, a fourth
-that is off until a web search model is set, and the applicant's own imported
-connections ("People you know", below):
+HireLoop itself reads no site to find people. It has four sources and the
+applicant's own imported connections ("People you know", below):
 
 1. **The posting's own contacts.** `services/connections.contacts_in_posting`
    reads the description for names after a label ("Recruiter: Jane Doe",
@@ -39,20 +38,43 @@ connections ("People you know", below):
    sends it themselves. HireLoop never sends a message. The reply's `claims`
    are what the applicant's facts do not hold (docs/cover_letters.md), shown
    under the note.
-4. **A live web search (off by default).** With `SCOUT_ENDPOINTS_SEARCH`
-   set to a model that searches the web on its own (Groq's
-   `groq/compound`, Perplexity's `sonar`), the page offers **Search the Web
-   for People**. `POST /connections/search` sends the model the company,
-   the role, the team that hires and the applicant's schools, nothing else
-   about them (`search_prompt`). The model's provider runs the searches.
-   The model must name only people a page it found says work there, each
-   with that page's address, and no contact details. `people_in_reply`
-   keeps at most 8 with an https source, once each, and drops any reply
-   that isn't the asked-for JSON. The answer is plain text, not a JSON
-   schema, because Groq's compound models take no `response_format`. The
-   people are shown once with **Source** links the applicant opens and
-   checks; HireLoop never opens them and stores nothing. It counts against
-   the drafted answer limit like a note.
+4. **A web search that names people.** The page lists them first, under
+   **People to Contact**, with the search links below as extras (**More Ways
+   to Look**; Raymond asked for real people, 2026-12-26). It runs one of three
+   ways:
+   - **The applicant's own API key** (Settings > AI Models), through the
+     provider's own web search (`ai_keys.search_web`: Anthropic's
+     `web_search_20260318`, called directly, at most 6 searches; OpenAI's
+     `web_search`). It costs them about $0.01 a search plus tokens and doesn't
+     count against the drafted answer limit. `connections.on_pages` drops
+     anyone whose source is not a page the search returned, so a made-up link
+     never shows. One search has 90 seconds in all.
+   - **Their own Claude or ChatGPT over MCP.** The page's **Copy a Prompt for
+     Claude or ChatGPT** gives them `claude_prompt`; their assistant searches
+     and saves with the `save_people_to_contact` tool (docs/claude-mcp.md).
+   - **The server's search model**, when `SCOUT_ENDPOINTS_SEARCH` is set
+     (Groq's `groq/compound`, Perplexity's `sonar`) and the applicant has no
+     key. It counts against the drafted answer limit like a note.
+
+   Every way sends the company, the role, the team that hires and the
+   applicant's schools, nothing else about them (`search_prompt`), and asks
+   only for people a page found today says work there, with no contact details.
+   `checked_people` keeps at most 8 with an https source, once each. The reply
+   is plain text, not a JSON schema, because Groq's compound models take no
+   `response_format`.
+
+   The people found are kept per applicant and company (`found_people`,
+   `queries/found_people.py`, at most 300 companies) and shown at once the next
+   time. A new search that finds someone replaces them. They are never read for
+   another account and go with the account. HireLoop never opens a source.
+
+Each person is a small card (`person-card.tsx`): initials in the color of how
+they fit, the company's logo, name, title and reason, with **LinkedIn Profile**
+when the search found it, else **Find on LinkedIn**, a search for their name at
+the company (`linkedInFor`; never a guessed profile). There are no photos
+(Raymond's call, 2026-12-26): LinkedIn's terms forbid taking its photos, and one
+guessed from a name could show a stranger. **Draft a Note** opens a popup
+(`note-draft.tsx`).
 
 ## Routes
 
@@ -60,7 +82,7 @@ connections ("People you know", below):
 | --- | --- |
 | `GET /jobs/{id}/connections` | A job the Jobs page lists. A signed-in applicant also gets one they track that the Jobs page doesn't list (an auto-tracked job, or a posting that closed after they applied). Signed out: no alumni searches. 404 for any other job, another applicant's tracked job included. |
 | `GET /companies/{key}/connections` | One company's recruiter, alumni and team-page searches and the contacts its current postings name. Signed out: no alumni searches. 404 for a company with no listed posting. A note or web search from there sends the company's name with no job. |
-| `POST /connections/search` | The live web search: `job_posting_id` or the job's company and title. 503 when `SCOUT_ENDPOINTS_SEARCH` is unset or no search model answers, 429 past the limit. `web_search` on the connections answer says whether to offer it. |
+| `POST /connections/search` | The live web search: `job_posting_id` or the job's company and title. 503 with neither an own key nor `SCOUT_ENDPOINTS_SEARCH`, or when none answers; 429 past the limit on the server's model. On the connections answers, `web_search` says whether to offer it, `found` holds the people kept and `claude_prompt` the prompt to copy. |
 | `POST /connections/note` | The drafted note: `kind`, optional `name` or `school`, and `job_posting_id` or the job's company, title and text. 429 past the limit, 503 with no model. |
 
 ## Rules
@@ -70,8 +92,8 @@ connections ("People you know", below):
 - The web app shows connections before the applicant applies (the person's
   call, 2026-12-22). `POST /autofill/connections` was removed with the extension's
   section; a job's id is the only way in.
-- Nothing about the people found is written to the database or the logs; the
-  applicant's own imported file is the exception ("People you know").
+- The people found are never written to the logs, and never sent to a model,
+  except the one name a drafted note is for.
 - The search chain never falls back to the default chain or the stack's
   Ollama (`ScoutSettings.search_chain`): a model that can't search would
   make people up.
@@ -79,9 +101,9 @@ connections ("People you know", below):
   with `rel="noopener noreferrer nofollow"`. The page says the people were
   found by AI and to check each source.
 
-## Setting up web search
+## Setting up web search on the server
 
-Add a search model to the `.env` and restart the API:
+An applicant's own key needs no setup here. To search with no key, add a model to the `.env` and restart the API:
 
 ```
 SCOUT_ENDPOINTS_SEARCH=[{"base_url": "https://api.groq.com/openai/v1", "model": "groq/compound-mini", "api_key": "<your Groq key>"}]
@@ -95,7 +117,7 @@ bills its own searches.
 
 The applicant may upload `Connections.csv`, the file LinkedIn gives each member
 (Settings, Data Privacy, Get a Copy of Your Data, Connections), in Settings >
-Integrations. It is the one list of people HireLoop stores. The upload is a drop
+Integrations. The upload is a drop
 area (`ResumeUpload` with its `zone` option); `connectionsFilesError` in
 `frontend/src/lib/known-people.ts` refuses a wrong type, a .zip, several files or
 over 5 MB before anything is sent.
