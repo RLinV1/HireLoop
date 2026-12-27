@@ -30,6 +30,7 @@ export const SCRAPE_SECTIONS = {
   failedPerDay: { id: "failed-per-day", label: "Failed Reads per Day" },
   attention: { id: "needs-attention", label: "Needs Attention" },
   systems: { id: "hiring-systems", label: "Boards by Hiring System" },
+  lists: { id: "public-lists", label: "Jobs from Public Lists" },
   reads: { id: "board-reads", label: "Board Reads" },
 } as const satisfies Record<string, AdminSection>;
 

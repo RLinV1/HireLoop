@@ -14,6 +14,7 @@ GET /admin/scrape-health  ?days=1..90 (default 14)
     pending and claimed, and when the oldest pending one was made.
     `systems`: per hiring system, the enabled boards, how many were ever
     read, and the newest read.
+    `lists`: per public list (Simplify, Jobright), the open jobs only it gave.
     `days`: per day (UTC) per hiring system, board reads done and failed,
     their mean seconds, and the jobs first seen on its boards.
     `failing`: up to 25 failing boards, most failures first, each with its
@@ -57,6 +58,11 @@ class SystemBoards(BaseModel):
     last_read_at: datetime.datetime | None
 
 
+class ListJobs(BaseModel):
+    source: str
+    jobs: int
+
+
 class ScrapeDay(BaseModel):
     day: str
     ats: str
@@ -90,6 +96,7 @@ class ScrapeHealth(BaseModel):
     last_import_at: datetime.datetime | None
     boards: BoardsSummary
     systems: list[SystemBoards]
+    lists: list[ListJobs]
     days: list[ScrapeDay]
     failing: list[FailingBoard]
     errors: list[ErrorGroup]
