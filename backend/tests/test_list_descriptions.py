@@ -18,6 +18,7 @@ from app.scraper.lists import refresh_lists
 pytestmark = pytest.mark.anyio
 
 URL = "https://acme.wd5.myworkdayjobs.com/en-US/campus/job/x/Engineer_JR123456"
+POSTED = dt.datetime.now(dt.UTC).isoformat()
 
 
 class _Robots:
@@ -31,7 +32,7 @@ class _Robots:
 def _listed(url: str = URL, **changes) -> Listed:
     return replace(Listed(
         source="speedyapply", title="Engineer, Summer Program", company="Acme", apply_url=url, student=True,
-        locations=("Austin, TX",), posted_at=dt.datetime.now(dt.UTC).isoformat(),
+        locations=("Austin, TX",), posted_at=POSTED,
         pay=Pay("USD", 50, 50, "hour"),
     ), **changes)
 

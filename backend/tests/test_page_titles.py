@@ -35,7 +35,7 @@ def test_the_title_a_page_gives_is_written_only_where_the_list_has_a_slug():
     batch = [described("talentbrew"), described("icims"), described("greenhouse")]
     asyncio.run(commit_description_batch(conn, batch))
     statement, params = conn.calls[0]
-    assert "title = COALESCE(v.title, jp.title)" in statement.text
+    assert "title = CASE WHEN jp.source IS NULL THEN COALESCE(v.title, jp.title) ELSE jp.title END" in statement.text
     assert params["titles"] == ["The Page's Title", "The Page's Title", None]
 
 
