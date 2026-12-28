@@ -22,12 +22,12 @@
     color-scheme: dark;
     --indigo: #6256f2;
     --indigo-dark: #6a5efc;
-    --ink: #e9ebf1;
-    --muted: #a2aaba;
-    --line: #2a2f3a;
-    --canvas: #0f1117;
-    --panel: #171a22;
-    --skip: #f4717e;
+    --ink: #f8f9fc;
+    --muted: #c0c7d4;
+    --line: #3a4152;
+    --canvas: #090a0f;
+    --panel: #191c26;
+    --skip: #ff8d98;
   }
 }
 * {

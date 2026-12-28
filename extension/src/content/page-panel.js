@@ -18,7 +18,7 @@
     button.close { top: 78px; right: 32px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #3f4757;
       font: 600 15px/1 system-ui, sans-serif; box-shadow: 0 0 0 1px #c9cdd6, 0 2px 6px -2px rgb(14 19 32 / .45); }
     button.close:hover { background: #eef0f4; color: #0e1320; }
-    @media (prefers-color-scheme: dark) { iframe { background: #0f1117; box-shadow: -1px 0 0 #2a2f3a, -12px 0 32px -12px rgb(0 0 0 / .6); } }
+    @media (prefers-color-scheme: dark) { iframe { background: #090a0f; box-shadow: -1px 0 0 #3a4152, -12px 0 32px -12px rgb(0 0 0 / .6); } }
     svg { width: 30px; height: 30px; display: block; }
     @media print { iframe, button { display: none; } }
   `;

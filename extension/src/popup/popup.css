@@ -3,7 +3,7 @@
 :root { color-scheme: light dark; --panel: #fff; --well: #f6f7f9; --ink: #0e1320; --muted: #4a5163; --line: #e7e9ee; --edge: #d5d9e1; --off: #e7e9ee; --tint: #efedff; --brand: #4b3df5; --brand-dark: #3a2de0; --link: #4b3df5; --link-hover: #3a2de0; --danger: #b91c1c; --mint: #14c08a; }
 /* The website's dark palette (frontend/src/app/theme-dark.css), when the computer is set to dark. */
 @media (prefers-color-scheme: dark) {
-  :root { --panel: #171a22; --well: #0f1117; --ink: #e9ebf1; --muted: #a2aaba; --line: #2a2f3a; --edge: #6e7484; --off: #252a35; --tint: #26224f; --brand: #6256f2; --brand-dark: #5347e0; --link: #968eff; --link-hover: #b3adff; --danger: #f4717e; }
+  :root { --panel: #191c26; --well: #090a0f; --ink: #f8f9fc; --muted: #c0c7d4; --line: #3a4152; --edge: #868da0; --off: #303646; --tint: #26224f; --brand: #6256f2; --brand-dark: #5347e0; --link: #b0a9ff; --link-hover: #c8c3ff; --danger: #ff8d98; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -23,10 +23,11 @@ h1 { font-size: 15px; font-weight: 700; flex: 1; margin: 0; color: var(--ink); l
 #fold:hover { background: var(--tint); }
 #fold::before { content: ""; width: 8px; height: 8px; margin-left: -4px; border: solid var(--muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 #settings:hover, #server-settings:hover { background: var(--tint); color: var(--link-hover); }
-#connect, #server, #sign-in, #home { padding: 16px; overflow: auto; }
+#restart, #connect, #server, #sign-in, #home { padding: 16px; overflow: auto; }
 #ready, #reviews, .review, #home { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 #reviews > select { margin: 10px 18px 0; padding: 6px; font: inherit; }
-#connect, #server, #sign-in, #home { width: min(100%, 520px); margin-inline: auto; }
+#restart, #connect, #server, #sign-in, #home { width: min(100%, 520px); margin-inline: auto; }
+#restart p { margin: 0; }
 h2 { font-size: 17px; margin: 0 0 6px; letter-spacing: -.025em; }
 button.primary:disabled { opacity: 1; background: var(--off); border-color: var(--off); color: var(--muted); box-shadow: none; }
 .tracking { margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }

@@ -135,28 +135,23 @@ function pointer(parent) {
     ring.style.transformOrigin = "75px 75px";
   };
 }
+function jobCard(i) {
+  const [x, y, w, h] = shots.jobs.rects.card1;
+  return [x, y + (shots.jobs.rects.card2[1] - y) * i, w, h];
+}
+const SIGNATURE = "M17 68C36 58 55 37 52 21C49.5 9 37 14 36.5 34L35 83C36 62 46 49 56 49C67 49 65 61 64 70C63.3 80 73 83 84 72";
 function mark(parent, size) {
   const node = el(parent, "", { width: `${size}px`, height: `${size}px` }, `<svg width="${size}" height="${size}" viewBox="0 0 100 100" style="display:block;overflow:visible">
-    <rect width="100" height="100" rx="26" fill="${WHITE}"/><path d="M73.6 39A26 26 0 1 1 47.7 24.1" fill="none" stroke="${INDIGO}" stroke-width="11.5" stroke-linecap="round" pathLength="100" stroke-dasharray="100 200"/><circle r="7.5" fill="#21c98f"/></svg>`);
+    <rect width="100" height="100" rx="26" fill="${WHITE}"/><path d="${SIGNATURE}" fill="none" stroke="${INDIGO}" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" pathLength="100" stroke-dasharray="100 200"/></svg>`);
   const [rect] = node.getElementsByTagName("rect");
-  const [arc] = node.getElementsByTagName("path");
-  const [dot] = node.getElementsByTagName("circle");
+  const [pen] = node.getElementsByTagName("path");
   return Object.assign(node, {
-    draw(t, from, { card = WHITE, line = INDIGO, spot = "#21c98f" } = {}) {
+    draw(t, from) {
       const pop = ramp(t, from, 0.5, "back");
-      rect.setAttribute("fill", card);
-      arc.setAttribute("stroke", line);
-      dot.setAttribute("fill", spot);
       rect.style.transform = `translate(50px, 50px) scale(${Math.max(0, pop)}) translate(-50px, -50px)`;
-      const p = ramp(t, from + 0.12, 0.85, "io");
-      arc.setAttribute("stroke-dashoffset", 100 - 100 * p);
-      arc.style.visibility = p > 0.004 ? "visible" : "hidden";
-      const angle = lerp(-26, 334 - 33.5, p) * (Math.PI / 180);
-      const land = ramp(t, from + 0.9, 0.4, "back");
-      const orbit = [49.8 + 26 * Math.cos(angle), 49.6 + 26 * Math.sin(angle)];
-      dot.setAttribute("cx", lerp(orbit[0], 63, land));
-      dot.setAttribute("cy", lerp(orbit[1], 27.5, land));
-      show(dot, t >= from + 0.1);
+      const p = ramp(t, from + 0.15, 1, "io");
+      pen.setAttribute("stroke-dashoffset", 100 - 100 * p);
+      pen.style.visibility = p > 0.004 ? "visible" : "hidden";
     },
   });
 }
@@ -178,7 +173,7 @@ const build = {
     const cards = [];
     for (let ring = 0; ring < 16; ring += 1) {
       for (let k = 0; k < 7; k += 1) {
-        const node = pic(space, "jobs", [288, 196 + 260 * ((ring * 3 + k) % 7), 944, 248], { round: 14 });
+        const node = pic(space, "jobs", jobCard((ring * 3 + k) % 7), { round: 14 });
         cards.push({ node, ring, angle: (k / 7) * 360 + ring * 17 });
       }
     }
@@ -211,7 +206,7 @@ const build = {
     const back = ghost(root, "FIND&nbsp;FIND&nbsp;FIND", "#5b4ef8", 250, 7.5);
     const space = world(root, 1440, 2200);
     pic(space, "jobs", null, { round: 14, lift: true });
-    const cards = Array.from({ length: 7 }, (_, i) => pic(space, "jobs", [288, 196 + 260 * i, 944, 248], { round: 14, lift: true }));
+    const cards = Array.from({ length: 7 }, (_, i) => pic(space, "jobs", jobCard(i), { round: 14, lift: true }));
     const one = slab(root, ["Job postings from the last two weeks,", "all on one page"]);
     const two = slab(root, ["Ranked by how well", "they match your resume"]);
     const three = slab(root, ["And it says why"], { bg: MINT, color: INK });
@@ -237,7 +232,7 @@ const build = {
       one(t, 8.9, 11.6);
       two(t, 12.4, 14.6);
       three(t, 15.4, 17.5);
-      const [tx, ty] = where(space, 735, 412);
+      const [tx, ty] = where(space, 735, y + 216);
       hand(t, [[17.9, [2050, 1150]], [18.75, [tx, ty], "soft"], [20.5, [tx, ty]]], [18.9], [17.9, 20.4], WHITE);
     };
   },
@@ -268,7 +263,7 @@ const build = {
     const zero = slab(root, ["Now fit your resume", "to that one job"]);
     const one = slab(root, ["Pick only the skills", "you have really used"]);
     const two = slab(root, ["AI rewords your bullets.", "You keep or undo each change."]);
-    const three = slab(root, ["Scored on your own server"], { bg: INDIGO });
+    const three = slab(root, ["Checked before you apply"], { bg: INDIGO });
     const hand = pointer(root);
     return (t) => {
       back(t);
@@ -351,7 +346,6 @@ const build = {
     const helper = el(main.space, "dot", { width: "20px", height: "20px", boxShadow: "0 0 0 5px rgb(126 240 196 / .35)" });
     const trail = Array.from({ length: 6 }, () => el(main.space, "dot", { width: "20px", height: "20px" }));
     const panel = pic(root, "panel", [0, 0, 420, 700], { round: 14, lift: true });
-    const say = pic(root, "panel", [80, 298, 262, 29], { round: 5, lift: true });
     const one = slab(root, ["Queue the jobs you like"], { bg: MINT, color: INK });
     const two = slab(root, ["Auto Apply opens the forms", "and fills them for you"], { bg: MINT, color: INK, then: [INDIGO, WHITE] });
     const three = slab(root, ["Every field, from your own profile"], { bg: MINT, color: INK, bottom: 60 });
@@ -416,10 +410,6 @@ const build = {
       show(panel, t >= 50.7 && t < 53.25);
       const side = keys(t, [[50.7, [210, 350, 1.2, 0, 60, 0, 2400, 540]], [51.3, [210, 350, 1.25, 0, -8, 0, 1640, 540], "out"], [52.95, [210, 350, 1.27, 0, -5, 0, 1640, 540], "linear"], [53.25, [210, 350, 1.27, 0, 40, 0, 2500, 540], "in"]]);
       look(panel, side);
-      show(say, t >= 51.3 && t < 53);
-      const [sx, sy] = where(panel, 210, 313);
-      say.style.outline = `1.5px solid ${INDIGO}`;
-      look(say, [131, 14.5, keys(t, [[51.3, 1.27], [51.6, 2.7, "back"], [52.85, 2.75, "linear"], [53, 1.27]]), 0, 0, 0, sx - 130, sy]);
       one(t, 36.6, 38.1);
       two(t, 39.7, 41.5);
       three(t, 43, 47.3);
@@ -494,25 +484,18 @@ const build = {
 
   yours(root) {
     root.style.background = INK;
-    const lead = big(root, ["Open source.", "On your machine."], { x: 96, y: 96, size: 172 });
-    const shell = el(root, "mono", { width: "1728px", height: "150px", background: "#1a2236", borderRadius: "22px", fontSize: "41px", padding: "47px 48px", color: WHITE, whiteSpace: "pre" });
-    const COMMAND = "docker compose -f selfhost/docker-compose.yml up -d --build --wait";
-    const caret = el(root, "", { width: "22px", height: "50px", background: MINT });
-    const PARTS = [["Web app", INDIGO, WHITE], ["API", MINT, INK], ["Postgres", WHITE, INK], ["Job scraper", INDIGO, WHITE], ["Local AI", MINT, INK]];
-    const blocks = PARTS.map(([name, bg, color]) => el(root, "", { width: "330px", height: "230px", background: bg, color, borderRadius: "26px", display: "flex", alignItems: "flex-end", padding: "26px 30px", fontSize: "45px", whiteSpace: "nowrap", fontWeight: 800, letterSpacing: "-.035em" }, name));
-    const more = big(root, ["Your jobs, your resume, your AI, on your own server."], { x: 96, y: 930, size: 66, color: MINT });
+    const lead = big(root, ["Any field.", "Any device."], { x: 96, y: 84, size: 172 });
+    const FIELDS = ["Software", "Nursing", "Finance", "Marketing", "Teaching", "Civil Engineering", "Sales", "Design", "Accounting", "Research", "Social Work", "Law"];
+    const strip = el(root, "", { display: "flex", gap: "22px", width: "max-content" });
+    [...FIELDS, ...FIELDS].forEach((name, i) => el(strip, "", { position: "static", background: ["#1a2236", INDIGO, "#1a2236", MINT][i % 4], color: i % 4 === 3 ? INK : WHITE, borderRadius: "60px", padding: "24px 42px 28px", fontSize: "50px", fontWeight: 750, letterSpacing: "-.03em", whiteSpace: "nowrap" }, name));
+    const PARTS = [["Website", INDIGO, WHITE], ["Chrome extension", MINT, INK], ["Windows, Mac, Linux", WHITE, INK], ["iPhone", INDIGO, WHITE], ["Android", MINT, INK]];
+    const blocks = PARTS.map(([name, bg, color]) => el(root, "", { width: "330px", height: "230px", background: bg, color, borderRadius: "26px", display: "flex", alignItems: "flex-end", padding: "26px 30px", fontSize: "45px", lineHeight: 1.05, fontWeight: 800, letterSpacing: "-.035em" }, name));
+    const more = big(root, ["Free and open source. Use ours, or run your own."], { x: 96, y: 930, size: 66, color: MINT });
     return (t) => {
       lead(t, 66.2);
       const p = ramp(t, 66.9, 0.7);
-      put(shell, 96, lerp(1200, 480, p));
-      const typed = Math.floor(clamp((t - 67.5) / 1.7) * COMMAND.length);
-      const text = `$ ${COMMAND.slice(0, typed)}`;
-      if (shell.textContent !== text) shell.textContent = text;
-      const range = document.createRange();
-      range.selectNodeContents(shell);
-      const box = range.getBoundingClientRect();
-      show(caret, t > 67.2 && (typed < COMMAND.length ? true : Math.floor(t * 2) % 2 === 0));
-      put(caret, box.right + 6, box.top - 1);
+      put(strip, lerp(1920, 96, p) - Math.max(0, t - 66.9) * 170, 490);
+      show(strip, t >= 66.9);
       blocks.forEach((b, i) => {
         const from = 69.5 + i * 0.25 - 0.18;
         const q = ramp(t, from, 0.55, "back");
@@ -529,8 +512,8 @@ const build = {
     const logo = mark(root, 300);
     const name = big(root, ["HireLoop"], { x: 575, y: 205, size: 268 });
     const verbs = big(root, ["Find. Tailor. Apply. Track."], { y: 590, size: 112, align: "center", color: MINT });
-    const link = big(root, ["github.com/RLinV1/HireLoop"], { y: 770, size: 66, align: "center" });
-    const note = el(root, "", { width: "1920px", textAlign: "center", fontSize: "30px", fontWeight: 550, color: "#dcd8ff" }, "Free and open source, MIT licensed. Demo data: the people, companies and answers are made up.");
+    const link = big(root, ["gethireloop.me"], { y: 762, size: 92, align: "center" });
+    const note = el(root, "", { width: "1920px", textAlign: "center", fontSize: "30px", fontWeight: 550, color: "#dcd8ff" }, "Free to start. Demo data: the people, companies and answers are made up.");
     return (t) => {
       rings.forEach((r, i) => {
         const p = ((t - 74) * 0.16 + i / 5) % 1;

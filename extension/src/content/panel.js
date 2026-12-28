@@ -108,9 +108,9 @@
     .tips { margin: 4px 0 0; padding-left: 16px; list-style: disc; }
     .tips li { margin: 0; padding: 2px 0; font-size: 12px; }
     @media (prefers-color-scheme: dark) {
-      .panel { --panel: #171a22; --ink: #e9ebf1; --muted: #a2aaba; --line: #2a2f3a; --edge: #6e7484; --hover: #252a35; --off: #252a35; --track: #2a2f3a;
-        --brand: #6256f2; --brand-dark: #5347e0; --bar: #968eff; --tint: #26224f; --note: #1d212b; --link: #968eff; --link-hover: #b3adff;
-        --good: #35b483; --good-tint: #10291f; --bad: #f4717e; --bad-tint: #3a1a21; --ask: #6fbdf0; --ask-tint: #0f2737; --warn: #f0b34c; --danger: #f4717e; }
+      .panel { --panel: #191c26; --ink: #f8f9fc; --muted: #c0c7d4; --line: #3a4152; --edge: #868da0; --hover: #303646; --off: #303646; --track: #3a4152;
+        --brand: #6256f2; --brand-dark: #5347e0; --bar: #b0a9ff; --tint: #26224f; --note: #252a37; --link: #b0a9ff; --link-hover: #c8c3ff;
+        --good: #4fcf9c; --good-tint: #10291f; --bad: #ff8d98; --bad-tint: #3a1a21; --ask: #6fbdf0; --ask-tint: #0f2737; --warn: #f7c263; --danger: #ff8d98; }
     }
     @media (max-height: 460px) {
       .panel { overflow: auto; }
