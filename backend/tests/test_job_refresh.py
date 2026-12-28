@@ -390,8 +390,13 @@ async def test_the_snapshots_jobs_are_added_before_the_lists(monkeypatch) -> Non
     monkeypatch.setattr(job_refresh, "get_engine", FakeEngine)
     monkeypatch.setattr(job_refresh, "run_cycle", fake_cycle)
     monkeypatch.setattr(job_refresh, "add_missing", fake_add)
+    async def fake_describe(engine) -> dict:
+        order.append("details")
+        return {}
+
     monkeypatch.setattr(job_refresh, "refresh_lists", fake_lists)
+    monkeypatch.setattr(job_refresh, "describe_lists", fake_describe)
     monkeypatch.delenv("JOBS_SNAPSHOT", raising=False)
     summary = await job_refresh.one_round(full=False, keywords_limit=0)
-    assert order == ["snapshot", "lists"]
+    assert order == ["snapshot", "lists", "details"]
     assert summary["snapshot_added"] == 2

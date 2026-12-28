@@ -147,4 +147,6 @@ async def test_scrape_health_counts_open_jobs_only_the_public_lists_gave(databas
     finally:
         app.dependency_overrides.pop(get_current_account, None)
 
-    assert answer["lists"] == [{"source": "simplify", "jobs": 2}, {"source": "jobright", "jobs": 0}]
+    assert answer["lists"] == [
+        {"source": "simplify", "jobs": 2}, {"source": "speedyapply", "jobs": 0}, {"source": "jobright", "jobs": 0},
+    ]

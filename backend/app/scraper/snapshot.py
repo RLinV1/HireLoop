@@ -27,7 +27,8 @@ read. Workday's bot check turns most of a server's requests away, a different
 share on each network, so GitHub's scraper, or a home computer
 (`scraper/publish_from_home.py`), reads boards this stack may not. The newest
 snapshot's recent postings on `READ_ELSEWHERE` are added when the stack holds no
-job with their link or posting number, open or closed. The lists step then closes
+job with their link or posting number, open or closed. A public list's job with no
+description does not count, so the full posting takes its place. The lists step then closes
 its own copy of a job added here.
 
 `sweep` closes what the cycle never claims. A seeded job has no
@@ -195,7 +196,10 @@ async def add_missing(engine: AsyncEngine, *, url: str | None = None, download=_
 
     async with engine.begin() as conn:
         held = (await conn.scalars(
-            select(_jobs.c.apply_url).where(_on_these(_jobs.c.apply_url))
+            select(_jobs.c.apply_url).where(
+                _on_these(_jobs.c.apply_url),
+                or_(_jobs.c.source.is_(None), _jobs.c.description.is_not(None)),
+            )
         )).all()
         missing = not_held(listings, held)
         if not missing:

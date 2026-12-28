@@ -47,6 +47,40 @@ class TestSimplify:
         assert job.start_term == "Summer 2027"
 
 
+class TestSpeedyApply:
+    def _rows(self, student=True):
+        text = (FIXTURES / "speedyapply.md").read_text(encoding="utf-8")
+        return lists.parse_speedyapply(text, student=student, today=NOW.date())
+
+    def test_reads_real_rows_with_and_without_a_salary_column(self):
+        with_pay, without_pay, yearly = self._rows()
+        assert (with_pay.source, with_pay.company) == ("speedyapply", "NVIDIA")
+        assert with_pay.student
+        assert with_pay.apply_url.startswith("https://nvidia.wd5.myworkdayjobs.com/")
+        assert with_pay.company_domain == "nvidia.com"
+        assert with_pay.pay.period == "hour" and with_pay.pay.low == with_pay.pay.high
+        assert without_pay.pay is None and without_pay.locations
+        assert yearly.pay.period == "year" and yearly.pay.low > 50_000
+
+    def _one(self, title="SWE Intern", age="3d", pay="$50/hr"):
+        company = '<a href="https://www.acme.com"><strong>A &amp; B</strong></a>'
+        link = '<a href="https://acme.com/jobs/1?utm_source=x&amp;id=7"><img src="a.png"></a>'
+        row = f"| {company} | {title} | Austin, TX | {pay} | {link} | {age} |"
+        return lists.parse_speedyapply(row, student=True, today=NOW.date())
+
+    def test_a_row_becomes_plain_text(self):
+        [job] = self._one(title=r"SWE Intern \| Backend")
+        assert (job.company, job.title) == ("A & B", "SWE Intern | Backend")
+        assert job.apply_url == "https://acme.com/jobs/1?id=7"
+        assert job.posted_at == "2026-12-08T00:00:00+00:00"
+
+    def test_a_row_with_no_age_or_too_old_is_left_out(self):
+        assert self._one(age="") == [] and self._one(age="121d") == []
+
+    def test_pay_it_cannot_read_is_left_out(self):
+        assert self._one(pay="Competitive")[0].pay is None
+
+
 class TestJobright:
     def test_reads_each_row_and_carries_the_company_down(self):
         jobs = _jobright()
@@ -97,6 +131,19 @@ class TestRead:
         def pace(self, url):
             pass
 
+    def test_reads_every_source_and_a_failed_one_is_not_complete(self, monkeypatch):
+        speedy = (FIXTURES / "speedyapply.md").read_bytes()
+
+        def get(url, *, timeout):
+            if "speedyapply" in url:
+                return speedy
+            raise urllib.error.HTTPError(url, 500, "down", {}, None)
+
+        monkeypatch.setattr(lists.web, "get", get)
+        found = lists.read(now=NOW, robots=self._Robots())
+        assert found.complete == {"speedyapply"}
+        assert {job.student for job in found.jobs} == {True, False}
+
     def test_a_failed_list_is_not_complete(self, monkeypatch):
         simplify = (FIXTURES / "simplify-new-grad.json").read_bytes()
         jobright = (FIXTURES / "jobright-new-grad.md").read_bytes()
@@ -104,12 +151,14 @@ class TestRead:
         def get(url, *, timeout):
             if "Summer2027" in url:
                 raise urllib.error.HTTPError(url, 500, "down", {}, None)
+            if "speedyapply" in url:
+                return b""
             return simplify if url.endswith(".json") else jobright
 
         monkeypatch.setattr(lists.web, "get", get)
         found = lists.read(now=NOW, robots=self._Robots())
         assert found.complete == {"jobright"}
-        assert list(found.failed) == [lists.SIMPLIFY[0][0]]
+        assert list(found.failed) == [lists.SIMPLIFY[0][0], *(url for url, _ in lists.SPEEDYAPPLY)]
         assert {job.source for job in found.jobs} == {"simplify", "jobright"}
 
     def test_an_empty_list_proves_nothing(self, monkeypatch):

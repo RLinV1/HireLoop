@@ -56,13 +56,14 @@ when the download works (`backend/app/scraper/snapshot.py`). The bundled copy
 is refreshed by hand. Once its postings are older than the Jobs page's two
 weeks, a stack that falls back to it shows nothing until its own first round. Seeded postings are ordinary board
 postings: each board read claims the ones it finds, and a seeded posting no
-board read lists within two days (a Workday or iCIMS posting: two weeks) closes (reason `unknown`). The Simplify and
-Jobright postings are not in the snapshot; each stack reads those lists itself.
+board read lists within two days (a Workday or iCIMS posting: two weeks) closes (reason `unknown`). The public lists'
+postings are not in the snapshot; each stack reads those lists itself.
 
 Each round also adds the newest snapshot's recent Workday and iCIMS postings the stack does
 not hold, by link or posting number (`add_missing`), since GitHub, or a person's home
-computer, reaches boards a stack's own network may not. This runs before the Simplify and
-Jobright step, which then closes its own copy of a job added here.
+computer, reaches boards a stack's own network may not. This runs before the public
+lists' step, which then closes its own copy of a job added here. A list's job with no
+description does not count as held, so the full posting takes its place.
 
 **From a home computer:** `python publish_from_home.py` in `scraper/` reads only the Workday
 and iCIMS boards and pushes their jobs to the `home-postings` branch, one commit replaced
@@ -78,17 +79,28 @@ from the local Ollama only. No outside service schedules it, and embeddings
 stay off (`EMBEDDING_PROVIDER=none`) unless you set a provider. You can still
 run `scrape_worker` or `import_jobs` yourself (`selfhost/README.md`).
 
-**Simplify and Jobright.** At start-up, and after the boards in each round, HireLoop reads
+**Simplify, SpeedyApply and Jobright.** At start-up, and after the boards in each round, HireLoop reads
 Simplify's public GitHub lists (`SimplifyJobs/New-Grad-Positions`,
-`SimplifyJobs/Summer2027-Internships`, every category, active) and Jobright's 34
+`SimplifyJobs/Summer2027-Internships`, every category, active), SpeedyApply's four US lists
+(`speedyapply/2027-SWE-College-Jobs` and `2027-AI-College-Jobs`, software and AI only, with
+the pay it states) and Jobright's 34
 (`jobright-ai/2026-<field>-New-Grad` and `-Internship`: software, engineering,
 accounting, marketing, sales, support, HR, legal, education and the rest,
 `JOBRIGHT` in `lists.py`). Only jobs from the last two weeks are added: about 18,000
 of 56,000 rows on 2026-12-27. They are also how jobs on Workday reach a server Workday
 refuses (`scraper/docs/workday.md`). They name
 postings on company sites (Amazon, Apple, Microsoft) and boards HireLoop does not
-read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
-`jobright` and the list's facts, with no description.
+read yet. Each becomes a posting with `job_postings.source` set to `simplify`,
+`speedyapply` or `jobright` and the list's facts.
+
+**Their descriptions.** After the lists, each round reads the posting behind up to 300 list
+jobs from the last two weeks that have no description (`describe_lists` in
+`backend/app/scraper/descriptions.py`), which fills in the description, work style, visa
+wording and any pay range. It works where the link names one posting on a hiring system
+the scraper reads and the site allows it. It honours robots.txt and the scraper's own
+limits: on 2026-12-28 iCIMS and SmartRecruiters did not allow it and Workday refused, so
+those jobs keep the list's facts until a board read or the snapshot brings the full posting.
+Jobright's links are never opened.
 
 - **English only, for now** (Raymond's call, 2026-12-27): a posting whose title is in
   another language is left out, from the lists and from company job boards alike
@@ -103,8 +115,8 @@ read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
 - A posting a board read found wins: same link, same posting number, or the same job
   by company, title and place (`backend/app/scraper/same_job.py`). Titles are compared
   as words, without season, year, work style and "new grad" synonyms; any other word
-  that differs makes two jobs. Simplify's wins over Jobright's, because Simplify's link
-  is the employer's form and Jobright's is jobright.ai's page for the job (its bot check
+  that differs makes two jobs. Between lists, Simplify's wins, then SpeedyApply's,
+  then Jobright's. Jobright is last because the others' link is the employer's form and Jobright's is jobright.ai's page for the job (its bot check
   hides the employer's link).
 - A Jobright job the company's own board lists gets the employer's link and the board's
   date, and becomes that board's job (`source` empty). The round's board cycle hands over
@@ -123,7 +135,7 @@ read yet. Each becomes a posting with `job_postings.source` set to `simplify` or
 - A company the sources name differently is joined by a short list in `same_job.py`.
 - A list posting closes when a list read whole no longer names it
   (`gone_from_board`), or when a board now has it (`replaced`).
-- Neither repo has a license file. HireLoop copies nothing from them into the repo;
+- None of the repos has a license file. HireLoop copies nothing from them into the repo;
   each user's own stack reads the public files. `JOBS_LISTS=0` turns it off.
 - Code: `backend/app/scraper/lists.py` (dedupe, import, closing) and
   `scraper/workit_scraper/lists.py` (reading the lists).

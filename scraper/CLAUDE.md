@@ -471,18 +471,19 @@ you keep it**, by hand. Postings themselves are always read from the employer.
 
 How to run discovery by hand, and its rules: `docs/discovery.md`.
 
-**Simplify's and Jobright's lists are also read as postings** (`lists.py`),
+**Simplify's, SpeedyApply's and Jobright's lists are also read as postings** (`lists.py`),
 by the backend's `jobs` service only, for postings on company sites and
 boards not in this catalog. That is the one exception to "postings are read
-from the employer": those postings carry the list's facts and no description,
+from the employer": those postings carry the list's facts, with the description
+read from the posting's own page where its hiring system allows it (never Jobright's),
 and a board's copy always wins (`backend/app/scraper/lists.py`). Jobright's
 links are jobright.ai pages behind a bot check: never request one. The backend
 swaps in the employer's link when the company's own board lists the job. The
 first 8 hex digits of a Jobright job id are the time it was first added; it
 lists old jobs again as new, so the earlier of that and the listed day is the
 date.
-Its repos are named `2026-...` and renamed some seasons; update `SIMPLIFY` and
-`JOBRIGHT` with `SOURCES`.
+Its repos are named `2026-...` and renamed some seasons; update `SIMPLIFY`,
+`SPEEDYAPPLY` and `JOBRIGHT` with `SOURCES`.
 
 ## `feed.json` is the backend's only view of the CLI scraper
 

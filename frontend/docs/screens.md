@@ -282,7 +282,7 @@ The business side is hidden behind `/coming-soon`. The code exists: `/company` (
 
 **Feedback** (`?tab=feedback`) lists what people sent from **Send Feedback** in the profile menu, New or Done, with who sent it. The Admin row's count in the profile menu adds new feedback to waiting requests.
 
-For accounts the API marks as admins. **Scrape Health** shows the scraper's runs by day and the failed reads by reason, for the period the title row sets (held in the address). Its **Jobs from Public Lists** card counts the open jobs only Simplify or Jobright gave: a job a board read also found counts as the board's. **Resume Reading** shows, for each uploaded resume, whether a model or the rule-based parser read it, and answers first whether models are reading at all.
+For accounts the API marks as admins. **Scrape Health** shows the scraper's runs by day and the failed reads by reason, for the period the title row sets (held in the address). Its **Jobs from Public Lists** card counts the open jobs only Simplify, SpeedyApply or Jobright gave: a job a board read also found counts as the board's. **Resume Reading** shows, for each uploaded resume, whether a model or the rule-based parser read it, and answers first whether models are reading at all.
 
 ## Help (`/help`)
 
