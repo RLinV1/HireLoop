@@ -41,6 +41,9 @@ docker compose -f selfhost/docker-compose.yml --profile observability rm -sf all
   so never publish it without a password and HTTPS.
 - Alloy reads the Docker socket and the machine's files. That is close to full
   control of the machine, so never give it a host port.
+- Newer Docker keeps images in containerd, so the container numbers also need
+  its socket (`containerd_host` in `selfhost/observability/config.alloy`).
+  Without it every container panel is empty and nothing logs an error.
 - On Docker Desktop, "machine" means Docker's own virtual machine.
 - There are no alerts here.
 
