@@ -23,7 +23,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.llm import LLM, ScoutUnavailable
 
 from app.config import get_settings
-from app.models.ai_settings import AI_Preference
 from app.models.built_resume import Built_Resume
 from app.models.jobs import Job_Post
 from app.models.tailor_requests import Tailor_Request
@@ -119,13 +118,6 @@ async def source_of(session: AsyncSession, applicant_id: uuid.UUID, body: Tailor
         raise Refused(404, "Resume not found")
     except tailor.NothingRead:
         raise Refused(409, NOTHING_READ)
-
-
-async def writer(session: AsyncSession, applicant_id: uuid.UUID) -> str:
-    """Who writes the run: `local` (the stack's model) or `claude` (the
-    applicant's own, over MCP), from Settings > AI Models."""
-    pref = await session.get(AI_Preference, applicant_id)
-    return pref.writer if pref else "local"
 
 
 async def prepare(
@@ -252,7 +244,7 @@ async def ask_claude(
             Tailor_Request.created_at > since)
     )).all()
     if len(waiting) >= MAX_OPEN_REQUESTS:
-        raise Refused(429, f"{MAX_OPEN_REQUESTS} Tailor runs already wait for your Claude. Ask Claude to finish them "
+        raise Refused(429, f"{MAX_OPEN_REQUESTS} Tailor runs already wait for your AI. Ask it to finish them "
                            "first.")
     row = Tailor_Request(
         id=uuid.uuid4(), applicant_id=applicant_id, job_posting_id=prep.job.id,

@@ -17,7 +17,7 @@ const PHASE = {
  *  Models, My Claude): the screen waits until Claude saves it over MCP. */
 const CLAUDE_PHASE = {
   retrieving: "Reading your resume and the job",
-  claude: "Waiting for your Claude to rewrite your bullets",
+  claude: "Waiting for your Claude or ChatGPT",
   compiling: "Opening your resume",
 } as const;
 export type Phase = keyof typeof PHASE | keyof typeof CLAUDE_PHASE;
@@ -115,8 +115,8 @@ export function TailorRunning({
         footer={
           <div className="mt-5 flex flex-col items-center gap-3 text-center">
             <p className="text-label text-ink-muted">
-              In Claude, run the prompt <strong>Tailor my HireLoop resume</strong>, or ask it to
-              tailor your HireLoop resume. This opens on its own once Claude saves it.
+              Open your Claude or ChatGPT and say <strong>Tailor my HireLoop resume</strong>. This
+              opens on its own once it saves. Not connected yet? Go to Settings, then AI Models.
             </p>
             {onStop && (
               <Button variant="ghost" size="sm" onClick={onStop}>

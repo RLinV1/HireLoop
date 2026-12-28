@@ -25,8 +25,9 @@ import hashlib
 import re
 
 from workit_scout.identity import Identity
-from workit_scout.llm import LLM
+from workit_scout.llm import LLM, ScoutUnavailable
 
+from app.config import get_settings
 from app.models.jobs import Job_Post
 from app.schemas.keywords import Keyword, KeywordReading
 from app.services import skill_catalog
@@ -178,11 +179,21 @@ async def ensure(job: Job_Post, llm: LLM) -> tuple[list[Keyword], bool]:
     """The posting's keywords and whether they were just extracted: the
     cache, else the model's, stored on the posting (the caller commits it).
     The keyword match and Tailor both read keywords through this; which
-    use an extraction spends stays theirs. Raises like `extract`."""
+    use an extraction spends stays theirs. Raises like `extract`, except on
+    the live site, where no model runs and the skill catalog reads them."""
     found = cached(job)
     if found is not None:
         return found, False
-    found = await extract(job, llm)
+    try:
+        found = await extract(job, llm)
+    except ScoutUnavailable:
+        if not get_settings().hireloop_hosted:
+            raise
+        from app.services.ats_score import posting_keywords
+
+        found = posting_keywords(job.title, job.description, job.company_name)
+        store(job, found)
+        return found, False
     store(job, found)
     return found, True
 

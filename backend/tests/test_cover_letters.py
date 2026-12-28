@@ -367,6 +367,15 @@ async def test_the_users_writer_setting_picks_who_writes(student):
     assert res.json()["status"] == "pending"
 
 
+@pytest.mark.parametrize("body", [{}, {"writer": "local"}])
+async def test_on_the_live_site_the_applicant_s_own_ai_writes(student, monkeypatch, body):
+    client, me = student
+    monkeypatch.setattr(get_settings(), "hireloop_hosted", True)
+    assert (await client.get(f"{me}/ai")).json()["writer"] == "claude"
+    res = await client.post(f"{me}/letters/generate", json={"posting": "Build things", **body})
+    assert res.status_code == 200 and res.json()["status"] == "pending", res.text
+
+
 async def test_a_pending_letter_whose_request_was_taken_back_shows_failed(student, database):
     client, me = student
     letter = (await client.post(f"{me}/letters/generate", json={"posting": "x", "writer": "claude"})).json()
