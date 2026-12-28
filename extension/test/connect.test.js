@@ -12,7 +12,7 @@ const LIVE = "https://api.gethireloop.me";
 const SITE = "https://gethireloop.me";
 const OUT = { apiUrl: "", webUrl: "", email: "", connected: false, signedIn: false };
 
-async function open(status, { granted = true } = {}) {
+async function open(status, { granted = true, kept = {} } = {}) {
   const dom = new JSDOM(src("src/popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { runScripts: "outside-only" });
   const { window } = dom;
   const calls = { sent: [], asked: [] };
@@ -30,16 +30,18 @@ async function open(status, { granted = true } = {}) {
       onMessage: { addListener() {} },
       sendMessage: (message, done) => { calls.sent.push(message); done(answer(message)); },
     },
-    storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener: (listener) => listeners.push(listener) } },
+    storage: { local: { get: async () => kept, set: async (more) => { Object.assign(kept, more); } }, onChanged: { addListener: (listener) => listeners.push(listener) } },
     permissions: { request: async ({ origins }) => { calls.asked.push(...origins); return granted; } },
   };
-  window.eval("window.sidebar = () => () => {};");
+  let onPage;
+  window.takeSidebar = (options) => { onPage = options.page; };
+  window.eval("window.sidebar = (options) => { takeSidebar(options); return () => {}; };");
   window.eval(src("src/shared/server.js"));
   window.eval(src("src/popup/popup.js"));
   await tick();
   const $ = (id) => window.document.getElementById(id);
   return {
-    $, calls,
+    $, calls, onPage,
     shown: () => ["connect", "server", "sign-in", "ready"].filter((id) => !$(id).hidden),
     connects: () => calls.sent.filter((m) => m.type === "connect").map((m) => m.apiUrl),
     becomes: async (next, area, changes) => {
@@ -156,6 +158,31 @@ test("the password leaves its box as soon as Sign In is pressed", async () => {
   panel.$("sign-in-form").dispatchEvent(new (panel.$("password").ownerDocument.defaultView.Event)("submit", { cancelable: true }));
   assert.equal(panel.$("password").value, "");
   assert.equal(panel.calls.sent.find((m) => m.type === "signIn").password, "a password");
+});
+
+test("Settings keeps each choice, on until turned off", async () => {
+  const kept = { workdaySkills: false };
+  const panel = await open(OUT, { kept });
+  assert.deepEqual(["answer-on-fill", "tick-agreements", "never-worked-here", "workday-skills"].map((id) => panel.$(id).checked), [true, true, true, false]);
+  assert.deepEqual([...panel.$("appearance").options].map((o) => o.textContent), ["System", "Light", "Dark"]);
+  assert.equal(panel.$("appearance").value, "system");
+  assert.equal((await open(OUT, { kept: { appearance: "website" } })).$("appearance").value, "system");
+  await panel.press("tick-agreements");
+  assert.equal(kept.tickAgreements, false);
+  panel.$("appearance").value = "dark";
+  panel.$("appearance").dispatchEvent(new (panel.$("appearance").ownerDocument.defaultView.Event)("change"));
+  assert.equal(kept.appearance, "dark");
+  for (const gone of ["auto-track", "auto-draft"]) assert.equal(panel.$(gone), null);
+});
+
+test("the Workday settings show only beside a Workday page", async () => {
+  const panel = await open(OUT);
+  for (const [address, hidden] of [
+    ["https://acme.wd1.myworkdayjobs.com/en-US/jobs/job/x", false], ["https://boards.greenhouse.io/acme", true], ["https://notmyworkdayjobs.com/", true], [undefined, true],
+  ]) {
+    panel.onPage(address);
+    assert.equal(panel.$("workday-settings").hidden, hidden, String(address));
+  }
 });
 
 test("signing in asks for the website too, and Settings links to Auto Apply with no job site switch", async () => {

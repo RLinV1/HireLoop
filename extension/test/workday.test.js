@@ -457,7 +457,7 @@ describe("Workday", { concurrency: 8 }, () => {
     assert.deepEqual(await majorOn(list, "Computer Engineering"), ["Computer Engineering"]);
   });
 
-  async function skillsPage({ saved, listed, pre, search }) {
+  async function skillsPage({ saved, listed, pre, search, ctx }) {
     const f = await flow((data) => { data.answers.how_heard = "LinkedIn"; data.bank.skills = saved.map((name) => ({ name })); });
     await f.run();
     f.W.values.candidateIsPreviousWorker = "No";
@@ -465,7 +465,7 @@ describe("Workday", { concurrency: 8 }, () => {
     if (pre) f.W.values["skills--skills"] = pre.slice();
     if (search) Object.assign(f.W.search, search);
     await f.next(1);
-    const results = await f.run();
+    const results = await f.run(ctx);
     const box = f.doc.getElementById("skills--skills");
     return { ...f, box, result: results.find((r) => r.d.el.id === "skills--skills"), open: () => f.doc.querySelector("[data-automation-id=promptPopup]") };
   }
@@ -478,6 +478,13 @@ describe("Workday", { concurrency: 8 }, () => {
     assert.equal(box.value, "");
     assert.equal(open(), null);
     assert.equal(W.searches.filter((s) => s.id === "skills--skills").length, 3);
+  });
+
+  test("skills: with Fill In My Skills off, the box is left alone and nothing is searched", async () => {
+    const { pills, W, result } = await skillsPage({ saved: ["Python"], ctx: { skipSkills: true } });
+    assert.deepEqual(pills("skills--skills"), []);
+    assert.equal(result.status, "unmatched");
+    assert.equal(W.searches.filter((s) => s.id === "skills--skills").length, 0);
   });
 
   test("skills: a saved skill that is already a pill is neither searched nor removed", async () => {

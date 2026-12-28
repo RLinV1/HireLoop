@@ -189,15 +189,6 @@ test("service worker: the applicant's submit, once confirmed, is tracked as Appl
   assert.equal(seen.length, 4);
 });
 
-test("service worker: with auto-track turned off, nothing is sent", async () => {
-  const { seen, fetchImpl } = recording();
-  const send = worker(fetchImpl, { local: { autoTrack: false } });
-  const job = { company: "Initech", title: "Backend Intern" };
-  await send({ type: "submitAttempt", job });
-  assert.equal((await send({ type: "submitConfirmed", job })).data, false);
-  assert.equal(seen.length, 0);
-});
-
 test("service worker: a notice that fails never undoes the tracking", async () => {
   const { seen, fetchImpl } = recording();
   const send = worker(async (url, init) => (url.endsWith("/gmail/notify") ? { ok: false, status: 503, json: async () => ({ detail: "Gmail is not set up" }), headers: new Map() } : fetchImpl(url, init)));
@@ -251,4 +242,23 @@ test("service worker: the page saying it went in after Submit is tracked once", 
   await t.press(1);
   await t.loaded();
   assert.equal(t.applied(), 1);
+});
+
+test("a resume sent with no answers to keep is still recorded with the application", async () => {
+  const { seen, fetchImpl } = recording();
+  const send = worker(fetchImpl);
+  const job = { company: "Initech", title: "Backend Intern" };
+  await send({ type: "chooseResume", choice: { kind: "uploaded", id: "00000000-0000-4000-8000-000000000201", name: "cv.pdf" } });
+  await send({ type: "resume" });
+  await send({ type: "submitAttempt", job, answers: [], attached: { resume: true } });
+  await send({ type: "submitConfirmed", job });
+  const sent = seen.find((c) => c.url.endsWith("/sent"));
+  assert.ok(sent, "sent");
+  assert.equal(sent.body.resume.id, "00000000-0000-4000-8000-000000000201");
+});
+
+test("the fill is told the panel's choices, on unless turned off", async () => {
+  const { fetchImpl } = recording();
+  assert.deepEqual({ ...(await worker(fetchImpl)({ type: "fillChoices" })).data }, { tickAgreements: true, neverWorkedHere: true, workdaySkills: true });
+  assert.deepEqual({ ...(await worker(fetchImpl, { local: { tickAgreements: false, workdaySkills: false } })({ type: "fillChoices" })).data }, { tickAgreements: false, neverWorkedHere: true, workdaySkills: false });
 });
