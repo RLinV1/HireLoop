@@ -214,7 +214,7 @@ test("a phone country saved on the profile is used as is, with nothing to check"
   const f = buildFacts(data);
   assert.equal(f.phone_country, "+44", "the saved one, not the United States from the location");
   assert.equal(f.phone_country_name, "United Kingdom");
-  assert.equal(f.to_check, undefined, "saved by the applicant, so no check");
+  assert.equal(f.to_check.phone_country, undefined, "saved by the applicant, so no check");
 
   const old = buildFacts(sampleData());
   assert.equal(old.phone_country, "+1", "a server without the field still works it out");

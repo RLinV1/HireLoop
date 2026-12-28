@@ -82,7 +82,7 @@ test("the service worker answers the web app's exact origin only: Auto Apply's m
   const body = bg.slice(bg.indexOf("async function fromWebApp"), bg.indexOf("function countsOf"));
   assert.match(body, /if \(!web \|\| !sender\.tab \|\| from !== web\.origin\) throw/);
   const types = [...body.matchAll(/case "([^"]+)":/g)].map((x) => x[1]).sort();
-  assert.deepEqual(types, ["ping", "run/close", "run/open", "run/show", "run/status", "signedIn", "theme"]);
+  assert.deepEqual(types, ["ping", "run/close", "run/open", "run/show", "run/status", "signedIn"]);
   assert.match(bg, /js: \["src\/web\/bridge\.js"\]/);
   assert.match(bg, /matches: \[web\.pattern\]/);
 });

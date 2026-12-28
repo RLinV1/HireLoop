@@ -57,7 +57,6 @@ test("pickWriter: the chosen writer first, else the other one that can answer", 
   assert.equal(qb.pickWriter({ ...READY, local: false, claude: true }), "claude");
   assert.equal(qb.pickWriter({ ...READY, drafts_left: 0 }), null, "no drafts left today");
   assert.equal(qb.pickWriter({ ...READY, drafts_left: 0, claude: true }), "claude");
-  assert.equal(qb.pickWriter({ off: true }), null);
   assert.equal(qb.pickWriter(null), null);
 });
 
@@ -65,7 +64,6 @@ test("pickWriter: the applicant's own API key comes first, with no daily limit",
   assert.equal(qb.pickWriter({ ...READY, api_key: "anthropic" }), "key");
   assert.equal(qb.pickWriter({ ...READY, writer: "claude", claude: true, api_key: "openai" }), "key");
   assert.equal(qb.pickWriter({ ...READY, drafts_left: 0, api_key: "openai" }), "key");
-  assert.equal(qb.pickWriter({ off: true, api_key: "anthropic" }), null, "the setting off still wins");
   const live = { writer: "local", local: false, claude: false, drafts_left: 20, hosted: true };
   assert.equal(qb.pickWriter(live), null);
   assert.equal(qb.pickWriter({ ...live, claude: true }), "claude");
@@ -143,11 +141,8 @@ test("only a written question the helper can type into gets a button, never a co
   qb.remove();
 });
 
-test("with the setting off, or no written question, no button is drawn", async () => {
+test("with no written question, no button is drawn", async () => {
   const { doc, results } = await form();
-  qb.show(doc, results, hooks({ aiStatus: async () => ({ off: true }) }).hooks);
-  await tick();
-  assert.equal(doc.getElementById(qb.HOST_ID), null);
   qb.show(doc, [], hooks().hooks);
   await tick();
   assert.equal(doc.getElementById(qb.HOST_ID), null);
@@ -499,11 +494,9 @@ test("service worker: aiStatus reads GET /autofill/ai from the configured server
   assert.deepEqual(seen, [{ url: "http://localhost:8000/autofill/ai", method: "GET" }]);
 });
 
-test("service worker: with the buttons turned off in the extension, aiStatus says off and asks no server", async () => {
-  const seen = [];
-  const send = worker(async (url) => { seen.push(url); return json(READY); }, { local: { autoDraft: false } });
+test("service worker: the buttons stay on for someone who had turned them off before the setting went", async () => {
+  const send = worker(async () => json(READY), { local: { autoDraft: false } });
   const reply = await send({ type: "aiStatus" });
   assert.equal(reply.ok, true, reply.error);
-  assert.deepEqual({ ...reply.data }, { off: true });
-  assert.deepEqual(seen.filter((u) => /\/autofill\/ai/.test(u)), []);
+  assert.equal(reply.data.off, undefined);
 });
