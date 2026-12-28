@@ -235,6 +235,8 @@
     return false;
   }
 
+  const MATCH_UPLOAD = /\b(how (well )?you match|see your match|match(es|ed)? you (with|to) (this|the|a|open)|(personali[sz]ed|recommended) jobs?|job recommendations?)\b/;
+
   const REQUIRED_MARK = /[*✱]|\(\s*required\s*\)/i;
   const STAR_NOTE = /(?:\bfields? (?:marked|with)\b|\brequired (?:fields? )?(?:are )?marked\b)[^.]*[*✱][^.]*|[*✱]\)?\s*(?:indicates|denotes|marks|=)[^.]*/gi;
 
@@ -513,6 +515,7 @@
           d.accept = el.getAttribute("accept") || "";
           d.siteAutofill = siteAutofill(el);
           d.near = nearText(el);
+          d.siteMatch = !d.required && !el.closest("form") && MATCH_UPLOAD.test(words(d.near));
           out.push(d);
           continue;
         }

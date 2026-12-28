@@ -99,6 +99,33 @@
     return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, HISTORY].some((no) => no.test(words)) && !REFUSAL.test(words.replace(RIGHTS, " "));
   }
 
+  const AGREE = /^(yes,? )?(i )?(agree|accept|consent|acknowledge)\W*$/i;
+  const SWORN = /\bcertif|\battest|\bunder penalty\b|\bsignature\b|\barbitration\b|\bwaive|\bbackground (check|screen|investigation)|\bnon[- ]?(compete|disclosure)\b/i;
+  const COOKIES = /\bcookies?\b/i;
+
+  /**
+   * The I Agree of an open privacy or terms notice, or null. Never one that
+   * asks anything else, states a fact about the applicant or is about cookies.
+   */
+  function noticeButton(doc) {
+    for (const box of doc.querySelectorAll("dialog, [role='dialog'], [role='alertdialog'], [aria-modal='true']")) {
+      if (!shown(box) || box.querySelector("input:not([type='hidden']), select, textarea, iframe")) continue;
+      const buttons = [...box.querySelectorAll("button, [role='button']")].filter((el) => AGREE.test(wordsOf(el)) && !disabled(el) && shown(el));
+      if (buttons.length !== 1) continue;
+      const heading = doc.getElementById(box.getAttribute("aria-labelledby") || "") || box.querySelector("h1, h2, h3, [role='heading']");
+      const title = heading ? wordsOf(heading) : "";
+      const text = box.cloneNode(true);
+      text.querySelectorAll("button, [role='button'], style, script").forEach((n) => n.remove());
+      const all = String(text.textContent || "").replace(/\s+/g, " ").trim();
+      const from = all.search(/by (clicking|selecting|pressing|choosing|accepting|agreeing|continuing)\b/i);
+      const said = from >= 0 ? all.slice(from) : title;
+      if (!TERMS.test(said) || SWORN.test(all) || COOKIES.test(`${title} ${said}`) || REFUSAL.test(said)) continue;
+      if ([FACT, OPT_IN, HISTORY].some((no) => no.test(said))) continue;
+      return { el: buttons[0], box, title: title || "Privacy notice", said };
+    }
+    return null;
+  }
+
   // A final Submit says it sends the application, and nothing else.
   const FINAL = /^(submit|submit (my |your |the |this )?application|send (my |your |the )?application|apply|apply now|submit and apply|complete (my |your )?application|finish and submit)$/i;
 
@@ -243,5 +270,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, watchTyping, MAX_LABEL };
+  return { termsBox, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, watchTyping, MAX_LABEL };
 });

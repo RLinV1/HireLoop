@@ -10,7 +10,10 @@ You stay in charge of every application.
 - It fills only empty fields, and only with facts you saved. A field your data
   does not answer stays blank and is listed under **Needs you**. Two
   exceptions: with no saved answer, "How did you hear about us?" gets
-  LinkedIn (change it on your profile), and a list that lacks your school,
+  LinkedIn (change it on your profile; a list without your answer gets a job
+  board, social media, the company website or Other, in that order, never a
+  referral, and the **Details** list that opens beside it is filled too, both
+  marked for you to check), and a list that lacks your school,
   degree, major, location or graduation date gets its closest option, marked
   for you to check. Two facts are worked out from saved ones and marked for
   you to check: with no middle name saved, a full name of three or more
@@ -51,7 +54,10 @@ You stay in charge of every application.
   untick stays unticked on that page. A box that refuses something (do not,
   opt out, decline), signs you up for messages or says something about your
   past (never worked for, convicted) is left for you, as is a very long one. A bare "I agree" is ticked only when the
-  words around it are about terms or privacy. It never ticks a box that states a fact
+  words around it are about terms or privacy. It also presses
+  **I Agree** on a privacy or terms notice the site opens over the page, once,
+  and lists it (never a cookie banner, or a notice that asks or states anything
+  else). It never ticks a box that states a fact
   about you (that your answers are true, that you can work here, your age,
   a background check, an EEO answer, a signature) or a marketing, SMS or
   "future roles" box. It never puts your
@@ -394,7 +400,8 @@ Next** gets that resume, for its file and its AI answers:
   Apply page.
 
 **A posting page with no form.** When the page a queue tab lands on has no
-application form (no name, resume or password box) and every Apply control
+application form (no name, resume or password box; an upload that only scores
+how well you match, as on Eightfold, is not one and gets no resume) and every Apply control
 on it is a plain Apply link (`Apply`, `Apply now`, `Apply for this job`) to
 one address, the tab opens that address, once
 (`src/content/apply-link.js`). It must be on the page's own site (and not
@@ -674,7 +681,8 @@ Routes (`backend/app/routers/site_accounts.py`):
   Workday, Enter lists LinkedIn twice; the first is picked, 2026-12-12);
   "previously worked here" is left for you, and so are
   felony, relatives, earlier employment, confidentiality and salary range
-  questions. "18 or older" is Yes when you saved no answer, to check.
+  questions. "18 or older" is Yes when you saved no answer, to check, and
+  "16 or older" (14 and 15 too) is always Yes.
   Sponsorship asked as "I do not need any sponsorship" is answered from your
   saved answer, or left blank when your saved facts do not settle it. A menu
   in the page's header is not a field. The first real Workday application was

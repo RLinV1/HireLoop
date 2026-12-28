@@ -71,7 +71,7 @@
       declined: { any: DECLINE },
     },
     work_authorization_status: {
-      us_citizen: { any: /\bu ?s citizen\b|\bcitizen of the united states\b|^citizen$|\bus national\b/, not: /\bnot\b/ },
+      us_citizen: { any: /\bu ?s citizen\b|\bcitizen of the (united states|u ?s)\b|^citizen$|\bus national\b/, not: /\bnot\b/ },
       permanent_resident: { any: /\bpermanent resident\b|\bgreen card\b|\blawful permanent\b/ },
       f1_student: { any: /\bf ?1\b|\bstudent visa\b|\bopt\b|\bcpt\b/ },
       h1b: { any: /\bh ?1 ?b\b/ },
@@ -119,6 +119,8 @@
 
   const STATES = profile.STATES;
   const STATUS_KEYS = new Set(["work_authorized_us", "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person"]);
+  const ON_A_VISA = new Set(["f1_student", "h1b", "other_visa"]);
+  const NAMES_A_VISA = /\bvisa\b|\b(f|h|j|l|o) ?1\b|\btn\b|\bnon ?immigrant\b/;
   const PRONOUN_WORDS = { he_him: "he/him", she_her: "she/her", they_them: "they/them" };
 
 
@@ -365,7 +367,11 @@
       // Someone who never served is not a protected veteran either.
       return exact >= 0 ? exact : byPattern(real, CHOICES.veteran_status.not_protected_veteran);
     }
-    if (CHOICES[key]) return byPattern(real, CHOICES[key][value] || { any: /$^/ });
+    if (CHOICES[key]) {
+      const said = byPattern(real, CHOICES[key][value] || { any: /$^/ });
+      const outside = said < 0 && key === "work_authorization_status" && ON_A_VISA.has(value) && !real.some((w) => NAMES_A_VISA.test(w));
+      return outside ? only(real, (w) => /^none of (the )?(above|these)\b/.test(w)) : said;
+    }
 
     if (key === "phone_country") return chooseDialCode(options, real, value, facts);
     if (key === "state") return chooseState(real, value);
@@ -408,7 +414,7 @@
       .replace(/ university$/, "");
   }
 
-  const CLOSEST = new Set(["school", "degree", "degree_completed", "field_of_study", "how_heard", "location", "graduation"]);
+  const CLOSEST = new Set(["school", "degree", "degree_completed", "field_of_study", "how_heard", "how_heard_detail", "location", "graduation"]);
   const PLAIN_WORDS = /^(university|college|school|institute|the|of|at|and|in|for)$/;
   const OTHER = /^(other|not listed|my [a-z]+ (is not|isn t) listed)\b/;
 
@@ -429,6 +435,24 @@
     return best;
   }
 
+  const SOURCES = [
+    /\blinked ?in\b/,
+    /\bjob (board|site|search)s?\b/,
+    /\bsocial (media|network)/,
+    /^(?!.*\badvert).*\b(online|internet)\b/,
+    /\b(company|corporate|careers?) (web ?)?(site|page)\b/,
+    OTHER,
+    /\badvert/,
+  ];
+
+  function firstOf(labels, patterns) {
+    for (const pattern of patterns) {
+      const i = labels.findIndex((w) => pattern.test(w) && !/\breferral\b/.test(w));
+      if (i >= 0) return i;
+    }
+    return -1;
+  }
+
   function closest(key, value, options, facts = {}) {
     if (!CLOSEST.has(key) || value == null || value === "" || Array.isArray(value)) return -1;
     const labels = options.map((o) => (isPlaceholder(o.label) ? "" : optionWords(key, o.label)));
@@ -445,8 +469,11 @@
       return named >= 0 || !Object.values(STATES).includes(state) ? named : labels.findIndex((w) => US_NAMES.test(w));
     }
     if (key === "how_heard") {
-      const online = labels.findIndex((w) => /\b(job (board|site)s?|social media|online|internet)\b/.test(w));
-      return online >= 0 ? online : other;
+      return firstOf(labels, SOURCES);
+    }
+    if (key === "how_heard_detail") {
+      const known = firstOf(labels, SOURCES);
+      return known >= 0 ? known : labels.findIndex(Boolean);
     }
     if (key === "degree" || key === "degree_completed") {
       const level = DEGREES.find(([mine]) => mine.test(want));
