@@ -1,5 +1,5 @@
-"""Early-career job postings for every major straight from two sets of public
-GitHub lists: Simplify's and Jobright's.
+"""Job postings for every major straight from public GitHub lists: Simplify's,
+SpeedyApply's, coawp's, CareerKernel's and Jobright's.
 
 Board reads (`providers`) only reach companies in `boards.csv` on a hiring
 system HireLoop can read. These lists also name postings on company sites
@@ -17,10 +17,20 @@ wins over the same posting from a list.
   the company's own board. Jobright lists old jobs again as new, so a job is
   dated by its id when that is earlier (`_first_added`).
 
-Both are read from raw.githubusercontent.com through `web.get`, behind
+- **coawp** publishes US internships and co-ops in every field as one JSON file.
+- **CareerKernel** publishes one Markdown file per field, named by each README,
+  for internships and for full-time jobs. Its full-time list mixes levels, so
+  each row carries what its title states (`shortlist.level`) or None. Ages
+  count from the file's own "Last rebuilt" time: a list that stops being
+  rebuilt must not make old jobs look new. It drops every job after 14 days,
+  open or not.
+
+coawp's and CareerKernel's lists are CC BY 4.0: the website credits each with
+a link on every job (`frontend/src/lib/job-source.ts`).
+
+All are read from raw.githubusercontent.com through `web.get`, behind
 robots.txt, once per round. Nothing is copied into the repo. The internship
-lists are renamed each season: update `SIMPLIFY` and `JOBRIGHT` when a new
-repo starts.
+lists are renamed each season: update the URLs below when a new repo starts.
 """
 
 from __future__ import annotations
@@ -29,13 +39,12 @@ import datetime as dt
 import html
 import json
 import re
-import urllib.error
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from . import polite, web
 from .details import Pay
-from .shortlist import in_english
+from .shortlist import in_english, level
 
 RAW = "https://raw.githubusercontent.com"
 
@@ -61,6 +70,11 @@ SPEEDYAPPLY = tuple(
     for field in ("SWE", "AI")
     for name, student in (("README.md", True), ("NEW_GRAD_USA.md", False))
 )
+COAWP = f"{RAW}/coawp-com/US-Internships-2027/HEAD/listings.json"
+CAREERKERNEL = (
+    (f"{RAW}/Careerkernel-io/Summer-2027-Internships/HEAD/", True),
+    (f"{RAW}/Careerkernel-io/2027-New-Grad-Jobs/HEAD/", False),
+)
 # Simplify keeps a listing active until someone reports it closed, so very old
 # ones are often gone. Older than this is left out.
 MAX_AGE_DAYS = 120
@@ -80,11 +94,18 @@ _TAG = re.compile(r"<[^>]+>")
 _AGE = re.compile(r"(\d+)d")
 _PAY = re.compile(r"\$([\d,]+(?:\.\d+)?)(k?)/(hr|yr)")
 _PERIOD = {"hr": "hour", "yr": "year"}
+_CK_FILE = re.compile(r"\blistings/[\w-]+\.md\b")
+_CK_REBUILT = re.compile(
+    r"Last rebuilt (\d{1,2}) ([A-Z][a-z]{2})\w* (\d{4}), (\d{1,2}):(\d{2}) UTC")
+_CK_AGE = re.compile(r"(\d+)([hd])")
+_CK_LINK = re.compile(r"\]\((https?://[^)\s]+)\)$")
+_CK_COUNTS = re.compile(r"\s*\+\d+ more$|(?:^|, )\d+ Locations(?=,|$)")
+_WORKDAY_PLACE = re.compile(r"\.myworkdayjobs\.com/(?:[^/?]+/)*?job/([^/?]+)/[^/?]+")
 
 
 @dataclass(frozen=True)
 class Listed:
-    source: str  # "simplify", "speedyapply" or "jobright"
+    source: str
     title: str
     company: str
     apply_url: str
@@ -96,6 +117,7 @@ class Listed:
     company_domain: str | None = None
     relisted_at: str | None = None
     pay: Pay | None = None
+    level: str | None = "new_grad"
 
 
 @dataclass
@@ -264,6 +286,82 @@ def parse_speedyapply(markdown: str, *, student: bool, today: dt.date) -> list[L
     return out
 
 
+def parse_coawp(data: object, *, now: dt.datetime) -> list[Listed]:
+    if not isinstance(data, list):
+        raise ValueError("coawp's listings.json is not a list")
+    oldest = now - dt.timedelta(days=MAX_AGE_DAYS)
+    out = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        url, title, company = item.get("apply_url"), item.get("title"), item.get("company")
+        if not (isinstance(url, str) and url.startswith("http") and title and company):
+            continue
+        try:
+            day = dt.date.fromisoformat(str(item.get("posted")))
+        except ValueError:
+            continue
+        posted = dt.datetime.combine(day, dt.time(), dt.UTC)
+        if posted < oldest or not in_english(str(title)):
+            continue
+        terms = item.get("terms") or []
+        out.append(Listed(
+            source="coawp",
+            title=str(title).strip(),
+            company=str(company).strip(),
+            apply_url=clean_url(url),
+            student=True,
+            locations=tuple(str(p).strip() for p in item.get("locations") or () if str(p).strip()),
+            posted_at=posted.isoformat(),
+            start_term=str(terms[0]) if terms else None,
+            work_style=WORK_MODEL.get(str(item.get("work_mode"))),
+        ))
+    return out
+
+
+def _careerkernel_place(cell: str, url: str) -> str | None:
+    place = _CK_COUNTS.sub("", _plain(cell)).strip(" ,\u2014")
+    if not place and (found := _WORKDAY_PLACE.search(url)):
+        place = found[1].replace("-", " ")
+    return " ".join(place.split()) or None
+
+
+def parse_careerkernel(markdown: str, *, student: bool, now: dt.datetime) -> list[Listed]:
+    """Company | Role | Location | Posted | H-1B history | Apply, where Posted is
+    the age at the rebuild the file names: "30h" or "2d"."""
+    stamp = _CK_REBUILT.search(markdown)
+    if not stamp:
+        raise ValueError("CareerKernel's file names no rebuild time")
+    day, month, year, hour, minute = stamp.groups()
+    rebuilt = min(now, dt.datetime(
+        int(year), _MONTHS[month.lower()], int(day), int(hour), int(minute), tzinfo=dt.UTC))
+    out = []
+    for line in markdown.splitlines():
+        if not line.startswith("| **"):
+            continue
+        cells = [c.strip() for c in _CELL.split(line.strip())[1:-1]]
+        if len(cells) != 6:
+            continue
+        link, age = _CK_LINK.search(cells[5]), _CK_AGE.fullmatch(cells[3])
+        company, title = _plain(cells[0].strip("*")), _plain(cells[1])
+        if not (link and age and company and title) or not in_english(title):
+            continue
+        url = clean_url(html.unescape(link[1]))
+        place, stated = _careerkernel_place(cells[2], url), level(title)
+        old = dt.timedelta(hours=int(age[1])) if age[2] == "h" else dt.timedelta(days=int(age[1]))
+        out.append(Listed(
+            source="careerkernel",
+            title=title,
+            company=company,
+            apply_url=url,
+            student=student or stated == "student",
+            locations=(place,) if place else (),
+            posted_at=(rebuilt - old).isoformat(),
+            level=stated,
+        ))
+    return out
+
+
 def read(now: dt.datetime | None = None, robots: polite.Robots | None = None) -> ListRead:
     """Read every list once. Never raises for one list: it lands in `failed`."""
     now = now or dt.datetime.now(dt.UTC)
@@ -272,23 +370,50 @@ def read(now: dt.datetime | None = None, robots: polite.Robots | None = None) ->
     sources = [("simplify", url, student) for url, student in SIMPLIFY]
     sources += [("jobright", url, student) for url, student in JOBRIGHT]
     sources += [("speedyapply", url, student) for url, student in SPEEDYAPPLY]
-    ok = {"simplify": True, "speedyapply": True, "jobright": True}
-    for source, url, student in sources:
-        try:
-            if not robots.allows(url):
-                raise PermissionError("robots.txt disallows it")
-            robots.pace(url)
-            body = web.get(url, timeout=60)
-            if source == "simplify":
-                jobs = parse_simplify(json.loads(body), student=student, now=now)
-            else:
-                parse = parse_speedyapply if source == "speedyapply" else parse_jobright
-                jobs = parse(body.decode("utf-8", "replace"), student=student, today=now.date())
-            if not jobs:
-                raise ValueError("listed no postings")
-            result.jobs.extend(jobs)
-        except (OSError, ValueError, PermissionError, urllib.error.HTTPError) as error:
-            ok[source] = False
-            result.failed[url] = str(error) or type(error).__name__
+    sources += [("coawp", COAWP, True)]
+    sources += [("careerkernel", url, student) for url, student in CAREERKERNEL]
+    ok = {source: True for source, _, _ in sources}
+
+    def fetch(url: str) -> bytes:
+        if not robots.allows(url):
+            raise PermissionError("robots.txt disallows it")
+        robots.pace(url)
+        return web.get(url, timeout=60)
+
+    def parsed(source: str, url: str, student: bool) -> list[Listed]:
+        body = fetch(url)
+        if source == "simplify":
+            return parse_simplify(json.loads(body), student=student, now=now)
+        if source == "coawp":
+            return parse_coawp(json.loads(body), now=now)
+        text = body.decode("utf-8", "replace")
+        if source == "careerkernel":
+            return parse_careerkernel(text, student=student, now=now)
+        parse = parse_speedyapply if source == "speedyapply" else parse_jobright
+        return parse(text, student=student, today=now.date())
+
+    def failed(source: str, url: str, error: Exception) -> None:
+        ok[source] = False
+        result.failed[url] = str(error) or type(error).__name__
+
+    for source, address, student in sources:
+        urls = [address]
+        if source == "careerkernel":
+            try:
+                readme = fetch(address + "README.md").decode("utf-8", "replace")
+                urls = [address + name for name in dict.fromkeys(_CK_FILE.findall(readme))]
+                if not urls:
+                    raise ValueError("named no listings")
+            except (OSError, ValueError) as error:
+                failed(source, address + "README.md", error)
+                continue
+        for url in urls:
+            try:
+                jobs = parsed(source, url, student)
+                if not jobs:
+                    raise ValueError("listed no postings")
+                result.jobs.extend(jobs)
+            except (OSError, ValueError) as error:
+                failed(source, url, error)
     result.complete = {source for source, whole in ok.items() if whole}
     return result

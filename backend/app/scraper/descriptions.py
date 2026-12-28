@@ -22,7 +22,7 @@ from workit_scraper.board_read import ReadStatus, read_board
 from workit_scraper.polite import Robots
 from workit_scraper.providers import PROVIDERS, Board, Job, Refused, fetch
 from workit_scraper.providers.urls import posting
-from workit_scraper.shortlist import Tag, stage
+from workit_scraper.shortlist import Tag, level, stage
 
 from app.scraper.constants import RECENT_DAYS
 from app.scripts.import_jobs import (
@@ -50,6 +50,10 @@ def _job_type(title: str, facts) -> str:
 
 def _experience_level(title: str, facts) -> str:
     return "student" if _job_type(title, facts) == "internship" else "new_grad"
+
+
+def _listed_level(title: str, page) -> str | None:
+    return level(title, page.description, years=page.facts.min_years if page.facts else None)
 
 
 def _work_style(job, facts) -> str | None:
@@ -284,7 +288,9 @@ async def describe_lists(engine: AsyncEngine, *, robots: Robots | None = None) -
     """Read the posting behind each public list's job that has no description
     (`app/scraper/lists.py`): a list gives only a title, place and link. Jobs
     whose link names no single posting on a hiring system the scraper reads are
-    left as they are. Picked at random, so ones that keep failing never hold up
+    left as they are. The page states the level only of a job whose list states
+    none (`shortlist.level`). Workday has its own share of the reads, since it
+    refuses most of them from a data center. Picked at random, so ones that keep failing never hold up
     the rest, and nothing about them is stored."""
     summary = {"descriptions_fetched": 0, "descriptions_failed": 0}
     async with engine.connect() as conn:
@@ -293,7 +299,10 @@ async def describe_lists(engine: AsyncEngine, *, robots: Robots | None = None) -
             SimpleNamespace(**row._mapping, ats=named[0], token=named[1], external_id=named[2], schedule_id=None)
             for row in listed if (named := posting(row.apply_url))
         ]
-        await _describe_rows(conn, rows[:MAX_LIST_DESCRIPTIONS], summary, robots)
+        workday = [row for row in rows if row.ats == "workday"]
+        others = [row for row in rows if row.ats != "workday"]
+        picked = others[:MAX_LIST_DESCRIPTIONS] + workday[:MAX_LIST_DESCRIPTIONS]
+        await _describe_rows(conn, picked, summary, robots)
     return summary
 
 
@@ -403,7 +412,10 @@ async def commit_description_batch(
             urls.append(row.apply_url)
             descs.append(described.page.description)
             jts.append(_job_type(described.title, facts))
-            els.append(_experience_level(described.title, facts))
+            els.append(
+                _experience_level(described.title, facts) if row.schedule_id
+                else _listed_level(row.title, described.page)
+            )
             wss.append(_work_style(described, facts))
             smins.append(pay.low if pay else None)
             smaxs.append(pay.high if pay else None)

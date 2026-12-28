@@ -126,6 +126,14 @@ let bundledContract = #"""
           "label": "SpeedyApply"
         },
         {
+          "value": "coawp",
+          "label": "coawp"
+        },
+        {
+          "value": "careerkernel",
+          "label": "CareerKernel"
+        },
+        {
           "value": "jobright",
           "label": "Jobright"
         },

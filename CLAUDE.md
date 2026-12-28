@@ -17,7 +17,7 @@ live site has no Local AI: AI there comes from each user's own Claude over
 MCP or their own Anthropic or OpenAI API key (`docs/ai-models.md`).
 
 Its parts: the Jobs page (postings from the last two weeks, scraped from
-company job boards, plus Simplify's, SpeedyApply's and Jobright's public lists), a resume
+company job boards, plus Simplify's, SpeedyApply's, coawp's, CareerKernel's and Jobright's public lists), a resume
 builder with AI tailoring, stored resumes and cover letters, an applications
 tracker, auto-apply through HireLoop's own Chrome extension, Gmail
 notifications from each user's own Gmail, and a Claude connection through
