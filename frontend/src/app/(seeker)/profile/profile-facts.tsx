@@ -13,7 +13,7 @@ import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading, SectionHeadingSkeleton } from "@/components/ui/section-heading";
 import type { Bank } from "@/lib/bank-actions";
 import type { Result } from "@/lib/applicant-call";
-import { schoolYear } from "@/lib/school-year";
+import { schoolYear, shownSchool } from "@/lib/school-year";
 
 import {
   EXPERIENCE_OPTIONS,
@@ -41,20 +41,17 @@ import { SectionActionLink } from "./section-action-link";
 const TOP_SKILLS = 12;
 
 /**
- * The identity card's school row, an <li> in its facts list: the latest
- * education entry's school, its degree and field ("B.S., Computer
- * Science"), then the class year and graduation year worked out from its
- * end month (lib/school-year, the rule Application Answers' School Year
- * uses): "Junior · Class of 2027". A line with nothing to say is left out.
+ * The identity card's school row, an <li> in its facts list: the primary
+ * resume's latest school, else the latest of all, its degree and field
+ * ("B.S., Computer Science"), then the class year and graduation year worked
+ * out from its end month (lib/school-year, the rule Application Answers'
+ * School Year uses): "Junior · Class of 2027". A line with nothing to say is left out.
  * With no education entry, a link to add one on Experiences.
  */
 export async function SchoolLine({ bank }: { bank: Promise<Result<Bank>> }) {
   const { data } = await bank;
   if (!data) return null;
-  const schools = data.entries
-    .filter((entry) => entry.section === "education")
-    .sort((a, b) => (b.end_month ?? "").localeCompare(a.end_month ?? ""));
-  const school = schools[0];
+  const school = shownSchool(data.entries, data.resumes);
   if (!school) {
     return (
       <li>
@@ -68,7 +65,7 @@ export async function SchoolLine({ bank }: { bank: Promise<Result<Bank>> }) {
       </li>
     );
   }
-  const year = schoolYear(schools, new Date(), {});
+  const year = schoolYear([school], new Date(), {});
   const study = [school.degree, school.field_of_study].filter(Boolean).join(", ");
   const when = [
     year.classYear,
