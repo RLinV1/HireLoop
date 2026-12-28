@@ -8,7 +8,7 @@
   let sequence = 0;
 
   function announce() {
-    if (!current) return;
+    if (!current || !chrome.runtime?.id) return;
     // The shortcut can finish before Chrome loads the sidebar. The sidebar
     // asks again on startup and when a tab becomes active.
     chrome.runtime.sendMessage({ type: "reviewReady", ...current.display }).catch(() => {});
@@ -53,6 +53,7 @@
     }
     current.port = port;
     port.onDisconnect.addListener(() => {
+      void chrome.runtime?.lastError;
       if (current?.port === port) clear();
     });
   });
@@ -126,7 +127,7 @@
     get: () => running,
     set(value) {
       running = Boolean(value);
-      chrome.runtime.sendMessage({ type: "fillBusy", busy: running }).catch(() => {});
+      if (chrome.runtime?.id) chrome.runtime.sendMessage({ type: "fillBusy", busy: running }).catch(() => {});
     },
   });
   ns.review = { show };

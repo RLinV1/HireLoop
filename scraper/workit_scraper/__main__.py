@@ -16,7 +16,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import Enum, auto
 from pathlib import Path
 
@@ -366,6 +366,13 @@ def main(argv: list[str] | None = None) -> int:
         metavar="SYSTEM",
         help="read only these hiring systems' boards (workday icims)",
     )
+    parser.add_argument(
+        "--not-read-for",
+        type=float,
+        default=0,
+        metavar="HOURS",
+        help="leave out boards read whole in the last HOURS",
+    )
     args = parser.parse_args(argv)
 
     previous = store.load(JOBS_JSON)
@@ -393,6 +400,14 @@ def main(argv: list[str] | None = None) -> int:
             # Least recently read first, even with --full: Workday's lane reads
             # from the front until its time is up (`Provider.budget_s`).
             due = previous.to_read(boards, now, everything=args.full)
+            if args.not_read_for:
+                since = when(now) - timedelta(hours=args.not_read_for)
+                due = [
+                    board
+                    for board in due
+                    if (reads := previous.boards.get(board.key)) is None
+                    or when(reads.last_read_at) < since
+                ]
             rest = "" if args.full else " (quiet ones rest; --full reads all)"
             print(f"scraping {len(due)} of {len(boards)} boards{rest}")
             print(f"{len(previous.resting(now)):,} boards rest after going unread")

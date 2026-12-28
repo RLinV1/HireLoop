@@ -85,7 +85,9 @@ the snapshot's recent Workday postings it does not hold (`add_missing` in
 Workday and iCIMS boards and pushes their jobs to the `home-postings` branch, which the
 next Scrape jobs run merges into the snapshot. From a Windows laptop on 2026-12-27 one run
 read 189 of 1,731 boards in 16 minutes, 25 of them on `wd1`, `wd3` and `wd5`, and found 221
-jobs, 59 of them not in GitHub's snapshot.
+jobs, 59 of them not in GitHub's snapshot. Once a data center is given up on, a run comes
+to the end of its list early, so it leaves out boards read in the last 12 hours
+(`--not-read-for`) rather than read them again.
 
 **On Windows, "robots.txt disallows us" on every Workday board was a certificate error.**
 Windows keeps expired root certificates, OpenSSL picked one, and an unreachable robots.txt

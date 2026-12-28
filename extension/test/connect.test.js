@@ -182,3 +182,16 @@ test("the Workday settings show only beside a Workday page", async () => {
     assert.equal(panel.$("workday-settings").hidden, hidden, String(address));
   }
 });
+
+test("signing in asks for the website too, and Settings links to Auto Apply with no job site switch", async () => {
+  const at = { ...OUT, apiUrl: "http://localhost:8000", webUrl: "http://127.0.0.1:3000", connected: true };
+  const panel = await open(at);
+  panel.$("sign-in-form").dispatchEvent(new (panel.$("sign-in-form").ownerDocument.defaultView.Event)("submit", { cancelable: true }));
+  await tick();
+  assert.deepEqual(panel.calls.asked, ["http://127.0.0.1/*"]);
+  assert.ok(panel.calls.sent.some((m) => m.type === "signIn"));
+  const ready = await open({ ...at, signedIn: true });
+  assert.equal(ready.$("auto-apply-link").href, "http://127.0.0.1:3000/auto-apply");
+  assert.equal(ready.$("auto-apply-link").hidden, false);
+  assert.doesNotMatch(ready.$("ready").textContent, /every job site/i);
+});
