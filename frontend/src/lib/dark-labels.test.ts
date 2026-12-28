@@ -69,5 +69,6 @@ test("the landing pages draw their surfaces with tokens", () => {
 
 test("a company's logo sits on white in both themes, so dark lettering on a see-through logo shows", () => {
   const tile = readFileSync(join(SRC, "components", "company-logo.tsx"), "utf8");
-  assert.match(tile, /"border-border-subtle bg-white relative/);
+  assert.match(tile, /"border-border-subtle [^"]*\bbg-white\b/);
+  assert.doesNotMatch(tile, /\bbg-panel\b/);
 });

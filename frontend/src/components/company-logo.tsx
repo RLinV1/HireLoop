@@ -64,7 +64,7 @@ export function CompanyLogo({
   return (
     <span
       className={cn(
-        "border-border-subtle bg-white relative block overflow-hidden border",
+        "border-border-subtle relative block overflow-hidden border bg-white",
         TILE,
         className,
       )}
