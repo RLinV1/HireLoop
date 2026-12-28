@@ -16,6 +16,7 @@ async def read(session: AsyncSession, applicant_id: uuid.UUID) -> AutoApplySetti
     return AutoApplySettings(
         submit_for_me=row.submit_for_me, tick_terms=row.tick_terms, swipe_deck=row.swipe_deck,
         create_account_for_me=row.create_account_for_me,
+        submit_without_review=row.submit_without_review,
     )
 
 

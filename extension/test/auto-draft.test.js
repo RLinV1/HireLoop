@@ -500,3 +500,32 @@ test("service worker: the buttons stay on for someone who had turned them off be
   assert.equal(reply.ok, true, reply.error);
   assert.equal(reply.data.off, undefined);
 });
+
+test("onSettled is told once nothing is being written, and holdsGaps finds a draft with a blank to fill", async () => {
+  let settled = 0;
+  const f = await draw({ aiStatus: async () => ({ ...READY, auto: true }), onSettled: () => { settled += 1; } });
+  assert.equal(settled, 0);
+  await qb.answerAll();
+  await tick(20);
+  assert.ok(settled >= 1);
+  assert.equal(qb.holdsWritten(f.results), true);
+  assert.equal(qb.holdsGaps(f.results), false);
+  f.box.value = "I led [project name] at Acme.";
+  assert.equal(qb.holdsGaps(f.results), true);
+  qb.remove();
+});
+
+test("onSettled comes after Claude's answer is in the box", async () => {
+  const seen = [];
+  let box;
+  const f = await draw({
+    aiStatus: async () => ({ ...READY, writer: "claude", claude: true, auto: true }),
+    answers: async () => ({ answers: { q1: "Because I like billing." }, done: true }),
+    onSettled: () => seen.push(box.value),
+  });
+  box = f.box;
+  await qb.answerAll();
+  await tick(60);
+  assert.equal(seen.at(-1), "Because I like billing.");
+  qb.remove();
+});

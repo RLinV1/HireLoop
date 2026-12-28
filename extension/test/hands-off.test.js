@@ -1,0 +1,120 @@
+"use strict";
+
+const { describe, test } = require("node:test");
+const assert = require("node:assert/strict");
+const { compileFile, load, sampleData } = require("./helpers.js");
+const { create } = require("../src/queue.js");
+
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const FILES = ["text", "scan", "matcher", "options", "profile", "submit", "fill", "workday", "apply-link", "submitted", "answers", "question-button", "job"];
+const APPLICANT = "00000000-0000-4000-8000-000000000001";
+const JOB = "00000000-0000-4000-8000-000000000101";
+const URL_AT = "https://initech.example.test/careers/job/1";
+
+function modules() {
+  for (const file of Object.keys(require.cache)) if (/[\\/]src[\\/]content[\\/]/.test(file)) delete require.cache[file];
+  const ns = {};
+  for (const name of FILES) {
+    const file = require.resolve(`../src/content/${name}.js`);
+    const key = name.replace(/-(\w)/g, (_, c) => c.toUpperCase());
+    ns[key] = { ...require(file) };
+  }
+  return ns;
+}
+
+async function queueTab(press) {
+  const kept = {};
+  const tabs = new Map();
+  const q = create({
+    api: async () => ({}),
+    applicantId: async () => APPLICANT,
+    badge() {},
+    press,
+    store: { get: async (k) => kept[k], set: async (v) => Object.assign(kept, v) },
+    tabs: { get: async (id) => tabs.get(id) },
+  });
+  kept.queueTabs = { 5: { jobId: JOB, url: URL_AT, state: "filling", synced: true, frames: {}, landed: true } };
+  return q;
+}
+
+async function apply({ settings, answer = "I like careful billing work.", extra = "", refuse = false, until = (_, states) => states.includes("ready") }) {
+  const dom = load("workday-short.html", { url: URL_AT }).window;
+  Object.defineProperty(dom.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
+  if (refuse) dom.__workday.refuse = true;
+  if (extra) dom.document.querySelector("[data-automation-id=applyFlowPage]").insertAdjacentHTML("beforeend", extra);
+  const data = { ...sampleData(), auto_apply: { submit_for_me: true, create_account_for_me: false, ...settings } };
+  const states = [];
+  const ns = modules();
+  ns.review = { show() {} };
+  const q = await queueTab(async () => ns.autoSubmit());
+  const replies = {
+    bundle: async () => data,
+    fillChoices: async () => ({ tickAgreements: true, neverWorkedHere: true, workdaySkills: true }),
+    aiStatus: async () => ({ writer: "local", local: true, claude: false, drafts_left: 20, auto: true }),
+    draft: async () => ({ answer, missing: [], placeholders: [] }),
+    queueFill: async (m) => {
+      const state = await q.filled(5, m.counts, 0, URL_AT);
+      states.push(state);
+      return state;
+    },
+  };
+  const chrome = {
+    runtime: {
+      sendMessage: (m, reply) => {
+        Promise.resolve(replies[m.type] ? replies[m.type](m) : null).then((d) => reply && reply({ ok: true, data: d }), (e) => reply && reply({ ok: false, error: String(e) }));
+      },
+    },
+  };
+  compileFile("content/main.js", ["chrome", "globalThis", "window", "document", "location", "performance", "MutationObserver", "setTimeout"])(
+    chrome, { __jfh: ns, jfhAts: {} }, dom, dom.document, dom.location, { now: () => 1e9, getEntriesByType: () => [] }, dom.MutationObserver, (fn, ms) => setTimeout(fn, ms).unref());
+  const W = dom.__workday;
+  const end = Date.now() + 90000;
+  while (Date.now() < end && !W.submitted && !until(W, states)) await tick(50);
+  await tick(1500);
+  ns.stopFill();
+  const out = { submitted: W.submitted && { ...W.submitted }, states, presses: [...W.presses] };
+  if (ns.stopWatchingSubmit) ns.stopWatchingSubmit();
+  dom.close();
+  return out;
+}
+
+const ON = { submit_without_review: true };
+
+describe("Submit Without Review", { concurrency: 6 }, () => {
+  test("Submit Without Review takes a queued Workday job from the first step to sent, with its answer drafted", async () => {
+    const r = await apply({ settings: ON, until: () => false });
+    assert.deepEqual(r.presses, ["My Information", "Application Questions", "Review"]);
+    assert.equal(r.submitted.why, "I like careful billing work.");
+    assert.equal(r.submitted.first, sampleData().profile.first_name);
+  });
+
+  test("without it, a queued Workday job stays on its first step", async () => {
+    const r = await apply({ settings: {} });
+    assert.deepEqual(r.presses, []);
+    assert.ok(r.states.includes("ready"), "the step itself was filled");
+  });
+
+  test("Submit for Me off also turns it off", async () => {
+    const r = await apply({ settings: { ...ON, submit_for_me: false } });
+    assert.deepEqual(r.presses, []);
+    assert.ok(r.states.includes("ready"), "the step itself was filled");
+  });
+
+  test("a CAPTCHA leaves the job to the person", async () => {
+    const r = await apply({ settings: ON, extra: '<div class="g-recaptcha"></div>' });
+    assert.deepEqual(r.presses, []);
+    assert.ok(r.states.includes("ready"), "the step itself was filled");
+  });
+
+  test("a draft with a blank to fill in is not sent", async () => {
+    const r = await apply({ settings: ON, answer: "I led [project name] there.", until: (W) => W.step === 1 && Boolean(W.answered()) });
+    assert.deepEqual(r.presses, ["My Information"]);
+    assert.equal(r.submitted, null);
+  });
+
+  test("a step the site refuses is handed over, and not pressed again", async () => {
+    const r = await apply({ settings: ON, refuse: true, until: (_, states) => states.at(-1) === "needs_you" });
+    assert.deepEqual(r.presses, ["My Information"]);
+    assert.equal(r.states.at(-1), "needs_you");
+  });
+});

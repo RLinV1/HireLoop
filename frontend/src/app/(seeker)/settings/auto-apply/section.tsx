@@ -9,7 +9,12 @@ const ROWS = [
   {
     name: "submit_for_me",
     title: "Submit for Me",
-    line: "Press Submit on a queued job's form once every field it needs is filled. Forms with a CAPTCHA, an account to make or more than one step wait for you.",
+    line: "Press Submit on a queued job's form once every field it needs is filled. Forms with a CAPTCHA, an account to make, an answer HireLoop AI wrote or more than one step wait for you.",
+  },
+  {
+    name: "submit_without_review",
+    title: "Submit Without Review",
+    line: "Send queued jobs without you reading them first, while Submit for Me is on. That includes answers HireLoop AI wrote, and Workday forms, step by step. You can't take an application back once it is sent. CAPTCHAs, emailed codes and questions HireLoop has no answer for still wait for you.",
   },
   {
     name: "create_account_for_me",
@@ -20,8 +25,9 @@ const ROWS = [
 
 /**
  * Settings > Auto Apply (2026-12-23): how the Chrome extension finishes a
- * queued job. Its switches are on until the student turns them off,
- * Raymond's call ("no it should be default on"). Agreement boxes
+ * queued job. Submit for Me and Create Accounts for Me are on until the student
+ * turns them off, Raymond's call ("no it should be default on"). Submit
+ * Without Review is off until they turn it on (Raymond's call, 2026-12-27). Agreement boxes
  * have their switch in the extension's own Settings. Each application lists the boxes ticked for it (../../applications/[jobId]/your-application.tsx). A
  * failed read says so, never a guessed state.
  */

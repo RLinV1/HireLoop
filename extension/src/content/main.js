@@ -558,21 +558,56 @@
     ns.questionButton.show(document, results, writer);
     // Auto Apply's queue (src/queue.js) marks the tab Ready or Needs you from
     // this count. Outside a queue tab the service worker ignores it.
-    const counts = ns.fill.countLeft(results, account);
-    if (ctl.stopped) counts.needs = Math.max(counts.needs, 1);
     // Submit for me (Settings > Auto Apply): the queue presses Submit only on
     // a form this frame filled completely, with one final Submit and no bot
     // check, account form or further steps (src/content/submit.js).
-    submitFor = Boolean(data.auto_apply && data.auto_apply.submit_for_me) && !workday && !account && !ctl.stopped;
-    counts.submit = submitFor && !results.some((r) => r.preset) && !ns.questionButton.holdsWritten(results) && ns.submit.canSubmit(document);
+    const maySubmit = Boolean(data.auto_apply && data.auto_apply.submit_for_me) && !account && !ctl.stopped;
+    const fresh = maySubmit && data.auto_apply.submit_without_review === true ? await ask({ type: "bundle", fresh: true }) : null;
+    if (ctl !== ns.control) return;
+    const choice = (fresh && fresh.ok && fresh.data && fresh.data.auto_apply) || {};
+    handsOff = maySubmit && choice.submit_for_me === true && choice.submit_without_review === true;
+    submitFor = maySubmit && (handsOff || !workday);
+    const tally = () => {
+      const counts = ns.fill.countLeft(results, account);
+      if (ctl.stopped) counts.needs = Math.max(counts.needs, 1);
+      counts.submit = submitFor && !results.some((r) => r.preset) && !unread(results) && ns.submit.canSubmit(document, handsOff);
+      if (handsOff && workday) {
+        counts.account = false;
+        if (!counts.total && (counts.submit || ns.submit.canContinue(document))) counts.total = 1;
+      }
+      return counts;
+    };
+    let counts = tally();
     const report = () => ask({ type: "queueFill", counts, page }).then((reply) => {
       if (page && reply.ok && reply.data && !ctl.stopped) awaitForm();
       return reply.ok ? reply.data : null;
     });
+    const complete = (c) => c.total > 0 && !c.needs && !c.questions && !results.some((r) => r.preset) && !unread(results);
+    const moveOn = (state) => {
+      if (!handsOff || !workday || state !== "ready" || ctl !== ns.control || ctl.stopped || !complete(counts)) return false;
+      const step = ns.workday.stepName(document);
+      if (!ns.submit.pressNext(document)) return false;
+      setTimeout(() => {
+        if (ctl === ns.control && ns.workday.stepName(document) === step) ask({ type: "queueFill", counts: { ...counts, needs: 1 }, page });
+      }, SUBMIT_WAIT_MS);
+      return true;
+    };
     let queued = null;
+    writer.onSettled = async () => {
+      if (!handsOff || ctl !== ns.control || ctl.stopped || !ns.fill.answered(results).length) return;
+      ns.review.show(view);
+      counts = tally();
+      queued = report();
+      moveOn(await queued);
+    };
     if (!counts.total && base.embedded.length) setTimeout(report, FRAME_REPORT_MS);
     else queued = report();
     keepAnswers(results, account, view).then(async () => {
+      if (handsOff && ns.fill.answered(results).length) {
+        counts = tally();
+        queued = report();
+      }
+      if (moveOn(await queued)) return;
       const submits = counts.submit && (await queued) === "ready";
       if (ctl === ns.control && !ctl.stopped && !submits) ns.questionButton.answerAll();
     });
@@ -582,6 +617,8 @@
   // How long a Submit pressed for the applicant may take to say it went in.
   const SUBMIT_WAIT_MS = 20000;
   let submitFor = false;
+  let handsOff = false;
+  const unread = (results) => (handsOff ? ns.questionButton.holdsGaps(results) : ns.questionButton.holdsWritten(results));
 
   /**
    * The queue's ask to press this frame's Submit (src/queue.js, Submit for
@@ -590,16 +627,16 @@
    * back so the job shows Needs you.
    */
   function autoSubmit() {
-    if (!submitFor || !ns.submit || ns.running || ns.questionButton.holdsWritten(ns.results)) return false;
+    if (!submitFor || !ns.submit || ns.running || unread(ns.results)) return false;
     watchSubmit();
     const arm = ns.stopWatchingSubmit && ns.stopWatchingSubmit.arm;
     if (!arm) return false;
-    const pressed = ns.submit.pressSubmit(document, arm);
+    const pressed = ns.submit.pressSubmit(document, arm, handsOff);
     if (!pressed) return false;
     submitFor = false;
     setTimeout(() => {
       if (ns.stopWatchingSubmit && ns.stopWatchingSubmit.confirmed && ns.stopWatchingSubmit.confirmed()) return;
-      ask({ type: "queueSubmitStuck", reason: ns.submit.blocked(document) || (ns.submit.finalSubmit(document) ? "still_open" : "unknown") });
+      ask({ type: "queueSubmitStuck", reason: ns.submit.blocked(document, handsOff) || (ns.submit.finalSubmit(document) ? "still_open" : "unknown") });
     }, SUBMIT_WAIT_MS);
     return true;
   }

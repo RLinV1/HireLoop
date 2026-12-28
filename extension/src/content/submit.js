@@ -12,8 +12,10 @@
 // nothing left for the applicant, the form's one final Submit is pressed
 // for them. Never on a page with a bot check, a password box (an account
 // form), a Workday form (several steps), or more or fewer than one final
-// Submit. pressSubmit and pressCreateAccount are the only clicks in src/
-// outside fill.js's safeClick (test/never-submit.test.js).
+// Submit. Submit Without Review (off until the person turns it on) also
+// presses a Workday step's Save and Continue once, and Workday's Submit.
+// The presses in this file are the only clicks in src/ outside fill.js's
+// safeClick (test/never-submit.test.js).
 (function (root, factory) {
   const req = typeof require === "function";
   const deps = { text: req ? require("./text.js") : root.__jfh.text, scan: req ? require("./scan.js") : root.__jfh.scan };
@@ -187,9 +189,14 @@
   }
 
   /** Why the page's Submit stays the applicant's, or null when it can be pressed for them. */
-  function blocked(doc) {
+  function blocked(doc, handsOff = false) {
     if (botCheck(doc)) return "bot_check";
     if ([...doc.querySelectorAll("input[type='password']")].some(shown)) return "account";
+    if (handsOff) {
+      const boxes = boxesOf(doc);
+      if (asksCode(boxes)) return "code";
+      return typing(doc, boxes) ? "typing" : null;
+    }
     const host = (doc.defaultView && doc.defaultView.location && doc.defaultView.location.hostname) || "";
     if (/\.(myworkdayjobs|myworkdaysite)\.com$/i.test(host) || doc.querySelector("[data-automation-id='pageFooterNextButton'], [data-automation-id='bottom-navigation-next-button']")) return "steps";
     return null;
@@ -208,19 +215,45 @@
   }
 
   /** Whether Submit for me may press this page's Submit: one final Submit and nothing that is the applicant's. */
-  function canSubmit(doc) {
-    return !blocked(doc) && Boolean(finalSubmit(doc));
+  function canSubmit(doc, handsOff = false) {
+    return !blocked(doc, handsOff) && Boolean(finalSubmit(doc));
   }
 
   /**
    * Presses the page's final Submit, checked again at the press. Answers
    * whether it pressed. `before` runs first (the submit watcher's attempt).
    */
-  function pressSubmit(doc, before) {
-    if (!canSubmit(doc)) return false;
+  function pressSubmit(doc, before, handsOff = false) {
+    if (!canSubmit(doc, handsOff)) return false;
     const el = finalSubmit(doc);
     if (typeof before === "function") before();
     el.click();
+    return true;
+  }
+
+  const NEXT = /^(save and continue|save & continue|continue|next)$/i;
+  const pressedSteps = (globalThis.__jfhPressedSteps = globalThis.__jfhPressedSteps || new WeakMap());
+
+  function nextButton(doc) {
+    const found = [...doc.querySelectorAll("[data-automation-id='pageFooterNextButton'], [data-automation-id='bottom-navigation-next-button']")]
+      .filter((el) => NEXT.test(wordsOf(el)) && !disabled(el) && shown(el));
+    return found.length === 1 ? found[0] : null;
+  }
+
+  function stepOf(doc) {
+    const n = doc.querySelector("[data-automation-id='progressBarActiveStep'], [data-automation-id='pageHeader']");
+    return n ? wordsOf(n) : "";
+  }
+
+  function canContinue(doc) {
+    const step = stepOf(doc);
+    return Boolean(step) && !(pressedSteps.get(doc) || new Set()).has(step) && !blocked(doc, true) && Boolean(nextButton(doc));
+  }
+
+  function pressNext(doc) {
+    if (!canContinue(doc)) return false;
+    pressedSteps.set(doc, (pressedSteps.get(doc) || new Set()).add(stepOf(doc)));
+    nextButton(doc).click();
     return true;
   }
 
@@ -274,10 +307,12 @@
 
   const boxesOf = (scope) => [...scope.querySelectorAll("input, select, textarea")].filter((el) => el.type !== "hidden" && shown(el));
 
+  const asksCode = (boxes) => boxes.some((el) => el.autocomplete === "one-time-code" || [el.name, el.id, el.getAttribute("aria-label"), el.labels && el.labels[0] && el.labels[0].textContent]
+    .some((words) => CODE.test(String(words || "").trim())));
+
   function notSavedAccount(doc, found, saved, boxes) {
     if (botCheck(doc)) return "this page has a CAPTCHA or bot check";
-    if (boxes.some((el) => el.autocomplete === "one-time-code" || [el.name, el.id, el.getAttribute("aria-label"), el.labels && el.labels[0] && el.labels[0].textContent]
-      .some((words) => CODE.test(String(words || "").trim())))) return "it asks for a code";
+    if (asksCode(boxes)) return "it asks for a code";
     const login = saved.login.toLowerCase();
     if (![found.login, found.confirmLogin].filter(Boolean).every((d) => d.el.value.trim().toLowerCase() === login)
       || !found.passwords.every((d) => d.el.value === saved.password)) return "the email or password boxes don't hold your saved account";
@@ -330,5 +365,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, MAX_LABEL };
+  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, MAX_LABEL };
 });

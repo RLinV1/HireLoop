@@ -429,3 +429,46 @@ test("a tab filled again after HireLoop restarted waits for the applicant's own 
   assert.equal(await w.q.filled(tab, counts, 0, page), "ready");
   assert.deepEqual(w.presses, []);
 });
+
+const STEP = (words, more = "") => `<div data-automation-id="applyFlowPage"><h3 data-automation-id="pageHeader">My Information</h3><input id="a" value="Sam">${more}<button data-automation-id="bottom-navigation-next-button">${words}</button></div>`;
+
+test("Submit Without Review moves a Workday step on, once, and never on a page that needs the person", () => {
+  const doc = page(STEP("Save and Continue"));
+  let clicks = 0;
+  doc.querySelector("button").addEventListener("click", () => clicks++);
+  assert.equal(submit.pressNext(doc), true);
+  assert.equal(clicks, 1);
+  assert.equal(submit.pressNext(doc), false, "the same step is never pressed twice");
+  assert.equal(clicks, 1);
+  doc.querySelector("h3").textContent = "My Experience";
+  assert.equal(submit.pressNext(doc), true);
+  for (const more of ['<div class="g-recaptcha"></div>', '<input type="password">', '<input autocomplete="one-time-code">', "<label>Verification code <input></label>"]) {
+    assert.equal(submit.canContinue(page(STEP("Save and Continue", more))), false, more);
+  }
+  for (const words of ["Submit", "Back", "Withdraw", "Delete"]) assert.equal(submit.canContinue(page(STEP(words))), false, words);
+  assert.equal(submit.canContinue(page("<form><button>Next</button></form>")), false, "only Workday's own button");
+});
+
+test("a Workday Submit is pressed only with Submit Without Review", () => {
+  const doc = page(STEP("Submit"));
+  let clicks = 0;
+  doc.querySelector("button").addEventListener("click", () => clicks++);
+  assert.equal(submit.canSubmit(doc), false);
+  assert.equal(submit.pressSubmit(doc), false);
+  assert.equal(submit.canSubmit(doc, true), true);
+  assert.equal(submit.pressSubmit(doc, undefined, true), true);
+  assert.equal(clicks, 1);
+  assert.equal(submit.canSubmit(page(STEP("Submit", '<div class="h-captcha"></div>')), true), false);
+  assert.equal(submit.canSubmit(page(STEP("Submit", '<input autocomplete="one-time-code">')), true), false);
+});
+
+test("a Needs you tab whose last answer arrives later is submitted once", async () => {
+  const w = world();
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  const at = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  assert.equal(await w.q.filled(tab, { total: 9, needs: 0, questions: 1, account: false, submit: true }, 0, at), "needs_you");
+  assert.deepEqual(w.presses, []);
+  assert.equal(await w.q.filled(tab, { total: 9, needs: 0, questions: 0, account: false, submit: true }, 0, at), "ready");
+  assert.equal(w.presses.length, 1);
+});
