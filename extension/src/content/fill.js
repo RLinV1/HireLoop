@@ -462,11 +462,13 @@
       fire(el, "blur", "FocusEvent", { bubbles: false });
       fire(el, "focusout", "FocusEvent");
       await (ctx.wait || wait)(150);
-      if (el.value === typed) {
+      const keepsWords = el.value === typed;
+      const source = key === "how_heard" || key === "how_heard_detail";
+      if (keepsWords && !source) {
         return { status: "review", value: typed, reason: sawOptions ? "Typed in; no suggestion matched, so check it" : "Typed in; check the suggestion list" };
       }
       if (el.value) typeInto(el, "");
-      if (sawOptions || key === "how_heard") {
+      if (sawOptions || source) {
         el.focus && el.focus();
         if (d.kind === "combobox") pointerClick(el);
         const ready = nearSearch ? answer() : undefined;
@@ -474,7 +476,9 @@
         const near = await pick(await waitForOptions(el, ctx, 14, ready), true);
         if (near) return near;
         if (el.value) typeInto(el, "");
+        if (keepsWords) typeInto(el, typed);
         close();
+        if (keepsWords) return { status: "review", value: typed, reason: "Typed in; check the suggestion list" };
       }
       return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)}); pick it yourself` };
     }
@@ -764,12 +768,27 @@
    */
   const STOPPED = "Not filled: you stopped it";
 
+  async function agreeToNotice(doc, results, ctx) {
+    if (ctx.stopped && ctx.stopped()) return;
+    const notice = submit.noticeButton(doc);
+    if (!notice || tickedHere.has(notice.box)) return;
+    tickedHere.add(notice.box);
+    if (!safeClick(notice.el)) return;
+    results.push({
+      d: { kind: "notice", label: notice.title, aria: "", placeholder: "", name: "", required: false, options: [], el: notice.box },
+      key: "notice", status: "review", value: "Agreed", ticked: notice.said.slice(0, submit.MAX_LABEL),
+      reason: "Agreed for you: it is the site's privacy notice or terms",
+    });
+    await (ctx.wait || wait)(300);
+  }
+
   async function fillAll(fields, facts, ctx = {}) {
     const results = [];
     const matches = matcher.matchAll(fields);
     ctx = { ...ctx, lists: ctx.lists || {}, was: new Map(fields.filter((d) => d.kind === "select").map((d) => [d.el, d.el.selectedOptions[0]])) };
     for (const [i, d] of fields.entries()) {
       const m = matches[i];
+      await agreeToNotice(d.el.ownerDocument, results, ctx);
       if (m.key === "never") {
         results.push({ d, key: "never", status: "never" });
         continue;
@@ -793,7 +812,9 @@
       const result = { d, key: m.key, via: m.via, ...r };
       if (["filled", "review", "needs", "question"].includes(r.status) && ctx.mark !== false) mark(d, r.status);
       results.push(result);
+      if (m.key === "resume" && r.status === "filled") await (ctx.wait || wait)(300);
     }
+    if (fields.length) await agreeToNotice(fields[0].el.ownerDocument, results, ctx);
     dropRepeatedCode(results, facts);
     return results;
   }
@@ -852,7 +873,12 @@
     for (let pass = 0; pass < passes; pass++) {
       if (pass && ctx.stopped && ctx.stopped()) break;
       if (pass) await (ctx.wait || wait)(300);
-      const fresh = scanFn().filter((d) => !seen.has(d.el) && !(pass && d.filled && !d.required));
+      const every = scanFn();
+      every.forEach((d, i) => {
+        if (i) d.after = matcher.match(every[i - 1]).key;
+      });
+      const redrawn = results.some((r) => r.key === "resume" && r.status === "filled" && !r.d.el.isConnected);
+      const fresh = every.filter((d) => !seen.has(d.el) && !(redrawn && d.kind === "file" && matcher.match(d).key === "resume") && !(pass && d.filled && !d.required));
       if (!fresh.length) break;
       fresh.forEach((d) => seen.add(d.el));
       const held = new Set(pass ? fresh.filter((d) => d.filled) : []);
@@ -861,6 +887,7 @@
     // A country code box and its phone box found on different passes.
     dropRepeatedCode(results, facts);
     if (!(ctx.stopped && ctx.stopped())) await refillLost(results, ctx);
+    if (results.length) await agreeToNotice(results[0].d.el.ownerDocument, results, ctx);
     return results;
   }
 
@@ -886,7 +913,8 @@
   const SITE_PICKERS = new Set(["languages", "country", "location", "city", "state"]);
 
   /** What one fill left for the applicant: required fields, written questions, an account form. */
-  function countLeft(results, account) {
+  function countLeft(all, account) {
+    const results = all.filter((r) => r.key !== "notice");
     const done = results.filter((r) => ["filled", "kept", "review"].includes(r.status));
     const onlyContact = done.some((r) => r.key === "email") && done.every((r) => CONTACT_STEP.has(r.key));
     const onlyUpload = results.every((r) => r.status === "never" || (r.d && r.d.kind === "file"));
@@ -897,7 +925,7 @@
       questions: results.filter((r) => r.status === "question" && r.d && r.d.required).length,
       account: Boolean(account) || onlyContact || (onlyUpload && done.length > 0),
       // The terms boxes HireLoop ticked, kept on the application.
-      ticked: [...new Set(results.filter((r) => r.ticked).map((r) => r.ticked))].slice(0, 20),
+      ticked: [...new Set(all.filter((r) => r.ticked).map((r) => r.ticked))].slice(0, 20),
     };
   }
 

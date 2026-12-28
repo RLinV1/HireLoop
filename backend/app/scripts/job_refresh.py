@@ -32,7 +32,7 @@ Before the first round, an empty stack's Jobs page is filled from the job
 postings snapshot the repo carries, which a GitHub Actions workflow refreshes
 every 6 hours (`app.scraper.snapshot`; JOBS_SNAPSHOT=0 turns it off,
 JOBS_SNAPSHOT_URL picks where the newest copy is downloaded from, empty for
-the bundled copy only). Each round then adds the newest snapshot's Workday
+the bundled copy only). Each round then adds the newest snapshot's Workday and iCIMS
 postings the stack does not hold (JOBS_SNAPSHOT=0 turns that off too), and closes the snapshot's postings that no
 board read found again within two days. The two public lists are read before
 the first round too, since that round takes many minutes.
@@ -63,7 +63,7 @@ from workit_scout.settings import Endpoint
 from app.db import get_engine
 from app.scraper.lists import refresh_lists
 from app.scraper.logo_backfill import backfill_logos
-from app.scraper.snapshot import add_workday, seed, snapshot_on, sweep
+from app.scraper.snapshot import add_missing, seed, snapshot_on, sweep
 from app.scraper.worker import run_cycle
 from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords, retag
 from app.services.company_follows import notify_followers
@@ -152,20 +152,20 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
     try:
         summary = await run_cycle(engine, full=full, seen=seen)
         summary["keywords"] = 0
+        if snapshot_on() and not summary.get("lease_held"):
+            try:
+                if added := await add_missing(engine):
+                    summary["snapshot_added"] = added
+            except Exception:
+                logger.exception("Adding the snapshot's postings failed")
         if lists and not summary.get("lease_held"):
-            # After the boards, so a posting a board read found wins. A failed
+            # After the boards and the snapshot, so a posting either found wins. A failed
             # list step must not cost the round its keywords.
             try:
                 summary["lists"] = await refresh_lists(engine, seen=seen)
             except Exception:
                 logger.exception("Reading the Simplify and Jobright lists failed")
         if not summary.get("lease_held"):
-            if snapshot_on():
-                try:
-                    if added := await add_workday(engine):
-                        summary["workday_added"] = added
-                except Exception:
-                    logger.exception("Adding the snapshot's Workday postings failed")
             # Seeded snapshot jobs no board read has found again close here.
             try:
                 if closed := await sweep(engine):

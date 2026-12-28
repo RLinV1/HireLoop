@@ -78,8 +78,18 @@ list (`lists.py`): 634 of the live site's 779 stored Workday jobs came that way.
 On 2026-12-28 the live site had ever read 155 of 1,731 boards: most of the newer data
 centers' (`wd12` 69 of 75, `wd108` 34 of 36), but 13 of the 1,527 on `wd1`, `wd3` and `wd5`.
 GitHub's runs reach other boards than that server does, so each round every stack adds
-the snapshot's recent Workday postings it does not hold (`add_workday` in
+the snapshot's recent Workday postings it does not hold (`add_missing` in
 `backend/app/scraper/snapshot.py`): 81 that day.
+
+**A person can read Workday from home.** `python publish_from_home.py` runs only the
+Workday and iCIMS boards and pushes their jobs to the `home-postings` branch, which the
+next Scrape jobs run merges into the snapshot. From a Windows laptop on 2026-12-27 one run
+read 189 of 1,731 boards in 16 minutes, 25 of them on `wd1`, `wd3` and `wd5`, and found 221
+jobs, 59 of them not in GitHub's snapshot.
+
+**On Windows, "robots.txt disallows us" on every Workday board was a certificate error.**
+Windows keeps expired root certificates, OpenSSL picked one, and an unreachable robots.txt
+counts as a no. `web._context` leaves expired roots out; every other check stays on.
 
 **The refusals come in spells, not by board.** From the live server that day, 2 of 60
 sites on those three data centers answered their robots.txt; under a minute later 10 of

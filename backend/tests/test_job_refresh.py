@@ -26,7 +26,7 @@ def _no_snapshot(monkeypatch):
 
     monkeypatch.setattr(job_refresh, "seed_once", no_seed)
     monkeypatch.setattr(job_refresh, "sweep", no_sweep)
-    monkeypatch.setattr(job_refresh, "add_workday", no_sweep)
+    monkeypatch.setattr(job_refresh, "add_missing", no_sweep)
 
 
 @pytest.fixture(autouse=True)
@@ -367,3 +367,31 @@ async def test_a_failed_retag_still_runs_the_round(monkeypatch) -> None:
 
     monkeypatch.setattr(job_refresh, "retag", broken)
     await job_refresh.retag_once()
+
+
+async def test_the_snapshots_jobs_are_added_before_the_lists(monkeypatch) -> None:
+    order: list[str] = []
+
+    async def fake_cycle(engine, *, full: bool, **_) -> dict:
+        return {}
+
+    async def fake_add(engine) -> int:
+        order.append("snapshot")
+        return 2
+
+    async def fake_lists(engine, **_) -> dict:
+        order.append("lists")
+        return {}
+
+    class FakeEngine:
+        async def dispose(self) -> None:
+            pass
+
+    monkeypatch.setattr(job_refresh, "get_engine", FakeEngine)
+    monkeypatch.setattr(job_refresh, "run_cycle", fake_cycle)
+    monkeypatch.setattr(job_refresh, "add_missing", fake_add)
+    monkeypatch.setattr(job_refresh, "refresh_lists", fake_lists)
+    monkeypatch.delenv("JOBS_SNAPSHOT", raising=False)
+    summary = await job_refresh.one_round(full=False, keywords_limit=0)
+    assert order == ["snapshot", "lists"]
+    assert summary["snapshot_added"] == 2
