@@ -320,3 +320,35 @@ test("Verify is pressed beside custom fields the person can't use", () => {
     + '<input type="file" disabled><div contenteditable="false"></div>' });
   assert.equal(p.why(), null);
 });
+
+const PROMISED = {
+  "an email box asking to receive one": '<label for="c">Enter your email to receive a verification code</label><input id="c">',
+  "a username box that says we send one": '<label for="c">Username or email (we send a security code)</label><input id="c">',
+  "a contact number box": '<label for="c">Contact number (we text a verification code)</label><input id="c" type="tel">',
+  "a box asking to get one": '<input aria-label="Sign in to get your one-time code">',
+  "a placeholder saying we'll email one": '<input placeholder="We\'ll email a verification code">',
+  "a placeholder with a curly we’ll": '<input placeholder="We’ll text a verification code">',
+  "a box saying we will send one": '<input aria-label="We will send a verification code">',
+  "split boxes whose label promises one": `<fieldset><legend>We will email a verification code</legend>${ones(6)}</fieldset>`,
+  "a box labelled only Email verification": '<label for="c">Email verification</label><input id="c">',
+  "split boxes under a Phone number legend": `<fieldset><legend>Phone number</legend><p>Enter the code</p>${ones(8)}</fieldset>`,
+};
+for (const [name, html] of Object.entries(PROMISED)) {
+  test(`no code box is found with ${name}`, () => {
+    assert.equal(find(page(`<form>${html}</form>`)), null);
+  });
+}
+
+const SENT = {
+  "a code we sent": '<label for="c">Enter the verification code we sent to your email</label><input id="c">',
+  "a code we emailed": '<label for="c">Enter the code we emailed you</label><input id="c">',
+  "a code named before the promise": '<label for="c">Enter the verification code we will send to your phone</label><input id="c">',
+  "split boxes near a promise": `<p>We will send you a code. Enter the code below.</p><div>${ones(6)}</div>`,
+  "split boxes under an Email verification legend": `<fieldset><legend>Email verification</legend><p>Enter the code</p>${ones(6)}</fieldset>`,
+  "split boxes in an Email verification dialog": `<div role="dialog" aria-label="Email verification"><p>Enter the code</p><div>${ones(6)}</div></div>`,
+};
+for (const [name, html] of Object.entries(SENT)) {
+  test(`a code box is found with ${name}`, () => {
+    assert.ok(find(page(`<form>${html}</form>`)));
+  });
+}

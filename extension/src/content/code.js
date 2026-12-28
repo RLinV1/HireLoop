@@ -14,6 +14,9 @@
   const OTHER_FIELD = /\b(phone|mobile|cell)( phone)? number\b|\be ?mail address\b|\bdate of birth\b|\bsocial security\b/;
   const CONTACT_FIRST = /^((your|work|home|primary) )*(phone|mobile|cell|telephone|e ?mail)\b(?! (((verification|security|confirmation|access|activation|one time|\d+ digit) )?(code|passcode)|otp)\b)/;
   const CHANNEL_CODE = /\b(sms|e ?mail) code\b|^code (from|sent to) (your )?(e ?mail|phone|sms|text)\b/;
+  const HEADING = /^((your|work|home|primary) )*(phone|mobile|cell|telephone|e ?mail) (verification|confirmation|security)\b/;
+  const PROMISE = /\bto (receive|get)\b|\bwe(['\s]ll| will)? (send|text|e ?mail)\b/;
+  const NAMED = /code\b|\botp\b|\bone time (password|pin)\b/;
   const OTHER_AUTOCOMPLETE = /^(tel.*|email|cc-.*|bday.*|postal-code)$/;
   const NEARBY = 300;
   const TEXT_TYPES = new Set(["", "text", "tel", "number"]);
@@ -26,8 +29,13 @@
     return other >= 0 && (code < 0 || other < code);
   }
 
+  function promised(words) {
+    const promise = words.search(PROMISE);
+    return promise >= 0 && promise < words.search(NAMED);
+  }
+
   const isCode = (words, names = words) => words.some((w) => [submit.PHRASE, CHANNEL_CODE, BARE].some((p) => p.test(w)))
-    && !words.some((w) => NOT_CODE.test(w) || namesOther(w)) && !names.some((w) => CONTACT_FIRST.test(w));
+    && !words.some((w) => NOT_CODE.test(w) || namesOther(w)) && !names.some((w) => CONTACT_FIRST.test(w) || promised(w));
   const otherKind = (el) => (el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/).some((t) => OTHER_AUTOCOMPLETE.test(t));
   const textLike = (el) => TEXT_TYPES.has((el.getAttribute("type") || "").toLowerCase());
   const free = (el) => !el.value && !el.readOnly && !submit.disabled(el);
@@ -53,7 +61,8 @@
   }
 
   const groupNames = (group, els) => [...els.flatMap(submit.boxWords),
-    ...[group.closest("[aria-label]")?.getAttribute("aria-label"), group.closest("fieldset")?.querySelector("legend")?.textContent].map(text.norm)];
+    ...[group.closest("[aria-label]")?.getAttribute("aria-label"), group.closest("fieldset")?.querySelector("legend")?.textContent]
+      .map(text.norm).filter((w) => !HEADING.test(w))];
 
   function find(doc) {
     const inputs = [...doc.querySelectorAll("input")].filter((el) => textLike(el) && submit.onScreen(el) && !otherKind(el));
