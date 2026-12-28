@@ -56,13 +56,20 @@ when the download works (`backend/app/scraper/snapshot.py`). The bundled copy
 is refreshed by hand. Once its postings are older than the Jobs page's two
 weeks, a stack that falls back to it shows nothing until its own first round. Seeded postings are ordinary board
 postings: each board read claims the ones it finds, and a seeded posting no
-board read lists within two days (a Workday posting: two weeks) closes (reason `unknown`). The Simplify and
+board read lists within two days (a Workday or iCIMS posting: two weeks) closes (reason `unknown`). The Simplify and
 Jobright postings are not in the snapshot; each stack reads those lists itself.
 
-Each round also adds the newest snapshot's recent Workday postings the stack does not
-hold (`add_workday`), since GitHub reaches Workday boards a stack's own network may not.
+Each round also adds the newest snapshot's recent Workday and iCIMS postings the stack does
+not hold, by link or posting number (`add_missing`), since GitHub, or a person's home
+computer, reaches boards a stack's own network may not. This runs before the Simplify and
+Jobright step, which then closes its own copy of a job added here.
 
-Each user's stack still scrapes for itself; apart from Workday the snapshot only fills
+**From a home computer:** `python publish_from_home.py` in `scraper/` reads only the Workday
+and iCIMS boards and pushes their jobs to the `home-postings` branch, one commit replaced
+each time. The next Scrape jobs run adds the ones its snapshot lacks
+(`backend/app/scripts/merge_feed.py`), so they reach the live site within about nine hours.
+
+Each user's stack still scrapes for itself; apart from Workday and iCIMS the snapshot only fills
 the page until it has. The Compose `jobs` service runs
 `backend/app/scripts/job_refresh.py`: one round each time the stack starts,
 then one every `JOBS_REFRESH_HOURS` (3 by default). A round is one worker

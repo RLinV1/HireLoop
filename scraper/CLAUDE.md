@@ -46,6 +46,7 @@ cd scraper
 python3 -m workit_scraper              # scrape, then write the page, feed.json and metrics.json
 python3 -m workit_scraper --full       # the same, quiet boards included
 python3 -m workit_scraper --offline    # no network; rewrite outputs from jobs.json
+python3 publish_from_home.py           # Workday and iCIMS only, then push to home-postings (--no-push)
 python3 build_boards.py                # legacy local import of curated lists; review the diff
 python3 discover_boards.py ...         # find candidate boards (docs/discovery.md)
 python3 label_headings.py              # label headings no rule names (local Ollama)
@@ -365,6 +366,8 @@ Every request goes through `web.get`, behind `polite.Robots`.
   board records no failure, so none rests for it. A new run must call `fetch.reset_refusals`. A hold that doubled
   to a minute read no Workday board at all on 2026-12-21 (`docs/workday.md`).
 - `web.get` and `web.post` refuse a cross-origin redirect.
+- **On Windows, expired roots are left out** (`web._context`), or every Workday board
+  fails its certificate check and reads as "robots.txt". Never turn the check off.
 - **Speed comes from lanes and quiet boards, never from less pacing.** One lane
   per provider, so a slow Lever never blocks Greenhouse. More workers in a lane
   are no fix by themselves: compare a lane's requests a second with its pace
@@ -411,6 +414,9 @@ Actions and publishes its `feed.json`, gzipped, as `feed.json.gz` on the
   postings that aged out are left out on purpose and are no loss. A broken scrape (a network outage, a robots.txt that would not
   load) otherwise replaces the snapshot with nothing. Run it by hand with
   `allow_drop` when the drop is real.
+- **Jobs read at home join after the check** (`publish_from_home.py`, the
+  `home-postings` branch, `backend/app/scripts/merge_feed.py`). Never push them to
+  `job-postings`: the next run replaces it. A broken file is skipped, never fatal.
 - **Every 6 hours, not 3.** A 6-hour run lands on 3-hour slots 0, 2, 1, so
   every quiet board is still read in turn (`QUIET_EVERY` 3). A run count that
   is a multiple of `QUIET_EVERY` slots (9 hours) would read a third of the
