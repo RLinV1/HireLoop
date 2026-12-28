@@ -43,8 +43,8 @@ receive nothing.
   account form. Turn it off there to press every Submit yourself.
 - With **Create Accounts for Me** on (Settings > Auto Apply, on by default),
   it presses a job site's Create Account button on a form it filled from the
-  account saved on your server, once for each saved account. Turn it off there
-  to press every Create Account yourself.
+  account saved on your server, once for each saved account, and presses Sign In
+  once in a tab Auto Apply opened. Turn it off there to press both yourself.
 
 - With **Tick Agreement Boxes for Me** on (the side panel's Settings, on by
   default), it ticks the terms, privacy-policy and data-processing boxes on the

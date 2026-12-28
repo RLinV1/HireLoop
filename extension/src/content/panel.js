@@ -343,6 +343,7 @@
       lines.push(`Filled your saved account for ${a.site} (${a.login}). ${a.pressed ? "HireLoop pressed Sign In for you." : "Press the site's Sign In button yourself."}`
         + (a.count > 1 ? ` You have ${a.count} saved accounts here; see the Password Manager in HireLoop for the others.` : "")
         + (a.ticked ? " HireLoop ticked the terms box: untick it if you don't agree." : ""));
+      if (a.notPressed) lines.push(`HireLoop didn't press Sign In: ${a.notPressed}.`);
       if (a.said) lines.push(`The site says: ${a.said}`);
     } else {
       title = "Sign in";
