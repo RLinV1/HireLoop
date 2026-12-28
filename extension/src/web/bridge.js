@@ -27,6 +27,23 @@
     }
   });
 
+  let told;
+  function tellTheme() {
+    if (!chrome.runtime?.id) return;
+    let theme = null;
+    try {
+      theme = localStorage.getItem("hireloop-theme");
+    } catch {
+      return;
+    }
+    if (theme === told) return;
+    told = theme;
+    chrome.runtime.sendMessage({ type: "webApp", message: { type: "theme", theme } }).catch(() => {});
+  }
+  tellTheme();
+  new MutationObserver(tellTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  window.addEventListener("storage", tellTheme);
+
   // Tells a page that loaded before this script that it can ask now.
   window.postMessage({ hireloop: "ready" }, location.origin);
 })();
