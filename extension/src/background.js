@@ -183,8 +183,8 @@ async function raw(path, { method = "GET", body, token, accept = "json", base: c
 }
 
 async function storeSession(s) {
-  await session.set({ accessToken: s.access_token, expiresAt: s.expires_at });
   await writeSecret("refreshToken", s.refresh_token);
+  await session.set({ accessToken: s.access_token, expiresAt: s.expires_at });
   if (s.email) await local.set({ email: s.email });
 }
 
@@ -614,7 +614,7 @@ async function status() {
 }
 
 const POPUP_ONLY = new Set([
-  "status", "connect", "signIn", "signInWays", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApply", "autoApplyAllowed",
+  "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApply", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
   "resumeFile", "stale", "restart", "trackPage",
@@ -1324,8 +1324,6 @@ async function handle(message, sender) {
       await startSession(await raw("/autofill/session", { method: "POST", body: { email: message.email, password: message.password } }));
       return status();
     }
-    case "signInWays":
-      return (await raw("/autofill/config")).sign_in;
     case "browserSignIn":
       await openWebSignIn();
       return true;
