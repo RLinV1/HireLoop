@@ -21,10 +21,10 @@ How a title is read, start to finish (docs/search.md has the why):
    Software Engineering" is a recruiter job.
 5. No alias: a word for the job's field (FIELDS) gives the role, "Retail Team
    Member" retail_associate. Only then, since "Software Engineer, Legal" is no
-   legal job. No field either, no role. A bare "Engineer" or "Intern" names
-   nothing, and nothing is forced into a nearest role: a missing tag only
-   means the job is found by keyword, a wrong one shows it in a filter where
-   it doesn't belong. A search (read_query) never uses FIELDS.
+   legal job. No field either: a broad word (BROAD), so a bare "Engineer" is
+   general_engineer. A search (read_query) uses neither.
+6. Nothing at all ("Team Member"): the import files the job under OTHER
+   (categorize), so every job has a role to filter by.
 
 Words that start no alias ("intern", "summer", "2027") are passed over, so
 there is no list of them to strip.
@@ -104,6 +104,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "database engineer", "big data", "data architect",
     ),
     "infrastructure_engineer": (
+        "devsecops", "wireless engineer",
         "infrastructure", "devops", "developer ops", "sre", "site reliability", "platform engineer",
         "cloud engineer", "cloud infrastructure", "systems administrator", "system administrator",
         "sysadmin", "network engineer", "database administrator", "dba", "cloud operations",
@@ -154,12 +155,15 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "system architect"),
     "chemical_engineer": ("chemical", "materials engineer", "nuclear engineer"),
     "civil_engineer": (
+        "drainage engineer", "highway engineer", "water engineer",
+        "transmission line engineer", "utilities engineer", "utility designer",
         "civil", "transportation engineer", "geotechnical", "water resources engineer",
         "construction engineer", "roadway", "survey intern", "surveyor", "environmental engineer",
         "water infrastructure",
     ),
     "structural_engineer": ("structural", "structures engineer"),
     "architect": (
+        "interior designer",
         "architectural", "landscape architecture", "landscape architect", "architecture designer",
         "architecture intern", "graduate of architecture",
     ),
@@ -169,9 +173,11 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "biostatistician", "statistician", "biometrics",
     ),
     "data_analyst": (
+        "gis analyst", "digital analyst", "data coordinator",
         "analytics", "data analytics", "business intelligence", "bi analyst", "research analyst",
     ),
     "research_scientist": (
+        "geologist", "geophysicist", "epidemiologist", "psychometrician",
         "research", "researcher", "research intern", "applied research", "ai scientist",
         "scientist", "chemist", "biologist", "postdoctoral", "formulation",
         "formulation developer", "medical affairs", "clinical development",
@@ -209,6 +215,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "project management", "technical program manager", "tpm",
     ),
     "supply_chain_analyst": (
+        "purchaser", "material planner", "production scheduler",
         "supply chain intern", "supply chain associate", "supply chain coordinator",
         "supply chain planner", "inventory specialist", "procurement", "sourcing",
         "logistics intern", "logistics analyst", "logistics coordinator", "buyer", "purchasing",
@@ -234,6 +241,8 @@ ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "actuary": ("actuarial", "actuarial analyst", "actuarial intern"),
     "accountant": (
+        "payment posting specialist", "collections representative",
+        "collection representative", "billing analyst",
         "accounting intern", "accounting associate", "accounting analyst", "staff accountant",
         "cpa", "bookkeeper", "auditor", "audit associate", "tax associate", "audit intern",
         "tax intern", "audit associate intern", "tax preparer", "tax analyst", "tax professional",
@@ -252,6 +261,10 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "social media", "demand gen", "demand generation", "communications associate", "communications coordinator",
     ),
     "sales_representative": (
+        "account development representative", "salesperson",
+        "enterprise development representative", "lead generator", "lead generators",
+        "retail sales representative", "rsr", "counter sales", "commercial specialist",
+        "brand expert",
         "sales rep", "sales associate", "sales intern", "sales manager", "sales specialist",
         "sales development", "sdr", "bdr", "inside sales", "account executive", "account manager",
         "business developer", "business development", "software sales", "technical sales",
@@ -269,6 +282,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "sourcer", "recruiting associate",
     ),
     "hr_specialist": (
+        "learning and development manager", "employment specialist", "onboarding coordinator",
         "hr intern", "hr coordinator", "hr generalist", "hr associate",
         "human resources intern", "human resources assistant", "human resources coordinator",
         "people operations", "people partner", "total rewards",
@@ -278,6 +292,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "nurse": ("registered nurse", "rn", "lpn", "nurse practitioner"),
     "psychologist": ("psychology", "clinical psychologist", "school psychologist"),
     "clinician": (
+        "behavior technician", "surgeon", "respiratory therapy",
         "therapist", "counselor", "physician assistant", "occupational therapist",
         "physical therapist", "physician",
     ),
@@ -295,6 +310,10 @@ ALIASES: dict[str, tuple[str, ...]] = {
     ),
     # every other field
     "customer_service_representative": (
+        "csr", "concierge", "parking ambassador", "live chat agent", "member advisor",
+        "member experience representative", "member specialist",
+        "at your service center associate", "inbound monitoring representative",
+        "reservation manager", "branch ambassador", "valet attendant",
         "customer service", "customer services",
         "client service", "client services",
         "client support", "call center",
@@ -307,6 +326,8 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "service desk associate",
     ),
     "administrative_assistant": (
+        "virtual assistant", "department assistant", "records coordinator",
+        "records specialist", "workplace coordinator",
         "administrative support", "administrative specialist",
         "administrative coordinator", "admin assistant", "executive assistant", "office assistant",
         "office manager", "office administrator", "office coordinator", "office clerk",
@@ -346,6 +367,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "financial professional", "financial services professional", "financial planner",
     ),
     "bank_teller": (
+        "loan specialist", "loan processor", "loan assistant", "universal associate",
         "teller", "personal banker", "personal banking associate",
         "relationship banker", "universal banker", "retail banker", "branch associate",
         "banking associate",
@@ -355,6 +377,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "claims representative", "agent team member", "agent apprentice", "agent trainee",
     ),
     "it_support_specialist": (
+        "it associate", "it end user services",
         "it support", "help desk", "helpdesk", "service desk", "service desk analyst",
         "desktop support", "technical support", "tech support", "it technician",
         "it support technician", "it specialist", "it intern", "it analyst",
@@ -363,6 +386,9 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "it operations", "it administrator", "data center technician", "help desk technician",
     ),
     "technician": (
+        "auto technician", "automotive technician", "automotive detailer", "detailer trainee",
+        "carpenter", "shipfitter", "pipe fitter", "pipefitter", "lineman", "painter",
+        "foreman",
         "mechanic", "electrician", "installer", "welder", "machinist", "assembler",
         "machine operator", "production associate", "production operator",
         "plumber", "hvac", "field service", "field services",
@@ -391,6 +417,8 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "technical writer", "technical writing", "proofreader",
     ),
     "media_producer": (
+        "environment artist", "concept artist", "character artist", "texture artist",
+        "art director", "creative producer", "stagehand",
         "video editor", "video producer", "videographer", "photographer",
         "video production", "media production", "production assistant", "animator",
         "video intern", "content creator", "production intern",
@@ -401,6 +429,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "events assistant",
     ),
     "property_manager": (
+        "community associate", "community assistant", "property administrator",
         "community manager", "assistant community manager", "assistant property manager",
         "self storage manager", "storage manager",
         "customer service self storage manager", "customer service self storage",
@@ -418,6 +447,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
         "retail sales consultant",
     ),
     "food_service_worker": (
+        "hostess", "produce associate", "produce manager", "busser",
         "barista", "cook", "crew member", "restaurant crew", "restaurant team member",
         "food service", "deli", "bakery", "kitchen", "dishwasher", "bartender", "chef",
         "dairy frozen", "produce clerk", "meat cutter", "grocery clerk", "delivery driver",
@@ -435,6 +465,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
 # kind of testing, "(Embedded Science Team)" a team name, and a bank's
 # "Infrastructure M&A" or "Infrastructure Finance" a deal group.
 NOT_ROLES = (
+    "ai data rater", "team member", "team members",
     "research park", "hardware in the loop", "embedded science",
     "infrastructure m a", "infrastructure advisory", "infrastructure finance",
     "infrastructure investment", "infrastructure investing", "asset health", "financial aid",
@@ -445,36 +476,217 @@ NOT_ROLES = (
 )
 
 FIELDS: dict[str, tuple[str, ...]] = {
-    "accountant": ("accounting", "payroll", "tax", "audit"),
+    "accountant": (
+        "assurance", "ar ap", "billing", "collector", "collections", "invoicing", "cash posting",
+        "payment posting",
+        "accounting", "payroll", "tax", "audit",
+    ),
     "administrative_assistant": ("administrative", "office"),
     "consultant": ("consulting", "advisory"),
-    "customer_service_representative": ("customer", "client", "guest", "support"),
-    "financial_analyst": ("finance", "financial"),
-    "bank_teller": ("personal banking", "banker"),
-    "food_service_worker": ("grocery", "meat", "food", "restaurant", "server", "culinary", "beverage"),
+    "customer_service_representative": (
+        "member", "reservation", "valet", "doorperson", "bell person",
+        "ticket seller",
+        "customer", "client", "guest", "support",
+    ),
+    "financial_analyst": (
+        "credit", "budget", "retirement plan", "trading", "loan", "loans",
+        "finance", "financial",
+    ),
+    "bank_teller": (
+        "mortgage", "lending", "branch",
+        "personal banking", "banker",
+    ),
+    "food_service_worker": (
+        "produce", "bar", "concession", "arby s", "wendy s", "cheesemonger",
+        "grocery", "meat", "food", "restaurant", "server", "culinary", "beverage",
+    ),
     "healthcare_assistant": (
+        "medicaid", "clinic", "radiology", "lvn", "optometric", "perioperative",
+        "respiratory", "pathology", "behavioral", "veterinary", "pharmacokinetics",
         "healthcare", "health", "patient", "pharmacy", "medical", "clinical", "dental", "optical",
     ),
-    "hr_specialist": ("hr", "human resources", "human resource", "recruiting", "recruitment"),
-    "insurance_agent": ("claims",),
-    "media_producer": ("music", "film", "broadcast", "animation", "producer", "video", "media"),
+    "hr_specialist": (
+        "talent", "workforce", "people and culture", "personnel", "learning and development",
+        "employee benefits", "onboarding",
+        "hr", "human resources", "human resource", "recruiting", "recruitment",
+    ),
+    "insurance_agent": (
+        "insurance", "claim", "workers compensation", "reinsurance",
+        "claims",
+    ),
+    "media_producer": (
+        "audiovisual", "studio", "performing arts", "a v crew", "photo",
+        "music", "film", "broadcast", "animation", "producer", "video", "media",
+    ),
     "event_planner": ("event", "events", "hospitality", "catering"),
-    "marketing_specialist": ("marketing", "communications"),
-    "operations_analyst": ("operations",),
-    "property_manager": ("property management", "self storage"),
-    "social_worker": ("child care", "childcare"),
-    "compliance_specialist": ("compliance", "regulatory"),
+    "marketing_specialist": (
+        "influencer", "campaign", "pr", "marcom", "marketer", "audience", "seo",
+        "content", "ecommerce", "community engagement", "growth associate",
+        "marketing", "communications",
+    ),
+    "operations_analyst": (
+        "strategy", "strategist", "deployment specialist",
+        "operations",
+    ),
+    "property_manager": (
+        "leasing", "housing", "property",
+        "property management", "self storage",
+    ),
+    "social_worker": (
+        "outreach", "human services",
+        "child care", "childcare",
+    ),
+    "compliance_specialist": (
+        "licensing", "credentialing",
+        "compliance", "regulatory",
+    ),
     "paralegal": ("legal", "contracts"),
-    "policy_analyst": ("policy", "legislative"),
-    "retail_associate": ("retail", "store", "merchandising", "beauty", "merchandise", "clerk"),
-    "sales_representative": ("sales", "selling"),
-    "supply_chain_analyst": ("supply chain", "logistics", "inventory"),
-    "teacher": ("education", "teaching", "academic"),
-    "technician": ("maintenance", "apprentice", "operator", "inspector", "repair", "installation"),
+    "policy_analyst": (
+        "advocacy", "political affairs",
+        "policy", "legislative",
+    ),
+    "retail_associate": (
+        "jewelry", "key carrier", "scan coordinator", "scanner", "car wash", "gas station",
+        "cart associate", "pricer", "stock", "stocking", "estores",
+        "retail", "store", "merchandising", "beauty", "merchandise", "clerk",
+    ),
+    "sales_representative": (
+        "lead generation", "account management", "key accounts", "strategic accounts",
+        "home theater", "revenue enablement", "showroom", "partnerships", "gtm",
+        "sales", "selling",
+    ),
+    "supply_chain_analyst": (
+        "freight", "commodity", "buying", "material analyst",
+        "supply chain", "logistics", "inventory",
+    ),
+    "teacher": (
+        "classroom", "instructional", "trainer",
+        "education", "teaching", "academic",
+    ),
+    "technician": (
+        "automotive parts", "auto body", "entry level production", "production utility", "assembly", "assembling", "welding",
+        "machine trainee", "fitter", "sprinkler",
+        "maintenance", "apprentice", "operator", "inspector", "repair", "installation",
+    ),
     "warehouse_associate": (
         "warehouse", "shipping", "receiving", "fulfillment", "driver", "delivery",
     ),
+    "software_engineer": (
+        "programming", "application development", "web applications", "mobile applications",
+        "middleware",
+    ),
+    "ai_ml_engineer": (
+        "generative modeling", "super intelligence",
+    ),
+    "security_engineer": (
+        "cyber",
+    ),
+    "infrastructure_engineer": (
+        "network system",
+    ),
+    "quality_engineer": (
+        "quality",
+    ),
+    "aerospace_engineer": (
+        "aviation", "space systems", "payloads",
+    ),
+    "civil_engineer": (
+        "land site development", "land development", "public works", "hydrology", "wastewater", "transportation",
+        "traffic", "tunnel",
+    ),
+    "general_engineer": (
+        "cad", "drafter", "drafting", "autocad", "optics", "fiber optics", "quantum",
+        "photonic", "semiconductor", "electronic", "electronics", "materials science",
+        "power distribution", "automation", "tooling",
+    ),
+    "construction_manager": (
+        "construction", "estimator", "estimating", "superintendent", "site manager",
+        "project controls",
+    ),
+    "environmental_specialist": (
+        "environmental", "ehs", "eh s", "hse", "sustainability", "safety", "climate",
+        "renewable energy", "clean energy", "emergency management",
+    ),
+    "data_scientist": (
+        "statistics", "econometrics",
+    ),
+    "data_analyst": (
+        "gis", "geographical information system", "data management", "forecasting",
+        "consumer insights",
+    ),
+    "research_scientist": (
+        "laboratory", "agronomy", "biology", "genomics", "physics",
+    ),
+    "product_manager": (
+        "product intern", "product innovation",
+    ),
+    "graphic_designer": (
+        "design intern", "digital visualization", "interiors", "creative",
+    ),
+    "investment_analyst": (
+        "wealth", "investment", "investments", "secondaries",
+    ),
+    "investment_banking_analyst": (
+        "corporate development",
+    ),
+    "risk_analyst": (
+        "risk",
+    ),
+    "real_estate_agent": (
+        "real estate",
+    ),
+    "writer_editor": (
+        "copywriting", "news",
+    ),
+    "it_support_specialist": (
+        "information technology", "it",
+    ),
 }
+
+# Words that say only roughly what the work is. Read last, when a title holds
+# neither an alias nor a field: "Quality Analyst" is quality, "Analyst I" a
+# business analyst.
+BROAD: dict[str, tuple[str, ...]] = {
+    "general_engineer": (
+        "engineer", "technical", "tester",
+    ),
+    "business_analyst": (
+        "analyst", "business", "commercial",
+    ),
+    "team_manager": (
+        "manager", "supervisor", "management", "leadership development", "person in charge",
+    ),
+    "administrative_assistant": (
+        "coordinator", "administrator", "assistant", "clerical", "admin", "processor",
+        "scheduler", "scheduling",
+    ),
+    "technician": (
+        "technician", "tech", "equipment", "plant",
+    ),
+    "it_support_specialist": (
+        "technology", "technologist",
+    ),
+    "ai_ml_engineer": (
+        "ai",
+    ),
+    "data_analyst": (
+        "data",
+    ),
+    "research_scientist": (
+        "science", "scientific", "lab", "r d",
+    ),
+    "customer_service_representative": ("attendant",),
+    "food_service_worker": ("host",),
+    "marketing_specialist": ("brand",),
+    "supply_chain_analyst": ("planner",),
+    "teacher": ("admissions",),
+    "graphic_designer": (
+        "designer", "design",
+    ),
+}
+
+# The role of a job whose title says nothing of the work (categorize).
+OTHER = "other"
 
 # Roles whose title is the job itself, with any field words only saying which
 # area it serves ("Product Manager, Machine Learning Platform"). When one
@@ -577,19 +789,21 @@ class RoleResolver:
         outright: Iterable[str] = OUTRIGHT,
         not_roles: Iterable[str] = NOT_ROLES,
         fields: Mapping[str, Iterable[str]] = FIELDS,
+        broad: Mapping[str, Iterable[str]] = BROAD,
     ):
         unknown = (set(aliases) | set(outright)) - set(roles)
         if unknown:
             raise ValueError(f"role aliases name slugs job_roles doesn't hold: {sorted(unknown)}")
         self._outright = frozenset(outright)
-        self._fields = {
-            slug: tuple(" ".join(words(f)) for f in named)
-            for slug, named in fields.items() if slug in roles
-        }
+        self._fields, self._broad = (
+            {slug: tuple(" ".join(words(w)) for w in named) for slug, named in tier.items() if slug in roles}
+            for tier in (fields, broad)
+        )
+        self._other = frozenset({OTHER}) & set(roles)
 
         # words -> slug, or "" for a phrase that is no role (NOT_ROLES)
         self._phrases: dict[tuple[str, ...], str] = {}
-        entries = [(slug, phrase) for slug, name in roles.items()
+        entries = [(slug, phrase) for slug, name in roles.items() if slug != OTHER
                    for phrase in (name, *aliases.get(slug, ()))]
         entries += [("", phrase) for phrase in not_roles]
         for slug, phrase in entries:
@@ -641,9 +855,19 @@ class RoleResolver:
         text = f" {' '.join(ws)} "
         for phrase in self._not_roles:
             text = text.replace(f" {phrase} ", " | ")
-        return frozenset(
-            slug for slug, fields in self._fields.items() if any(f" {f} " in text for f in fields)
-        )
+        for tier in (self._fields, self._broad):
+            if found := frozenset(
+                slug for slug, named in tier.items() if any(f" {w} " in text for w in named)
+            ):
+                return found
+        return frozenset()
+
+    def categorize(self, title: str) -> frozenset[str]:
+        '''
+        the roles a job is filed under: those its title names, else OTHER, so
+        every job has one
+        '''
+        return self.resolve(title) or self._other
 
     def _correct(self, raw: str) -> str:
         '''

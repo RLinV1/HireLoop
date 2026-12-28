@@ -22,6 +22,11 @@ Jobs page would be empty. `seed` fills it from the snapshot once:
   its read writes the job's `job_sources` row, and from then on the
   two-read closure rule covers it.
 
+`add_workday` then runs each round, on any stack. Workday's bot check turns most
+of a server's requests away, a different share on each network, so GitHub's
+scraper reads boards this stack may not. The newest snapshot's recent Workday
+postings are added when the stack holds no job with their link, open or closed.
+
 `sweep` closes what the cycle never claims. A seeded job has no
 `job_sources` row until a board read lists it, so one still without a row
 `SNAPSHOT_KEEP` after its last update (a Workday posting: `RECENT_DAYS`, as a
@@ -64,6 +69,7 @@ DEFAULT_URL = "https://raw.githubusercontent.com/RLinV1/HireLoop/job-postings/fe
 # Long enough for every board to be read twice: quiet boards wait at most a
 # day (scraper QUIET_LONGEST). Not Workday's: `sweep` keeps those longer.
 SNAPSHOT_KEEP = dt.timedelta(days=2)
+WORKDAY = ".myworkdayjobs.com/"
 DOWNLOAD_TIMEOUT_S = 120
 # The download and the JSON inside it. A full feed was 19 MB gzipped, 88 MB
 # of JSON, on 2026-12-12.
@@ -140,6 +146,38 @@ async def seed(engine: AsyncEngine, *, url: str | None = None, bundled: Path = B
     return report.inserted
 
 
+def workday_postings(listings: list[JobListing]) -> list[JobListing]:
+    """The snapshot's Workday postings still inside the Jobs page's window."""
+    since = dt.datetime.now(dt.UTC) - dt.timedelta(days=RECENT_DAYS)
+    return [
+        row for row in listings
+        if WORKDAY in row.apply_url and row.posted_at
+        and dt.datetime.fromisoformat(row.posted_at) >= since
+    ]
+
+
+async def add_workday(engine: AsyncEngine, *, url: str | None = None, download=_download) -> int:
+    """Add the newest snapshot's Workday postings this stack does not hold, in
+    any status, so its own reads and closures always win. Returns how many."""
+    url = snapshot_url() if url is None else url
+    if not url:
+        return 0
+    listings = workday_postings(await asyncio.to_thread(lambda: parse_feed(download(url))))
+    if not listings:
+        return 0
+    from app.scripts.import_jobs import import_feed
+
+    async with engine.begin() as conn:
+        held = set((await conn.scalars(
+            select(_jobs.c.apply_url).where(_jobs.c.apply_url.contains(WORKDAY, autoescape=True))
+        )).all())
+        missing = [row for row in listings if row.apply_url not in held]
+        if not missing:
+            return 0
+        report = await import_feed(conn, missing, close_missing=False)
+    return report.inserted
+
+
 async def sweep(engine: AsyncEngine, *, keep: dt.timedelta = SNAPSHOT_KEEP) -> int:
     """Close published scraped board jobs that no complete board read has
     listed since `keep` ago (module docstring). Returns how many closed."""
@@ -158,7 +196,7 @@ async def sweep(engine: AsyncEngine, *, keep: dt.timedelta = SNAPSHOT_KEEP) -> i
                 _jobs.c.added_by_student.is_(False),
                 _jobs.c.status == dto.job_post_status.published,
                 _jobs.c.updated_at < case(
-                    (_jobs.c.apply_url.contains(".myworkdayjobs.com/", autoescape=True),
+                    (_jobs.c.apply_url.contains(WORKDAY, autoescape=True),
                      now - dt.timedelta(days=RECENT_DAYS)),
                     else_=now - keep,
                 ),

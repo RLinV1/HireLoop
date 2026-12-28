@@ -32,7 +32,8 @@ Before the first round, an empty stack's Jobs page is filled from the job
 postings snapshot the repo carries, which a GitHub Actions workflow refreshes
 every 6 hours (`app.scraper.snapshot`; JOBS_SNAPSHOT=0 turns it off,
 JOBS_SNAPSHOT_URL picks where the newest copy is downloaded from, empty for
-the bundled copy only). Each round then closes the snapshot's postings that no
+the bundled copy only). Each round then adds the newest snapshot's Workday
+postings the stack does not hold (JOBS_SNAPSHOT=0 turns that off too), and closes the snapshot's postings that no
 board read found again within two days. The two public lists are read before
 the first round too, since that round takes many minutes.
 
@@ -62,9 +63,9 @@ from workit_scout.settings import Endpoint
 from app.db import get_engine
 from app.scraper.lists import refresh_lists
 from app.scraper.logo_backfill import backfill_logos
-from app.scraper.snapshot import seed, snapshot_on, sweep
+from app.scraper.snapshot import add_workday, seed, snapshot_on, sweep
 from app.scraper.worker import run_cycle
-from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords
+from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords, retag
 from app.services.company_follows import notify_followers
 from app.services.local_models import OLLAMA_TEMPERATURE
 
@@ -159,6 +160,12 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
             except Exception:
                 logger.exception("Reading the Simplify and Jobright lists failed")
         if not summary.get("lease_held"):
+            if snapshot_on():
+                try:
+                    if added := await add_workday(engine):
+                        summary["workday_added"] = added
+                except Exception:
+                    logger.exception("Adding the snapshot's Workday postings failed")
             # Seeded snapshot jobs no board read has found again close here.
             try:
                 if closed := await sweep(engine):
@@ -214,6 +221,19 @@ async def read_lists_once() -> None:
         await engine.dispose()
 
 
+async def retag_once() -> None:
+    """File every listed job under the roles this version's words give its
+    title, once at start: a board that hasn't changed is never imported again.
+    A failure is logged: the next start tries again."""
+    engine = get_engine()
+    try:
+        logger.info("Filed %d jobs under other roles", await retag(engine))
+    except Exception:
+        logger.exception("Filing the jobs under their roles failed")
+    finally:
+        await engine.dispose()
+
+
 async def main(*, once: bool) -> None:
     hours = _env_float("JOBS_REFRESH_HOURS", DEFAULT_HOURS)
     keywords_limit = _env_int("JOBS_KEYWORDS_PER_ROUND", KEYWORDS_PER_RUN)
@@ -232,6 +252,7 @@ async def main(*, once: bool) -> None:
 
     if snapshot_on():
         await seed_once()
+    await retag_once()
     if lists_on():
         await read_lists_once()
 

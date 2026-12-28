@@ -16,6 +16,7 @@ import pytest
 from app.services.role_resolver import (
     ALIASES,
     NOT_ROLES,
+    OTHER,
     OUTRIGHT,
     RoleResolver,
     title_pattern,
@@ -35,8 +36,15 @@ _NEW = _SEED.with_name("a8f3d5c7e214_architect_and_compliance_roles.py")
 _new_spec = importlib.util.spec_from_file_location("architect_and_compliance_roles", _NEW)
 _new = importlib.util.module_from_spec(_new_spec)
 _new_spec.loader.exec_module(_new)
+_EVERY = _SEED.with_name("f1c6a9e3d852_a_role_for_every_job.py")
+_every_spec = importlib.util.spec_from_file_location("a_role_for_every_job", _EVERY)
+_every = importlib.util.module_from_spec(_every_spec)
+_every_spec.loader.exec_module(_every)
 ROLES = {
-    slug: name for slug, name, _ in (*_seed.JOB_ROLES, *_more.JOB_ROLES, *_new.JOB_ROLES)
+    slug: name
+    for slug, name, _ in (
+        *_seed.JOB_ROLES, *_more.JOB_ROLES, *_new.JOB_ROLES, *_every.JOB_ROLES
+    )
 }
 
 # The job titles of the bundled feed as it stood on 2026-10-11 (1,096 jobs):
@@ -157,8 +165,8 @@ CASES = [
     ("Software Engineer Intern, Finance Platform", {"software_engineer"}),
     ("Graduate Software Engineer (Supply Chain + Operations)", {"software_engineer"}),
     ("PMO Data Engineering Intern", {"data_engineer"}),
-    # a test engineer is software, hardware or a lab: no one role, so no tag
-    ("Test Engineering Intern Summer 2027", set()),
+    # a test engineer is software, hardware or a lab: no one role, so the general one
+    ("Test Engineering Intern Summer 2027", {"general_engineer"}),
     # fields beyond the feed, for onboarding
     ("Registered Nurse - ICU", {"nurse"}),
     ("Clinical Psychologist", {"psychologist"}),
@@ -169,8 +177,8 @@ CASES = [
     ("Structural Engineer I", {"structural_engineer"}),
     # names no role: nothing is forced into a nearest one
     ("Entry-Level AI Data Rater - Swedish (Poland)", set()),
-    ("AI Labs Intern", set()),
-    ("Engineer", set()),
+    ("AI Labs Intern", {"ai_ml_engineer"}),
+    ("Engineer", {"general_engineer"}),
     ("Intern", set()),
     ("", set()),
 ]
@@ -181,7 +189,9 @@ def test_resolve(resolver, title, expected):
     assert resolver.resolve(title) == expected
 
 
-@pytest.mark.parametrize("slug, name", ROLES.items())
+@pytest.mark.parametrize(
+    "slug, name", [(slug, name) for slug, name in ROLES.items() if slug != OTHER]
+)
 def test_every_role_resolves_its_own_name(resolver, slug, name):
     assert resolver.resolve(name) == {slug}
 
@@ -336,7 +346,7 @@ def test_short_words_are_never_corrected(resolver):
 
 def test_titles_are_never_corrected(resolver):
     # fuzzy matching is for what a user types; a stored tag is never a guess
-    assert resolver.resolve("Sofware Engineer") == set()
+    assert resolver.resolve("Sofware Engineer") == {"general_engineer"}
 
 
 @pytest.mark.parametrize("title, roles", [
@@ -383,7 +393,7 @@ def test_titles_are_never_corrected(resolver):
     ("Subway Sandwich Artist", {"food_service_worker"}),
     ("Software Engineer, Patient Access", {"software_engineer"}),
     ("Patient Access Representative", {"healthcare_assistant"}),
-    ("Asset Health Engineers", set()),
+    ("Asset Health Engineers", {"general_engineer"}),
     ("Wealth Management Client Associate", {"investment_analyst"}),
     ("IT Intern - Software Development", {"it_support_specialist", "software_engineer"}),
     ("Test Support Specialist - Avionics", {"aerospace_engineer"}),
@@ -406,6 +416,8 @@ def test_titles_are_never_corrected(resolver):
     ("Junior Software Architect", {"software_engineer"}),
     ("Cloud Architect", {"infrastructure_engineer"}),
     ("Data Architect", {"data_engineer"}),
+    ("Software Engineer, Lending", {"software_engineer"}),
+    ("Software Engineer, Member Experience", {"software_engineer"}),
     ("Switch Architecture Intern", set()),
     ("Enterprise Architecture Co-Op", set()),
     ("Early Career - Family Medicine Physician", {"clinician"}),
@@ -433,3 +445,66 @@ def test_list_coverage(resolver):
     titles = LIST_TITLES.read_text(encoding="utf-8").splitlines()
     assert len(titles) == 1500
     assert sum(1 for title in titles if resolver.resolve(title)) / len(titles) >= 0.75
+
+
+@pytest.mark.parametrize("title, roles", [
+    ("Project Engineer Intern", {"general_engineer"}),
+    ("Entry-Level Test Engineer - Missile/Sensor Systems", {"general_engineer"}),
+    ("Biomedical Engineer", {"general_engineer"}),
+    ("Software Engineer, Construction Tools", {"software_engineer"}),
+    ("Drainage Engineer", {"civil_engineer"}),
+    ("DevSecOps Engineer", {"infrastructure_engineer"}),
+    ("Construction Intern", {"construction_manager"}),
+    ("Estimator", {"construction_manager"}),
+    ("EHS Specialist", {"environmental_specialist"}),
+    ("Sustainability Intern", {"environmental_specialist"}),
+    ("Entry-Level Geologist/Geophysicist", {"research_scientist"}),
+    ("Analyst I", {"business_analyst"}),
+    ("GIS Analyst", {"data_analyst"}),
+    ("Behavior Technician (Entry-Level)", {"clinician"}),
+    ("Entry-Level Auto Technician", {"technician"}),
+    ("Carpenter Apprentice", {"technician"}),
+    ("Account Development Representative", {"sales_representative"}),
+    ("Salesperson", {"sales_representative"}),
+    ("Host/Hostess", {"food_service_worker"}),
+    ("Produce Associate", {"food_service_worker"}),
+    ("CSR", {"customer_service_representative"}),
+    ("Concierge (Assisted Living)", {"customer_service_representative"}),
+    ("Virtual Assistant I", {"administrative_assistant"}),
+    ("Community Associate, 245 5th Ave", {"property_manager"}),
+    ("Information Technology Co-op Positions", {"it_support_specialist"}),
+    ("Loan Specialist - 337", {"bank_teller"}),
+    ("Environment Artist - 2027 Summer Internship", {"media_producer"}),
+    ("Entry-Level Automotive Detailer / Lot Attendant", {"technician"}),
+    ("HOUSTON - Public Works, Internship", {"civil_engineer"}),
+])
+def test_titles_that_had_no_role(resolver, title, roles):
+    assert resolver.resolve(title) == roles
+
+
+@pytest.mark.parametrize("title, roles", [
+    ("Quality Analyst", {"quality_engineer"}),
+    ("Sustainability Engineer", {"environmental_specialist"}),
+    ("Grocery Supervisor", {"food_service_worker"}),
+])
+def test_a_broad_word_counts_only_without_a_field(resolver, title, roles):
+    assert resolver.resolve(title) == roles
+
+
+@pytest.mark.parametrize("title", ["Team Member", "Intern", ""])
+def test_a_title_naming_nothing_is_filed_under_other(resolver, title):
+    assert resolver.categorize(title) == {OTHER}
+
+
+def test_a_named_role_is_never_other(resolver):
+    assert resolver.categorize("Registered Nurse") == {"nurse"}
+
+
+def test_nobody_searches_for_other(resolver):
+    assert resolver.read_query("other").roles == set()
+    assert resolver.resolve("Cook and other duties") == {"food_service_worker"}
+
+
+def test_a_database_without_other_leaves_the_job_untagged():
+    before = {slug: name for slug, name in ROLES.items() if slug != OTHER}
+    assert RoleResolver(before).categorize("Team Member") == set()

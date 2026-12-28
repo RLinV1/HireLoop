@@ -16,7 +16,7 @@ from app.db import get_engine
 from app.schemas.jobs import JobListing
 from app.scraper.snapshot import load, seed, sweep
 from app.scripts.check_feed import check
-from app.scripts.import_jobs import import_feed
+from app.scripts.import_jobs import import_feed, retag
 
 pytestmark = pytest.mark.anyio
 
@@ -178,3 +178,25 @@ def test_trim_cuts_the_oldest_postings_to_fit(tmp_path) -> None:
     assert _gz_size(kept) <= limit
     assert trim(rows, _gz_size(rows) + 1) == rows
     assert trim(rows, 1) == rows[:1] or trim(rows, 1) == []
+
+
+async def test_retag_files_a_job_its_board_never_lists_again(database) -> None:
+    async def roles() -> dict[str, set[str]]:
+        async with get_engine().connect() as conn:
+            rows = await conn.execute(text(
+                "SELECT p.apply_url, t.role_slug FROM job_postings p"
+                " JOIN job_role_tags t ON t.job_id = p.id"))
+            found: dict[str, set[str]] = {}
+            for row in rows:
+                found.setdefault(row.apply_url, set()).add(row.role_slug)
+            return found
+
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [
+            JobListing(**_row("https://a.test/1", "Estimator")),
+            JobListing(**_row("https://a.test/2", "Team Member")),
+        ], close_missing=False)
+        await conn.execute(text("DELETE FROM job_role_tags"))
+    assert await retag(get_engine()) == 2
+    assert await roles() == {"https://a.test/1": {"construction_manager"}, "https://a.test/2": {"other"}}
+    assert await retag(get_engine()) == 0

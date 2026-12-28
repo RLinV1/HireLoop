@@ -22,7 +22,7 @@ VERSIONS = Path(__file__).resolve().parent.parent / "alembic" / "versions"
 
 
 class Titles:
-    def resolve(self, title):
+    def categorize(self, title):
         return frozenset({title})
 
 

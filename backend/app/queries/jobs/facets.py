@@ -24,6 +24,7 @@ from app.queries.jobs.filters import (
     unplaced_remote,
 )
 from app.schemas.jobs import FacetCount, JobFacets, JobLocationOption, JobRoleOption
+from app.services.role_resolver import OTHER
 from app.services.start_terms import season_is_over, season_of, season_order
 
 # The catch-all country for places outside the seed (models/CLAUDE.md), named
@@ -92,12 +93,12 @@ _FIRST_ROLE = "software_engineer"
 def role_options(roles: Iterable[Row]) -> list[JobRoleOption]:
     '''
     the roles as the pickers list them: Software Engineer first, then the most
-    open postings first, roles with equal counts A to Z. `roles` rows are
+    open postings first, roles with equal counts A to Z, and Other last. `roles` rows are
     (slug, name, jobs)
     '''
     return [
         JobRoleOption(value=role.slug, label=role.name, jobs=role.jobs)
-        for role in sorted(roles, key=lambda r: (r.slug != _FIRST_ROLE, -r.jobs, r.name))
+        for role in sorted(roles, key=lambda r: (r.slug == OTHER, r.slug != _FIRST_ROLE, -r.jobs, r.name))
     ]
 
 

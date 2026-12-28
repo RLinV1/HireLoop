@@ -59,8 +59,11 @@ postings: each board read claims the ones it finds, and a seeded posting no
 board read lists within two days (a Workday posting: two weeks) closes (reason `unknown`). The Simplify and
 Jobright postings are not in the snapshot; each stack reads those lists itself.
 
-Each user's stack still scrapes for itself; the snapshot only fills the page
-until it has. The Compose `jobs` service runs
+Each round also adds the newest snapshot's recent Workday postings the stack does not
+hold (`add_workday`), since GitHub reaches Workday boards a stack's own network may not.
+
+Each user's stack still scrapes for itself; apart from Workday the snapshot only fills
+the page until it has. The Compose `jobs` service runs
 `backend/app/scripts/job_refresh.py`: one round each time the stack starts,
 then one every `JOBS_REFRESH_HOURS` (3 by default). A round is one worker
 cycle, then Tailor's keywords for up to `JOBS_KEYWORDS_PER_ROUND` new postings
@@ -277,7 +280,7 @@ with its city alone, or "City, ST" in the US. The resolver
 ### 5.3 `job_roles` and `job_role_tags`
 
 `job_roles` is a short fixed list of job titles; `job_role_tags` links a posting to
-each role its title names. `backend/app/services/role_resolver.py` fills it
+each role its title names, or `other`. `backend/app/services/role_resolver.py` fills it
 (`docs/search.md`).
 
 ### 5.4 Changing the schema
