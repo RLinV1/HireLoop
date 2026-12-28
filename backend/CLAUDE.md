@@ -82,6 +82,10 @@ are read from the environment where they are used (`OLLAMA_URL` in
   Only `/health/db` and routes that read data need one. `GET /health` also
   answers `server_time` (Unix seconds), so a clock that drifted from the auth
   service can be measured with `app.scripts.clock_check`.
+- **`METRICS_PORT`** (0, off): the port that serves request times to
+  Prometheus or Google's agent (`app/metrics.py`). Never the API's own port,
+  which is public on the live site, and never a label with an id in it
+  (`../docs/observability.md`).
 - **Core settings:** `DATABASE_URL` (the app), `DIRECT_URL` (Alembic only),
   `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_ANON_KEY`,
   `SUPABASE_PUBLIC_URL`, `WEB_URL`, `AUTH_AUTOCONFIRM`, `DB_POOL_SIZE`.
