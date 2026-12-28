@@ -84,6 +84,10 @@ export function canOpen(row: QueueRow): boolean {
   return row.tab == null && !row.closed;
 }
 
+export function canApply(row: QueueRow): boolean {
+  return canOpen(row) || (!row.closed && (row.tab === "ready" || row.tab === "needs_you"));
+}
+
 /** The groups in the order the table shows them, each with its glyph in its
  *  colour, which its heading and the Status filter's options draw
  *  (./queue-filters.tsx; 2026-12-03: the headings drew none, though the
@@ -626,7 +630,7 @@ function Status({
       </Button>
     );
   }
-  const waiting = row.tab === "needs_you" ? tabReason(row.reason) : null;
+  const waiting = row.tab === "needs_you" || row.tab === "ready" ? tabReason(row.reason) : null;
   if (row.questions && !waiting && row.tab !== "filling" && row.tab !== "applied") {
     label = `${row.questions} ${row.questions === 1 ? "Question" : "Questions"} to Write`;
     ink = "text-warning";

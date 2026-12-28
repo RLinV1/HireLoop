@@ -1126,6 +1126,10 @@ const queue = jfhQueue.create({
     const reply = await chrome.tabs.sendMessage(tabId, { type: "autoSubmit" }, { frameId });
     return reply && reply.ok ? reply.data === true : null;
   },
+  submitMode: async () => {
+    const { submit_for_me: on, submit_without_review: all } = (await bundle({ fresh: true })).auto_apply || {};
+    return on !== true ? "off" : all === true ? "all" : "complete";
+  },
   confirmed: (url) => __jfh.submitted.confirmedUrl(url),
   tabs: chrome.tabs,
   tabGroups: chrome.tabGroups,
@@ -1243,7 +1247,7 @@ function countsOf(message) {
     press: p.press === true,
     botCheck: p.botCheck === true,
   };
-  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account), closed: c.closed === true, submit: c.submit === true, ticked, ...(page ? { page } : {}) };
+  return { total: n(c.total), needs: n(c.needs), questions: n(c.questions), account: Boolean(c.account), closed: c.closed === true, submit: c.submit === true, ...(jfhQueue.SUBMIT_WAITS.has(c.waits) ? { waits: c.waits } : {}), ticked, ...(page ? { page } : {}) };
 }
 
 chrome.runtime.onStartup.addListener(() => {
