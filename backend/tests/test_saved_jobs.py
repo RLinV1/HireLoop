@@ -13,7 +13,7 @@ from sqlalchemy import text
 
 from app.deps import get_current_account, get_signed_in_applicant_id
 from app.main import app
-from app.queries.applications import bare_link
+from app.queries.applications import bare_link, eightfold_job
 from app.schemas.auth import AccountType, AuthenticatedAccount
 
 pytestmark = pytest.mark.anyio
@@ -323,6 +323,51 @@ def test_bare_link_drops_only_a_hiring_systems_own_form_page():
     assert bare_link("https://jobs.ashbyhq.com/acme/1/application") == "jobs.ashbyhq.com/acme/1"
     assert bare_link("https://jobs.lever.co/acme/1/apply/") == "jobs.lever.co/acme/1"
     assert bare_link("https://careers.example.com/jobs/1/apply") == "careers.example.com/jobs/1/apply"
+
+
+@pytest.mark.parametrize(("url", "job"), [
+    ("https://acme.eightfold.ai/careers/job/996478597866", "acme.eightfold.ai/996478597866"),
+    ("https://acme.eightfold.ai/careers/job/996478597866-intern-austin?domain=acme.com", "acme.eightfold.ai/996478597866"),
+    ("https://acme.eightfold.ai/careers/apply?pid=996478597866", "acme.eightfold.ai/996478597866"),
+    ("https://ACME.eightfold.ai/careers?domain=acme.com&pid=996478597866#top", "acme.eightfold.ai/996478597866"),
+    ("https://acme.eightfold.ai/careers/job?domain=acme.com&pid=996478597866", "acme.eightfold.ai/996478597866"),
+    ("https://explore.jobs.netflix.net/careers/apply?pid=790298014583", "explore.jobs.netflix.net/790298014583"),
+    ("https://other.eightfold.ai/careers/apply?pid=996478597866", "other.eightfold.ai/996478597866"),
+    ("https://acme.eightfold.ai/careers", None),
+    ("https://acme.eightfold.ai/careers/apply?pid=abc", None),
+    ("https://acme.eightfold.ai/events?pid=12", None),
+    ("https://noteightfold.ai/careers/apply?pid=996478597866", None),
+    ("https://eightfold.ai.example.com/careers/apply?pid=996478597866", None),
+    ("https://jobs.netflix.net/careers/apply?pid=790298014583", None),
+    ("https://[bad", None),
+    (None, None),
+])
+def test_an_eightfold_link_names_its_host_and_job(url, job):
+    assert eightfold_job(url) == job
+
+
+@pytest.mark.parametrize(("listed", "page"), [
+    ("https://{t}.eightfold.ai/careers/job/{id}?domain=acme.com", "https://{t}.eightfold.ai/careers/apply?pid={id}"),
+    ("https://{t}.eightfold.ai/careers/job/{id}", "https://{t}.eightfold.ai/careers?pid={id}&domain=acme.com"),
+    ("https://{t}.eightfold.ai/careers/apply?pid={id}", "https://{t}.eightfold.ai/careers/job/{id}"),
+])
+async def test_an_eightfold_form_is_the_job_it_belongs_to(student, database, listed, page):
+    client, _ = student
+    tenant, job_id = f"t{uuid.uuid4().hex}", uuid.uuid4().int % 10**12
+    async with database() as session:
+        job = await session.scalar(
+            text(
+                "INSERT INTO job_postings (id, title, status, company_name, apply_url, experience_level)"
+                " VALUES (gen_random_uuid(), 'Intern', 'published', 'Acme', :url, 'student') RETURNING id"
+            ),
+            {"url": listed.format(t=tenant, id=job_id)},
+        )
+        await session.commit()
+
+    res = await client.post("/jobs/listed-by-link", json={"url": page.format(t=tenant, id=job_id)})
+    assert (res.status_code, res.json().get("job_id")) == (200, str(job))
+    for other in (page.format(t=tenant, id=job_id + 1), page.format(t=f"{tenant}x", id=job_id)):
+        assert (await client.post("/jobs/listed-by-link", json={"url": other})).status_code == 404
 
 
 @pytest.mark.parametrize("page", [
