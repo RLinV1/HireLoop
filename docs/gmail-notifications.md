@@ -36,8 +36,9 @@ Each user picks which of the three kinds they get, and can send a test email
   user sees a short reason (`last_error`).
 - **OAuth asks only for `gmail.send`** (plus `openid email` to learn the
   address). HireLoop can send mail but can never read the user's inbox, unless
-  the user turns on **Suggest Stage Changes From Gmail**, which asks Google for
-  `gmail.readonly` too (`email_tracker.md`, "What HireLoop reads today").
+  the user turns on **Suggest Stage Changes From Gmail** or **Fill Verification
+  Codes From Gmail**, which ask Google for `gmail.readonly` too
+  (`email_tracker.md`, "What HireLoop reads today" and "Verification codes").
 - **Disconnect** deletes the row and, for OAuth, revokes the token at Google.
   Deleting the account deletes the row (foreign key cascade).
 - The key lives only in `selfhost/.env` (git-ignored). Back it up with the
@@ -81,7 +82,7 @@ passwords. It needs your own Google Cloud OAuth client:
 1. In Google Cloud Console, make a project, enable the **Gmail API**, and set up
    the OAuth consent screen (External, Testing is fine; add each user's Gmail
    as a test user). Add the scope `.../auth/gmail.send`, and
-   `.../auth/gmail.readonly` for suggested stage changes.
+   `.../auth/gmail.readonly` for suggested stage changes and verification codes.
 2. Credentials > Create credentials > OAuth client ID > **Web application**.
    Authorized redirect URI: `<API_PUBLIC_URL>/gmail/oauth/callback`, for
    example `http://localhost:8000/gmail/oauth/callback` on one computer.

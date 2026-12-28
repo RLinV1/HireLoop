@@ -48,7 +48,8 @@ You stay in charge of every application.
   (below). It presses Create Account, and Sign In in Auto
   Apply's tabs, only for **Create Accounts for Me** (below), and Submit only for Auto Apply's
   **Submit for me** (below). It never touches
-  CAPTCHAs or emailed codes. With **Tick Agreement Boxes for Me** (Settings, on by default) it ticks required
+  CAPTCHAs. It fills an emailed code, and presses Verify in Auto Apply's tabs, only with
+  **Fill Verification Codes From Gmail** on (below). With **Tick Agreement Boxes for Me** (Settings, on by default) it ticks required
   agreements and boxes that allow messages about your application, answers Yes to
   an agreement asked as a list, and ticks a box that only accepts the
   site's terms, its privacy policy or the processing of your data, on a Create
@@ -144,6 +145,7 @@ the check.
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
 | `GET /applicants/{id}/applications/next`, `PUT .../{job_id}/fill`, `POST .../{job_id}/finish` | Auto Apply's queue: the next jobs to open, each tab's fill state, and how a run ended (`src/queue.js`). |
 | `POST /applicants/{id}/gmail/notify` | Asks your server to email you from your own Gmail about a tab that needs you or failed. Quietly not sent when Gmail is not connected or past `GMAIL_NOTICE_DAILY_CAP`. |
+| `POST /applicants/{id}/gmail/code` | Asks your server to look in your Gmail once for the verification code of the page at an address (see "Verification codes from Gmail"). 409 while the switch is off. |
 | `POST /site-accounts/typed` | The email and password you typed on a Create Account form yourself, sent when you press its button. |
 | `POST /site-accounts/for-page`, `POST /site-accounts/sign-in` | A job site's account for the page's Create Account or Sign In form (below). |
 
@@ -556,7 +558,8 @@ HireLoop ticks the terms box; untick it if you don't agree.
 setting and the same guards, when the site has one saved account and shows no
 error. It is one press for each site and account: a password the site refused
 is never pressed again until a form past the sign-in opens. Everywhere else you
-press Sign In yourself. You always do any CAPTCHA or emailed code or link yourself. Your saved accounts are in the
+press Sign In yourself. You always do any CAPTCHA or emailed link yourself, and any emailed
+code HireLoop does not fill (below). Your saved accounts are in the
 web app's **Password Manager** (**Passwords** in the sidebar, `/passwords`):
 **Show**, **Copy**, **Edit** (after you change it on the site) or **Remove**
 each one, or **Add Password** to save one you made yourself (leave the password blank and
@@ -580,6 +583,44 @@ Routes (`backend/app/routers/site_accounts.py`):
 | `POST /site-accounts/for-page` | the account for a Create Account form (made and saved first, or the site's existing one) |
 | `POST /site-accounts/sign-in` | the site's saved accounts, for its Sign In form |
 | `GET /site-accounts`, `POST /site-accounts`, `GET /site-accounts/{id}/password`, `PATCH`, `DELETE` | the Password Manager's list, Add, Show, Change and Remove |
+
+## Verification codes from Gmail
+
+Some sites email you a code while you create an account. HireLoop can fill it
+if you turn on **Fill Verification Codes From Gmail** (the web app's Settings >
+Notifications, off by default). It needs your own server and Google sign-in
+with permission to read Gmail, never an app password. The live site does not
+offer it. With it off, you enter the code yourself. An emailed link is always
+yours to open.
+
+Your server reads Gmail for a code at two times only:
+
+- **After HireLoop fills a Create Account form.** In that tab, on the same host
+  name, for 15 minutes, HireLoop watches for one empty code box. While it shows,
+  the extension asks your server every 5 seconds, for at most 2 minutes. It
+  fills one code for each sign-up, and a reload does not start the 2 minutes
+  again. It stops when you type in the box.
+- **When you press the envelope** in the panel's top bar: one check of the last
+  15 minutes. Use it for a code the first way missed, such as a resent one.
+
+A code is typed only when its email's sender matches the page: the site's own
+domain, or its hiring system's. The envelope also accepts a sender from any
+known hiring system or a company on your tracker. It shows such a code in the
+panel with its sender and **Copy**, and types nothing. It shows a matching code
+the same way when it could not fill the box.
+
+**Verify** is pressed for you only in a tab Auto Apply opened, once for each
+tab and site, with both **Submit for me** and **Create Accounts for Me** on. The
+form must ask for nothing but the code and have one Verify button (it may also
+say Confirm, Continue or Submit Code), no CAPTCHA and no password box, and you must
+not be typing. It is never pressed after the envelope, or in a queue tab that was
+refilled after a restart.
+
+The extension never saves the code: it is only in the page's box or shown in the
+panel. The panel's "Filled the code from ..." line keeps the sender in session
+storage. The code box finder is `src/content/code.js`, the wait is
+`src/content/code-watch.js`, and the press is `pressVerify` in
+`src/content/submit.js`. What the server reads: `../docs/email_tracker.md`.
 
 ## Privacy and safety rules
 
@@ -623,7 +664,8 @@ Routes (`backend/app/routers/site_accounts.py`):
   sends the form's address, company and title to your server when you press
   Fill, then the answers the form holds as you fill it in and at your own
   submit (never the kinds listed under Auto-track above). Those go to your own
-  server and to no one else. Auto-track reads the page's text in your
+  server and to no one else. A check for a verification code sends the page's
+  address and a time (above). Auto-track reads the page's text in your
   browser only, to see if it says the application went in.
 - No job page can message the extension: it has no `externally_connectable`,
   the only `window` message listener and `postMessage` are the bridge's, which

@@ -5,7 +5,8 @@ The browser extension fills a site's Create Account form with the student's
 email and a strong password this API makes and saves first, and a Sign In
 form with what it saved. It presses Create Account only for Create Accounts
 for Me (on by default), and Sign In once in a tab Auto Apply opened. It never
-touches a CAPTCHA or an emailed code: the student does those. The web
+touches a CAPTCHA. The student enters an emailed code, unless Fill
+Verification Codes From Gmail is on and finds it (routers/gmail.py). The web
 app lists the accounts and shows a password on request, so the student can
 always sign back in.
 

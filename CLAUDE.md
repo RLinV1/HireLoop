@@ -116,7 +116,20 @@ Python tooling.
   Boxes for Me is off; never marketing or a box that states a fact about the
   user (Raymond's calls, 2026-12-25 and 2026-12-27). It presses
   I Agree on a site's own privacy or terms notice, never on anything else
-  (`noticeButton`; Raymond's call, 2026-12-27). It never touches a CAPTCHA,
+  (`noticeButton`; Raymond's call, 2026-12-27). It fills an emailed
+  verification code only while **Fill Verification Codes From Gmail** is on
+  (the website's Settings > Notifications, off by default, never on the live
+  site; Raymond's call, 2026-12-28). The server reads Gmail for a code at two
+  times only: after HireLoop filled a Create Account form (same tab and
+  hostname, within 15 minutes, while the page shows a code box, every 5 seconds
+  for at most 2 minutes, one code for each sign-up), and once for each press of
+  the envelope in the panel's top bar. It types only a code whose email matches
+  the page; any other is shown in the panel. It presses Verify only in Auto
+  Apply's own tabs, once for each tab and site, with Submit for me and Create
+  Accounts for Me on, on a form that asks for nothing but the code
+  (`pressVerify`), never for the envelope. Never store or log a
+  code
+  (`docs/email_tracker.md`, "Verification codes"). It never touches a CAPTCHA,
   and talks only to the server the user connected to: the live site by default,
   or their own, set in the panel's Settings (Raymond's call, 2026-12-26).
   `extension/README.md`.

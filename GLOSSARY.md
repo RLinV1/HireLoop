@@ -250,14 +250,16 @@ offer, a rejection or a follow-up. The user adds it with Add Event. It shows
 on the Calendar.
 
 **Inbox**:
-The page for emails about applications. It is hidden today because reading
-Gmail is not built (`docs/email_tracker.md`).
+The page for emails about applications. It is hidden today because HireLoop
+does not read enough of Gmail to fill it (`docs/email_tracker.md`).
 
 **Gmail notifications**:
 Emails a user gets from their own Gmail, to their own address, when an
 application is submitted, needs their input or fails. The user connects
 Gmail with an app password or OAuth; the secret is stored encrypted
-(`docs/gmail-notifications.md`). Sending only; HireLoop does not read Gmail.
+(`docs/gmail-notifications.md`). Sending only. HireLoop reads Gmail only when
+the user turns on suggested stage changes or verification codes
+(`docs/email_tracker.md`).
 
 ## Jobs
 

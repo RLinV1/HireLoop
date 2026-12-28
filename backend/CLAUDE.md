@@ -638,9 +638,11 @@ filtered out.
     its `aud` must be our client id and `iss` Google. State lives 5 minutes.
   - It talks to Google only. Tests (`tests/test_gmail.py`) fake SMTP and
     HTTP, so nothing reaches Google.
-- **Reading Gmail** to track applications is not built
-  (`../docs/email_tracker.md`); every screen that depends on it is hidden
-  behind `INBOX_LIVE` in the web app.
+- **Reading Gmail** is built for suggested stage changes
+  (`services/gmail_reading.py`) and verification codes
+  (`services/gmail_codes.py`), each behind its own switch
+  (`../docs/email_tracker.md`). The Inbox is not built and stays hidden behind
+  `INBOX_LIVE` in the web app.
 
 ## The connector (MCP server)
 
@@ -839,5 +841,5 @@ without a decision, and do not delete them in passing:
 
 - `alembic check` (model drift) is not enforced anywhere yet.
 - Optional SMTP in place of SES (see "Email").
-- Reading Gmail to track applications (see "Email").
+- The rest of reading Gmail (see "Email").
 - Hiding the UI of inherited, inert features.
