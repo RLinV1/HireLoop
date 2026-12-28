@@ -141,7 +141,7 @@ What only auto apply uses. It is the third tab of Documents, whose sidebar row s
 
 The user as an employer would see them. White cards on the grey ground, two columns from `@4xl/main`.
 
-- Left: the identity card (96px photo, name, headline, Edit Profile, which links to Settings' Personal Details, then home location and school facts).
+- Left: the identity card (96px photo, name, headline, Edit Profile, which links to Settings' Personal Details, then home location and school facts). The school is the primary resume's latest one; the latest of every resume shows only when the primary resume lists none or no resume is primary (`shownSchool`, `lib/school-year.ts`).
 - Right: Contact & Links, **Job Preferences** and **Top Skills** side by side where they fit, then the application answer cards, then three whole-card link cards: Resumes, Experiences, Application Info. The link cards show no counts, to avoid an API read on every visit.
 - **Application answers** (`profile/answer-cards.tsx`): Work Authorization, Application Answers (address, links, how you heard, availability and the rest) and Voluntary Self-Identification. Each is an open form with Settings' Save row; nothing saves on a pick. Self-Identification stays closed until Show. Leaving the page with an unsaved edit asks "Discard Your Changes?" (`auto-apply/info/unsaved.tsx`, with `root="/profile"`). The extension reads the same answers through the API, so nothing changed for it.
 - The page is a server page around a client screen. The school row, the two cards and the answer cards stream in under their own `<Suspense>`, so the identity card never waits for them.

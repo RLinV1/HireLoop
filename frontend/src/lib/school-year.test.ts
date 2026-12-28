@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { schoolYear } from "./school-year.ts";
+import { schoolYear, shownSchool } from "./school-year.ts";
 
 const school = (end_month: string | null) => ({ section: "education", end_month });
 const job = { section: "experience", end_month: "2030-05" };
@@ -37,4 +37,29 @@ test("without an end date the latest term's end decides", () => {
   assert.equal(schoolYear([school("2028-05")], today, terms).returnsToSchool, true);
   assert.equal(schoolYear([school("2027-12")], today, terms).returnsToSchool, false);
   assert.equal(schoolYear([school("2028-05")], today, {}).returnsToSchool, null);
+});
+
+const uploaded = (id: string, primary = false) => ({ id, primary });
+const held = (title: string, end_month: string | null, ...resume_ids: string[]) => ({
+  section: "education",
+  title,
+  end_month,
+  resume_ids,
+});
+
+test("the primary resume's school shows over a later one on another resume", () => {
+  const entries = [held("Other", "2029-05", "b"), held("Primary", "2027-05", "a")];
+  assert.equal(shownSchool(entries, [uploaded("b"), uploaded("a", true)])?.title, "Primary");
+});
+
+test("the latest of the primary resume's own schools shows", () => {
+  const entries = [held("Old", "2023-05", "a"), held("New", "2027-05", "a")];
+  assert.equal(shownSchool(entries, [uploaded("a", true)])?.title, "New");
+});
+
+test("with no school on the primary resume, or no primary, the latest school shows", () => {
+  const entries = [held("Old", "2023-05", "b"), held("New", "2027-05")];
+  assert.equal(shownSchool(entries, [uploaded("a", true), uploaded("b")])?.title, "New");
+  assert.equal(shownSchool(entries, [uploaded("b")])?.title, "New");
+  assert.equal(shownSchool([], []), undefined);
 });
