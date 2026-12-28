@@ -32,6 +32,7 @@ each one yourself.
 | Website tour (`website-tour.yml`) | Mondays at 09:00 UTC, before the weekly release, and by hand | every page of the built website in a real Chromium against the Compose stack, and the 80% floor below ("The website tour") |
 | Gmail notices in Mailpit (`gmail-mailpit.yml`) | when the Gmail, Auto Apply or config backend files change | sends Auto Apply's emails to a local Mailpit and reads them back |
 | Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
+| Auto-merge (`auto-merge.yml`) | when Raymond opens a pull request to `main`, or marks a draft ready | turns on squash auto-merge ("Auto-merge" below) |
 | Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch |
 | Release (`release.yml`) | each push to `main`, and weekly | the release pull request and GitHub Release (`docs/releases.md`) |
 | Deploy, Deploy (Google Cloud) | a green CI run on `main`, only in `RLinV1/HireLoop` | the live site (`infra/aws/README.md`, `infra/gcp/README.md`) |
@@ -108,6 +109,22 @@ What the number holds, so nobody reads more into it:
 A new page goes in `frontend/e2e/pages.mjs`. A failed run keeps screenshots
 and a trace in its `website-tour` artifact; `coverage/pressed.txt` there lists
 what was pressed.
+
+## Auto-merge
+
+`auto-merge.yml` turns on squash auto-merge for each pull request Raymond (`RLinV1`)
+opens from a branch of this repo, so it merges once the required checks pass, and the
+green `main` then deploys. It skips everyone else's pull requests, forks, drafts and
+the release pull request, which GitHub's bot opens. To hold one back, open it as a
+draft or press **Disable auto-merge** on its page.
+
+It needs the repo secret `AUTO_MERGE_TOKEN`; without it the workflow only leaves a
+notice. That is a fine-grained personal access token for this repo alone, with
+**Contents** and **Pull requests** set to read and write. The workflow's own
+`GITHUB_TOKEN` will not do: a merge made with it starts no other workflow, so CI would
+not run on `main` and nothing would deploy. GitHub may refuse the token for a pull
+request that changes `.github/workflows/`; turn auto-merge on by hand there. When the
+token expires the job fails: make a new one and replace the secret.
 
 ## Required checks
 
