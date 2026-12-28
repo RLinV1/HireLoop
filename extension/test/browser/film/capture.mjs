@@ -102,6 +102,8 @@ await popup.fill("#password", "stand-in");
 await popup.click("#sign-in-form button[type=submit]");
 await popup.waitForSelector("#ready:not([hidden])");
 
+await popup.evaluate(() => chrome.storage.local.set({ answerOnFill: false }));
+
 const page = await context.newPage();
 page.setDefaultTimeout(30000);
 if (!PART) {
