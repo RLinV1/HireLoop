@@ -359,6 +359,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--boards", type=Path, default=BOARDS_CSV)
     parser.add_argument("--full", action="store_true", help="read every board, quiet ones included")
+    parser.add_argument(
+        "--only",
+        nargs="+",
+        choices=sorted(providers.PROVIDERS),
+        metavar="SYSTEM",
+        help="read only these hiring systems' boards (workday icims)",
+    )
     args = parser.parse_args(argv)
 
     previous = store.load(JOBS_JSON)
@@ -380,6 +387,8 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError) as error:
             print(f"Invalid discovery review: {error}", file=sys.stderr)
             return 1
+        if args.only:
+            boards = [board for board in boards if board.ats in args.only]
         if previous:
             # Least recently read first, even with --full: Workday's lane reads
             # from the front until its time is up (`Provider.budget_s`).
