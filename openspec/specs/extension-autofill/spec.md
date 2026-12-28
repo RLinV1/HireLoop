@@ -715,12 +715,12 @@ filled.
 
 ### Requirement: Forget server removes every permission it granted
 Forget server SHALL sign out, clear the saved server and web app addresses,
-and remove the host permissions for the server, the web app and Auto Apply's
-`https://*/*`.
+and remove the host permissions asked for at run time for the server and the web app.
+`https://*/*` is a required permission and SHALL stay.
 
 #### Scenario: Forgetting a server after allowing Auto Apply
-- **WHEN** the applicant allowed Auto Apply and presses Forget server
-- **THEN** the extension no longer holds `https://*/*` or the server's and web app's host permissions
+- **WHEN** the applicant connected to a server on plain http and presses Forget server
+- **THEN** the extension no longer holds the server's and web app's plain-http host permissions
 
 ### Requirement: Page scripts cannot reach the extension's saved settings
 The service worker SHALL restrict `chrome.storage.local` to the extension's
@@ -1189,7 +1189,7 @@ The side panel SHALL show the review layout as its main screen, with one full-wi
 
 #### Scenario: Settings
 - **WHEN** the user opens Settings
-- **THEN** it holds the Track, Autofill button and "Work on every job site" checkboxes, and unticking the last gives back the job-site permission but not the server's
+- **THEN** it holds the Track, Autofill button and automatic answers checkboxes and a link to Auto Apply, and no choice about job sites
 
 ### Requirement: Cancel stops a slow fill
 
@@ -1209,7 +1209,7 @@ After a fill has run for 5 seconds the panel SHALL show Cancel beside the grey F
 
 ### Requirement: Fill asks for job-site access on a press, never before
 
-Pressing Fill on a tab the panel cannot read SHALL ask Chrome for `https://*/*` in the click, then show that job and fill that same tab. If declined, the toolbar-icon message stays and nothing is asked again until the next press. With that access the panel SHALL send nothing to the server for a page that is not a job or hiring page, and SHALL say "Open a job to fill it."
+When Site access is limited in Chrome, pressing Fill on a tab the panel cannot read SHALL ask Chrome for `https://*/*` in the click, then show that job and fill that same tab. If declined, the toolbar-icon message stays and nothing is asked again until the next press. With that access the panel SHALL send nothing to the server for a page that is not a job or hiring page, and SHALL say "Open a job to fill it."
 
 #### Scenario: Allowed
 - **WHEN** the user presses Fill on a tab the panel cannot read and allows
@@ -1417,7 +1417,7 @@ setting SHALL take effect at once.
 - **THEN** the panel comes back open or folded, as it was
 
 #### Scenario: A hiring system's page
-- **WHEN** Work on every job site is on and a hiring system's page loads
+- **WHEN** a hiring system's page loads and Chrome's Site access allows it
 - **THEN** the folded icon shows without a click on the toolbar icon
 
 #### Scenario: A page Chrome protects
@@ -2035,6 +2035,15 @@ The panel SHALL NOT title a job with a heading that is only the company's name w
 - **WHEN** the page's first heading is "IBM" and the next names the job
 - **THEN** the panel shows the job's name
 
+### Requirement: A leftover panel logs no errors
+
+After the extension is reloaded or updated, a press in a panel its old copy left on a page SHALL do nothing but say to reload the page, and SHALL log no error. A page Chrome keeps for the Back button SHALL log no error either.
+
+#### Scenario: A press before the old panel leaves
+
+- **WHEN** the extension is reloaded and the person presses a setting in the old panel
+- **THEN** it says "HireLoop was updated. Reload this page to use it again." and no error is logged
+
 ### Requirement: A reloaded extension leaves no dead panel on the page
 When the extension is reloaded or updated, a panel or icon its old copy drew on a page SHALL leave that page within about a second. The toolbar icon SHALL open a working one.
 
@@ -2207,3 +2216,17 @@ When a list of places has no option for the saved town, a fill SHALL pick its me
 #### Scenario: New York, NY
 - **WHEN** "Where are you based?" lists "New York City metropolitan area" and "Other US city"
 - **THEN** the New York City metropolitan area is picked
+
+### Requirement: Auto Apply works on job sites without a setting
+
+The extension SHALL require `https://*/*` at install and SHALL NOT show a choice about job sites. When Chrome keeps it off the queue's sites, the Auto Apply page SHALL say to set Site access to On all sites in Chrome.
+
+#### Scenario: A new install
+
+- **WHEN** the applicant installs the extension, signs in and starts Auto Apply
+- **THEN** the queue opens with no other step
+
+#### Scenario: Site access limited in Chrome
+
+- **WHEN** no queued job's site may be opened
+- **THEN** nothing opens and the page says how to change Site access

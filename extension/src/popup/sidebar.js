@@ -223,7 +223,10 @@ function sidebar({ resetPage, page = () => {}, say, send, fill, allow, framed = 
     container.dataset.review = message.id;
     const r = { key, tabId, documentId, frameId, port, container, id: message.id, known: message.account ? Infinity : message.results.filter((row) => row.key).length + message.results.length / 1000 };
     reviews.set(key, r);
-    port.onDisconnect.addListener(() => drop(r));
+    port.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError;
+      drop(r);
+    });
     $("reviews").appendChild(container);
 
     async function call(action, arg) {
