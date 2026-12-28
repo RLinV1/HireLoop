@@ -257,7 +257,7 @@ function signedUp({ answers = {}, statuses = {}, session = {}, local = {}, open 
   }, { local, chromeExtra: {
     scripting: { executeScript: async (options) => {
       injected.push(options);
-      if (options.target.documentIds && !options.target.documentIds.every(open)) throw new Error("No document with id");
+      for (const id of options.target.documentIds || []) if (!(await open(id))) throw new Error("No document with id");
       return [];
     } },
     tabs: { onUpdated: { addListener: (f) => listeners.updated.push(f) }, onRemoved: { addListener: (f) => listeners.removed.push(f) } },
@@ -653,6 +653,17 @@ test("a code found after Stop is not handed out", async (t) => {
   await j.run(ask("codeClose"));
   found(FOUND);
   assert.equal((await j.run(look)).data.code, null);
+});
+
+test("a page that never answers holds up no other tab's sign-up", async () => {
+  const w = signedUp({ open: () => new Promise(() => {}) });
+  await w.signUp(1);
+  w.send({ type: "codeLook" }, 1, SITE, { frameId: 0, documentId: "stuck" });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(w.injected.length, 1, "the page is being checked");
+  const reply = await Promise.race([w.signUp(2), new Promise((r) => setTimeout(r, 500, "blocked"))]);
+  assert.equal(reply.ok, true);
+  assert.ok(w.store.codePending[2]);
 });
 
 test("two frames of a tab share the looks, and only the one given the code says what became of it", async (t) => {

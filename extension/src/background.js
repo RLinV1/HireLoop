@@ -918,7 +918,7 @@ const NO_CODE = { code: null, sender: null, at: null, for_page: false, reason: "
 function changeCodePending(sender, change) {
   return locked("codePending", async () => {
     const entry = await codePendingFor(sender);
-    const next = entry && (await change(entry));
+    const next = entry && change(entry);
     if (!next) return false;
     const { codePending } = await session.get("codePending");
     await session.set({ codePending: { ...codePending, [sender.tab.id]: next } });
@@ -944,8 +944,9 @@ async function codeLook(sender) {
   try {
     const found = await api(`/applicants/${await applicantId()}/gmail/code`, { method: "POST", body: { url: senderPage(sender), since } });
     if (!found || found.for_page !== true || !found.code) return found;
-    const given = await changeCodePending(sender, async (entry) =>
-      (entry.since === since && !entry.closed && (await stillOpen(sender)) ? { ...entry, closed: true, frame: sender.frameId || 0 } : null));
+    if (!(await stillOpen(sender))) return NO_CODE;
+    const given = await changeCodePending(sender, (entry) =>
+      (entry.since === since && !entry.closed ? { ...entry, closed: true, frame: sender.frameId || 0 } : null));
     return given ? found : NO_CODE;
   } catch (err) {
     if (err && err.status === 409) return { off: true };
