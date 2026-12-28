@@ -143,3 +143,42 @@ test("nothing is pressed just after the person typed in the form, and only a rea
   now += 6000;
   assert.equal(p.why(), null);
 });
+
+function signInPage(change = () => {}) {
+  const doc = load("workday-sign-in.html").window.document;
+  const presses = [];
+  doc.querySelectorAll("button, [role=button], a").forEach((b) => b.addEventListener("click", () => presses.push(b.getAttribute("data-automation-id"))));
+  fill(find(scan(doc), doc), ACCOUNT, setText);
+  change(doc);
+  const found = find(scan(doc), doc);
+  return { doc, presses, why: () => submit.signInBlocked(doc, found, ACCOUNT), press: () => submit.pressSignIn(doc, found, ACCOUNT) };
+}
+const scopeOf = (doc) => find(scan(doc), doc).scope;
+
+test("a Sign In form holding the saved account is pressed once", () => {
+  const p = signInPage();
+  assert.equal(p.why(), null);
+  assert.equal(p.press(), true);
+  assert.deepEqual(p.presses, ["click_filter"]);
+});
+
+const SIGN_IN_GUARDS = {
+  "an error on the page": [(doc) => doc.body.insertAdjacentHTML("afterbegin", '<div role="alert">Wrong email or password</div>'), /error/],
+  "a CAPTCHA": [(doc) => scopeOf(doc).insertAdjacentHTML("beforeend", '<div class="g-recaptcha"></div>'), /CAPTCHA/],
+  "a code box": [(doc) => scopeOf(doc).insertAdjacentHTML("afterbegin", '<label for="c">Verification code</label><input id="c" type="text">'), /code/],
+  "another password": [(doc) => { doc.querySelector("input[type=password]").value = "nope"; }, /saved account/],
+  "two Sign In buttons": [(doc) => scopeOf(doc).insertAdjacentHTML("beforeend", "<button type='button'>Sign In</button>"), /one Sign In button/],
+};
+for (const [name, [change, why]] of Object.entries(SIGN_IN_GUARDS)) {
+  test(`Sign In is not pressed with ${name}`, () => {
+    const p = signInPage(change);
+    assert.match(p.why(), why);
+    assert.equal(p.press(), false);
+    assert.deepEqual(p.presses, []);
+  });
+}
+
+test("Sign In is never pressed on a Create Account form", () => {
+  const p = page();
+  assert.ok(submit.signInBlocked(p.doc, p.found, ACCOUNT));
+});

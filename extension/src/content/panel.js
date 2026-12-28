@@ -340,9 +340,10 @@
       if (a.said) lines.push(`The site says: ${a.said}`);
     } else if (a.count) {
       title = "Sign in";
-      lines.push(`Filled your saved account for ${a.site} (${a.login}). Press the site's Sign In button yourself.`
+      lines.push(`Filled your saved account for ${a.site} (${a.login}). ${a.pressed ? "HireLoop pressed Sign In for you." : "Press the site's Sign In button yourself."}`
         + (a.count > 1 ? ` You have ${a.count} saved accounts here; see the Password Manager in HireLoop for the others.` : "")
         + (a.ticked ? " HireLoop ticked the terms box: untick it if you don't agree." : ""));
+      if (a.said) lines.push(`The site says: ${a.said}`);
     } else {
       title = "Sign in";
       lines.push(`No saved account for ${a.site}. If you made one yourself, sign in by hand. If you need a new one, open the site's Create Account page and press Fill again there.`);

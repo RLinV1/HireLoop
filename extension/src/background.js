@@ -235,7 +235,7 @@ async function clearSession() {
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
-    "queueTabs", "queueClosed", "queueDown", "signInVerifier",
+    "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed",
   ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email", "carried", "createPressed"]);
@@ -813,18 +813,50 @@ function createAccountNotPressed(sender, login) {
   });
 }
 
-async function createAccountPress(sender, login) {
-  const key = pressKey(sender, login);
-  const { queueTabs = {} } = await session.get("queueTabs");
-  if (queueTabs[sender.tab.id] && queueTabs[sender.tab.id].refilled) return "HireLoop restarted while this tab was open";
-  if (key.endsWith("\n")) return "it has no saved account for this page";
+async function accountsAreOurs() {
   let me;
   try {
     me = await api("/autofill/me");
   } catch {
     return "HireLoop couldn't check your Create Accounts for Me setting";
   }
-  if (!me || !me.auto_apply || me.auto_apply.create_account_for_me !== true) return "Create Accounts for Me is off";
+  return me && me.auto_apply && me.auto_apply.create_account_for_me === true ? "" : "Create Accounts for Me is off";
+}
+
+async function signInPress(sender, login) {
+  const key = pressKey(sender, login);
+  const { queueTabs = {} } = await session.get("queueTabs");
+  const tab = queueTabs[sender.tab.id];
+  if (!tab) return "it signs in for you only in Auto Apply's tabs";
+  if (tab.refilled) return "HireLoop restarted while this tab was open";
+  if (key.endsWith("\n")) return "it has no saved account for this page";
+  const off = await accountsAreOurs();
+  if (off) return off;
+  return locked("signInPressed", async () => {
+    const { signInPressed = {} } = await session.get("signInPressed");
+    if (signInPressed[key]) return "it already pressed it once and the site didn't let it in";
+    signInPressed[key] = true;
+    await session.set({ signInPressed });
+    return "";
+  });
+}
+
+function signedInTo(url) {
+  return locked("signInPressed", async () => {
+    const { signInPressed = {} } = await session.get("signInPressed");
+    const host = `${new URL(url).hostname}\n`;
+    const left = Object.fromEntries(Object.entries(signInPressed).filter(([key]) => !key.startsWith(host)));
+    if (Object.keys(left).length < Object.keys(signInPressed).length) await session.set({ signInPressed: left });
+  });
+}
+
+async function createAccountPress(sender, login) {
+  const key = pressKey(sender, login);
+  const { queueTabs = {} } = await session.get("queueTabs");
+  if (queueTabs[sender.tab.id] && queueTabs[sender.tab.id].refilled) return "HireLoop restarted while this tab was open";
+  if (key.endsWith("\n")) return "it has no saved account for this page";
+  const off = await accountsAreOurs();
+  if (off) return off;
   return locked("createPressed", async () => {
     const { createPressed = {} } = await local.get("createPressed");
     if (createPressed[key]) return "it already pressed it once for this account";
@@ -1358,6 +1390,7 @@ async function handle(message, sender) {
       return fromWebApp(message.message, sender);
     case "queueFill":
       if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
+      if (message.counts && message.counts.total > 0 && message.counts.account === false) signedInTo(sender.url || sender.tab.url).catch(() => {});
       return queue.filled(sender.tab.id, countsOf(message), Number.isInteger(sender.frameId) ? sender.frameId : 0, sender.tab.url || sender.url || "");
     case "queueSubmitStuck":
       if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
@@ -1395,6 +1428,8 @@ async function handle(message, sender) {
       const { answerOnFill } = await local.get("answerOnFill");
       return { ...(await api("/autofill/ai")), auto: answerOnFill !== false };
     }
+    case "signInPress":
+      return signInPress(sender, message.login);
     case "createAccountPress":
       return createAccountPress(sender, message.login);
     case "createAccountNotPressed":
