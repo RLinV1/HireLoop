@@ -12,7 +12,7 @@ import json
 import threading
 import urllib.error
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 
@@ -21,12 +21,121 @@ import pytest
 from build_boards import tokens
 from workit_scraper import __main__ as run
 from workit_scraper import polite, providers, shortlist, store, web
+from workit_scraper.board_read import ReadStatus, read_board
 from workit_scraper.details import Facts, Pay
 from workit_scraper.providers import BoardNotFound, Incomplete, Job, Page, TooLarge
 from workit_scraper.store import BoardReads, RunStats, Store
 
 AXOS = "axos.wd5/axos"
 BOSE = "boseallaboutme.wd503/bose_careers"
+
+
+def test_public_sitemap_keeps_verified_jobs_without_claiming_a_complete_read(monkeypatch):
+    origin = "https://axos.wd5.myworkdayjobs.com"
+    sitemap = f"{origin}/Axos/siteMap.xml"
+    fresh = f"{origin}/en-US/Axos/job/Omaha-NE/Accounting-Intern_JR5618"
+    stale = f"{origin}/Axos/job/Omaha-NE/Marketing-Intern_JR5619"
+    forbidden = f"{origin}/Axos/job/Omaha-NE/Legal-Intern_JR5620"
+    robots = f"User-agent: *\nDisallow: /Axos/job/Omaha-NE/Legal-Intern\nSitemap: {sitemap}"
+    entries = [fresh, stale, forbidden, "https://example.com/Axos/job/Other/Intern_JR23"]
+    xml = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(
+        f"<url><loc>{url}</loc></url>" for url in entries
+    ) + "</urlset>"
+    requests = []
+
+    def get(url, **kwargs):
+        requests.append(url)
+        if url == f"{origin}/robots.txt":
+            return robots.encode()
+        if url == sitemap:
+            return xml.encode()
+        assert url in (fresh, stale)
+        days = 1 if url == fresh else 40
+        payload = json.dumps({
+            "@type": "JobPosting", "title": "Accounting Intern",
+            "datePosted": (datetime.now(UTC) - timedelta(days=days)).date().isoformat(),
+            "description": "<p>Prepare monthly financial reports.</p>",
+            "jobLocation": {"address": {"addressLocality": "Omaha", "addressRegion": "NE"}},
+        })
+        return f'<script type="application/ld+json">{payload}</script>'.encode()
+
+    monkeypatch.setenv("JOBS_WORKDAY_SITEMAPS", "1")
+    monkeypatch.setattr(web, "get", get)
+    board = providers.Board("workday", AXOS, "Axos")
+    jobs, stats, complete, missing = run.scrape([board], polite.Robots(), {})
+    assert stats.partial_boards == (board.key,)
+    assert complete == missing == []
+    assert requests == [f"{origin}/robots.txt", sitemap, fresh, stale]
+    [job] = jobs
+    assert job.title == "Accounting Intern"
+    assert job.places == ("Omaha, NE",)
+    assert job.apply_url == f"{origin}/axos/job/Omaha-NE/Accounting-Intern_JR5618"
+    assert job.description == "Prepare monthly financial reports."
+
+
+def test_workday_rejects_a_challenge_on_robots_before_any_listing_request(monkeypatch):
+    requests = []
+
+    def get(url, **kwargs):
+        requests.append(url)
+        raise urllib.error.HTTPError(url, 429, "challenge", {"cf-mitigated": "challenge"}, None)
+
+    monkeypatch.setenv("JOBS_WORKDAY_SITEMAPS", "1")
+    monkeypatch.setattr(web, "get", get)
+    result = read_board(providers.Board("workday", AXOS, "Axos"), polite.Robots())
+    assert result.status is ReadStatus.SKIPPED
+    assert result.reason == "robots.txt unavailable"
+    assert requests == ["https://axos.wd5.myworkdayjobs.com/robots.txt"]
+
+
+def test_workday_uses_json_details_only_for_a_normal_public_page(monkeypatch):
+    origin = "https://axos.wd5.myworkdayjobs.com"
+    sitemap = f"{origin}/Axos/siteMap.xml"
+    intern = f"{origin}/Axos/job/Tax-Intern_JR10"
+    blocked = f"{origin}/Axos/job/Tax-Intern_JR11"
+    xml = f"<urlset><url><loc>{intern}</loc></url><url><loc>{blocked}</loc></url></urlset>"
+    pages = {sitemap: xml, blocked: '<div data-automation-id="cloudflare_error"></div>',
+             intern: "<script>window.workday = {}</script>"}
+    looked_up = []
+
+    def detail(url):
+        looked_up.append(url)
+        return {"jobPostingInfo": {"title": "Tax Intern", "jobDescription": "Prepare taxes.",
+                                   "startDate": datetime.now(UTC).date().isoformat()}}
+
+    monkeypatch.setattr(providers.fetch, "_get_text", lambda url, **kwargs: pages[url])
+    monkeypatch.setattr(providers.fetch, "_get_json", detail)
+    [job] = providers.systems.workday.public_postings(
+        AXOS, "Axos", [sitemap], allows=lambda url: True, pace=lambda url: None
+    )
+    assert (job.title, job.description) == ("Tax Intern", "Prepare taxes.")
+    assert looked_up == [f"{origin}/wday/cxs/axos/axos/job/Tax-Intern_JR10"]
+
+
+def test_workday_does_not_treat_a_missing_count_as_an_empty_board(monkeypatch):
+    monkeypatch.setattr(providers.fetch, "_post_json", lambda *args: {"jobPostings": []})
+    with pytest.raises(Incomplete, match="posting count"):
+        providers.workday(AXOS, "Axos")
+
+
+def test_a_sitemap_sample_can_publish_jobs_but_cannot_close_jobs(tmp_path):
+    monday = "2026-12-21T09:00:00+00:00"
+    tuesday = "2026-12-22T09:00:00+00:00"
+    wednesday = "2026-12-23T09:00:00+00:00"
+    key = f"workday/{AXOS}"
+    original = Job("workday", AXOS, "Axos", "1", "Accounting Intern", "https://example.test/1")
+    sample = replace(original, external_id="2", apply_url="https://example.test/2")
+    previous = store.update(None, [original], [key], RunStats(), monday)
+    run = store.update(previous, [sample], [], RunStats(partial_boards=(key,)), tuesday)
+    assert run.sampled_at == {key: tuesday}
+    assert run.boards[key].last_read_at == monday
+    assert all(run.is_listed(job) for job in run.jobs)
+    path = tmp_path / "jobs.json"
+    store.save(run, path)
+    restored = store.load(path)
+    assert restored == replace(run, jobs=sorted(run.jobs, key=lambda job: job.key))
+    partly_missing = store.update(restored, [], [key], RunStats(), wednesday)
+    assert all(partly_missing.is_listed(job) for job in partly_missing.jobs)
 
 # Axos's board, its first rows in the order Workday sent them (of 243).
 AXOS_ROWS = [

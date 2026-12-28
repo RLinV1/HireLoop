@@ -10,15 +10,26 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree
 
-from workit_scraper import details, shortlist
+from workit_scraper import details, shortlist, web
 from workit_scraper.providers import fetch
 from workit_scraper.providers.fetch import _iso
-from workit_scraper.providers.model import BoardNotFound, Incomplete, Job, Provider, TooLarge
+from workit_scraper.providers.model import (
+    BoardNotFound,
+    Incomplete,
+    Job,
+    Provider,
+    Refused,
+    TooLarge,
+)
 from workit_scraper.providers.registry import _parts, job_url, listing_url
 from workit_scraper.providers.text import (
     _described,
+    _ld_posting,
     _page,
+    _place,
     _places,
     _work_style,
 )
@@ -41,6 +52,176 @@ WORKDAY_MAX = 5000
 
 #: How many nested dimensions a capped board may split by before giving up.
 MAX_FACET_DEPTH = 3
+MAX_SITEMAP_DETAILS = 24
+
+
+def public_postings(
+    token: str,
+    company: str,
+    site_maps: list[str],
+    *,
+    allows: Callable[[str], bool],
+    pace: Callable[[str], None],
+) -> list[Job] | None:
+    """Verify recent early-career postings from a board's advertised sitemap.
+
+    Workday can cap the sitemap at 100 undated links. It only proves the
+    existence of jobs whose own pages confirmed their dates. None means the
+    employer did not advertise a sitemap for this site.
+    """
+    origin, site = token.split("/", 1)
+    host = f"{origin}.myworkdayjobs.com"
+    sitemap = next((
+        url for url in site_maps
+        if _site_path(url, host) == f"/{site}/sitemap.xml".lower()
+    ), None)
+    if sitemap is None:
+        return None
+    if not allows(sitemap):
+        raise PermissionError("robots.txt disallows the advertised Workday sitemap")
+
+    pattern = re.compile(
+        rf"/(?:[a-z]{{2}}(?:-[a-z]{{2}})?/)?{re.escape(site)}(/job/.+)", re.I
+    )
+
+    def allow_redirect(url: str) -> bool:
+        path = _site_path(url, host) or ""
+        if not (pattern.fullmatch(path) or path == _site_path(sitemap, host)) or not allows(url):
+            return False
+        pace(url)
+        return True
+
+    opener = web.public_page_opener(allow_redirect)
+    pace(sitemap)
+    try:
+        root = ElementTree.fromstring(fetch._get_text(sitemap, opener=opener))
+    except (BoardNotFound, ElementTree.ParseError) as error:
+        raise Incomplete("unreadable advertised Workday sitemap") from error
+    if root.tag.rsplit("}", 1)[-1] != "urlset":
+        raise Incomplete("Workday sitemap is not a list of URLs")
+
+    candidates: dict[str, tuple[str, str]] = {}
+    for loc in root.findall("{*}url/{*}loc"):
+        link = (loc.text or "").strip()
+        path = _site_path(link, host)
+        match = pattern.fullmatch(path) if path else None
+        if match is None:
+            continue
+        # Keep exactly the same posting ID the CXS reader uses.
+        external_id = urlsplit(link).path[match.start(1):].rstrip("/")
+        slug = unquote(external_id.rsplit("/", 1)[-1]).rsplit("_", 1)[0]
+        title = re.sub(r"\bco[- ]op\b", "coop", slug, flags=re.I).replace("-", " ")
+        if shortlist.classify(title):
+            candidates.setdefault(external_id, (link, title))
+
+    sample = list(candidates.items())
+    if len(sample) > MAX_SITEMAP_DETAILS:
+        leading = MAX_SITEMAP_DETAILS // 2
+        other = sample[leading:]
+        blocks = (len(other) + leading - 1) // leading
+        start = (datetime.now(UTC).date().toordinal() % blocks) * leading
+        sample = [*sample[:leading], *other[start:start + leading]]
+
+    jobs: list[Job] = []
+    for external_id, (link, title) in sample:
+        if not allows(link):
+            continue
+        try:
+            pace(link)
+            html = fetch._get_text(link, opener=opener)
+            if "cloudflare_error" in html:
+                raise Refused("Workday returned a security challenge")
+            posting = _ld_posting(html)
+            if posting:
+                job = _public_posting(token, company, external_id, link, posting)
+            else:
+                if "window.workday" not in html:
+                    continue
+                detail = job_url("workday", token, external_id)
+                if not allows(detail):
+                    continue
+                pace(detail)
+                fallback = Job(
+                    "workday", token, company, external_id, title,
+                    _canonical_link(token, external_id, link),
+                )
+                job = describe_workday(fallback)
+                if not (job.posted_at and shortlist.recent(job)
+                        and shortlist.classify_with_description(job.title, job.description)):
+                    continue
+        except (Refused, Incomplete):
+            if jobs:
+                break
+            raise
+        except urllib.error.HTTPError as error:
+            if error.code in {401, 403, 429}:
+                if jobs:
+                    break
+                raise
+            continue
+        except (BoardNotFound, OSError):
+            continue
+        if job is not None:
+            jobs.append(job)
+    return jobs
+
+
+def _site_path(url: str, host: str) -> str | None:
+    parts = urlsplit(url)
+    if parts.scheme == "https" and parts.netloc.lower() == host and not parts.query:
+        return parts.path.lower()
+    return None
+
+
+def _canonical_link(token: str, external_id: str, url: str) -> str:
+    return f"https://{urlsplit(url).netloc}/{token.split('/', 1)[1]}{external_id}"
+
+
+def _public_posting(
+    token: str, company: str, external_id: str, url: str, posting: dict
+) -> Job | None:
+    title = str(posting.get("title") or "").strip()
+    posted_at = _iso(posting.get("datePosted"))
+    if not posted_at or not title:
+        return None
+    valid_through = posting.get("validThrough")
+    if expiry := _iso(valid_through):
+        closes = datetime.fromisoformat(expiry)
+        if isinstance(valid_through, str) and len(valid_through) == 10:
+            closes += timedelta(days=1)
+        if closes < datetime.now(UTC):
+            return None
+    # Use the sitemap's link for the GET, and the CXS path for storage
+    # so a different source for the same employer posting keeps the same entry.
+    canonical = _canonical_link(token, external_id, url)
+    description = posting.get("description")
+    full, roles = _described(description if isinstance(description, str) else None)
+    if not shortlist.classify_with_description(title, full):
+        return None
+    locations = posting.get("jobLocation") or []
+    if isinstance(locations, dict):
+        locations = [locations]
+    if not isinstance(locations, list):
+        locations = []
+    addresses = (loc.get("address") for loc in locations if isinstance(loc, dict))
+    places = _places(
+        _place(address.get("addressLocality"), address.get("addressRegion"),
+               address.get("addressCountry"))
+        for address in addresses if isinstance(address, dict)
+    )
+    identifier = posting.get("identifier")
+    requisition = identifier.get("value") if isinstance(identifier, dict) else None
+    job = Job(
+        "workday", token, company, external_id, title, canonical, posted_at=posted_at,
+        page=_page(
+            title, full, roles=roles,
+            stated_type=details.job_type_label(posting.get("employmentType")),
+            stated_style="Remote" if posting.get("jobLocationType") == "TELECOMMUTE" else None,
+            offices=(places,) if places else (),
+            requisition=str(requisition).strip() if requisition else None,
+        ),
+    )
+    return job if shortlist.recent(job) else None
 
 
 def workday(
@@ -70,7 +251,7 @@ def workday(
         if error.code == 422:
             raise BoardNotFound(url) from error
         raise
-    size = int(first.get("total") or 0)
+    size = _listed_total(first)
     is_capped = size == WORKDAY_CAP
     limit = WORKDAY_CAP if is_capped else min(size, WORKDAY_MAX)
     rows: dict[str, dict] = {}
@@ -84,7 +265,8 @@ def workday(
         if size > WORKDAY_MAX:
             raise TooLarge(f"{size:,} postings")
         if is_capped:
-            rows = {}
+            # Some postings do not have a value for the facet used to split
+            # the board. Keep the unfiltered rows and reconcile their union.
             _split_capped(url, pace, first, {}, set(), 0, rows)
         if len(rows) != size:
             raise Incomplete(f"read {len(rows):,} distinct postings of {size:,}")
@@ -116,6 +298,15 @@ def _workday_page(url: str, facets: dict, offset: int) -> dict:
     )
     assert isinstance(payload, dict)
     return payload
+
+
+def _listed_total(page: dict) -> int:
+    total = page.get("total")
+    if type(total) is not int or total < 0:
+        raise Incomplete("missing or invalid Workday posting count")
+    if total == 0 and page.get("jobPostings"):
+        raise Incomplete("Workday reported no postings but returned jobs")
+    return total
 
 
 def _flat_facets(page: dict) -> dict[str, list[dict]]:
@@ -178,7 +369,7 @@ def _page_slice(
         else:
             page = first_page
         # Only the first page of a search carries the count; later pages say 0.
-        expected = int(page.get("total") or 0) if expected is None else expected
+        expected = _listed_total(page) if expected is None else expected
         postings = page.get("jobPostings") or []
         for row in postings:
             # AT&T's list has a row with only a requisition number: counted
@@ -226,7 +417,7 @@ def _split_capped(
             sub = _workday_page(url, query, 0)
         except BoardNotFound as error:
             raise Incomplete(f"no page for slice {query}") from error
-        total = int(sub.get("total") or 0)
+        total = _listed_total(sub)
         if total == 0:
             continue
         if total != WORKDAY_CAP:
@@ -291,6 +482,7 @@ def describe_workday(job: Job) -> Job:
     payload = fetch._get_json(job_url("workday", job.token, job.external_id))
     assert isinstance(payload, dict)
     info = payload.get("jobPostingInfo") or {}
+    title = str(info.get("title") or job.title).strip()
     # All its places as one location, as Workable's are: the card would say only
     # "3 locations" of three offices, and the backend's resolver splits on ";".
     places = _places(
@@ -301,9 +493,10 @@ def describe_workday(job: Job) -> Job:
     full, roles = _described(info.get("jobDescription"))
     return replace(
         job,
+        title=title,
         posted_at=_iso(info.get("startDate")) or job.posted_at,
         page=_page(
-            job.title,
+            title,
             full,
             roles=roles,
             stated_type=details.job_type_label(info.get("timeType")),

@@ -642,6 +642,21 @@ class TestIcims:
         with pytest.raises(providers.Incomplete):
             providers.icims("careers-gdms", "General Dynamics Mission Systems")
 
+    def test_namespaced_sitemap_preserves_slugless_posting_ids_and_query_strings(
+        self, monkeypatch
+    ) -> None:
+        self.serve(monkeypatch, """
+          <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+            <url><loc>https://careers-gdms.icims.com/jobs/123/job</loc></url>
+            <url><loc>https://careers-gdms.icims.com/jobs/124/tax-intern/job?x=1&amp;y=2</loc></url>
+            <url><loc>https://careers-other.icims.com/jobs/125/tax-intern/job</loc></url>
+          </urlset>
+        """)
+        slugless, intern = providers.icims("careers-gdms", "General Dynamics Mission Systems")
+        assert (slugless.external_id, slugless.title) == ("123", "")
+        assert (intern.external_id, intern.title) == ("124", "tax intern")
+        assert intern.apply_url.endswith("?x=1&y=2")
+
     def test_its_page_gives_title_date_places_and_type(self, monkeypatch) -> None:
         asked = self.serve(monkeypatch, self.PAGE)
         job = providers.describe(self.listed())
@@ -1110,12 +1125,14 @@ class TestHostHold:
             providers.fetch._hold("bamboohr.com", None)
         assert providers.fetch._holds["bamboohr.com"] == (clock.now + 1.0, 1.0)
 
-    def test_retry_after_sets_the_hold_up_to_a_minute(self, clock: Clock) -> None:
+    def test_a_long_retry_after_defers_requests_until_the_stated_time(self, clock: Clock) -> None:
         providers.fetch._hold("bamboohr.com", "7")
         assert providers.fetch._holds["bamboohr.com"][1] == 7.0
         clock.now += 10
         providers.fetch._hold("bamboohr.com", "3600")
-        assert providers.fetch._holds["bamboohr.com"][1] == 60.0
+        assert providers.fetch._holds["bamboohr.com"][1] == 3600.0
+        with pytest.raises(providers.Refused, match="longer pause"):
+            providers.fetch._fetched(self.ACME, self.answers(b"{}"))
 
     def test_a_success_after_the_hold_starts_over(self, clock: Clock) -> None:
         providers.fetch._hold("bamboohr.com", "8")

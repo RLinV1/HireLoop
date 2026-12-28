@@ -49,6 +49,7 @@ class RunStats:
     #: (`board_read.failure_reason`): the HTTP status a site answered ("403"), "timeout",
     #: "robots.txt", "no such board" and the rest.
     unread: dict[str, str] = field(default_factory=dict)
+    partial_boards: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +107,8 @@ class Store:
     #: is flagged for `checked_websites.csv`. Absent means not checked yet. Never
     #: checked again: a person's row in the checked list wins over it anyway.
     addresses: dict[str, str | None] = field(default_factory=dict)
+    #: Last verified public sitemap read, separate from the complete-read ledger.
+    sampled_at: dict[str, str] = field(default_factory=dict)
 
     def resting(self, now: str) -> set[str]:
         """The boards not asked for this run, because they kept going unread."""
@@ -141,9 +144,8 @@ class Store:
         board = self.boards.get(job.board_key)
         if board is None:
             return True
-        return job.last_seen_at is not None and job.last_seen_at in (
-            board.last_read_at,
-            board.prior_read_at,
+        return job.last_seen_at is not None and _at(job.last_seen_at) >= _at(
+            board.prior_read_at or board.last_read_at
         )
 
     def missed_once(self) -> set[str]:
@@ -232,7 +234,9 @@ class Store:
             due,
             key=lambda b: (
                 b.key not in missed,
-                _at(self.boards[b.key].last_read_at) if b.key in self.boards else never,
+                _at(seen) if (seen := self.sampled_at.get(b.key) or (
+                    self.boards[b.key].last_read_at if b.key in self.boards else None
+                )) else never,
             ),
         )
 
@@ -300,6 +304,11 @@ def update(
     merged += [job for key, job in before.items() if key not in seen]
 
     boards = dict(previous.boards) if previous else {}
+    sampled_at = dict(previous.sampled_at) if previous else {}
+    for key in stats.partial_boards:
+        sampled_at[key] = now
+        if (prev := boards.get(key)) is not None and prev.missing_at is not None:
+            boards[key] = replace(prev, missing_at=None)
     fp = fingerprints or {}
     # Only a board that has ever had a kept posting rests on its fingerprint. A
     # quiet one already rests through `to_read`'s stagger, and resting it here too
@@ -307,6 +316,7 @@ def update(
     # about a day late (found in review).
     hot = {job.board_key for job in merged}
     for key in read:
+        sampled_at.pop(key, None)
         prev = boards.get(key)
         new_fp = fp.get(key)
         if prev and prev.fingerprint is not None and new_fp == prev.fingerprint:
@@ -341,6 +351,8 @@ def update(
     health = dict(previous.health) if previous else {}
     for key in read:
         health.pop(key, None)
+    for key in stats.partial_boards:
+        health.pop(key, None)
     for key, why in stats.unread.items():
         failures = (health[key].failures if key in health else 0) + 1
         rest = rest_for(failures)
@@ -353,6 +365,7 @@ def update(
         stats=stats,
         jobs=merged,
         boards=boards,
+        sampled_at=sampled_at,
         logos=logos,
         logos_version=version,
         health=health,
@@ -412,11 +425,14 @@ def load(path: Path) -> Store | None:
     if not path.exists():
         return None
     payload = json.loads(path.read_text(encoding="utf-8"))
+    stats = payload["stats"]
+    stats["partial_boards"] = tuple(stats.get("partial_boards", ()))
     return Store(
         scraped_at=payload["scraped_at"],
-        stats=_known(RunStats, payload["stats"]),
+        stats=_known(RunStats, stats),
         jobs=[Job.from_row(row) for row in payload["jobs"]],
         boards={key: _known(BoardReads, reads) for key, reads in payload["boards"].items()},
+        sampled_at=payload.get("sampled_at", {}),
         logos=payload.get("logos", {}),
         logos_version=payload.get("logos_version", 1),
         health={key: _known(BoardHealth, row) for key, row in payload.get("health", {}).items()},
@@ -439,6 +455,7 @@ def save(store: Store, path: Path) -> None:
         "scraped_at": store.scraped_at,
         "stats": asdict(store.stats),
         "boards": {key: asdict(reads) for key, reads in store.boards.items()},
+        "sampled_at": store.sampled_at,
         "logos": store.logos,
         "logos_version": store.logos_version,
         "websites": store.websites,

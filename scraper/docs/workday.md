@@ -146,3 +146,17 @@ only the same number at the same company.
   copy's.
 - Postings that only look alike on different requisitions are different openings
   and stay apart.
+
+## Check a hosted scraper
+
+Run the Scrape jobs workflow with `workday_probe` enabled to compare CXS and
+employer sitemaps on GitHub runners. From the `scraper` directory, run
+`python3 -m workit_scraper.workday_probe cxs` or use `sitemap` to check from
+another host. The small sample prints the number of recently posted jobs and
+any refusals without writing a feed or connecting to the database.
+
+Set `JOBS_WORKDAY_SITEMAPS=1` for the jobs service or choose
+`workday_sitemaps` on a manual snapshot to use the alternate reader. It
+samples up to 24 early-career links from the employer's advertised sitemap,
+rotating later links on larger boards. Each posting needs a verified public
+date. Sitemap samples do not advance closure history.

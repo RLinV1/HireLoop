@@ -6,6 +6,7 @@ for their own reports. Empty success remains different from a missing board.
 
 from __future__ import annotations
 
+import os
 import re
 import urllib.error
 from dataclasses import dataclass, field
@@ -14,10 +15,12 @@ from enum import Enum, auto
 from workit_scraper import providers
 from workit_scraper.polite import Robots
 from workit_scraper.providers import Board, Job
+from workit_scraper.providers.systems.workday import public_postings
 
 
 class ReadStatus(Enum):
     OK = auto()
+    PARTIAL = auto()
     MISSING = auto()
     SKIPPED = auto()
     FAILED = auto()
@@ -57,8 +60,21 @@ def read_board(board: Board, robots: Robots) -> BoardRead:
         return BoardRead(ReadStatus.SKIPPED, reason="no reader")
     try:
         urls = providers.robots_urls(board.ats, board.token)
-        if not all(robots.allows(url) for url in urls):
-            return BoardRead(ReadStatus.SKIPPED, reason="robots.txt")
+        if board.ats == "workday" and os.environ.get("JOBS_WORKDAY_SITEMAPS") == "1":
+            # Use the employer's published sitemap before any CXS search.
+            # A refused request never triggers a switch to a different endpoint.
+            site = urls[1]
+            if not robots.allows(site):
+                return BoardRead(ReadStatus.SKIPPED, reason=_robots_reason(robots, site))
+            jobs = public_postings(
+                board.token, board.company, robots.site_maps(site),
+                allows=robots.allows, pace=robots.pace,
+            )
+            if jobs is not None:
+                return BoardRead(ReadStatus.PARTIAL, jobs=jobs)
+        for url in urls:
+            if not robots.allows(url):
+                return BoardRead(ReadStatus.SKIPPED, reason=_robots_reason(robots, url))
         robots.pace(urls[0])
         kwargs = {"pace": robots.pace} if provider.paged else {}
         jobs = provider.read(board.token, board.company, **kwargs)
@@ -67,8 +83,15 @@ def read_board(board: Board, robots: Robots) -> BoardRead:
         return BoardRead(ReadStatus.MISSING, reason="no such board", error=error)
     except providers.TooLarge as error:
         return BoardRead(ReadStatus.SKIPPED, reason="too large", error=error)
+    except PermissionError as error:
+        return BoardRead(ReadStatus.SKIPPED, reason="robots.txt", error=error)
     except Exception as error:  # One unread board must not end a run.
         return BoardRead(ReadStatus.FAILED, reason=failure_reason(error), error=error)
+
+
+def _robots_reason(robots: Robots, url: str) -> str:
+    explain = getattr(robots, "denial_reason", None)
+    return (explain(url) if explain else None) or "robots.txt"
 
 
 #: A name that is a careers page, a program or one board of several, not a company.

@@ -133,10 +133,10 @@ class _Rules(RobotFileParser):
     of our product token, else `*`. Only the chosen group's delay counts.
     """
 
-    def parse(self, lines: Iterable[str]) -> None:
+    def parse(self, lines: Iterable[str], *, fold_paths: bool = False) -> None:
         lines = list(lines)
         self._delays = _crawl_delays(lines)
-        self._groups = _groups(lines)
+        self._groups = _groups([line.lower() for line in lines] if fold_paths else lines)
         super().parse(lines)
 
     def can_fetch(self, useragent: str, url: str) -> bool:
@@ -215,9 +215,9 @@ Get = Callable[..., bytes]
 def _read_robots(origin: str, get: Get | None = None) -> RobotFileParser | None:
     """The origin's rules, or None when it must be treated as disallowing us.
 
-    RFC 9309 section 2.3.1: a 4xx means there are no rules. A 5xx, or a robots.txt we
-    could not reach at all, means assume complete disallow -- an outage is not
-    permission. Fetched through `web.get` rather than RobotFileParser.read(), because
+    A 4xx other than a rate limit or security challenge means there are no rules.
+    A 5xx, HTML error page or unreachable host means the rules are unavailable.
+    Fetched through `web.get` rather than RobotFileParser.read(), because
     some hosts 403 the default urllib agent and a 403 here would read as "no rules".
     A caller that must reach a host only by a checked address (the API's logo
     reader) passes its own `get`.
@@ -226,6 +226,8 @@ def _read_robots(origin: str, get: Get | None = None) -> RobotFileParser | None:
     try:
         body = (get or web.get)(f"{origin}/robots.txt", timeout=15)
     except urllib.error.HTTPError as error:
+        if error.code == 429 or (error.headers or {}).get("cf-mitigated") == "challenge":
+            return None
         if 400 <= error.code < 500:
             parser.parse([])
             return parser
@@ -233,7 +235,9 @@ def _read_robots(origin: str, get: Get | None = None) -> RobotFileParser | None:
     except (OSError, ValueError):  # DNS, refused, timeout, body too large: unreachable
         return None
     text = body.decode("utf-8", "replace")
-    parser.parse((text.lower() if _folds(origin) else text).splitlines())
+    if text.lstrip().startswith("<"):
+        return None
+    parser.parse(text.splitlines(), fold_paths=_folds(origin))
     return parser
 
 
@@ -269,13 +273,23 @@ class Robots:
         """Whether robots.txt lets us read `url` this run. No when the file says
         so, could not be read, or asks for a Crawl-delay over `MAX_CRAWL_DELAY_S`
         (the board is skipped with reason "robots.txt" and tried next run)."""
+        return self.denial_reason(url) is None
+
+    def denial_reason(self, url: str) -> str | None:
         origin = web.origin(url)
         parser = self._rules(origin)
-        return (
-            parser is not None
-            and not _too_slow(parser)
-            and parser.can_fetch(web.USER_AGENT, url.lower() if _folds(origin) else url)
-        )
+        if parser is None:
+            return "robots.txt unavailable"
+        if _too_slow(parser):
+            return "robots.txt crawl delay"
+        if not parser.can_fetch(web.USER_AGENT, url.lower() if _folds(origin) else url):
+            return "robots.txt"
+        return None
+
+    def site_maps(self, url: str) -> list[str]:
+        """Sitemap URLs advertised in the origin's own robots.txt."""
+        parser = self._rules(web.origin(url))
+        return (parser.site_maps() or []) if parser is not None else []
 
     def pace(self, url: str) -> None:
         """Hold the origin's lock for its Crawl-delay, or for our own default.

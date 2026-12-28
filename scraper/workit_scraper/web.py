@@ -13,6 +13,7 @@ import json
 import threading
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 USER_AGENT = "hireloop-scraper/0.1 (+https://github.com/RLinV1/HireLoop)"
@@ -27,11 +28,16 @@ def origin(url: str) -> str:
 
 
 class _SameOriginRedirects(urllib.request.HTTPRedirectHandler):
+    def __init__(self, allow_redirect: Callable[[str], bool] | None = None) -> None:
+        self.allow_redirect = allow_redirect
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if origin(newurl) != origin(req.full_url):
             raise urllib.error.HTTPError(
                 newurl, code, f"refused cross-origin redirect to {newurl}", headers, fp
             )
+        if self.allow_redirect is not None and not self.allow_redirect(newurl):
+            raise urllib.error.HTTPError(newurl, code, "robots.txt disallows redirect", headers, fp)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -54,6 +60,11 @@ def cookie_opener() -> urllib.request.OpenerDirector:
     """An opener that keeps one board read's cookies, for a list that answers only
     within the session its search page started (BrassRing). Same redirect rule."""
     return urllib.request.build_opener(_SameOriginRedirects, urllib.request.HTTPCookieProcessor())
+
+
+def public_page_opener(allow_redirect: Callable[[str], bool]) -> urllib.request.OpenerDirector:
+    """Check robots again for a public page redirected to a different path."""
+    return urllib.request.build_opener(_SameOriginRedirects(allow_redirect))
 
 
 def _send(

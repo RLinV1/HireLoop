@@ -7,6 +7,7 @@ import re
 import urllib.error
 import urllib.parse
 from dataclasses import replace
+from xml.etree import ElementTree
 
 from workit_scraper import details
 from workit_scraper.providers import fetch
@@ -22,8 +23,8 @@ from workit_scraper.providers.text import (
     _work_style,
 )
 
-#: A job's address in an iCIMS sitemap: its number, then its title as a slug.
-_ICIMS_JOB = re.compile(r"<loc>\s*(https://[^<]+?/jobs/(\d+)/([^/<]+)/job)\s*</loc>")
+#: Posting paths in an iCIMS sitemap, with or without a title slug.
+_ICIMS_JOB = re.compile(r"/jobs/(\d+)(?:/([^/]+))?/job/?$", re.I)
 
 
 #: What iCIMS writes in a field the employer left empty.
@@ -39,12 +40,28 @@ def icims(token: str, company: str) -> list[Job]:
 
     Anything that is not a list of URLs (an index of sitemaps) raises
     `Incomplete`: read as an empty board, it would close every job it has."""
-    text = fetch._get_text(listing_url("icims", token))
-    if "<urlset" not in text:
+    url = listing_url("icims", token)
+    try:
+        sitemap = ElementTree.fromstring(fetch._get_text(url))
+    except ElementTree.ParseError as error:
+        raise Incomplete("invalid iCIMS sitemap XML") from error
+    if sitemap.tag.rsplit("}", 1)[-1] != "urlset":
         raise Incomplete("not a sitemap of job URLs")
+    host = urllib.parse.urlsplit(url).hostname
     jobs = {}
-    for match in _ICIMS_JOB.finditer(text):
-        url, job_id, slug = match.groups()
+    for entry in sitemap.findall("{*}url/{*}loc"):
+        link = (entry.text or "").strip()
+        parts = urllib.parse.urlsplit(link)
+        if parts.scheme != "https" or parts.hostname != host:
+            continue
+        match = _ICIMS_JOB.fullmatch(parts.path)
+        if match is None:
+            if re.match(r"/jobs/\d+(?:/|$)", parts.path, re.I):
+                raise Incomplete("unrecognized iCIMS posting URL")
+            continue
+        job_id, slug = match.groups()
+        # Keep a slugless link's identity without calling it an early-career job.
+        title = "" if slug is None else _icims_title(slug)
         jobs.setdefault(
             job_id,
             Job(
@@ -52,8 +69,8 @@ def icims(token: str, company: str) -> list[Job]:
                 token=token,
                 company=company,
                 external_id=job_id,
-                title=_icims_title(slug),
-                apply_url=html.unescape(url),
+                title=title,
+                apply_url=link,
             ),
         )
     return list(jobs.values())
@@ -75,7 +92,10 @@ def describe_icims(job: Job) -> Job:
     posting = _ld_posting(fetch._get_text(job_url("icims", job.token, job.external_id)))
     title = html.unescape(str(posting.get("title") or "")).strip() or job.title
     full, roles = _described(posting.get("description"))
-    places = _places(_icims_place(place) for place in posting.get("jobLocation") or [])
+    locations = posting.get("jobLocation") or []
+    if isinstance(locations, dict):
+        locations = [locations]
+    places = _places(_icims_place(place) for place in locations)
     return replace(
         job,
         title=title,
@@ -93,7 +113,9 @@ def describe_icims(job: Job) -> Job:
 
 def _icims_place(place: object) -> str | None:
     """ "Topeka, KS, US" from a JobPosting place, leaving out what iCIMS marks unset."""
-    address = (place.get("address") if isinstance(place, dict) else None) or {}
+    address = place.get("address") if isinstance(place, dict) else None
+    if not isinstance(address, dict):
+        return None
     parts = (address.get(k) for k in ("addressLocality", "addressRegion", "addressCountry"))
     return _place(*(part for part in parts if part != _UNSET)) or None
 

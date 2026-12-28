@@ -11,6 +11,7 @@ import time
 import urllib.error
 from collections.abc import Callable
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 from urllib.request import OpenerDirector
 
@@ -28,6 +29,7 @@ HOLD_LONGEST = 60.0
 _holds: dict[str, tuple[float, float]] = {}
 _holding = threading.Lock()
 _refusals: dict[str, int] = {}
+_challenged: set[str] = set()
 _slots: dict[str, float] = {}
 
 _retries = 0
@@ -81,6 +83,7 @@ def _fetched(url: str, fetch: Callable[[], bytes]) -> bytes:
     global _retries
     host = _host(url)
     servers = _servers(url)
+    origin = web.origin(url)
     provider = _provider(host)
     waits = provider.refusal_waits if provider else ()
     attempt = 0
@@ -89,7 +92,11 @@ def _fetched(url: str, fetch: Callable[[], bytes]) -> bytes:
         if attempt > 1:
             with _retries_lock:
                 _retries += 1
+        if origin in _challenged:
+            raise Refused(f"{origin} returned a security challenge")
         _wait_out(host, provider.delay_s if provider else None)
+        if origin in _challenged:
+            raise Refused(f"{origin} returned a security challenge")
         if _refused_out(provider, servers):
             raise Refused(f"{servers} refused {_refusals[servers]} requests in a row")
         try:
@@ -97,15 +104,19 @@ def _fetched(url: str, fetch: Callable[[], bytes]) -> bytes:
         except urllib.error.HTTPError as error:
             with _holding:
                 _refusals[servers] = _refusals.get(servers, 0) + 1 if error.code == 429 else 0
+            if (error.headers or {}).get("cf-mitigated") == "challenge":
+                _challenged.add(origin)
+                raise Refused(f"{origin} returned a security challenge") from error
             if error.code == 404:
                 raise BoardNotFound(url) from error
             retry_after = error.headers.get("Retry-After") if error.headers else None
             if error.code == 429 and waits:
+                stated = _retry_delay(retry_after)
+                if stated is not None:
+                    _hold(host, retry_after)
                 if attempt > len(waits):
                     raise Refused(f"{host} refused {attempt} times") from error
-                if retry_after and retry_after.isdigit():
-                    _hold(host, retry_after)
-                else:
+                if stated is None:
                     time.sleep(waits[attempt - 1])
                 continue
             if error.code == 429:
@@ -149,6 +160,7 @@ def _servers(url: str) -> str:
 
 def reset_refusals() -> None:
     _refusals.clear()
+    _challenged.clear()
 
 
 def _host(url: str) -> str:
@@ -157,6 +169,20 @@ def _host(url: str) -> str:
     from workit_scraper.polite import _pace_key
 
     return _pace_key(web.origin(url))
+
+
+def _retry_delay(value: str | None) -> float | None:
+    if not value:
+        return None
+    if value.isascii() and value.isdecimal():
+        return float(value)
+    try:
+        retry_at = parsedate_to_datetime(value)
+    except (ValueError, OverflowError):
+        return None
+    if retry_at.tzinfo is None:
+        retry_at = retry_at.replace(tzinfo=UTC)
+    return max(0, (retry_at - datetime.now(UTC)).total_seconds())
 
 
 def _hold(host: str, retry_after: str | None) -> None:
@@ -174,8 +200,8 @@ def _hold(host: str, retry_after: str | None) -> None:
         until, length = _holds.get(host, (0.0, 0.0))
         if until > now:
             return
-        if retry_after and retry_after.isdigit():
-            length = min(float(retry_after), HOLD_LONGEST)
+        if (stated := _retry_delay(retry_after)) is not None:
+            length = stated
         else:
             length = min(length * 2, HOLD_LONGEST) if length else HOLD_FIRST
         _holds[host] = (now + length, length)
@@ -187,6 +213,8 @@ def _wait_out(host: str, delay: float | None = None) -> None:
         with _holding:
             now = time.monotonic()
             at = _holds.get(host, (0.0, 0.0))[0]
+            if at - now > HOLD_LONGEST:
+                raise Refused(f"{host} requested a longer pause")
             if at <= now:
                 if not delay:
                     return

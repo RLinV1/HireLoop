@@ -101,6 +101,7 @@ class _Read:
 
     schedule: object  # the schedule row from the initial SELECT
     status: str  # "done", "failed", or "missing"
+    partial: bool = False
     listings: list[JobListing] = field(default_factory=list)
     all_postings: list[tuple[str, str]] = field(default_factory=list)
     inline_urls: list[str] = field(default_factory=list)
@@ -136,6 +137,9 @@ def read_board_listing(board: Board, robots: Robots | None = None) -> tuple[Boar
     t0 = time.monotonic()
     result = read_board(board, robots)
     boards_s = time.monotonic() - t0
+    if result.status is ReadStatus.PARTIAL:
+        # The public Workday reader already verified the date and role on each page.
+        return result, result.jobs, boards_s
     if result.status is not ReadStatus.OK:
         return result, [], boards_s
     provider = PROVIDERS.get(board.ats)
@@ -325,7 +329,7 @@ async def _reader(
             ))
             continue
 
-        if result.status is not ReadStatus.OK:
+        if result.status not in (ReadStatus.OK, ReadStatus.PARTIAL):
             reason = f"{result.reason}: {result.error}" if result.error else result.reason
             logger.warning(
                 "Board %s/%s unread: %s", schedule.ats, schedule.token, reason
@@ -372,7 +376,8 @@ async def _reader(
 
         # Compute fingerprint for hot boards (D1).
         has_kept = bool(jobs)
-        if has_kept or schedule.has_kept:
+        partial = result.status is ReadStatus.PARTIAL
+        if not partial and (has_kept or schedule.has_kept):
             fp = compute_fingerprint(f"{job.external_id}\n{job.apply_url}" for job in jobs)
         else:
             fp = None
@@ -406,6 +411,7 @@ async def _reader(
         await results.put(_Read(
             schedule=schedule,
             status="done",
+            partial=partial,
             listings=[] if unchanged else listings,
             all_postings=all_postings,
             inline_urls=[] if unchanged else inline_urls,
@@ -492,7 +498,8 @@ async def _write_batch(
         failed_boards: list[tuple] = []
         for r in batch:
             if r.status == "done":
-                done_ids.append(r.schedule.id)
+                if not r.partial:
+                    done_ids.append(r.schedule.id)
                 if r.fingerprint is not None:
                     fp_pairs.append((r.schedule.id, r.fingerprint))
                 summary["boards_ok"] += 1
@@ -509,6 +516,11 @@ async def _write_batch(
         # One UPDATE for all done boards, one for all fingerprints,
         # one or two for missing, one for failed.
         await advance_reads(conn, done_ids)
+        sampled_ids = [r.schedule.id for r in batch if r.partial and r.schedule.missing_at is not None]
+        if sampled_ids:
+            # A valid sitemap confirms that the board exists without advancing its closure ledger.
+            await conn.execute(text("UPDATE scraper_schedules SET missing_at = NULL WHERE id = ANY(:ids)"),
+                               {"ids": sampled_ids})
         await advance_fingerprint(conn, fp_pairs)
         await bulk_record_missing(conn, missing_boards)
         await bulk_record_failure(conn, failed_boards)

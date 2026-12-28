@@ -30,6 +30,14 @@ on:
         description: "Read every board, quiet ones included (--full)"
         type: boolean
         default: false
+      workday_probe:
+        description: "Check Workday on a sample without publishing or changing the cache"
+        type: boolean
+        default: false
+      workday_sitemaps:
+        description: "Use Workday's advertised sitemaps for this snapshot"
+        type: boolean
+        default: false
       allow_drop:
         description: "Publish even if the feed lost more than half its postings"
         type: boolean
@@ -39,16 +47,39 @@ on:
 permissions: {}
 
 concurrency:
-  group: scrape-jobs
+  group: ${{ inputs.workday_probe && 'workday-probe' || 'scrape-jobs' }}
   cancel-in-progress: false
 
 env:
   BRANCH: job-postings
 
 jobs:
+  workday-probe:
+    if: github.repository == 'RLinV1/HireLoop' && inputs.workday_probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [cxs, sitemap]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Probe Workday
+        working-directory: scraper
+        env:
+          WORKDAY_MODE: ${{ matrix.mode }}
+        run: python3 -u -m workit_scraper.workday_probe "$WORKDAY_MODE"
+
   scrape:
     # Only on the real repository, never on a fork's copy of this schedule.
-    if: github.repository == 'RLinV1/HireLoop'
+    if: github.repository == 'RLinV1/HireLoop' && !inputs.workday_probe
     runs-on: ubuntu-latest
     # The scraper's own deadlines end a run by 40 minutes.
     timeout-minutes: 60
@@ -78,6 +109,7 @@ jobs:
         working-directory: scraper
         env:
           FULL: ${{ inputs.full && '--full' || '' }}
+          JOBS_WORKDAY_SITEMAPS: ${{ inputs.workday_sitemaps && '1' || '0' }}
         run: python3 -u -m workit_scraper $FULL
 
       # Saved even when a later check fails: the store is the scraper's

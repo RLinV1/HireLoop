@@ -82,10 +82,12 @@ SURGE = 3
 
 class Outcome(Enum):
     OK = auto()
+    PARTIAL = auto()
     MISSING = auto()
     SKIPPED = auto()
     FAILED = auto()
     DEFERRED = auto()
+    REFUSED = auto()
 
 
 class _Until:
@@ -100,6 +102,13 @@ class _Until:
     def allows(self, url: str) -> bool:
         return self.robots.allows(url)
 
+    def denial_reason(self, url: str) -> str | None:
+        explain = getattr(self.robots, "denial_reason", None)
+        return explain(url) if explain else None
+
+    def site_maps(self, url: str) -> list[str]:
+        return self.robots.site_maps(url)
+
     def pace(self, url: str) -> None:
         if time.monotonic() > self.until:
             raise providers.Incomplete("out of time: the run's reads ended")
@@ -112,8 +121,8 @@ def _scrape_one(board: Board, robots: Robots) -> tuple[Outcome, list[Job], str |
     result = read_board(board, robots)
     if result.reason == "no reader":
         print(f"  ?  {board.key}: no fetcher for this provider", file=sys.stderr)
-    elif result.reason == "robots.txt":
-        print(f"  -  {board.key}: skipped, robots.txt disallows us")
+    elif (result.reason or "").startswith("robots.txt"):
+        print(f"  -  {board.key}: skipped, {result.reason}")
     elif result.status is ReadStatus.MISSING:
         print(f"  x  {board.key}: no such board")
     elif result.reason == "too large":
@@ -121,6 +130,8 @@ def _scrape_one(board: Board, robots: Robots) -> tuple[Outcome, list[Job], str |
     elif result.status is ReadStatus.FAILED:
         error = result.error
         print(f"  !  {board.key}: {type(error).__name__}: {error}", file=sys.stderr)
+    elif result.status is ReadStatus.PARTIAL:
+        print(f"  ~  {board.key}: {len(result.jobs)} verified sitemap postings")
     else:
         print(f"  ok {board.key}: {len(result.jobs)} postings")
     return Outcome[result.status.name], result.jobs, result.reason
@@ -168,7 +179,7 @@ def _lane(
         if late or fetch.given_up(board.ats, board.token):
             return Outcome.DEFERRED, [], None
         result = _scrape_one(board, reading)
-        return (Outcome.DEFERRED, [], None) if result[2] == "refused" else result
+        return (Outcome.REFUSED, [], None) if result[2] == "refused" else result
 
     with ThreadPoolExecutor(MAX_IN_FLIGHT) as pool:
         reads = list(pool.map(read, boards))
@@ -243,7 +254,11 @@ def scrape(
         boards_missing=outcomes[Outcome.MISSING],
         boards_skipped=outcomes[Outcome.SKIPPED],
         boards_failed=outcomes[Outcome.FAILED],
-        boards_deferred=outcomes[Outcome.DEFERRED],
+        boards_deferred=outcomes[Outcome.DEFERRED] + outcomes[Outcome.REFUSED],
+        partial_boards=tuple(
+            board.key for board, (outcome, _) in zip(boards, results, strict=True)
+            if outcome is Outcome.PARTIAL
+        ),
         by_provider={
             ats: {
                 "boards": len(lane),
@@ -611,8 +626,10 @@ def write_metrics(
     `company_domain` (`feed.without_domain`): the list a person works through
     into checked_websites.csv."""
     totals = {
-        key: value for key, value in asdict(stats).items() if key not in ("by_provider", "unread")
+        key: value for key, value in asdict(stats).items()
+        if key not in ("by_provider", "unread", "partial_boards")
     }
+    totals["boards_partial"] = len(stats.partial_boards)
     payload: dict[str, object] = {
         "scraped_at": at,
         "totals": totals,
@@ -661,7 +678,7 @@ def print_metrics(
     resting: dict[str, str] | None = None,
     fp_resting: int | None = None,
 ) -> None:
-    columns = ("boards", "ok", "missing", "skipped", "failed", "deferred")
+    columns = ("boards", "ok", "partial", "missing", "skipped", "failed", "refused", "deferred")
     print(f"\n{'provider':11s}" + "".join(f"{c:>9s}" for c in columns), end="")
     print(f"{'postings':>10s}{'kept':>7s}{'roles':>7s}{'pages':>7s}{'seconds':>9s}")
     rows = sorted(_per_provider(stats, kept, roles).items())
