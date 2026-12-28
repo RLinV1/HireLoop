@@ -14,6 +14,7 @@ from app.models.built_resume import Built_Resume
 from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.models.resume import Resume
+from app.queries.applications import same_job_where
 from app.services.autofill import (
     ResumeRow,
     UploadRow,
@@ -67,7 +68,8 @@ async def resume_rows(db: AsyncSession, applicant_id: uuid.UUID) -> list[ResumeR
 
 async def posting_for_page(db: AsyncSession, applicant_id: uuid.UUID, page_url: str | None) -> Job_Post | None:
     """The saved posting a job page belongs to, by its address
-    (`services/autofill.page_url_candidates`): one the Jobs page lists or
+    (`services/autofill.page_url_candidates`), else by its hiring system's job
+    id (`same_job_where`): one the Jobs page lists or
     this applicant tracks. The longest matching address wins. Loads the
     posting's cached keywords too, for the ATS score."""
     candidates = page_url_candidates(page_url or "")
@@ -85,7 +87,15 @@ async def posting_for_page(db: AsyncSession, applicant_id: uuid.UUID, page_url: 
         .options(undefer(Job_Post.keywords), undefer(Job_Post.keywords_hash))
     )
     found = list(rows)
-    return max(found, key=lambda j: len(j.apply_url or "")) if found else None
+    if found:
+        return max(found, key=lambda j: len(j.apply_url or ""))
+    job_id = await same_job_where(db, page_url or "", or_(LISTED, tracked_by(applicant_id)))
+    if job_id is None:
+        return None
+    return await db.scalar(
+        select(Job_Post).where(Job_Post.id == job_id)
+        .options(undefer(Job_Post.keywords), undefer(Job_Post.keywords_hash))
+    )
 
 
 async def upload_path(db: AsyncSession, applicant_id: uuid.UUID, resume_id: uuid.UUID) -> str | None:

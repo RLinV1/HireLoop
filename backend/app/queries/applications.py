@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
+from app.auto_apply.hosts import SYSTEM_HOSTS
 from app.models.applications import Job_Application
 from app.models.dto import BEFORE_APPLIED, application_stage, job_post_status
 from app.models.jobs import Job_Post
@@ -295,17 +296,45 @@ def greenhouse_job(url: str | None) -> str | None:
     return gh_jid if gh_jid.isdigit() else None
 
 
-async def _greenhouse_job_where(db: AsyncSession, url: str, where) -> uuid.UUID | None:
-    '''the posting in `where` whose apply link names the same Greenhouse job as `url` (greenhouse_job), or None'''
-    job = greenhouse_job(url)
+def eightfold_job(url: str | None) -> str | None:
+    '''
+    the Eightfold job a link names, as its host and id ("acme.eightfold.ai/996478597866"),
+    or None: the posting (/careers/job/<id>), or the form and the listing page
+    (/careers/apply?pid=<id>, /careers?pid=<id>). Ids are unique only within
+    one host, so the host is part of the name
+    '''
+    if not url:
+        return None
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower().removeprefix("www.")
+    except ValueError:
+        return None
+    if not any(host == known or host.endswith(f".{known}") for known in SYSTEM_HOSTS["eightfold"]):
+        return None
+    if m := re.match(r"/careers/job/(\d+)(?:[/-]|$)", parts.path):
+        return f"{host}/{m[1]}"
+    pid = parse_qs(parts.query).get("pid", [""])[0]
+    return f"{host}/{pid}" if re.match(r"/careers(?:/|$)", parts.path) and pid.isdigit() else None
+
+
+def hiring_system_job(url: str | None) -> str | None:
+    '''the job a link names by its hiring system's own id, whatever the link's form, or None'''
+    return greenhouse_job(url) or eightfold_job(url)
+
+
+async def same_job_where(db: AsyncSession, url: str, where) -> uuid.UUID | None:
+    '''the posting in `where` whose apply link names the same job as `url` (hiring_system_job), or None'''
+    job = hiring_system_job(url)
     if job is None:
         return None
-    # The id appears in every form of the link; the LIKE narrows to a few rows, greenhouse_job decides.
+    # The id appears in every form of the link; the LIKE narrows to a few rows, hiring_system_job decides.
+    job_id = job.rpartition("/")[2]
     rows = (await db.execute(
-        select(Job_Post.id, Job_Post.apply_url).where(Job_Post.apply_url.contains(job, autoescape=True), where)
+        select(Job_Post.id, Job_Post.apply_url).where(Job_Post.apply_url.contains(job_id, autoescape=True), where)
         .order_by(Job_Post.id)
     )).all()
-    return next((row.id for row in rows if greenhouse_job(row.apply_url) == job), None)
+    return next((row.id for row in rows if hiring_system_job(row.apply_url) == job), None)
 
 
 async def _job_by_link(db: AsyncSession, url: str, where) -> uuid.UUID | None:
@@ -313,14 +342,16 @@ async def _job_by_link(db: AsyncSession, url: str, where) -> uuid.UUID | None:
     exact = await db.scalar(select(Job_Post.id).where(Job_Post.apply_url == url, where))
     if exact is not None:
         return exact
-    greenhouse = await _greenhouse_job_where(db, url, where)
-    if greenhouse is not None:
-        return greenhouse
+    same = await same_job_where(db, url, where)
+    if same is not None:
+        return same
     named = await db.scalar(
         select(Job_Post.id).where(Job_Post.form_url.in_(named_form_links(url)), where).order_by(Job_Post.id).limit(1)
     )
     if named is not None:
         return named
+    if eightfold_job(url) is not None:
+        return None
     # Many postings carry their id only in the query (36 Waymo jobs share careers.withwaymo.com/jobs): the bare
     # link names one of them only when it is the only one, else the wrong job would be saved, or marked applied.
     bare = (await db.scalars(
@@ -333,7 +364,7 @@ async def listed_job_by_link(db: AsyncSession, url: str) -> uuid.UUID | None:
     '''
     the feed's job whose apply link is the page at `url` (the toolbar popup's
     Save to HireLoop, KAN-401; the panel's Track on HireLoop, KAN-424), the same
-    link first, else the same Greenhouse job in any link form (KAN-526), else
+    link first, else the same Greenhouse or Eightfold job in any link form (KAN-526), else
     the form the posting's own job list names (form_url), else
     the same page without its scheme, www., query, fragment or trailing slash, in any
     case (KAN-542), but only when exactly one listed job has it; None otherwise
