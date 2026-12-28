@@ -1,7 +1,9 @@
 """Phase 2: description enrichment.
 
 Fetch description pages for postings whose description_version is NULL or
-stale, update their page-derived fields, and stamp job_sources.
+stale, update their page-derived fields, and stamp job_sources. `describe_lists`
+does the same for the public lists' jobs, which have no job_sources row; their
+list keeps its say on title, job type, level and start term.
 """
 
 from __future__ import annotations
@@ -10,15 +12,19 @@ import asyncio
 import concurrent.futures
 import logging
 from collections import Counter, defaultdict
+from collections.abc import Sequence
+from types import SimpleNamespace
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from workit_scraper import providers
 from workit_scraper.board_read import ReadStatus, read_board
 from workit_scraper.polite import Robots
 from workit_scraper.providers import PROVIDERS, Board, Job, Refused, fetch
+from workit_scraper.providers.urls import posting
 from workit_scraper.shortlist import Tag, stage
 
+from app.scraper.constants import RECENT_DAYS
 from app.scripts.import_jobs import (
     Report,
     _sync_locations,
@@ -60,6 +66,18 @@ MAX_DESCRIPTIONS_PER_CYCLE = 500
 DESCRIPTION_BATCH_SIZE = 50
 DESCRIPTION_WORKERS = 8
 MAX_DESCRIPTION_ATTEMPTS = 3
+MAX_LIST_DESCRIPTIONS = 300
+
+_UNDESCRIBED_LISTED = text("""\
+    SELECT apply_url, company_name AS company, title, work_style::text AS work_style
+    FROM job_postings
+    WHERE source IS NOT NULL AND source <> 'jobright'
+      AND description IS NULL
+      AND status = 'published'
+      AND company_id IS NULL
+      AND COALESCE(posted_at, created_at) >= now() - make_interval(days => :days)
+    ORDER BY random()
+""")
 
 _STALE_QUERY = text("""\
     WITH candidates AS (
@@ -92,7 +110,7 @@ _STALE_QUERY = text("""\
 
 _BULK_UPDATE_POSTINGS = text("""\
     UPDATE job_postings jp SET
-        title = COALESCE(v.title, jp.title),
+        title = CASE WHEN jp.source IS NULL THEN COALESCE(v.title, jp.title) ELSE jp.title END,
         description = COALESCE(v.description, jp.description),
         embedding = CASE WHEN v.description IS NOT NULL AND jp.description IS DISTINCT FROM v.description
                          THEN NULL ELSE jp.embedding END,
@@ -100,26 +118,30 @@ _BULK_UPDATE_POSTINGS = text("""\
                         THEN NULL ELSE jp.keywords END,
         keywords_hash = CASE WHEN v.description IS NOT NULL AND jp.description IS DISTINCT FROM v.description
                               THEN NULL ELSE jp.keywords_hash END,
-        job_type = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+        job_type = CASE WHEN jp.source IS NOT NULL OR (v.description IS NULL AND jp.description IS NOT NULL)
             THEN COALESCE(jp.job_type, v.job_type::job_type) ELSE v.job_type::job_type END,
-        experience_level = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+        experience_level = CASE WHEN jp.source IS NOT NULL OR (v.description IS NULL AND jp.description IS NOT NULL)
             THEN COALESCE(jp.experience_level, v.experience_level::experience_level) ELSE v.experience_level::experience_level END,
         work_style = COALESCE(v.work_style::work_style, jp.work_style),
-        salary_min = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
-                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+        salary_min = CASE WHEN COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+                AND ((v.description IS NULL AND jp.description IS NOT NULL)
+                     OR (jp.source IS NOT NULL AND COALESCE(v.salary_min, v.salary_max) IS NULL))
             THEN jp.salary_min ELSE v.salary_min END,
-        salary_max = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
-                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+        salary_max = CASE WHEN COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+                AND ((v.description IS NULL AND jp.description IS NOT NULL)
+                     OR (jp.source IS NOT NULL AND COALESCE(v.salary_min, v.salary_max) IS NULL))
             THEN jp.salary_max ELSE v.salary_max END,
-        salary_currency = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
-                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+        salary_currency = CASE WHEN COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+                AND ((v.description IS NULL AND jp.description IS NOT NULL)
+                     OR (jp.source IS NOT NULL AND COALESCE(v.salary_min, v.salary_max) IS NULL))
             THEN jp.salary_currency ELSE COALESCE(v.salary_currency, jp.salary_currency) END,
-        salary_period = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
-                AND COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+        salary_period = CASE WHEN COALESCE(jp.salary_min, jp.salary_max) IS NOT NULL
+                AND ((v.description IS NULL AND jp.description IS NOT NULL)
+                     OR (jp.source IS NOT NULL AND COALESCE(v.salary_min, v.salary_max) IS NULL))
             THEN jp.salary_period ELSE COALESCE(v.salary_period::salary_period, jp.salary_period) END,
         min_years_experience = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
             THEN COALESCE(jp.min_years_experience, v.min_years) ELSE v.min_years END,
-        start_term = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
+        start_term = CASE WHEN jp.source IS NOT NULL OR (v.description IS NULL AND jp.description IS NOT NULL)
             THEN COALESCE(jp.start_term, v.start_term) ELSE v.start_term END,
         sponsorship = CASE WHEN v.description IS NULL AND jp.description IS NOT NULL
             THEN COALESCE(jp.sponsorship, v.sponsorship::visa_sponsorship) ELSE v.sponsorship::visa_sponsorship END,
@@ -255,6 +277,34 @@ async def fetch_descriptions(
         )
     ).all()
 
+    await _describe_rows(conn, rows, summary, robots, resolver, role_resolver)
+
+
+async def describe_lists(engine: AsyncEngine, *, robots: Robots | None = None) -> dict:
+    """Read the posting behind each public list's job that has no description
+    (`app/scraper/lists.py`): a list gives only a title, place and link. Jobs
+    whose link names no single posting on a hiring system the scraper reads are
+    left as they are. Picked at random, so ones that keep failing never hold up
+    the rest, and nothing about them is stored."""
+    summary = {"descriptions_fetched": 0, "descriptions_failed": 0}
+    async with engine.connect() as conn:
+        listed = (await conn.execute(_UNDESCRIBED_LISTED, {"days": RECENT_DAYS})).all()
+        rows = [
+            SimpleNamespace(**row._mapping, ats=named[0], token=named[1], external_id=named[2], schedule_id=None)
+            for row in listed if (named := posting(row.apply_url))
+        ]
+        await _describe_rows(conn, rows[:MAX_LIST_DESCRIPTIONS], summary, robots)
+    return summary
+
+
+async def _describe_rows(
+    conn: AsyncConnection,
+    rows: Sequence,
+    summary: dict,
+    robots: Robots | None = None,
+    resolver: LocationResolver | None = None,
+    role_resolver: RoleResolver | None = None,
+) -> None:
     if not rows:
         return
 

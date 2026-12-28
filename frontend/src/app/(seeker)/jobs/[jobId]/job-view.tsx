@@ -37,6 +37,7 @@ import { SentNote } from "./sent-note";
 import { TailorLabel } from "./tailor-label";
 import { WriteLetterButton } from "./write-letter-button";
 import { jobLogo } from "@/lib/job-logo";
+import { listName } from "@/lib/job-source";
 
 /**
  * One live role as its job page draws it: the actions, the header and the
@@ -466,7 +467,7 @@ export function JobViewBody({
         )}
         {job.source && (
           <p className="text-body text-ink-meta mt-3">
-            Found on {job.source === "simplify" ? "Simplify" : "Jobright"}&apos;s public list.
+            Found on {listName(job.source)}&apos;s public list.
           </p>
         )}
       </section>

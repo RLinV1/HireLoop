@@ -368,7 +368,11 @@ async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> No
         stmt = insert(_jobs).values(rows[start:start + _CHUNK])
         new = stmt.excluded
         unread = new.description.is_(None)
-        unpaid = and_(unread, new.salary.is_(None), new.salary_min.is_(None), new.salary_max.is_(None))
+        paid = or_(_jobs.c.salary.is_not(None), _jobs.c.salary_min.is_not(None), _jobs.c.salary_max.is_not(None))
+        unpaid = and_(unread, or_(
+            and_(new.salary.is_(None), new.salary_min.is_(None), new.salary_max.is_(None)),
+            and_(new.source.is_not(None), paid),
+        ))
         merged = {col: new[col] for col in _FEED_COLUMNS}
         for col in (*_KEPT_COLUMNS, "description"):
             merged[col] = func.coalesce(new[col], _jobs.c[col])

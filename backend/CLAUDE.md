@@ -485,10 +485,10 @@ catalog of boards is `../scraper/boards.csv`.
   whole batch; keep the stored value when a page has none.
 - Design: `../docs/job-pipeline.md`, `../scraper/CLAUDE.md`.
 
-**Simplify's and Jobright's lists** (`app/scraper/lists.py`, reader
+**Simplify's, SpeedyApply's and Jobright's lists** (`app/scraper/lists.py`, reader
 `../scraper/workit_scraper/lists.py`) add the software postings those public
 GitHub lists name, after each round's board cycle, with
-`job_postings.source` set (migration `a7c3e9f1b250`). A board's job always
+`job_postings.source` set (migrations `a7c3e9f1b250`, `b4d9e2a7f613`). A board's job always
 wins (same link, posting number, or company, title and place by
 `app/scraper/same_job.py`: a new noise word there needs a pair of real titles in
 `tests/test_same_job.py`, since a wrong match puts a wrong apply link on a job).
@@ -499,6 +499,11 @@ whose boards were all read (one unread board could hold the real posting). Only 
 closes its own jobs; `import_feed`'s close step never touches a job with a
 source, and a board import that finds the same link clears the source.
 `JOBS_LISTS=0` turns it off. Rules and why: the module docstring.
+Then `describe_lists` (`app/scraper/descriptions.py`) reads the posting behind up to
+300 list jobs with no description, one page each, where the link names a posting
+on a hiring system the scraper reads (`providers/urls.py` `posting`) and robots.txt
+allows it. The list keeps its say on title, job type, level and start term: an
+internship whose title never says "intern" would turn into a full-time job.
 
 **Company logos** (migration `e4b7c2a9d1f3`, `COMPANY_LOGOS=0` turns them
 off). The cycle reads a board's own page for its logo once, the first time it

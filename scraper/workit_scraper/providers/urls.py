@@ -86,6 +86,36 @@ def board_keys(url: str) -> list[tuple[str, str]]:
     return []
 
 
+_UUID = r"/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:/|$)"
+POSTING_ID = {
+    ats: re.compile(pattern, re.I)
+    for ats, pattern in {
+        "ashby": _UUID,
+        "bamboohr": r"/careers/(\d+)",
+        "greenhouse": r"/jobs/(\d+)",
+        "icims": r"/jobs/(\d+)(?:/|$)",
+        "jazzhr": r"/apply/([a-z0-9]+)(?:/|$)",
+        "jobvite": r"/job/([a-z0-9]+)",
+        "lever": _UUID,
+        "oracle": r"/job/(\d+)",
+        "rippling": r"/jobs" + _UUID,
+        "smartrecruiters": r"/[^/]+/(\d{6,})(?:-|/|$)",
+        "workable": r"/j/([a-z0-9]+)",
+        "workday": r"(/job/.+?)(?:/apply(?:/.*)?)?/?$",
+    }.items()
+}
+
+
+def posting(url: str) -> tuple[str, str, str] | None:
+    """The hiring system, board and `external_id` a posting's link names, or
+    None when it names no single posting on a system in `POSTING_ID`."""
+    for ats, token in board_keys(url):
+        found = ats in POSTING_ID and POSTING_ID[ats].search(urlsplit(url).path)
+        if found:
+            return ats, token, found[1]
+    return None
+
+
 def _ends_cleanly(text: str, end: int, path_end: int) -> bool:
     """Whether a match stops at a boundary rather than mid-name, so
     `jobs.ashbyhq.com/acme@x` names no board: at a slash or the end, where

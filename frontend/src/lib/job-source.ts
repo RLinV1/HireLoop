@@ -3,12 +3,17 @@ import { filterOptions } from "./contract-options.ts";
 export const SOURCE_OPTIONS: { value: string; label: string }[] = [
   { value: "boards", label: "Company Job Boards" },
   { value: "simplify", label: "Simplify" },
+  { value: "speedyapply", label: "SpeedyApply" },
   { value: "jobright", label: "Jobright" },
 ];
 
 export const SITE_OPTIONS = filterOptions<string>("job_site");
 
 const LABELS = new Map([...SITE_OPTIONS, ...SOURCE_OPTIONS].map((o) => [o.value, o.label]));
+
+export function listName(source: string): string {
+  return LABELS.get(source) ?? source;
+}
 
 export function orderSources(sources: string[]): string[] {
   return SOURCE_OPTIONS.map((o) => o.value).filter((v) => sources.includes(v));

@@ -126,6 +126,12 @@ let parityCases = #"""
       "label": "Simplify · Greenhouse"
     },
     {
+      "site": "greenhouse",
+      "source": "speedyapply",
+      "apply_url": "https://boards.greenhouse.io/acme/jobs/1",
+      "label": "SpeedyApply · Greenhouse"
+    },
+    {
       "site": "jobright",
       "source": "jobright",
       "apply_url": "https://jobright.ai/jobs/1",

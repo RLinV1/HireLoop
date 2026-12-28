@@ -100,3 +100,22 @@ async def test_the_lists_close_their_copy_of_an_added_job(database) -> None:
     assert {url: status for url, (_, status) in (await _jobs()).items()} == {
         listed.apply_url: "closed", BOARD + "Intern_R-123456": "published",
     }
+
+
+async def test_the_full_posting_takes_the_place_of_a_lists_bare_copy(database) -> None:
+    listed = lists.Listed(
+        source="speedyapply", title="Data Analyst", company="Acme",
+        apply_url="https://acme.wd5.myworkdayjobs.com/en-US/campus/job/x/Data-Analyst_R-123456",
+        locations=("Austin, TX",), posted_at=dt.datetime.now(dt.UTC).isoformat(), student=True,
+    )
+
+    def read() -> lists.ListRead:
+        return lists.ListRead(jobs=[listed])
+
+    await refresh_lists(get_engine(), read=read)
+    full = BOARD + "Data-Analyst_R-123456"
+    assert await add_missing(get_engine(), url="https://a.test/feed", download=_feed(_row(full))) == 1
+    await refresh_lists(get_engine(), read=read)
+    assert {url: status for url, (_, status) in (await _jobs()).items()} == {
+        listed.apply_url: "closed", full: "published",
+    }

@@ -129,7 +129,7 @@ Posted narrows it to 24 hours, 3 days, a week or 2 weeks. The Compose `jobs`
 service (`backend/app/scripts/job_refresh.py`) first fills an empty stack
 from the job postings snapshot, which the Scrape jobs workflow publishes
 every 6 hours. It then runs one cycle when the stack starts and one every
-`JOBS_REFRESH_HOURS` after, reads Simplify's and Jobright's public lists, and
+`JOBS_REFRESH_HOURS` after, reads Simplify's, SpeedyApply's and Jobright's public lists, and
 takes keywords from the local Ollama only.
 
 Search is Postgres full text plus role and location filters, and Best Match

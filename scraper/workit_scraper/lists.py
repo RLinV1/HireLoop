@@ -26,6 +26,7 @@ repo starts.
 from __future__ import annotations
 
 import datetime as dt
+import html
 import json
 import re
 import urllib.error
@@ -33,6 +34,7 @@ from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from . import polite, web
+from .details import Pay
 from .shortlist import in_english
 
 RAW = "https://raw.githubusercontent.com"
@@ -54,6 +56,11 @@ JOBRIGHT = tuple(
         *((f"{field}-New-Grad", False) for field in (*_FIELDS, "Engineering")),
     )
 )
+SPEEDYAPPLY = tuple(
+    (f"{RAW}/speedyapply/2027-{field}-College-Jobs/main/{name}", student)
+    for field in ("SWE", "AI")
+    for name, student in (("README.md", True), ("NEW_GRAD_USA.md", False))
+)
 # Simplify keeps a listing active until someone reports it closed, so very old
 # ones are often gone. Older than this is left out.
 MAX_AGE_DAYS = 120
@@ -67,9 +74,17 @@ _JOBRIGHT_SINCE = dt.datetime(2023, 1, 1, tzinfo=dt.UTC)
 _LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<url>[^)\s]+)\)")
 
 
+_CELL = re.compile(r"(?<!\\)\|")
+_HREF = re.compile(r'href="(https?://[^"]+)"')
+_TAG = re.compile(r"<[^>]+>")
+_AGE = re.compile(r"(\d+)d")
+_PAY = re.compile(r"\$([\d,]+(?:\.\d+)?)(k?)/(hr|yr)")
+_PERIOD = {"hr": "hour", "yr": "year"}
+
+
 @dataclass(frozen=True)
 class Listed:
-    source: str  # "simplify" or "jobright"
+    source: str  # "simplify", "speedyapply" or "jobright"
     title: str
     company: str
     apply_url: str
@@ -80,6 +95,7 @@ class Listed:
     work_style: str | None = None  # "onsite", "hybrid", "remote"
     company_domain: str | None = None
     relisted_at: str | None = None
+    pay: Pay | None = None
 
 
 @dataclass
@@ -204,6 +220,50 @@ def parse_jobright(markdown: str, *, student: bool, today: dt.date) -> list[List
     return out
 
 
+def _plain(cell: str) -> str:
+    return html.unescape(_TAG.sub("", cell)).replace("\\|", "|").strip()
+
+
+def _stated_pay(cell: str) -> Pay | None:
+    found = _PAY.fullmatch(cell)
+    if not found:
+        return None
+    amount = float(found[1].replace(",", "")) * (1000 if found[2] else 1)
+    return Pay.from_interval("USD", amount, amount, _PERIOD[found[3]])
+
+
+def parse_speedyapply(markdown: str, *, student: bool, today: dt.date) -> list[Listed]:
+    """Each README holds three tables: Company | Position | Location | Salary |
+    Posting | Age, the last without Salary. Age is whole days: "4d"."""
+    out = []
+    for line in markdown.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in _CELL.split(line.strip())[1:-1]]
+        if len(cells) not in (5, 6):
+            continue
+        link, age = _HREF.search(cells[-2]), _AGE.fullmatch(cells[-1])
+        company, title, location = map(_plain, cells[:3])
+        if not (link and age and company and title) or not in_english(title):
+            continue
+        if int(age[1]) > MAX_AGE_DAYS:
+            continue
+        site = _HREF.search(cells[0])
+        posted = today - dt.timedelta(days=int(age[1]))
+        out.append(Listed(
+            source="speedyapply",
+            title=title,
+            company=company,
+            apply_url=clean_url(html.unescape(link[1])),
+            student=student,
+            locations=(location,) if location else (),
+            posted_at=dt.datetime.combine(posted, dt.time(), dt.UTC).isoformat(),
+            company_domain=_domain(site[1]) if site else None,
+            pay=_stated_pay(cells[3]) if len(cells) == 6 else None,
+        ))
+    return out
+
+
 def read(now: dt.datetime | None = None, robots: polite.Robots | None = None) -> ListRead:
     """Read every list once. Never raises for one list: it lands in `failed`."""
     now = now or dt.datetime.now(dt.UTC)
@@ -211,7 +271,8 @@ def read(now: dt.datetime | None = None, robots: polite.Robots | None = None) ->
     result = ListRead()
     sources = [("simplify", url, student) for url, student in SIMPLIFY]
     sources += [("jobright", url, student) for url, student in JOBRIGHT]
-    ok = {"simplify": True, "jobright": True}
+    sources += [("speedyapply", url, student) for url, student in SPEEDYAPPLY]
+    ok = {"simplify": True, "speedyapply": True, "jobright": True}
     for source, url, student in sources:
         try:
             if not robots.allows(url):
@@ -221,8 +282,8 @@ def read(now: dt.datetime | None = None, robots: polite.Robots | None = None) ->
             if source == "simplify":
                 jobs = parse_simplify(json.loads(body), student=student, now=now)
             else:
-                jobs = parse_jobright(body.decode("utf-8", "replace"), student=student,
-                                      today=now.date())
+                parse = parse_speedyapply if source == "speedyapply" else parse_jobright
+                jobs = parse(body.decode("utf-8", "replace"), student=student, today=now.date())
             if not jobs:
                 raise ValueError("listed no postings")
             result.jobs.extend(jobs)

@@ -9,6 +9,7 @@ from dataclasses import replace
 
 import pytest
 from sqlalchemy import text
+from workit_scraper.details import Pay
 from workit_scraper.lists import Listed, ListRead
 
 from app.db import get_engine
@@ -119,6 +120,39 @@ async def test_simplify_link_wins_over_jobright_for_the_same_job(database) -> No
     ))
     assert summary["kept"] == 1
     assert list(await _rows()) == ["https://acme.com/jobs/12345"]
+
+
+async def test_simplify_wins_over_speedyapply_and_both_over_jobright(database) -> None:
+    site = "https://acme.wd5.myworkdayjobs.com/"
+    held = site + "campus/job/x/SWE-Intern_JR123456"
+    only = replace(_simplify(site + "campus/job/x/Data-Intern_JR777777", title="Data Intern"),
+                   source="speedyapply", pay=Pay("USD", 50, 50, "hour"))
+    summary = await refresh_lists(get_engine(), read=_reader(
+        replace(_jobright(JR + "aaa", title="Data Intern", company="Acme"),
+                locations=("Austin, TX, United States",)),
+        replace(only, title="Software Engineer Intern - AI",
+                apply_url=site + "en-US/campus/job/x/SWE-Intern_JR123456-1"),
+        replace(only, title="Software Engineer Intern", apply_url="https://acme.com/careers/intern"),
+        only,
+        _simplify(held),
+        complete=("simplify", "speedyapply", "jobright"),
+    ))
+    assert {url: row[0] for url, row in (await _rows()).items()} == {
+        held: "simplify", only.apply_url: "speedyapply"}
+    assert (summary["kept"], summary["duplicates"]) == (2, 3)
+    async with get_engine().connect() as conn:
+        pay = (await conn.execute(text(
+            "SELECT salary_min, salary_max, salary_period::text FROM job_postings"
+            " WHERE source = 'speedyapply'"))).one()
+    assert tuple(pay) == (50, 50, "hour")
+
+
+async def test_a_board_job_wins_over_speedyapplys(database) -> None:
+    await _board(ASHBY)
+    job = replace(_simplify(ASHBY + "/application"), source="speedyapply")
+    summary = await refresh_lists(get_engine(), read=_reader(job, complete=("speedyapply",)))
+    assert (summary["kept"], summary["duplicates"]) == (0, 1)
+    assert list(await _rows()) == [ASHBY]
 
 
 async def test_only_a_list_read_whole_closes_its_jobs(database) -> None:

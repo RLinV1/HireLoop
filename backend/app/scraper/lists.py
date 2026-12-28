@@ -1,4 +1,4 @@
-"""Job postings for every major from Simplify's and Jobright's public GitHub lists.
+"""Job postings from Simplify's, SpeedyApply's and Jobright's public GitHub lists.
 
 The board worker (`run_cycle`) reads only companies in `scraper/boards.csv`
 on a hiring system HireLoop can read. These lists also name postings on
@@ -16,8 +16,9 @@ Rules, each against a silent failure:
   site are two jobs, whatever their titles. A board that later finds a
   list's job by the same link claims it (`import_feed` writes source NULL), and
   the next round closes the list's copy that matches otherwise as `replaced`.
-- **Simplify before Jobright.** Jobright's links go to jobright.ai, not the
-  employer, so a job both lists name keeps Simplify's employer link.
+- **Simplify, then SpeedyApply, then Jobright.** A job two lists name, by link,
+  posting number, or company, title and place, is kept once, from the first of
+  them. Jobright is last: its links go to jobright.ai, not the employer.
 - **A Jobright job found on its company's board becomes that board's job.**
   `seen` is all that company's boards listed this round, titles the shortlist
   drops too, and holds no company with a board left unread. One posting there
@@ -80,7 +81,7 @@ from app.scripts.import_jobs import USED_BY, import_feed, parse_posted_at
 logger = logging.getLogger(__name__)
 
 _jobs = Job_Post.__table__
-ORDER = ("simplify", "jobright")
+ORDER = ("simplify", "speedyapply", "jobright")
 WINDOW_SLACK_DAYS = 3
 CLOSE_FLOOR = 50
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
@@ -127,6 +128,10 @@ def to_listing(job: lists.Listed) -> JobListing:
         job_type="internship" if job.student else "full_time",
         start_term=job.start_term,
         source=job.source,
+        salary_min=job.pay.low if job.pay else None,
+        salary_max=job.pay.high if job.pay else None,
+        salary_currency=job.pay.currency if job.pay else None,
+        salary_period=job.pay.period if job.pay else None,
     )
 
 
@@ -253,7 +258,7 @@ async def refresh_lists(
                 open_jobs.add(company, title, row.location_raw, row.apply_url)
             elif row.closed_reason == "gone_from_board":
                 gone.add(company, title, row.location_raw, row.apply_url, row.closes_at)
-        on_boards, on_simplify = _Jobs(places), _Jobs(places)
+        on_boards, on_direct = _Jobs(places), _Jobs(places)
         seen = seen or {}
         for company, boards_read in seen.items():
             for posting in boards_read.postings:
@@ -278,7 +283,7 @@ async def refresh_lists(
             return url in urls or (key is not None and key in keys)
 
         kept: dict[str, lists.Listed] = {}
-        simplify_keys: set[tuple[str, str]] = set()
+        direct_keys: set[tuple[str, str]] = set()
         direct: dict[str, JobListing] = {}
         replaced: set[str] = set()
         copies: dict[tuple[str, Title], dict[str, lists.Listed]] = defaultdict(dict)
@@ -287,19 +292,20 @@ async def refresh_lists(
             if url in kept or url in replaced:
                 continue
             title, location = read_title(job.title, job.student), _place(job)
-            if has(url) or open_jobs.like(company, title, location, url):
+            listed_twice = job.source != "simplify" and (
+                posting_key(url) in direct_keys or on_direct.like(company, title, location, url)
+            )
+            if listed_twice or has(url) or open_jobs.like(company, title, location, url):
                 replaced.add(url)
-            elif job.source == "simplify":
+            elif job.source != "jobright":
                 kept[url] = job
-                on_simplify.add(company, title, location, url)
-                simplify_keys.add(posting_key(url) or (url, ""))
-            elif on_simplify.like(company, title, location, url):
-                replaced.add(url)
+                on_direct.add(company, title, location, url)
+                direct_keys.add(posting_key(url) or (url, ""))
             elif posting := employers(job, company, title, location):
                 replaced.add(url)
                 link = posting.apply_url
                 key = posting_key(link) or (link, "")
-                if key not in simplify_keys and (link in closed_urls or not has(link)):
+                if key not in direct_keys and (link in closed_urls or not has(link)):
                     direct[url] = to_listing(job).model_copy(update={
                         "id": link, "apply_url": link, "title": posting.title, "source": None,
                         "form_url": posting.form_url, "posted_at": posting.posted_at or job.posted_at,
