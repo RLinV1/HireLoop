@@ -44,6 +44,8 @@ docker compose -f selfhost/docker-compose.yml --profile observability rm -sf all
 - Newer Docker keeps images in containerd, so the container numbers also need
   its socket (`containerd_host` in `selfhost/observability/config.alloy`).
   Without it every container panel is empty and nothing logs an error.
+  Never set `containerd_namespace` to `moby`: containerd then claims the
+  containers before Docker does, and the panels show ids instead of names.
 - On Docker Desktop, "machine" means Docker's own virtual machine.
 - There are no alerts here.
 

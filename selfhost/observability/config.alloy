@@ -66,7 +66,6 @@ prometheus.scrape "machine" {
 prometheus.exporter.cadvisor "containers" {
   docker_host            = "unix:///var/run/docker.sock"
   containerd_host        = "/rootfs/run/containerd/containerd.sock"
-  containerd_namespace   = "moby"
   docker_only            = true
   store_container_labels = false
 }
