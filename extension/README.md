@@ -44,7 +44,8 @@ You stay in charge of every application.
   check for a bot (CAPTCHA-like puzzles, "prove you are not a bot"): those
   are yours. "HireLoop AI" is the model your server uses: your own API key,
   Local AI, or your own Claude.
-- It **never presses** Next. It presses Create Account, and Sign In in Auto
+- It **never presses** Next, except on Workday for **Submit Without Review**
+  (below). It presses Create Account, and Sign In in Auto
   Apply's tabs, only for **Create Accounts for Me** (below), and Submit only for Auto Apply's
   **Submit for me** (below). It never touches
   CAPTCHAs or emailed codes. With **Tick Agreement Boxes for Me** (Settings, on by default) it ticks required
@@ -382,7 +383,12 @@ Next** gets that resume, for its file and its AI answers:
   Submit (Submit, Submit Application, Apply) and no CAPTCHA, password box or
   further steps (Workday's are left to you). If the page doesn't say the
   application went in within 20 seconds, or the form comes back, the tab
-  shows Needs you, and it is never pressed a second time. A page where nothing was filled, where only its
+  shows Needs you, and it is never pressed a second time.
+  **Submit Without Review** (Settings > Auto Apply, off by default) goes
+  further for the jobs you queued: it sends forms with answers HireLoop AI
+  wrote, and on Workday it presses Save and Continue once on each filled step
+  and then Submit. It still stops for a CAPTCHA, a code, a password box, a
+  question with no known answer, or a draft with a `[blank]` to fill in. A page where nothing was filled, where only its
   own pickers (language, country, location, city, state) were, or only an
   email and phone box, is never Ready: it shows Needs you.
 - **Needs you** (`!`): a required field your data doesn't answer, a written
@@ -458,7 +464,7 @@ submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
 the queue. On Workday, each next step fills itself once you press Save and
 Continue, and the tab's mark follows. The extension never presses Next for
-you, presses Create Account only as Create Accounts for Me says, and Submit
+you unless Submit Without Review is on, presses Create Account only as Create Accounts for Me says, and Submit
 only as Submit for me says above.
 
 A tab's mark counts every frame with a form, so a careers page that embeds
@@ -641,7 +647,8 @@ Routes (`backend/app/routers/site_accounts.py`):
 - **A real person presses Submit, unless Submit for me does it.** Outside
   that one checked press (`pressSubmit` in `src/content/submit.js`, asked
   for by the queue only for a Ready tab, and only when the page has one
-  final Submit and no CAPTCHA, password box or Workday steps), the helper
+  final Submit and no CAPTCHA, password box or Workday steps), and with
+  Submit Without Review a Workday step's button (`pressNext`), the helper
   never clicks Submit, Apply, Next, Continue, Save
   or any button that would send the form. Every other click it makes (opening a dropdown, picking an
   option, ticking a box) goes through `safeClick` in `src/content/fill.js`,

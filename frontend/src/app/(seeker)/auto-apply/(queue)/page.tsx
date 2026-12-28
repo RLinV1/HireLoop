@@ -184,7 +184,10 @@ export default async function AutoApplyPage() {
  */
 function AutoApplyLine({ settings }: { settings: AutoApplySettings }) {
   const does = [
-    settings.submit_for_me && "submits the forms it fills completely",
+    settings.submit_for_me &&
+      (settings.submit_without_review
+        ? "submits applications without your review"
+        : "submits the forms it fills completely"),
     settings.create_account_for_me && "makes the accounts job sites ask for",
   ].filter(Boolean);
   if (!does.length) return null;

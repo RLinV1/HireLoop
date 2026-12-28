@@ -92,8 +92,14 @@ Python tooling.
   Automatically** (Settings, on by default, Raymond's call, 2026-12-26) Fill
   also drafts every empty one by itself; off, nothing is drafted until the
   press. A form holding an answer HireLoop AI wrote is never submitted for the
-  user (`holdsWritten`). The buttons and tracking have no off setting
-  (Raymond's call, 2026-12-27). It
+  user (`holdsWritten`), unless they turned on **Submit Without Review**
+  (Settings > Auto Apply, off by default, Raymond's call, 2026-12-27). That
+  switch works only with Submit for me, in Auto Apply's own tabs, read fresh
+  each time: it sends answers HireLoop AI wrote (never one with a `[blank]`
+  left), presses a Workday step's Save and Continue once (`pressNext`) and
+  Workday's Submit. A CAPTCHA, a code box, a password box, a field with no
+  known answer or the person typing still stops it. The buttons and tracking have no off setting
+  (Raymond's call, 2026-12-27). Otherwise it
   never presses Next. It presses Sign In only in a tab Auto Apply opened, once
   for each site and saved account until that site lets it in, under the same
   setting and guards as Create Account (Raymond's call, 2026-12-27;

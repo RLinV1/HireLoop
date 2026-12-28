@@ -108,7 +108,9 @@ export default function PrivacyPage() {
         off), it presses a job site&apos;s Create Account button on a form it filled from your saved
         account, once for each account, and presses Sign In once in the tabs Auto Apply opens. For
         jobs in your Auto Apply queue, with Submit for Me on in Settings (on until you turn it off),
-        it presses Submit on a form it filled completely. With Tick Agreement Boxes for Me on in the
+        it presses Submit on a form it filled completely. With Submit Without Review on (off until
+        you turn it on), it also sends forms with answers AI wrote and goes through Workday forms
+        step by step, without you reading them first. With Tick Agreement Boxes for Me on in the
         extension (on until you turn it off), it accepts the terms, privacy, required agreement and
         application message boxes on the forms it fills and lists each one so you can untick it. It
         also presses I Agree on a site&apos;s own privacy or terms notice and lists that too.

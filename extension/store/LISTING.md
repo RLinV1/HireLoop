@@ -45,7 +45,7 @@ WHAT IT DOES
 • Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, save your own Anthropic or OpenAI API key on your server, or use a local Ollama model.
 
 WHAT IT NEVER DOES
-• It never presses Next. It presses Submit only for Auto Apply's Submit for me, and Create Account, or Sign In once in Auto Apply's tabs, only for Create Accounts for Me. Both are on until you turn them off in Settings.
+• It never presses Next, unless you turn on Submit Without Review for your Auto Apply queue (off by default). It presses Submit only for Auto Apply's Submit for me, and Create Account, or Sign In once in Auto Apply's tabs, only for Create Accounts for Me. Submit for me and Create Accounts for Me are on until you turn them off in Settings.
 • It never touches CAPTCHAs or emailed codes. On a form it fills, it accepts terms, privacy and required agreements and consent to messages about your application, and lists each one. Turn that off in Settings. It leaves marketing and statements of fact to you.
 • It talks to one server only: gethireloop.me, or your own server if you set one. No analytics, no tracking, no third parties.
 
