@@ -38,7 +38,7 @@ DATE_RANGE_RE = re.compile(
 )
 # "Expected May 2027", "Expected Graduation: May 2027", "Anticipated Grad Date May 2027"
 EXPECTED_RE = re.compile(
-    rf'(?:Expected|Anticipated)(?:\s+(?:Graduation|Grad\.?)(?:\s+Date)?)?\s*:?\s*({MONTH})\s+{YEAR}',
+    rf'(?:Expected|Anticipated)(?:\s+(?:Graduation|Grad\.?)(?:\s+Date)?)?\s*:?\s*(?:({MONTH})\s+{YEAR}|((?:19|20)\d{{2}})(?!\d))',
     re.IGNORECASE,
 )
 # "Aug 2022 – Expected May 2026": a start before an Expected end. Before,
@@ -48,7 +48,7 @@ EXPECTED_START_RE = re.compile(
     re.IGNORECASE,
 )
 # Bare "Month Year" ending a line or a "|" field — no range, no "Expected"
-BARE_DATE_RE = re.compile(rf'({MONTH})\s+{YEAR}\s*(?=\||$)', re.IGNORECASE | re.MULTILINE)
+BARE_DATE_RE = re.compile(rf'({MONTH})\s+{YEAR}\s*(?=\||$|\)\s*$|,\s*GPA\b)', re.IGNORECASE | re.MULTILINE)
 # "Jun-Aug 2026": two months, one year. Whole month names only, so
 # "Marketing - May 2026" is no range.
 _MONTH_NAME = (r'(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|'
@@ -68,7 +68,8 @@ MINOR_RE = re.compile(r'\bMinors?\s*(?:in\b|:)\s*(.+?)(?=\s{2,}|\s*\||\s*;|\s+[�
 _PREFIX = (
     r'(?:Work|Professional|Research|Relevant|Related|Career\s+Related|Additional|Other|'
     r'Internship|Technical|Engineering|Industry|Teaching|Clinical|Freelance|Academic|'
-    r'Volunteer|Leadership|Management|Software|Previous|Selected)'
+    r'Volunteer|Leadership|Management|Software|Previous|Selected|Legal|Student\s+Teaching|Field|'
+    r'Healthcare|Medical|Nursing|Military|Business|Sales|Customer\s+Service|Hospitality|Accounting|Finance)'
 )
 _TERM = (
     r'(?:'
@@ -76,6 +77,7 @@ _TERM = (
     rf'(?:{_PREFIX}\s+(?:&|and)\s+)?(?:{_PREFIX}\s+)?Experiences?|'
     r'Internships?|Employment(?:\s+History)?|(?:Work|Career)\s+History|Professional\s+Background|Research|'
     r'Academic\s+(?:Appointments|Positions)|'
+    r'(?:Clinical|Nursing|Medical)\s+Rotations?|Clinicals|Practicums?|Student\s+Teaching|Military\s+Service|'
     # papers, which import keeps as projects
     r'(?:(?:Research|Selected)\s+)?Publications?|Papers|(?:Conference\s+)?Presentations|Patents|'
     # clubs, activities and volunteering; "Leadership Activities" has no "&"
@@ -92,8 +94,8 @@ _TERM = (
     r'Selected|Side|Research|Software|Independent|Class)\s+)?Projects?|Portfolio|Hackathons|'
     r'(?:Technical\s+|Core\s+)?Skills(?:\s+Summary)?|Technologies|Technical\s+Proficiencies|'
     r'(?:Core\s+)?Competencies|(?:Programming\s+)?Languages|Tools|'
-    r'(?:Professional\s+)?Certifications?|Certificates|Licen[cs]es|'
-    r'Awards?|Honors?|Achievements|Scholarships|Recognition|Grants?|Fellowships|'
+    r'(?:Professional\s+)?Certifications?|Certificates|Licen[cs]es|Licensure|Bar\s+Admissions?|'
+    r'Awards?|Honou?rs?|Achievements|Scholarships|Recognition|Grants?|Fellowships|'
     # found but not saved
     r'(?:Professional\s+)?Summary|Summary\s+of\s+Qualifications|Qualifications|'
     r'(?:Career\s+)?Objective|Profile|About\s+Me|Interests|Hobbies|'
@@ -174,14 +176,16 @@ _CERTIFICATE = r'(?:(?:Graduate|Professional)\s+)?Certificate(?=\s+in\s)'
 # LL.B., B.Pharm., B.Com.; and the words other countries use (a Diploma,
 # Licenciatura, Licence, Bacharelado, Laurea). "B.E." needs its dots, or "be"
 # would count (held-out set, 2026-12-11)
-_WORLD_ABBR = r'B\.E\.|B\.?Ed\.?|M\.?Ed\.?|B\.?Com\.?|M\.?Com\.?|LL\.?B\.?|LL\.?M\.?|B\.?Pharm\.?|Pharm\.?D\.?|B\.?Arch\.?|M\.?P\.?H\.?|B\.?S\.?N\.?|M\.?S\.?N\.?'
+_WORLD_ABBR = r'B\.E\.|B\.?Ed\.?|M\.?Ed\.?|B\.?Com\.?|M\.?Com\.?|LL\.?B\.?|LL\.?M\.?|B\.?Pharm\.?|Pharm\.?D\.?|B\.?Arch\.?|M\.?Arch\.?|M\.?P\.?H\.?|B\.?S\.?N\.?|M\.?S\.?N\.?'
+_CAREER_ABBR = (r'J\.?D\.?|M\.D\.|D\.?N\.?P\.?|D\.?D\.?S\.?|D\.?V\.?M\.?|Ed\.?D\.?|A\.?A\.?S\.?|'
+                r'M\.?S\.?W\.?|M\.?P\.?A\.?|M\.?Acc\.?')
 _WORLD_WORDS = r'(?:Postgraduate\s+|Graduate\s+|Advanced\s+)?Diploma|Licenciatura|Licence|Bacharelado|Laurea'
 
 DEGREE_RE = re.compile(
     # A.A./A.S. need the dot, or the word "as" would count as a degree
-    r'\b((?:B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|'
+    r'\b((?:' + _CAREER_ABBR + r'|B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|'
     r'B\.?Sc\.?|M\.?Sc\.?|B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|'
-    r'B\.?Tech\.?|M\.?Tech\.?|' + _WORLD_ABBR + '|' + _WORLD_WORDS + '|' + _DOCTOR_OF + r'|' + _CERTIFICATE + r'|'
+    r'B\.?Tech\.?|M\.?Tech\.?|' + _WORLD_ABBR + r'|Juris\s+Doctor|' + _WORLD_WORDS + '|' + _DOCTOR_OF + r'|' + _CERTIFICATE + r'|'
     # the whole "Bachelor of Science" or "Bachelor of Computer Science", not
     # just "Bachelor": up to three capitalized words after "of", case
     # sensitive inside, so "in" ends it
@@ -195,12 +199,12 @@ DEGREE_RE = re.compile(
 )
 INSTITUTION_RE = re.compile(r'\b(?:University|College|School|Institute|Academy)\b', re.IGNORECASE)
 DEGREE_FIELD_RE = re.compile(
-    r'\b(?:(?P<abbr>B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|B\.?Sc\.?|M\.?Sc\.?|'
+    r'\b(?:(?P<abbr>' + _CAREER_ABBR + r'|B\.?S\.?|B\.?A\.?|M\.?S\.?|M\.?A\.?|A\.A\.?|A\.S\.?|Ph\.?D\.?|B\.?Sc\.?|M\.?Sc\.?|'
     r'B\.?Eng\.?|M\.?Eng\.?|B\.?B\.?A\.?|M\.?B\.?A\.?|B\.?F\.?A\.?|M\.?F\.?A\.?|B\.?Tech\.?|M\.?Tech\.?|'
     + _WORLD_ABBR + r')(?!\w)|' + _WORLD_WORDS + r'|'
     r"(?:Bachelor|Master|Associate)(?:'?s)?(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?|"
     r'Doctor\s+of\s+Philosophy|' + _CERTIFICATE + r')'
-    r'(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?(?:\s+degree)?' + _HONS +
+    r'(?:\s+of\s+(?-i:[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,2}))?(?:\s+degree)?' + _HONS + r'(?:\s*\((?-i:[A-Z][A-Za-z.]{1,6})\))?' +
     # "PhD Candidate, Computer Science": the candidate is no field
     r'(?:\s+(?:Candidate|Student))?'
     # "B.S. in X", "B.S., X", "Bachelor's in X", and after an abbreviation
@@ -240,6 +244,8 @@ ROLE_KEYWORDS = re.compile(
     # employer in the title (held-out set, 2026-12-11)
     r'Leader|Apprentice|Trainee|Executive|Worker|Handler|Controller|Scholar|Postdoc|'
     r'Electrician|Mechanic|Inspector|Auditor|Owner|Lieutenant|Commander|Sergeant|'
+    r'(?-i:Server)(?=\s*(?:[,|]|$))|Lifeguard|Bartender|Waiter|Waitress|Babysitter|Nanny|Caregiver|Aide|Driver|Stylist|'
+    r'Referee|Dispatcher|Phlebotomist|Hygienist|Dietitian|Extern|Broker|Medic|'
     r'Receptionist|Bookkeeper|Attorney|Lawyer|Counsel|Physician|Midwife|Paramedic|'
     r'Librarian|Merchandiser|Barista|Chef|Cook|Foreman|Superintendent|Estimator|'
     r'Surveyor|Machinist|Welder|Plumber|Carpenter|Teller|Underwriter|Actuary|Economist|'
@@ -494,9 +500,11 @@ def fix_symbols(text: str) -> str:
 _SEASON = r'(Spring|Summer|Fall|Autumn|Winter)'
 _SEASON_START_RE = re.compile(rf'\b{_SEASON}\s+(\d{{4}})(?=\s*(?:[–\-—]|\bto\b))', re.IGNORECASE)
 _SEASON_END_RE = re.compile(
-    rf'((?:[–\-—]|\bto\b|\bExpected|\bAnticipated)\s*|\s{{2,}}){_SEASON}\s+(\d{{4}})(?=\s*(?:\||$))',
+    rf'((?:[–\-—]|\bto\b|\bExpected|\bAnticipated|\|)\s*|\s{{2,}}|^\s*){_SEASON}\s+(\d{{4}})(?=\s*(?:\||$))',
     re.IGNORECASE | re.MULTILINE,
 )
+_SEASON_BRACKET_RE = re.compile(
+    rf'^((?![ \t]*[•-])[^\n]*\([ \t]*){_SEASON}\s+(\d{{4}})(?=[ \t]*\)[ \t]*$)', re.IGNORECASE | re.MULTILINE)
 # A season's month: its first as a start, its last as an end (a spring
 # graduation is in May). The bank holds months, so the season's word goes.
 _SEASON_STARTS = {"spring": "Jan", "summer": "Jun", "fall": "Sep", "autumn": "Sep", "winter": "Dec"}
@@ -562,6 +570,7 @@ def _clean_text(text: str) -> str:
     text = _TO_DATE_RE.sub(r'\1Present', text)
     text = _SEASON_START_RE.sub(lambda m: f"{_SEASON_STARTS[m[1].lower()]} {m[2]}", text)
     text = _SEASON_END_RE.sub(lambda m: f"{m[1]}{_SEASON_ENDS[m[2].lower()]} {m[3]}", text)
+    text = _SEASON_BRACKET_RE.sub(lambda m: f"{m[1]}{_SEASON_ENDS[m[2].lower()]} {m[3]}", text)
     # "Jun-Aug 2026" is "Jun 2026 - Aug 2026": a range in one year names it
     # once, and only "Aug 2026" was read, as the end
     text = _SAME_YEAR_RANGE_RE.sub(r'\1 \3 - \2 \3', text)
@@ -634,13 +643,14 @@ _SECTION_WORDS = [
     ("projects", ("project", "portfolio", "hackathon")),
     ("leadership", ("leadership", "activit", "extracurricular", "involvement", "volunteer",
                     "community", "affiliation", "membership", "organization", "athletic")),
-    ("awards", ("award", "honor", "achievement", "scholarship", "recognition", "grant", "fellowship")),
-    ("certifications", ("certif", "license", "licence")),
+    ("awards", ("award", "honor", "honour", "achievement", "scholarship", "recognition", "grant", "fellowship")),
+    ("certifications", ("certif", "license", "licence", "licensure", "bar admission")),
     ("education", ("education", "coursework", "course", "training", "academic background",
                    "academic qualification")),
     # a lab role reads like a job: organization, role, dates, bullets
     ("experience", ("experience", "internship", "employment", "work", "background", "research",
-                    "career history", "appointment", "academic position")),
+                    "career history", "appointment", "academic position", "rotation", "clinicals", "practicum",
+                    "student teaching", "military service")),
     ("skills", ("skill", "technolog", "proficienc", "competenc", "language", "tool")),
 ]
 
@@ -667,7 +677,7 @@ def _parse_date_range(text: str) -> tuple[date | None, date | None]:
     m = EXPECTED_RE.search(text)
     if m:
         s = EXPECTED_START_RE.search(text[:m.end()])
-        return (_to_date(s.group(2), s.group(1)) if s else None), _to_date(m.group(2), m.group(1))
+        return (_to_date(s.group(2), s.group(1)) if s else None), _to_date(m.group(2) or m.group(3), m.group(1))
     m = DATE_RANGE_RE.search(text)
     if not m:
         # Bare "Month Year" with no range — treat as end date only
@@ -783,6 +793,10 @@ def _is_header_line(line: str) -> bool:
         _LOWERCASE_NAME_RE.match(stripped) and all(_extract_location(stripped)))
 
 
+def _names_degree(line: str) -> bool:
+    return bool(DEGREE_RE.search(re.sub(r",\s*[A-Z]{2}\b", ",", line)))
+
+
 def _has_date(line: str) -> bool:
     return bool(DATE_RANGE_RE.search(line) or EXPECTED_RE.search(line) or BARE_DATE_RE.search(line))
 
@@ -843,6 +857,30 @@ def _title_comma_company(text: str) -> tuple[str, str] | None:
     title = ", ".join(parts[:-1])
     if ROLE_KEYWORDS.search(title) and not ROLE_KEYWORDS.search(parts[-1]):
         return title, parts[-1]
+    return None
+
+
+_GROUP_END_RE = re.compile(r"(?:University|College|School|Institute|Academy|Hospital)\b[^,]*$", re.IGNORECASE)
+
+
+def _role_groups(text: str) -> tuple[str, str] | None:
+    head, _, rest = text.partition(",")
+    rest = rest.strip()
+    if ("," in rest and ROLE_KEYWORDS.search(head) and not ROLE_KEYWORDS.search(rest)
+            and _GROUP_END_RE.search(rest)):
+        return head.strip(), rest
+    return None
+
+
+def _gap_title_company(text: str) -> tuple[str, str] | None:
+    parts = re.split(r"\s{2,}", text.strip())
+    if len(parts) != 2:
+        return None
+    roles = [bool(ROLE_KEYWORDS.search(p)) for p in parts]
+    if roles == [True, False]:
+        return parts[0], parts[1]
+    if roles == [False, True]:
+        return parts[1], parts[0]
     return None
 
 
@@ -1084,6 +1122,7 @@ def _split_entries(text: str, org_below: bool = False, school_first: bool = Fals
         a + 1 < len(lines) and _org_below(lines[a], lines[a + 1], markers)
         and all(_extract_location(lines[a + 1].strip()))
         for a in anchors)
+    school_below = school_first and anchors[0] == 0 and len(lines) > 1 and _names_degree(lines[0]) and _school_under(lines[0], lines[1])
 
     def start_of(anchor: int) -> int:
         if _date_last(lines[anchor])[1] and not below_first and _org_above_gutter(lines, anchor):
@@ -1094,6 +1133,9 @@ def _split_entries(text: str, org_below: bool = False, school_first: bool = Fals
                 or (org_below and anchor > 0 and _entry_in_one_line(lines, anchor))
                 or (named_on_date_line and not _is_bare_date_line(lines[anchor]))):
             return anchor
+        if school_first and (_school_beside_degree(lines[anchor])
+                             or (school_below and _school_under(lines[anchor], (lines + [""])[anchor + 1]))):
+            return anchor
         start = _header_start(lines, anchor)
         if school_first:
             # A school's lines above its dates run back to its name: a
@@ -1102,7 +1144,7 @@ def _split_entries(text: str, org_below: bool = False, school_first: bool = Fals
             for i in range(anchor - 1, max(start - 3, 0) - 1, -1):
                 if i < start and (_has_date(lines[i]) or BULLET_RE.match(lines[i])):
                     break
-                if INSTITUTION_RE.search(lines[i]) and not DEGREE_RE.search(lines[i]):
+                if INSTITUTION_RE.search(lines[i]) and not _names_degree(lines[i]):
                     return min(start, i)
         return start
 
@@ -1269,11 +1311,53 @@ def _program_name(lines: list[str], school: str) -> str | None:
     return None
 
 
+_COLLEGE_PART_RE = re.compile(r"(?:College|School)\s+of\b", re.IGNORECASE)
+_LATIN_HONOR_RE = re.compile(r"\b(?:(?:summa|magna)\s+)?cum\s+laude\b", re.IGNORECASE)
+_LONE_YEAR_RE = re.compile(
+    r"(?:(?:,\s*|\s{2,}|\s*\|\s*|\s+[–—-]\s+|\s*\(|^\s*)(?:(?:Class\s+of|Graduated:?)\s+)?|\s+Class\s+of\s+)"
+    r"((?:19|20)\d{2})\)?(?:\s*\((?:In\s+Progress|Expected|Anticipated)\)|,\s*(?:summa\s+|magna\s+)?cum\s+laude)?\s*$",
+    re.IGNORECASE,
+)
+_NO_SCHOOL_YEAR_RE = re.compile(r"\b(?:Awards?|Prizes?|Scholarships?|Thesis|Dean|Fellowships?|Medal)\b", re.IGNORECASE)
+_STUDY_ABROAD_RE = re.compile(r"\s*(?:Study|Semester|Year)\s+Abroad\b", re.IGNORECASE)
+
+
+def _year_expected(line: str) -> str:
+    if _STUDY_ABROAD_RE.match(line):
+        return f"• {line.strip()}"
+    if _has_date(line) or BULLET_RE.match(line) or _NO_SCHOOL_YEAR_RE.search(line):
+        return line
+    m = _LONE_YEAR_RE.search(line)
+    if not m or not (m.start() == 0 or DEGREE_RE.search(line) or INSTITUTION_RE.search(line)):
+        return line
+    latin = _LATIN_HONOR_RE.search(line, m.end(1))
+    return f"{line[:m.start()]}{', ' + latin[0] if latin else ''}  Expected {m.group(1)}"
+
+
+def _school_beside_degree(line: str) -> str | None:
+    undated = _strip_dates(EXPECTED_RE.sub("", EXPECTED_START_RE.sub("", line)))
+    if not DEGREE_RE.search(undated) or len(DASH_FIELDS_RE.split(undated)) > 2:
+        return None
+    text = _extract_location(undated)[1]
+    return next((p.strip() for p in re.split(r",|\s{2,}|\s+[–—-]\s+", text)
+                 if INSTITUTION_RE.search(p) and not DEGREE_RE.search(p) and not _COLLEGE_PART_RE.match(p.strip())), None)
+
+
+def _school_line(line: str) -> bool:
+    return bool(INSTITUTION_RE.search(line) and not _names_degree(line) and not BULLET_RE.match(line)
+                and not _COLLEGE_PART_RE.match(line.strip()) and ":" not in line and not _has_date(line))
+
+
+def _school_under(line: str, below: str) -> bool:
+    return bool(_has_date(line) and not _is_bare_date_line(line) and not INSTITUTION_RE.search(line)
+                and _school_line(below))
+
+
 def _parse_education(text: str) -> list[Education]:
     if not text.strip():
         return []
     entries = [_join_wrapped_school(_join_wrapped_degree([_date_last(ln)[0] for ln in entry]))
-               for entry in _split_entries(text, school_first=True)]
+               for entry in _split_entries("\n".join(map(_year_expected, text.splitlines())), school_first=True)]
     # A school named on its own date line: the lines above it go back to
     # the school before. Before, they became this school's name, and the
     # school's own name was lost (a real resume, 2026-11-12).
@@ -1296,7 +1380,12 @@ def _parse_education(text: str) -> list[Education]:
         anchor = next((i for i, ln in enumerate(lines)
                        if _has_date(ln)), 0)
         fields = [f.strip() for ln in lines[:anchor + 1] for f in ln.split("|")]
-        named = next((f for f in fields if INSTITUTION_RE.search(f) and not DEGREE_RE.search(f)), None)
+        named = next((f for f in fields if INSTITUTION_RE.search(f) and not _names_degree(f)), None)
+        if named is None:
+            named = _school_beside_degree(lines[anchor])
+        if named is None and anchor + 1 < len(lines) and _school_under(lines[anchor], lines[anchor + 1]):
+            named = lines[anchor + 1].strip()
+            fields.append(named)
         inst_field = named or first.split("|")[0]
         inst = _strip_dates(EXPECTED_RE.sub("", EXPECTED_START_RE.sub("", inst_field))) or inst_field.strip()
         # The school's place: after a gap or as its own "|" field. It stayed
@@ -1307,6 +1396,9 @@ def _parse_education(text: str) -> list[Education]:
         else:
             location = next((loc for f in fields
                              for loc, left in [_extract_location("  " + _strip_dates(f))] if loc and not left), None)
+            if location is None and _school_beside_degree(lines[anchor]):
+                location = next((loc for f in DASH_FIELDS_RE.split(_strip_dates(EXPECTED_RE.sub("", lines[anchor])))
+                                 if (loc := _extract_location(f)[0])), None)
         # A second degree at the school above ("M.S. ...  Expected May 2028"
         # / "B.S. ...  Expected May 2027" under one name): the same school.
         # Before, the degree line became a school of its own.
@@ -1362,8 +1454,13 @@ def _parse_education(text: str) -> list[Education]:
                 field = _strip_dates(EXPECTED_RE.sub("", field)) or None
                 # "Computer Science, Honors", "..., magna cum laude": the comma
                 # ended the field, and the honors were dropped (KAN-813)
+                field = field and re.sub(r"^(?:Specialization|Concentration|Emphasis)\s+in\s+", "", field, flags=re.IGNORECASE)
+                if field and (short := re.search(r"\s*\(([A-Z][A-Za-z.]{1,6})\)$", field)) and DEGREE_RE.fullmatch(short[1]):
+                    field = field[:short.start()]
                 if field and (honor := _HONOR_AFTER_FIELD_RE.match(degree_text, m.end("field"))):
                     field = f"{field}, {honor.group(1)}"
+        if field == inst:
+            field = None
         # "Hack Reactor / Software Engineering Immersive": a program with no
         # degree word names what was studied
         if degree is None and field is None:
@@ -1377,7 +1474,7 @@ def _parse_education(text: str) -> list[Education]:
         # a specialization the same way: "Computer Science, specialization in
         # AI/ML" (the comma ended the field, and it was dropped)
         special = SPECIALIZATION_RE.search(all_text)
-        if field and special and special.group(1).lower() not in field.lower():
+        if field and special and special.group(1).lower() not in field.lower() and special.group(2).strip().lower() != field.lower():
             field = f"{field}, {special.group(1).lower()} in {special.group(2).strip()}"
 
         # Description: coursework + other non-header lines
@@ -1407,10 +1504,13 @@ def _parse_education(text: str) -> list[Education]:
                        if line and not any(line.casefold() in " ".join(d.split()).casefold() for d in desc_parts)]
         desc = "\n".join(re.sub(r'\s{2,}', ' ', d) for d in desc_parts) if desc_parts else None
 
+        deans, latin = _DEANS_LIST_RE.search(all_text), _LATIN_HONOR_RE.search(all_text)
+        honors = [" ".join(h.split()) for h in (deans and deans[1], latin and latin[0])
+                  if h and h.casefold() not in f"{field} {desc}".casefold()]
         results.append(Education(
             institution=inst, degree=degree, field_of_study=field, location=location,
             gpa=gpa, gpa_scale=gpa_scale,
-            honors=" ".join(deans[1].split()) if (deans := _DEANS_LIST_RE.search(all_text)) else None,
+            honors=", ".join(honors) or None,
             start_date=start, end_date=end, year_only=years, description=desc,
         ))
     return results
@@ -1467,7 +1567,8 @@ def _parse_experience(text: str) -> list[Experience]:
                 date_idx -= 1
                 above_location, above = _extract_location(lines[date_idx - 1].strip())
             two_above = lines[date_idx - 2].strip() if date_idx > 1 else above
-            pair = _split_title_company(above) or _split_dash_title_company(above)
+            pair = (_split_title_company(above) or _split_dash_title_company(above) or _gap_title_company(above)
+                    or (_title_comma_org(above, False) if date_idx == 1 else None))
             if (comma := _title_comma_company(lines[date_idx - 1])) and not pair:
                 pair, above_location = comma, _extract_location(lines[date_idx - 1].strip())[0]
             if pair:
@@ -1501,7 +1602,8 @@ def _parse_experience(text: str) -> list[Experience]:
             title, company = pair
             location = date_location
             bullet_start = date_idx + 1
-        elif date_idx == 0 and (pair := _role_comma_org(date_rest)) and not title_below:
+        elif (date_idx == 0 and (pair := _role_comma_org(date_rest) or _role_groups(date_rest.rstrip(", ")))
+                and not title_below):
             # Layout: Role, Group  Dates / bullets (a club's office)
             title, company = pair
             location = date_location
@@ -1553,7 +1655,7 @@ def _parse_experience(text: str) -> list[Experience]:
                 if results and ROLE_KEYWORDS.search(company):
                     # A second role at the previous company, listed with no
                     # company line of its own
-                    title = company
+                    title = company.rstrip(", ")
                     company = results[-1].company_name
                     # and its place, when the line gave none
                     location = location or results[-1].location
