@@ -189,15 +189,6 @@ test("service worker: the applicant's submit, once confirmed, is tracked as Appl
   assert.equal(seen.length, 4);
 });
 
-test("service worker: with auto-track turned off, nothing is sent", async () => {
-  const { seen, fetchImpl } = recording();
-  const send = worker(fetchImpl, { local: { autoTrack: false } });
-  const job = { company: "Initech", title: "Backend Intern" };
-  await send({ type: "submitAttempt", job });
-  assert.equal((await send({ type: "submitConfirmed", job })).data, false);
-  assert.equal(seen.length, 0);
-});
-
 test("service worker: a notice that fails never undoes the tracking", async () => {
   const { seen, fetchImpl } = recording();
   const send = worker(async (url, init) => (url.endsWith("/gmail/notify") ? { ok: false, status: 503, json: async () => ({ detail: "Gmail is not set up" }), headers: new Map() } : fetchImpl(url, init)));

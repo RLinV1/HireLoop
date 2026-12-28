@@ -195,8 +195,10 @@
     { key: "sexual_orientation", any: /\bsexual orientation\b|\borientation\b/, kinds: EEO },
     { key: "gender", any: /\bgender\b|\bsex\b/, not: /\btransgender\b|\borientation\b/, kinds: EEO },
     { key: "hispanic_latino", any: /\bhispanic\b|\blatin[oax]\b/, not: /\brace\b/, kinds: EEO },
-    { key: "race", any: /\brace\b|\bethnicit(y|ies)\b|\bracial\b/, kinds: EEO },
+    { key: "race", any: /\brace\b|\bethnicit(y|ies)\b|\bracial\b|\bethnic (group|background|origin|category|identity)\b/, kinds: EEO },
     { key: "veteran_status", any: /\bveteran\b|\bmilitary\b|\barmed forces\b|\bprotected vet/, not: /\bcivilian\b|\bspouse\b/, kinds: EEO },
+    { key: "accommodation_details", any: /\baccommodation\b.*\b(type|enter|write|put|indicate) (n a|none)\b/, kinds: TEXTUAL },
+    { key: "needs_accommodation", any: /\b(request|requesting|need|require|requiring)\b.*\baccommodations?\b/, not: /\b(perform|essential|functions?|with or without|contact|describe|list|details)\b/, kinds: ["select", "radio", "buttons", "combobox", "listbox"] },
     { key: "disability_status", any: /\bdisabilit(y|ies)\b|\bdisabled\b/, kinds: EEO },
 
     { key: "current_company", strict: true, any: /\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b|^(company|employer|organi[sz]ation)( name)?$|^org$/, kinds: TEXTUAL },
@@ -400,7 +402,7 @@
     }
 
     if (d.kind === "checkbox" && CONSENT.test(h.primary)) return { key: "consent", via: "rule" };
-    if (EEO.includes(d.kind) && ((/^(i|by)\b/.test(h.primary) && CONSENT.test(h.primary)) || /\b(agree|consent) to (receive|be contacted)\b/.test(h.primary))) {
+    if (EEO.includes(d.kind) && ((/^(i|by)\b/.test(h.primary) && CONSENT.test(h.primary)) || /\b(agree|consent) to (receiv(e|ing)|be(ing)? contacted)\b/.test(h.primary))) {
       return { key: "consent", via: "rule" };
     }
 

@@ -64,7 +64,7 @@
     "\\bkeep me (informed|updated|posted)\\b", "\\bcontact(ed| me)\\b(?! (about|regarding|concerning|in connection with) (this|my|the) (application|role|position|job)\\b)", "\\bcalls?\\b", "\\bphone\\b",
     "\\bauto-?dial", "\\bprerecorded\\b", "\\bsubscribe", "\\bupdates? (about|on|from)\\b",
     "\\bevents?\\b", "\\bsurvey", "\\bshare (my )?(data|information|profile) with (third|other|partner)",
-    "\\bthird[- ]part", "\\bpartners?\\b", "\\baffiliates?\\b",
+    "\\bthird[- ]part", "\\b(our|its|their|your|and|other|business|trusted|selected|marketing) partners?\\b", "\\baffiliates?\\b",
     "\\bremember me\\b", "\\b(keep|stay) (me )?(signed|logged) ?in\\b",
   ].join("|"), "i");
 
@@ -97,6 +97,26 @@
     const said = String(label || "").replace(/\s+/g, " ").trim();
     const words = BARE.test(said) ? around(el) : said;
     return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, HISTORY].some((no) => no.test(words)) && !REFUSAL.test(words.replace(RIGHTS, " "));
+  }
+
+  const AGREES = /\b(agree|consent|accept|acknowledge)\b/i;
+  const MARKETING = /\bmarketing\b|\bnewsletter|\bpromotion|\boffers\b|\bjob alerts?\b|\btalent (community|network|pool|pipeline)|\b(future|other) (opportunit|job|role|position|opening|vacanc)|\bthird[- ]part|\b(our|other|trusted) partners?\b|\bremember me\b|\b(keep|stay) (me )?(signed|logged) ?in\b/i;
+  const ABOUT_APPLYING = /\b(your|my|this|the) (job |employment )?(application|candidacy)\b/i;
+  const CAN_STOP = /\b(reply|text|send|you (may|can)|to)\b[^.;]*\b(stop|opt[- ]?out|unsubscribe)\b[^.;]*|\b(consent|this) is not (a |an )?(condition|require)[^.;]*/gi;
+  const refuses = (words) => REFUSAL.test(words.replace(RIGHTS, " ").replace(CAN_STOP, " "));
+
+  /** Whether a box only agrees to something the person must accept to apply or sign up: never a fact, a refusal or marketing. */
+  function agreementBox(label, el, required) {
+    if (termsBox(label, el)) return true;
+    const said = String(label || "").replace(/\s+/g, " ").trim();
+    const words = BARE.test(said) ? around(el) : said;
+    return words.length > 0 && words.length <= UNREADABLE && AGREES.test(words) && ((required && !BARE.test(said)) || ABOUT_APPLYING.test(words))
+      && ![FACT, HISTORY, MARKETING].some((no) => no.test(words)) && !refuses(words);
+  }
+
+  /** The same for an agreement asked as a list with Yes and No. */
+  function agreementQuestion(label) {
+    return AGREES.test(label) && ![FACT, HISTORY, MARKETING].some((no) => no.test(label)) && !refuses(label);
   }
 
   // A final Submit says it sends the application, and nothing else.
@@ -243,5 +263,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, watchTyping, MAX_LABEL };
+  return { termsBox, agreementBox, agreementQuestion, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, watchTyping, MAX_LABEL };
 });

@@ -236,6 +236,9 @@
         : `Worked out from your saved country (${place.country}): check it`;
     }
 
+    const noNeed = a.disability_status === "no";
+    if (noNeed) toCheck.needs_accommodation = toCheck.accommodation_details = "Answered from your saved disability answer (no): change it if you need an accommodation";
+
     return compact({
       first_name: p.first_name,
       middle_name: middle || p.middle_name,
@@ -284,6 +287,9 @@
       earliest_start_month: a.earliest_start && a.earliest_start.slice(5, 7),
       earliest_start_day: a.earliest_start && a.earliest_start.slice(8, 10),
       today: todayLocal(),
+      needs_accommodation: noNeed ? "no" : null,
+      accommodation_details: noNeed ? "N/A" : null,
+      past_employers: entries.filter((e) => e.section === "experience" && e.organization).map((e) => e.organization),
       work_authorized_us: a.work_authorized_us,
       needs_sponsorship: a.needs_sponsorship,
       us_work_unsponsored: unsponsored(a.work_authorized_us, a.needs_sponsorship),
@@ -319,9 +325,10 @@
   const YES_NO = new Set([
     "work_authorized_us", "needs_sponsorship", "willing_to_relocate", "onsite_ok", "age_18_or_over", "located_in_us",
     "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person", "near_or_relocate", "is_student",
+    "needs_accommodation", "worked_here",
   ]);
   const CHOICE_KEYS = new Set([
-    ...YES_NO, "work_authorization_status", "security_clearance", "pronouns", "transgender",
+    ...YES_NO, "agreement", "work_authorization_status", "security_clearance", "pronouns", "transgender",
     "sexual_orientation", "gender", "hispanic_latino", "race", "veteran_status", "disability_status",
   ]);
 

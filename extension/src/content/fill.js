@@ -236,6 +236,29 @@
     return el;
   }
 
+  function turnGreen(d) {
+    if (["needs", "question"].includes(targetOf(d).getAttribute("data-jfh"))) mark(d, "filled");
+  }
+
+  function holdsAnswer(d) {
+    if (d.kind === "file") return Boolean(d.el.files && d.el.files.length);
+    if (d.kind === "select") return !text.isPlaceholder(d.el.selectedOptions[0] ? d.el.selectedOptions[0].textContent : "") && Boolean(d.el.value);
+    if (d.kind === "checkbox") return d.el.checked;
+    if (d.kind === "radio" || d.kind === "checkboxes") return d.options.some((o) => o.el.checked);
+    if (d.kind === "buttons" || LIST_KINDS.has(d.kind)) return scan.filledNow(d);
+    return Boolean(String(d.el.value ?? d.el.textContent).trim());
+  }
+
+  /** The rows that needed the person and now hold their answer: marked green and counted as already filled. */
+  function answered(results) {
+    const now = results.filter((r) => ["needs", "question"].includes(r.status) && r.d && r.d.el && r.d.el.isConnected && holdsAnswer(r.d));
+    for (const r of now) {
+      Object.assign(r, { status: "kept", reason: undefined });
+      mark(r.d, "filled");
+    }
+    return now;
+  }
+
   /**
    * An auto-drafted answer (panel.js, auto-draft): typed into a written
    * question's box only while the box is still empty, so text the applicant
@@ -398,6 +421,7 @@
       if (short !== value && short.length >= 3) out.push(short);
     }
     if ((key === "location" || key === "city") && options.inNewYorkCity(value, facts)) out.push("New York City", "New York");
+    else if (key === "location" && options.nearNewYorkCity(value, facts)) out.push("New York");
     return out;
   }
 
@@ -606,6 +630,25 @@
     return seenBlank.has(d.el) ? { status: "kept" } : { status: "kept", preset: true };
   }
 
+  const LIST_ANSWERS = new Set(["select", "radio", "buttons", "checkboxes", "combobox", "listbox"]);
+
+  async function agreeInList(d, m, facts, ctx) {
+    if (d.filled) return d.required ? heldAnswer(d) : { status: "kept" };
+    if (ctx.tickAgreements !== false && submit.agreementQuestion(submit.labelOf(d))) {
+      const r = await fillOne(d, { ...m, key: "agreement" }, { ...facts, agreement: "yes" }, ctx);
+      if (r.status === "filled") return { ...r, status: "review", reason: "Agreed for you: change it if you don't agree" };
+    }
+    return { status: "needs", soft: true, reason: "A consent or attestation: answer it yourself if it's true" };
+  }
+
+  const WORKED_HERE = /^(have|did|were|are) you\b.*\b(ever|previously|previous|formerly|former|past|before)\b.*\b((work(ed)?|employed|interned)( as an? \w+)? (for|at|by)|(employee|contractor|intern) (of|at|for))\b/;
+  const ANY_EMPLOYER = /\b(for|at|by|of) (an?|any|the (us|u s|united states|federal|government))\b|\bgovernment\b|\bcompetitors?\b|\bterminated\b|\bdischarged\b/;
+  function asksWorkedHere(label, employers = []) {
+    const asked = text.words(label);
+    return WORKED_HERE.test(asked) && !ANY_EMPLOYER.test(asked)
+      && !employers.some((name) => ` ${asked} `.includes(` ${text.words(name).replace(/ (inc|llc|corp|ltd|co)$/, "")} `));
+  }
+
   const tickedHere = (globalThis.__jfhTicked = globalThis.__jfhTicked || new WeakSet());
 
   async function fillOne(d, m, facts, ctx) {
@@ -641,14 +684,16 @@
     if (key === "consent") {
       // Terms boxes are always ticked: the site's terms, privacy policy or data
       // processing only, never a fact about the applicant.
-      const label = submit.labelOf(d);
-      const ours = { status: "review", value: "Ticked", ticked: label.slice(0, submit.MAX_LABEL), reason: "Ticked for you: it accepts the site's terms or privacy policy. Untick it if you don't agree" };
-      if (tickedHere.has(d.el)) return d.el.checked ? ours : { status: "needs", reason: "You unticked this box, so HireLoop left it" };
+      if (LIST_ANSWERS.has(d.kind) && !(d.kind === "checkboxes" && d.options.length === 1)) return agreeInList(d, m, facts, ctx);
+      const box = d.kind === "checkboxes" ? d.options[0].el : d.el;
+      const label = d.kind === "checkboxes" ? `${submit.labelOf(d)} ${d.options[0].label}`.trim() : submit.labelOf(d);
+      const ours = { status: "review", value: "Ticked", ticked: label.slice(0, submit.MAX_LABEL), reason: "Ticked for you: it agrees to something this site asks for. Untick it if you don't agree" };
+      if (tickedHere.has(box)) return box.checked ? ours : { status: "needs", reason: "You unticked this box, so HireLoop left it" };
       if (d.filled && d.required) return heldAnswer(d);
-      if (d.kind === "checkbox" && submit.termsBox(label, d.el)) {
+      if (ctx.tickAgreements !== false && submit.agreementBox(label, box, d.required)) {
         if (d.filled) return { status: "kept" };
-        if (!check(d.el)) return { status: "needs", reason: "This box wouldn't take a click; tick it yourself" };
-        tickedHere.add(d.el);
+        if (!check(box)) return { status: "needs", reason: "This box wouldn't take a click; tick it yourself" };
+        tickedHere.add(box);
         return ours;
       }
       return { status: "needs", soft: true, reason: "A consent or attestation: tick it yourself if it's true" };
@@ -663,6 +708,10 @@
     }
     if (key === null) {
       if (d.filled && d.required) return heldAnswer(d);
+      if (!d.filled && facts.never_worked_here && m.via !== "other-person" && LIST_ANSWERS.has(d.kind) && asksWorkedHere(d.label, facts.past_employers)) {
+        const r = await fillOne(d, { ...m, key: "worked_here" }, { ...facts, worked_here: "no" }, ctx);
+        if (r.status === "filled") return { ...r, status: "review", reason: "Answered No, as set in Settings: change it if you have worked here" };
+      }
       return d.required ? { status: "needs", reason: BLANK_REASONS[m.via] || "Required, and not in your saved data" } : { status: "unmatched" };
     }
     if (d.filled) return { status: "kept" };
@@ -792,6 +841,7 @@
       if (r.status === "filled" && facts.to_check && facts.to_check[m.key]) r = { ...r, status: "review", reason: facts.to_check[m.key] };
       const result = { d, key: m.key, via: m.via, ...r };
       if (["filled", "review", "needs", "question"].includes(r.status) && ctx.mark !== false) mark(d, r.status);
+      if (r.status === "kept" && ctx.mark !== false) turnGreen(d);
       results.push(result);
     }
     dropRepeatedCode(results, facts);
@@ -902,7 +952,7 @@
   }
 
   return {
-    countLeft, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
+    countLeft, answered, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
     setText, setNativeValue, cutTo, typeInto, fire, shown, changedSince, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });

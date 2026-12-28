@@ -56,11 +56,7 @@ test("a started form is added In progress once, from the posting's link", async 
   assert.equal(seen.length, 1, "later steps and refills add no second job");
 });
 
-test("a started form is not reported with auto-track off, nor from the side panel", async () => {
-  const off = recording();
-  const sendOff = worker(off.fetchImpl, { local: { autoTrack: false } });
-  assert.equal((await sendOff({ type: "formStarted", job })).data, false);
-  assert.equal(off.seen.length, 0);
+test("a started form is not reported from the side panel", async () => {
   const on = recording();
   const sendOn = worker(on.fetchImpl);
   const panel = await sendOn({ type: "formStarted", job }, 1, "chrome-extension://me/src/popup/popup.html", { tab: undefined });
@@ -140,12 +136,11 @@ test("a submit without a confirmation, and a submit by another tab, send no answ
   assert.equal(seen.filter((c) => c.url.endsWith("/applied")).length, 1, "the other tab's own confirmation still counts as applied");
 });
 
-test("with auto-track off, nothing is kept or sent", async () => {
+test("tracking has no setting: an old off choice is ignored", async () => {
   const { seen, fetchImpl } = recording();
   const send = worker(fetchImpl, { local: { autoTrack: false } });
-  await send({ type: "submitAttempt", job, answers });
-  await send({ type: "submitConfirmed", job });
-  assert.equal(seen.length, 0);
+  assert.equal((await send({ type: "formStarted", job })).data, true);
+  assert.equal(seen.filter((c) => c.url.endsWith("/added-by-link")).length, 1);
 });
 
 test("a tab that closed drops its answers", async () => {
@@ -201,15 +196,10 @@ test("a started form's answers are saved as a draft, once while nothing changes"
   assert.equal(drafts(seen).length, 1, "nothing changed, nothing sent");
 });
 
-test("a draft is never saved before the form started, signed out of tracking, or with tracking off", async () => {
+test("a draft is never saved before the form started", async () => {
   const early = recording();
   assert.equal((await worker(early.fetchImpl)(reported(answers))).data, false);
   assert.equal(early.seen.length, 0);
-  const off = recording();
-  const send = worker(off.fetchImpl, { local: { autoTrack: false } });
-  await send({ type: "formStarted", job });
-  assert.equal((await send(reported(answers))).data, false);
-  assert.equal(off.seen.length, 0);
 });
 
 test("a draft keeps other steps' answers and drops the ones the applicant emptied", async () => {

@@ -499,11 +499,9 @@ test("service worker: aiStatus reads GET /autofill/ai from the configured server
   assert.deepEqual(seen, [{ url: "http://localhost:8000/autofill/ai", method: "GET" }]);
 });
 
-test("service worker: with the buttons turned off in the extension, aiStatus says off and asks no server", async () => {
-  const seen = [];
-  const send = worker(async (url) => { seen.push(url); return json(READY); }, { local: { autoDraft: false } });
+test("service worker: the buttons stay on for someone who had turned them off before the setting went", async () => {
+  const send = worker(async () => json(READY), { local: { autoDraft: false } });
   const reply = await send({ type: "aiStatus" });
   assert.equal(reply.ok, true, reply.error);
-  assert.deepEqual({ ...reply.data }, { off: true });
-  assert.deepEqual(seen.filter((u) => /\/autofill\/ai/.test(u)), []);
+  assert.equal(reply.data.off, undefined);
 });
