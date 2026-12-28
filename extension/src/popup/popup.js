@@ -318,7 +318,7 @@ const CHOICES = {
 };
 chrome.storage.local.get([...Object.values(CHOICES), "appearance"]).then((kept) => {
   for (const [id, name] of Object.entries(CHOICES)) $(id).checked = kept[name] !== false;
-  $("appearance").value = kept.appearance || "website";
+  $("appearance").value = ["light", "dark"].includes(kept.appearance) ? kept.appearance : "system";
 });
 for (const [id, name] of Object.entries(CHOICES)) {
   $(id).addEventListener("change", (event) => chrome.storage.local.set({ [name]: event.currentTarget.checked }));

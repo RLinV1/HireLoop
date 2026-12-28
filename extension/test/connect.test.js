@@ -164,7 +164,9 @@ test("Settings keeps each choice, on until turned off", async () => {
   const kept = { workdaySkills: false };
   const panel = await open(OUT, { kept });
   assert.deepEqual(["answer-on-fill", "tick-agreements", "never-worked-here", "workday-skills"].map((id) => panel.$(id).checked), [true, true, true, false]);
-  assert.equal(panel.$("appearance").value, "website");
+  assert.deepEqual([...panel.$("appearance").options].map((o) => o.textContent), ["System", "Light", "Dark"]);
+  assert.equal(panel.$("appearance").value, "system");
+  assert.equal((await open(OUT, { kept: { appearance: "website" } })).$("appearance").value, "system");
   await panel.press("tick-agreements");
   assert.equal(kept.tickAgreements, false);
   panel.$("appearance").value = "dark";

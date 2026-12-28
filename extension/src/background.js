@@ -1146,10 +1146,6 @@ async function fromWebApp(message, sender) {
       case "signedIn":
         await finishWebSignIn(m.code);
         return { ok: true };
-      case "theme":
-        if (["system", "light", "dark"].includes(m.theme)) await local.set({ webTheme: m.theme });
-        else await local.remove("webTheme");
-        return { ok: true };
       case "run/open":
         return { ok: true, ...(await queue.open({ jobIds: m.jobIds, windowId: sender.tab.windowId })) };
       case "run/status":
