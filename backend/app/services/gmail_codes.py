@@ -10,7 +10,8 @@ from app.services.gmail_reading import HIRING_SYSTEMS, Email, Tracked, same_comp
 _CODE = re.compile(r"(?<![\w-])(?:[0-9]{4,8}|(?=[A-Z]*[0-9])[A-Z0-9]{6,8})(?![\w-])")
 _PHRASE = re.compile(
     r"(?:\b(?:verification|security|confirmation|access|activation|one-time)\s+(?:pass)?code(?: is\b)?:?"
-    r"|(?<!zip )(?<!postal )(?<!job )\b(?:pass)?code(?: is\b:?|:))", re.IGNORECASE)
+    r"|(?:^[^\S\n]*|(?<=[.!?] )|\b(?:your|the|this|following)\s+)(?:pass)?code(?=[ \t]*:|\s+(?:is|below)\b))",
+    re.IGNORECASE | re.MULTILINE)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n\s*\n")
 _PARAGRAPH_END = re.compile(r"\n\s*\n")
 _LISTED = {",", "/", "or", "and", ", or", ", and"}
@@ -48,19 +49,20 @@ def _codes_in(message: Email) -> set[str]:
     paragraphs = [found.end() for found in _PARAGRAPH_END.finditer(text)]
     phrases = [found.span() for found in _PHRASE.finditer(text)]
     starts = [start for start, _ in phrases]
+    ties = [_TIE.match(text, end).end() for _, end in phrases]
     alone = {found.span(1) for found in _ALONE.finditer(text)}
-    near = [{bisect_right(breaks, start) for start in starts} for breaks in (sentences, paragraphs)]
+    near = [{bisect_right(breaks, end - 1) for _, end in phrases} for breaks in (sentences, paragraphs)]
     groups: list[tuple[set[str], list[bool]]] = []
     previous = None
     for found in _CODE.finditer(text):
         start, end = found.span()
         following = bisect_right(starts, start)
-        last = phrases[following - 1][1] if following else None
-        directly = last is not None and _TIE.fullmatch(text, last, start) is not None
+        directly = following > 0 and start <= ties[following - 1]
         if _YEAR.fullmatch(found[0]) and not directly:
             continue
         before = text[max(0, start - 40):start]
-        later = (last is not None and bisect_right(sentences, starts[following - 1]) == bisect_right(sentences, start)
+        later = (following > 0
+                 and bisect_right(sentences, phrases[following - 1][1] - 1) == bisect_right(sentences, start)
                  and _INTRODUCED.search(before) is not None and _LABELLED.search(before) is None)
         fits = [
             directly or later or _TIED_AFTER.match(text, end) is not None,

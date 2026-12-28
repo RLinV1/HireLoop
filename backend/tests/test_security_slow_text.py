@@ -48,6 +48,14 @@ def test_a_long_list_of_numbers_is_searched_for_a_code_quickly():
     assert time.perf_counter() - began < 3
 
 
+@pytest.mark.parametrize("gap", [" ", "\n", ":", "-"])
+def test_a_long_run_after_a_code_phrase_is_searched_quickly(gap):
+    message = replace(parse(_message("")), body="code:" + gap * 25_000 + "1234 " * 5_000)
+    began = time.perf_counter()
+    code_in(message)
+    assert time.perf_counter() - began < 3
+
+
 def test_an_email_still_reads_as_sentences():
     said = parse(_message(
         "<head><style>p{}</style></head><p>We regret to\ninform you, Sam.</p><p>Best,<br>Acme</p><script>x</script>"))
