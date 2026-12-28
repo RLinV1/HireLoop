@@ -28,6 +28,13 @@
   let cross;
   let shadow;
   let frame = null;
+  let watch = null;
+
+  const alive = () => Boolean(chrome.runtime?.id);
+
+  function tell(state) {
+    if (alive()) chrome.runtime.sendMessage({ type: "pagePanelState", ...state }).catch(() => {});
+  }
 
   function shape(tag, attrs) {
     const el = document.createElementNS(SVG, tag);
@@ -36,6 +43,7 @@
   }
 
   function remove() {
+    clearInterval(watch);
     document.getElementById(HOST_ID)?.remove();
     host = frame = null;
   }
@@ -69,9 +77,13 @@
     });
     shadow.append(style, icon, cross);
     document.documentElement.append(host);
+    watch = setInterval(() => {
+      if (!alive()) remove();
+    }, 1000);
   }
 
   function set(open, { focus = true, focusVisible = true } = {}) {
+    if (!alive()) return remove();
     if (open && !frame) {
       frame = document.createElement("iframe");
       frame.title = "HireLoop";
@@ -82,12 +94,12 @@
     if (frame) frame.hidden = !open;
     icon.hidden = cross.hidden = open;
     if (focus) (open ? frame : icon).focus({ preventScroll: true, focusVisible });
-    chrome.runtime.sendMessage({ type: "pagePanelState", open }).catch(() => {});
+    tell({ open });
   }
 
   function close() {
     remove();
-    chrome.runtime.sendMessage({ type: "pagePanelState", closed: true }).catch(() => {});
+    tell({ closed: true });
   }
 
   function show(open) {

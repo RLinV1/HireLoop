@@ -186,7 +186,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on
    that edge; press the icon to open it again. The × on the icon, or beside the
-   arrow, closes HireLoop on that tab until you press the toolbar icon. The
+   arrow, closes HireLoop on that tab until you press the toolbar icon. When
+   the extension is reloaded or updated, its old panel leaves the page by itself. The
    toolbar icon opens and folds it too. The icon shows on a page once you clicked the toolbar icon there, and
    on hiring systems' pages by itself when **Work on every job site** is on. On
    Chrome's own pages, where no extension may draw, the toolbar icon opens
