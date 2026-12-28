@@ -11,10 +11,10 @@
 (function (root, factory) {
   const req = typeof require === "function";
   const text = req ? require("./text.js") : root.__jfh.text;
-  const api = factory(text);
+  const api = factory(text, () => (req ? require("./code.js") : root.__jfh.code));
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.__jfh = Object.assign(root.__jfh || {}, { account: api });
-})(globalThis, function (text) {
+})(globalThis, function (text, code) {
   "use strict";
 
   const { norm } = text;
@@ -77,7 +77,7 @@
 
     const logins = fields.filter((d) => within(scope, d, doc) && d.kind !== "password"
       && (d.kind === "email" || ((d.kind === "text" || d.kind === "combobox") && LOGIN.test(hay(d))))
-      && !NOT_LOGIN.test(hay(d)));
+      && !NOT_LOGIN.test(hay(d)) && !code().isCodeBox(d.el));
     const login = logins.find((d) => !CONFIRM.test(hay(d))) || null;
     const confirmLogin = logins.find((d) => d !== login && CONFIRM.test(hay(d))) || null;
 

@@ -313,8 +313,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      with which resume and cover letter the form took. They show under
      **What You Sent** on its page. The save is
      tried twice. If it fails, the toolbar icon shows `!` and the reason.
-   - **Never collected:** passwords, codes (one-time, verification,
-     security), government ids and tax numbers, birth dates, bank and card
+   - **Never collected:** passwords, emailed codes (every box
+     `isCodeBox` in `src/content/code.js` calls a code box, whoever filled it, and
+     every box HireLoop put a code in), government ids and tax numbers, birth dates, bank and card
      numbers and other payment fields, CAPTCHA and hidden fields, search
      boxes, file contents (a file field gives only its file name), blank
      answers, and the voluntary self-identification questions (gender, race,

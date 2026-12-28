@@ -300,3 +300,62 @@ test("autosave saves what was typed while an earlier save was still on its way",
   assert.deepEqual(sent, ["Sam", "Samuel"]);
   stop();
 });
+
+const ones = (values) => values.map((v) => `<input maxlength="1" value="${v}">`).join("");
+const DIGITS = [..."482913"];
+const CODE_BOXES = {
+  ...Object.fromEntries(["Verification code", "Confirmation code", "Access code", "Activation code", "Security code", "6-digit code",
+    "Enter the code", "Code", "Code *", "Email code", "Passcode", "One-time PIN"]
+    .map((label) => [label, `<label for="c">${label}</label><input id="c" value="482913">`])),
+  "a box only its name says is one": '<label for="c">From your inbox</label><input id="c" name="confirmationCode" value="482913">',
+  "split boxes": `<div><p>Enter the code we emailed you</p><div>${ones(DIGITS)}</div></div>`,
+  "split boxes, half typed": `<div><p>Enter the code we emailed you</p><div>${ones(["4", "8", "", "", "", ""])}</div></div>`,
+  "split boxes with their own labels": `<fieldset><legend>Confirmation code</legend>${DIGITS.map((v, i) => `<input maxlength="1" aria-label="Digit ${i + 1}" value="${v}">`).join("")}</fieldset>`,
+};
+for (const [name, html] of Object.entries(CODE_BOXES)) {
+  test(`an emailed code is never read: ${name}`, () => {
+    const doc = page(`<form><fieldset><label for="n">Full name</label><input id="n" value="Sam"></fieldset><section>${html}</section></form>`);
+    const { answers, asked } = read(doc);
+    assert.deepEqual(answers, [{ question: "Full name", answer: "Sam", ai: false }]);
+    assert.deepEqual([...asked], ["Full name"]);
+  });
+}
+
+test("ordinary answers that mention a code are still read", () => {
+  const labels = ["Code sample URL", "Code of conduct", "Referral code", "Postal code", "Source code link", "Which coding languages do you know?", "Middle initial"];
+  const doc = page(`<form>${labels.map((l, i) => `<label for="i${i}">${l}</label><input id="i${i}" value="a">`).join("")}
+    <label for="t">Tell us about your code</label><textarea id="t">a</textarea></form>`);
+  assert.deepEqual(collect(doc).map((a) => a.question), [...labels, "Tell us about your code"]);
+});
+
+test("a code typed by the person is never saved as a draft or put back", async () => {
+  const doc = page('<label for="n">Full name</label><input id="n" value="Sam"><label for="c">Confirmation code</label><input id="c">');
+  const sent = [];
+  const stop = autosave(doc, { delay: 10, trusted: () => true, send: async (d) => (sent.push(d), true) });
+  doc.getElementById("c").value = "482913";
+  doc.getElementById("c").dispatchEvent(new doc.defaultView.Event("input", { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 60));
+  stop();
+  assert.equal(sent.length, 1);
+  assert.doesNotMatch(JSON.stringify(sent), /482913|code/i);
+  doc.getElementById("c").value = "";
+  assert.equal(restore(doc, [{ question: "Confirmation code", answer: "482913" }], { fillAnswer, isBot: botCheck }), 0);
+  assert.equal(doc.getElementById("c").value, "");
+});
+
+test("a box HireLoop put a code in is never read, renamed or not, even after code.js is injected again", () => {
+  const { find, fill } = require("../src/content/code.js");
+  const doc = page('<form><label for="c">Confirmation code</label><input id="c"></form>');
+  const box = find(doc);
+  assert.equal(fill(box, "482913", (el, v) => { el.value = v; }), true);
+  doc.querySelector("label").textContent = "Thanks, checking";
+  assert.deepEqual(collect(doc), []);
+  const file = require.resolve("../src/content/code.js");
+  const before = require.cache[file];
+  delete require.cache[file];
+  try {
+    assert.deepEqual(collect(doc), []);
+  } finally {
+    require.cache[file] = before;
+  }
+});

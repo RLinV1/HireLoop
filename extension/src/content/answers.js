@@ -38,6 +38,7 @@
   }
 
   function sensitiveField(d) {
+    if (dep("code").isCodeBox(d.el)) return true;
     const { match } = dep("matcher");
     const m = match(d);
     if (NEVER_KEYS.has(m.key) || NEVER_VIA.has(m.via)) return true;

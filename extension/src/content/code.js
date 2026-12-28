@@ -8,6 +8,7 @@
   "use strict";
 
   const { text, submit } = deps;
+  const filled = (globalThis.__jfhCodeBoxes = globalThis.__jfhCodeBoxes || new WeakSet());
 
   const NOT_CODE = /\b(postal|postcode|zip|zipcode|country|area|dial(l?ing)?|referr?al|referrer|promo\w*|coupon|discount|invit\w*|requisition|employee)\b|\b(post|job|req) ?code\b/;
   const BARE = /^code( required)?$/;
@@ -64,24 +65,34 @@
     ...[group.closest("[aria-label]")?.getAttribute("aria-label"), group.closest("fieldset")?.querySelector("legend")?.textContent]
       .map(text.norm).filter((w) => !HEADING.test(w))];
 
+  const usable = (el) => textLike(el) && submit.onScreen(el) && !otherKind(el);
+
+  function codeEls(el) {
+    if (el.maxLength !== 1) return isCode(submit.boxWords(el)) ? [el] : null;
+    const group = groupOf(el);
+    const els = group ? [...group.querySelectorAll("input")].filter((i) => i.maxLength === 1 && usable(i) && groupOf(i) === group) : [];
+    return els.length >= 4 && els.length <= 8 && isCode(groupWords(group, els), groupNames(group, els)) ? els : null;
+  }
+
   function find(doc) {
-    const inputs = [...doc.querySelectorAll("input")].filter((el) => textLike(el) && submit.onScreen(el) && !otherKind(el));
-    const found = inputs.filter((el) => el.maxLength !== 1 && free(el) && isCode(submit.boxWords(el)))
-      .map((el) => ({ els: [el] }));
-    const groups = new Map();
-    for (const el of inputs.filter((i) => i.maxLength === 1)) {
-      const group = groupOf(el);
-      if (group) groups.set(group, [...(groups.get(group) || []), el]);
-    }
-    for (const [group, els] of groups) {
-      if (els.length >= 4 && els.length <= 8 && els.every(free) && isCode(groupWords(group, els), groupNames(group, els))) found.push({ els });
+    const found = [];
+    const seen = new Set();
+    for (const el of [...doc.querySelectorAll("input")].filter(usable)) {
+      if (seen.has(el)) continue;
+      const els = codeEls(el);
+      if (!els) continue;
+      els.forEach((one) => seen.add(one));
+      if (els.every(free)) found.push({ els });
     }
     return found.length === 1 ? found[0] : null;
   }
 
+  const isCodeBox = (el) => filled.has(el) || (el.tagName === "INPUT" && textLike(el) && !otherKind(el) && codeEls(el) !== null);
+
   function fill(box, code, setText) {
     const { els } = box;
     if (!code || !els.every((el) => el.isConnected && free(el))) return false;
+    els.forEach((el) => filled.add(el));
     if (els.length === 1) {
       const max = els[0].maxLength;
       if (max > 0 && code.length > max) return false;
@@ -95,5 +106,5 @@
     return els.every((el, i) => el.isConnected && el.value === code[i]);
   }
 
-  return { find, fill };
+  return { find, fill, isCodeBox };
 });
