@@ -130,6 +130,7 @@ Alembic
 Celery
 Spring | Spring Framework
 Spring Boot
+Quarkus
 Hibernate
 JPA
 Maven
@@ -241,6 +242,7 @@ Testing Library | React Testing Library
 pytest | PyTest
 unittest
 JUnit
+SonarQube
 TestNG
 Mockito
 RSpec
@@ -275,9 +277,12 @@ Transformers
 Hugging Face | HuggingFace
 LangChain
 LlamaIndex
-OpenAI API
+OpenAI API | OpenAI
+ChatGPT
+OpenAI Codex | Codex
+AI Agents | AI Agent
 Anthropic API | Claude API
-Gemini API | Google Gemini API
+Gemini API | Google Gemini API | Google Gemini | Gemini
 Claude Code
 Model Context Protocol | MCP
 TensorFlow
@@ -370,6 +375,7 @@ SQLite
 Microsoft SQL Server | SQL Server | MSSQL
 Oracle | Oracle Database
 MongoDB
+MinIO
 Redis
 Memcached
 Cassandra
@@ -584,6 +590,7 @@ Version Control
 Visual Studio Code | VS Code | VSCode
 Visual Studio
 IntelliJ IDEA | IntelliJ
+DataGrip
 PyCharm
 Eclipse
 Xcode
