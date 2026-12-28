@@ -116,7 +116,7 @@ from app.models.jobs import Job_Location, Job_Post
 from app.models.locations import Country, State
 from app.models.sent_resume import Sent_Resume
 from app.models.tailor_requests import Tailor_Request
-from app.queries.applications import bare_link, greenhouse_job
+from app.queries.applications import bare_link, hiring_system_job
 from app.schemas.jobs import JobListing
 from app.scraper.constants import MASS_CLOSE_FLOOR, MASS_CLOSE_SHARE
 from app.services import keywords
@@ -449,7 +449,7 @@ async def _take_over_added(conn: AsyncConnection, urls: list[str], report: Repor
     moves each job a student added (KAN-515, KAN-542, ADR 0008) whose job is
     in the feed under another form of its link onto the feed's link, so the
     upsert's ON CONFLICT fills it in and clears added_by_student: the posting, and the student's
-    application on it, stay one row. The same Greenhouse job (greenhouse_job)
+    application on it, stay one row. The same Greenhouse or Eightfold job (hiring_system_job)
     first, else the same bare link (bare_link) when exactly one feed job has
     it, as listed_job_by_link decides. A feed link another posting already
     holds is left alone: moving onto it would break the unique apply_url. A
@@ -465,13 +465,13 @@ async def _take_over_added(conn: AsyncConnection, urls: list[str], report: Repor
     by_job: dict[str, list[str]] = {}
     by_bare: dict[str, list[str]] = {}
     for url in urls:
-        if job := greenhouse_job(url):
+        if job := hiring_system_job(url):
             by_job.setdefault(job, []).append(url)
         by_bare.setdefault(bare_link(url), []).append(url)
 
     moves: dict[str, object] = {}
     for row in added:
-        job = greenhouse_job(row.apply_url)
+        job = hiring_system_job(row.apply_url)
         found = by_job.get(job, []) if job else by_bare.get(bare_link(row.apply_url), [])
         if len(found) == 1 and found[0] not in moves:
             moves[found[0]] = row.id

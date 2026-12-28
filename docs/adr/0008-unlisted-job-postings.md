@@ -34,7 +34,7 @@ dropped, because every query that reads open jobs had to special-case it.
 
 - Each query that lists job postings to users must read `LISTED`. A query that
   misses it shows one user's job to others, so tests cover search and Scout.
-- Links are compared after normalizing, and Greenhouse jobs also by job ID, so
+- Links are compared after normalizing, and Greenhouse and Eightfold jobs also by job ID, so
   a listed job is not added again.
 - Company briefs are shared between users, so they never read a user's
   description.

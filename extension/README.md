@@ -190,8 +190,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    or leave the page. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
-   Pick the panel's **Appearance** in its Settings: the same as the HireLoop
-   website (the default), the same as this computer, Light or Dark.
+   Pick the panel's **Appearance** in its Settings: System (the default, the
+   same as this computer), Light or Dark.
    Beside a Workday page, Settings also has **Answer No to Have You Worked Here
    Before?** and **Fill In My Skills**, both on by default. A field marked red
    turns green as soon as you answer it.

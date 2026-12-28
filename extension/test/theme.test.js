@@ -53,14 +53,14 @@ for (const [file, pairs] of Object.entries(SCREENS)) {
   });
 }
 
-function open(webTheme, computerDark, appearance) {
+function open(appearance, computerDark) {
   const dom = new JSDOM("<!doctype html><html></html>", { url: "https://panel.example.test/", runScripts: "outside-only" });
   const { window } = dom;
   let changed;
   window.matchMedia = () => ({ matches: computerDark, addEventListener() {} });
   window.chrome = {
     storage: {
-      local: { get: async () => ({ webTheme, appearance }) },
+      local: { get: async () => ({ webTheme: computerDark ? "light" : "dark", appearance }) },
       onChanged: { addListener: (fn) => (changed = fn) },
     },
   };
@@ -68,13 +68,13 @@ function open(webTheme, computerDark, appearance) {
   return {
     dark: () => window.document.documentElement.classList.contains("dark"),
     choose: (newValue) => changed({ appearance: { newValue } }, "local"),
-    pick: (newValue) => changed({ webTheme: { newValue } }, "local"),
   };
 }
 
-test("the panel draws in the website's pick, and with the computer when there is none", async () => {
+test("the panel draws in its own pick, and with the computer for System, no pick or an old website pick", async () => {
   for (const [pick, computer, dark] of [
-    ["dark", false, true], ["light", true, false], ["system", true, true], ["system", false, false], [undefined, true, true], [undefined, false, false],
+    ["dark", false, true], ["light", true, false], ["system", true, true], ["system", false, false],
+    [undefined, true, true], [undefined, false, false], ["website", true, true], ["website", false, false],
   ]) {
     const panel = open(pick, computer);
     await new Promise(setImmediate);
@@ -85,42 +85,8 @@ test("the panel draws in the website's pick, and with the computer when there is
 test("an open panel follows a new pick at once", async () => {
   const panel = open("light", false);
   await new Promise(setImmediate);
-  panel.pick("dark");
+  panel.choose("dark");
   assert.equal(panel.dark(), true);
-  panel.pick(undefined);
+  panel.choose("system");
   assert.equal(panel.dark(), false);
-});
-
-test("a pick in the panel's Settings beats the website's, until Same as the Website is picked again", async () => {
-  for (const [appearance, web, computer, dark] of [
-    ["dark", "light", false, true], ["light", "dark", true, false], ["system", "light", true, true], ["system", "dark", false, false], ["website", "dark", false, true],
-  ]) {
-    const panel = open(web, computer, appearance);
-    await new Promise(setImmediate);
-    assert.equal(panel.dark(), dark, `${appearance} with the website ${web}`);
-  }
-  const panel = open("dark", false);
-  await new Promise(setImmediate);
-  panel.choose("light");
-  assert.equal(panel.dark(), false);
-  panel.pick("dark");
-  assert.equal(panel.dark(), false);
-  panel.choose("website");
-  assert.equal(panel.dark(), true);
-});
-
-test("the website bridge tells the worker the pick, once for each change", async () => {
-  const dom = new JSDOM("<!doctype html><html></html>", { url: "https://hireloop.example.test/", runScripts: "outside-only" });
-  const { window } = dom;
-  const sent = [];
-  window.chrome = { runtime: { id: "me", sendMessage: async (m) => sent.push(m.message.theme) } };
-  window.localStorage.setItem("hireloop-theme", "dark");
-  window.eval(read("web/bridge.js"));
-  const root = window.document.documentElement;
-  root.classList.add("dark");
-  await new Promise(setImmediate);
-  window.localStorage.setItem("hireloop-theme", "light");
-  root.classList.remove("dark");
-  await new Promise(setImmediate);
-  assert.deepEqual(sent, ["dark", "light"]);
 });
