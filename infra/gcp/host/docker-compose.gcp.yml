@@ -25,11 +25,19 @@
 #
 # Needs Docker Compose 2.24.4 or newer (!reset 2.24.0, !override 2.24.4).
 
+x-logging: &tagged
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+    tag: "{{.Name}}"
+
 services:
   migrate:
     image: ${HIRELOOP_API_IMAGE:?set by infra/gcp/host/deploy.sh}:${HIRELOOP_VERSION:?set by infra/gcp/host/deploy.sh}
     build: !reset null
     pull_policy: missing
+    logging: *tagged
 
   api:
     image: ${HIRELOOP_API_IMAGE:?set by infra/gcp/host/deploy.sh}:${HIRELOOP_VERSION:?set by infra/gcp/host/deploy.sh}
@@ -39,6 +47,9 @@ services:
       CONNECTOR_LOOPBACK_REDIRECTS: "false"
       AUTH_AUTOCONFIRM: "false"
       HIRELOOP_HOSTED: "true"
+    ports:
+      - 127.0.0.1:9464:9464
+    logging: *tagged
 
   jobs:
     image: ${HIRELOOP_API_IMAGE:?set by infra/gcp/host/deploy.sh}:${HIRELOOP_VERSION:?set by infra/gcp/host/deploy.sh}
@@ -46,6 +57,7 @@ services:
     pull_policy: missing
     environment:
       HIRELOOP_HOSTED: "true"
+    logging: *tagged
 
   web:
     image: ${HIRELOOP_WEB_IMAGE:?set by infra/gcp/host/deploy.sh}:${HIRELOOP_VERSION:?set by infra/gcp/host/deploy.sh}
@@ -55,6 +67,7 @@ services:
     # web app through `edge`.
     ports: !override
       - 127.0.0.1:${WEB_HOST_PORT:-3000}:3000
+    logging: *tagged
 
   ollama:
     profiles: ["local-ai"]
@@ -85,6 +98,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    logging: *tagged
     volumes:
       # Relative to selfhost/ (see Paths above).
       - ../infra/gcp/host/Caddyfile:/etc/caddy/Caddyfile:ro

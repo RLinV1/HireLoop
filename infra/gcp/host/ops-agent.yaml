@@ -1,0 +1,51 @@
+logging:
+  receivers:
+    containers:
+      type: files
+      include_paths:
+        - /var/lib/docker/containers/*/*-json.log
+  processors:
+    docker:
+      type: parse_json
+      time_key: time
+      time_format: "%Y-%m-%dT%H:%M:%S.%L%Z"
+    untagged:
+      type: exclude_logs
+      match_any:
+        - 'NOT jsonPayload.attrs.tag =~ "hireloop"'
+  service:
+    pipelines:
+      containers:
+        receivers: [containers]
+        processors: [docker, untagged]
+metrics:
+  receivers:
+    hostmetrics:
+      type: hostmetrics
+      collection_interval: 60s
+    hireloop:
+      type: prometheus
+      config:
+        scrape_configs:
+          - job_name: hireloop-api
+            scrape_interval: 60s
+            static_configs:
+              - targets: ["127.0.0.1:9464"]
+            metric_relabel_configs:
+              - source_labels: [__name__]
+                regex: hireloop_http_request_duration_seconds(_bucket|_count|_sum)?
+                action: keep
+  processors:
+    metrics_filter:
+      type: exclude_metrics
+      metrics_pattern:
+        - agent.googleapis.com/interface/*
+        - agent.googleapis.com/network/*
+        - agent.googleapis.com/processes/*
+  service:
+    pipelines:
+      default_pipeline:
+        receivers: [hostmetrics]
+        processors: [metrics_filter]
+      hireloop:
+        receivers: [hireloop]

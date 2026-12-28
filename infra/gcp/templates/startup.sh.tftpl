@@ -19,6 +19,7 @@ echo "=== HireLoop bootstrap started $(date -u +%FT%TZ) ==="
 
 DATA_DEVICE_NAME="${data_device_name}"
 SWAP_SIZE_GB="${swap_size_gb}"
+OPS_AGENT="${ops_agent}"
 DATA_MOUNT=/var/lib/docker
 export DEBIAN_FRONTEND=noninteractive
 
@@ -187,6 +188,17 @@ systemctl enable --now docker.service
 "$GUARD"
 docker version --format 'docker {{.Server.Version}}'
 docker compose version
+
+if [ "$OPS_AGENT" = true ] && [ ! -d /etc/google-cloud-ops-agent ]; then
+  AGENT_SETUP="$(mktemp)"
+  if retry curl -fsSL --retry 3 -o "$AGENT_SETUP" https://dl.google.com/cloudagents/add-google-cloud-ops-agent-repo.sh \
+    && retry bash "$AGENT_SETUP" --also-install --version='2.*.*'; then
+    echo "installed the Ops Agent"
+  else
+    echo "could not install the Ops Agent; the stack runs without monitoring"
+  fi
+  rm -f "$AGENT_SETUP"
+fi
 
 # --- App directory (the deploy fills it; infra/gcp/host/README.md) -------
 install -d -m 0750 /opt/hireloop

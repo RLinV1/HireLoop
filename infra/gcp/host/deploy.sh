@@ -142,6 +142,7 @@ export HIRELOOP_WEB_IMAGE=$REGISTRY/web
 export HIRELOOP_SITE_HOST HIRELOOP_API_HOST HIRELOOP_SUPABASE_HOST
 HIRELOOP_EDGE_CONFIG=$(sha256sum infra/gcp/host/Caddyfile | cut -d " " -f 1)
 export HIRELOOP_EDGE_CONFIG
+export COMPOSE_PROFILES=
 
 # 2. Artifact Registry login with the VM's service account. The token lasts
 #    about an hour, long enough for the pull below.
@@ -189,5 +190,14 @@ if ! "${compose[@]}" up -d --wait --wait-timeout "$WAIT_TIMEOUT" api \
 fi
 
 "${compose[@]}" ps
+
+AGENT_CONFIG=/etc/google-cloud-ops-agent/config.yaml
+if [ -d "${AGENT_CONFIG%/*}" ] && ! cmp -s infra/gcp/host/ops-agent.yaml "$AGENT_CONFIG"; then
+  log "Updating the Ops Agent's settings"
+  if ! install -m 0644 infra/gcp/host/ops-agent.yaml "$AGENT_CONFIG" \
+    || ! systemctl restart google-cloud-ops-agent; then
+    log "warning: the Ops Agent did not take its settings; the site is not affected"
+  fi
+fi
 
 log "Deployed $SHA"

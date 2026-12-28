@@ -34,7 +34,8 @@ runs on the VM:
    `hireloop-selfhost-env`, read as the VM's own service account. It logs in
    to Artifact Registry with a token from the metadata server, pulls the
    images and runs `docker compose up -d --wait`. The `migrate` service
-   applies new migrations before the API starts.
+   applies new migrations before the API starts. It never starts the optional
+   Grafana stack, and gives the Ops Agent its settings when that is installed.
 8. The workflow checks `<HIRELOOP_API_URL>/health`,
    `<HIRELOOP_SITE_URL>/login` and `<HIRELOOP_SUPABASE_URL>/auth/v1/health`
    from the internet. It fails if one does not answer within 5 minutes.
@@ -113,6 +114,8 @@ Only commits that contain `infra/gcp/host/deploy.sh` can be deployed.
 
 ## Logs
 
+- With monitoring on, the dashboard and Logs Explorer hold the logs
+  (`../README.md`, "Monitoring").
 - The workflow run in the Actions tab shows the script's output on the VM
   and a summary.
 - On the VM, every deploy appends to `/var/log/hireloop-deploy.log`.

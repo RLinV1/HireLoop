@@ -61,6 +61,7 @@ region before you rely on them.
 | Artifact Registry storage | first 0.5 GB free, then $0.10 per GB | about $0.20 to $1 |
 | Secret Manager | 6 active versions free, then $0.06 each | $0 to $0.10 |
 | Cloud Storage state bucket | | under $0.05 |
+| Monitoring, with `alert_email` set (see "Monitoring") | $0.06 per million samples | about $0 to $4 |
 | IAP TCP forwarding, OS Login, Workload Identity Federation, IAM | | free |
 | **Total** | | **about $35 to $37** |
 
@@ -282,6 +283,44 @@ Debian's `unattended-upgrades` installs security updates by itself. Run
 Debian images, so it never replaces the VM by itself. To move to a fresh VM
 on purpose, run `terraform apply -replace=google_compute_instance.host`. The
 data disk moves over and keeps your data. Then deploy again.
+
+## Monitoring
+
+Off until you set `alert_email` in `terraform.tfvars`. It adds:
+
+- the Ops Agent on the VM, which sends the API's request times, the VM's CPU,
+  memory and disk, and the logs of `api`, `web`, `jobs`, `migrate` and `edge`;
+- uptime checks from the internet, every 5 minutes, of the website, the API
+  with its database, and Supabase;
+- emails to `alert_email` when one of them is down, p95 stays over 5 seconds,
+  over 5% of requests fail, memory is over 90% or a disk is over 85% full;
+- a **HireLoop** dashboard with all of it (`terraform output dashboard_url`).
+
+To turn it on:
+
+1. Set `alert_email`, then read `terraform plan`. It must change the VM in
+   place, never replace it. Then `terraform apply`.
+2. Install the agent now instead of at the next restart. On the VM, run
+   `sudo google_metadata_script_runner startup`.
+3. Deploy again (Actions > Deploy (Google Cloud) > Run workflow), so
+   `deploy.sh` gives the agent `host/ops-agent.yaml`.
+4. Check that `systemctl status "google-cloud-ops-agent*"` on the VM is
+   healthy, and that the dashboard fills within a few minutes.
+5. In Logs Explorer, check that only those five containers send logs. A line
+   from `storage` or `db` means the `untagged` filter in `host/ops-agent.yaml`
+   does not work: stop the agent until it does.
+
+**Cost** (Google's prices, 2026-12-28): request times are billed at $0.06 per
+million samples, up to about $4 a month with 100 busy route and result pairs.
+Logs are free up to 50 GiB a month, the VM's numbers up to 150 MiB, and uptime
+checks up to a million runs (this makes about 160,000). Alerts are free until
+at least 2027-09-01, then $0.35 a month for each metric they read.
+
+With `https_source_ranges` limited to your own address, or a Cloudflare rule
+that blocks bots, the uptime checks can't get in and report the site as down.
+
+To turn it off, empty `alert_email` and apply, then run
+`sudo apt-get remove google-cloud-ops-agent` on the VM.
 
 ## Backups and restore
 
