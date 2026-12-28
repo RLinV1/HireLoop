@@ -1,0 +1,506 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { JSDOM } = require("jsdom");
+const { compileFile, load, sampleData, worker } = require("./helpers.js");
+const submit = require("../src/content/submit.js");
+const code = require("../src/content/code.js");
+const fillModule = require("../src/content/fill.js");
+
+const START = Date.parse("2026-12-28T12:00:00Z");
+const MINUTE = 60 * 1000;
+const BOX = '<label for="c">Verification code</label><input id="c">';
+const FORM = `<form>${BOX}<button type="button">Verify</button></form>`;
+const NOTHING = { code: null, sender: null, at: null, for_page: false, reason: "none" };
+const FOUND = { code: "482913", sender: "no-reply@acme.example", at: "2026-12-28T12:00:30Z", for_page: true, reason: null };
+const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r)); };
+
+function watching(t, html = FORM, replies = {}) {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: START });
+  const dom = new JSDOM(`<!doctype html><body>${html}</body>`, { url: "https://jobs.acme.example/verify" }).window;
+  const doc = dom.document;
+  const sent = [];
+  const presses = [];
+  doc.addEventListener("click", (e) => presses.push(e.target.textContent));
+  const answers = { codePending: { until: START + 15 * MINUTE }, codeLook: NOTHING, codePress: "it presses Verify for you only in Auto Apply's tabs", codeStatus: true, ...replies };
+  const chrome = { runtime: { sendMessage: async (message) => {
+    sent.push(message);
+    const answer = answers[message.type];
+    const data = typeof answer === "function" ? await answer(message) : answer;
+    return data instanceof Error ? { ok: false, error: data.message } : { ok: true, data };
+  } } };
+  const root = { __jfh: { submit, code, fill: fillModule } };
+  const inject = async () => {
+    compileFile("content/code-watch.js", ["chrome", "globalThis", "document", "MutationObserver"])(chrome, root, doc, dom.MutationObserver);
+    await pass(0);
+  };
+  const pass = async (ms) => {
+    await settle();
+    t.mock.timers.tick(ms);
+    await settle();
+  };
+  const count = (type) => sent.filter((m) => m.type === type).length;
+  const type = (value) => {
+    submit.watchTyping(doc, () => true);
+    const el = doc.getElementById("c");
+    el.value = value;
+    el.dispatchEvent(new dom.Event("input", { bubbles: true }));
+  };
+  return { doc, sent, presses, answers, inject, pass, count, type, ns: root.__jfh, looks: () => count("codeLook"),
+    states: () => sent.filter((m) => m.type === "codeStatus").map((m) => m.state) };
+}
+
+test("with no pending sign-up, a code box is never looked up", async (t) => {
+  const p = watching(t, FORM, { codePending: null });
+  await p.inject();
+  await p.pass(MINUTE);
+  assert.deepEqual(p.sent, [{ type: "codePending" }]);
+});
+
+test("a page the worker refuses is never looked up", async (t) => {
+  const p = watching(t, FORM, { codePending: new Error("no") });
+  await p.inject();
+  await p.pass(MINUTE);
+  assert.equal(p.looks(), 0);
+});
+
+test("a pending sign-up with no code box looks nothing up until the box appears", async (t) => {
+  const p = watching(t, "<p>Thanks</p>");
+  await p.inject();
+  await p.pass(3 * MINUTE);
+  assert.equal(p.looks(), 0);
+  p.doc.body.insertAdjacentHTML("beforeend", FORM);
+  await p.pass(250);
+  await p.pass(0);
+  assert.equal(p.looks(), 1);
+});
+
+test("a box a page only uncovers is found too", async (t) => {
+  const p = watching(t, `<div id="step" style="display:none">${FORM}</div>`);
+  await p.inject();
+  assert.equal(p.looks(), 0);
+  p.doc.getElementById("step").style.display = "";
+  await p.pass(250);
+  await p.pass(0);
+  assert.equal(p.looks(), 1);
+});
+
+test("a page that never stops changing still has its box found", async (t) => {
+  const p = watching(t, "<p>Thanks</p>");
+  await p.inject();
+  p.doc.body.insertAdjacentHTML("beforeend", FORM);
+  for (let i = 0; i < 6; i++) {
+    p.doc.body.append("tick");
+    await p.pass(100);
+  }
+  assert.equal(p.looks(), 1);
+});
+
+test("a code box is looked up at once, then every 5 seconds for 2 minutes, then never", async (t) => {
+  const p = watching(t);
+  await p.inject();
+  assert.equal(p.looks(), 1);
+  assert.deepEqual(p.states(), ["waiting"]);
+  await p.pass(4999);
+  assert.equal(p.looks(), 1);
+  await p.pass(1);
+  assert.equal(p.looks(), 2);
+  for (let i = 0; i < 22; i++) await p.pass(5000);
+  assert.equal(p.looks(), 24);
+  assert.deepEqual(p.states(), ["waiting"]);
+  await p.pass(5000);
+  assert.equal(p.looks(), 24);
+  assert.deepEqual(p.states(), ["waiting", "none"]);
+  await p.inject();
+  p.doc.body.insertAdjacentHTML("beforeend", "<p>again</p>");
+  for (let i = 0; i < 10; i++) await p.pass(5000);
+  assert.equal(p.looks(), 24, "the same page never gets a second 2 minutes");
+});
+
+test("a redrawn box doesn't restart the 2 minutes or look sooner", async (t) => {
+  const p = watching(t);
+  await p.inject();
+  for (let i = 0; i < 40; i++) {
+    p.doc.querySelector("form").outerHTML = FORM;
+    await p.pass(1000);
+    await p.pass(4000);
+  }
+  assert.equal(p.looks(), 24);
+  assert.equal(p.states().at(-1), "none");
+});
+
+test("a box that goes and comes back has only what is left of the 2 minutes", async (t) => {
+  const p = watching(t);
+  await p.inject();
+  for (let i = 0; i < 20; i++) {
+    p.doc.querySelector("form").remove();
+    await p.pass(5000);
+    p.doc.body.insertAdjacentHTML("beforeend", FORM);
+    await p.pass(5000);
+    await p.pass(0);
+  }
+  assert.ok(p.looks() > 5 && p.looks() <= 24, String(p.looks()));
+  const looks = p.looks();
+  await p.pass(5000);
+  assert.equal(p.looks(), looks);
+  assert.equal(p.states().at(-1), "none");
+});
+
+test("a second look never starts while one is open", async (t) => {
+  let answer;
+  const p = watching(t, FORM, { codeLook: () => new Promise((r) => { answer = r; }) });
+  await p.inject();
+  for (let i = 0; i < 4; i++) await p.pass(5000);
+  assert.equal(p.looks(), 1);
+  p.ns.codeWatch.start();
+  await p.pass(0);
+  await p.pass(5000);
+  assert.equal(p.looks(), 1, "a new start waits for the open one");
+  answer(NOTHING);
+  await p.pass(0);
+  await p.pass(0);
+  assert.equal(p.looks(), 2);
+});
+
+test("injecting again while it runs changes nothing", async (t) => {
+  const p = watching(t);
+  await p.inject();
+  await p.inject();
+  await p.pass(5000);
+  assert.equal(p.count("codePending"), 1);
+  assert.equal(p.looks(), 2);
+});
+
+test("a found code is filled, looking stops and the sender is told", async (t) => {
+  const p = watching(t);
+  await p.inject();
+  p.answers.codeLook = FOUND;
+  await p.pass(5000);
+  assert.equal(p.doc.getElementById("c").value, "482913");
+  assert.deepEqual(p.sent.filter((m) => m.type === "codeStatus"), [
+    { type: "codeStatus", state: "waiting", sender: "" }, { type: "codeStatus", state: "filled", sender: FOUND.sender },
+  ]);
+  for (let i = 0; i < 4; i++) await p.pass(5000);
+  assert.equal(p.looks(), 2);
+  assert.deepEqual(p.presses, [], "outside Auto Apply's tabs Verify is left to the person");
+});
+
+for (const [name, answer] of Object.entries({
+  "for another site": { ...FOUND, for_page: false },
+  "whose for_page only looks true": { ...FOUND, for_page: "yes" },
+  "that is empty": { ...FOUND, code: "" },
+  "where several fit": { ...NOTHING, reason: "several" },
+})) {
+  test(`an answer ${name} fills nothing and looking goes on`, async (t) => {
+    const p = watching(t, FORM, { codeLook: answer });
+    await p.inject();
+    await p.pass(5000);
+    assert.equal(p.doc.getElementById("c").value, "");
+    assert.equal(p.looks(), 2);
+  });
+}
+
+for (const [name, act, status] of [
+  ["the person types in the box", (p) => p.type("4"), "none"],
+  ["the person typed and cleared the box", (p) => { p.type("4"); p.type(""); }, "none"],
+  ["the box goes away", (p) => p.doc.querySelector("form").remove(), "none"],
+  ["stop runs", (p) => p.ns.codeWatch.stop(), "none"],
+  ["the switch is off", (p) => { p.answers.codeLook = { off: true }; }, "none"],
+  ["the server answers an error", (p) => { p.answers.codeLook = new Error("429"); }, "none"],
+]) {
+  test(`looking stops when ${name}`, async (t) => {
+    const p = watching(t);
+    await p.inject();
+    act(p);
+    await p.pass(5000);
+    const looks = p.looks();
+    for (let i = 0; i < 4; i++) await p.pass(5000);
+    assert.equal(p.looks(), looks);
+    assert.ok(looks <= 2);
+    assert.equal(p.states().at(-1), status);
+  });
+}
+
+for (const [name, act] of [
+  ["the person typed meanwhile", (p) => p.type("9")],
+  ["the person typed and cleared it meanwhile", (p) => { p.type("9"); p.type(""); }],
+  ["stop ran meanwhile", (p) => p.ns.codeWatch.stop()],
+  ["the page filled it meanwhile", (p) => { p.doc.getElementById("c").value = "7"; }],
+  ["the box went meanwhile", (p) => p.doc.querySelector("form").remove()],
+]) {
+  test(`a late answer fills nothing when ${name}`, async (t) => {
+    let answer;
+    const p = watching(t, FORM, { codeLook: () => new Promise((r) => { answer = r; }) });
+    await p.inject();
+    const box = p.doc.getElementById("c");
+    act(p);
+    const before = box.value;
+    answer(FOUND);
+    await p.pass(0);
+    assert.equal(box.value, before);
+    assert.ok(!p.states().includes("filled"));
+  });
+}
+
+test("stop before the worker answers keeps the page from ever looking", async (t) => {
+  let answer;
+  const p = watching(t, FORM, { codePending: () => new Promise((r) => { answer = r; }) });
+  await p.inject();
+  p.ns.codeWatch.stop();
+  answer({ until: START + 15 * MINUTE });
+  await p.pass(5000);
+  await p.inject();
+  await p.pass(5000);
+  assert.equal(p.looks(), 0);
+});
+
+test("nothing is watched past the sign-up's 15 minutes", async (t) => {
+  const p = watching(t, "<p>Thanks</p>", { codePending: { until: START + MINUTE } });
+  await p.inject();
+  await p.pass(MINUTE);
+  p.doc.body.insertAdjacentHTML("beforeend", FORM);
+  await p.pass(5000);
+  assert.equal(p.looks(), 0);
+});
+
+test("Verify is pressed once when the worker allows it, and reported", async (t) => {
+  const p = watching(t, FORM, { codeLook: FOUND, codePress: "" });
+  await p.inject();
+  await p.pass(250);
+  assert.deepEqual(p.presses, ["Verify"]);
+  assert.deepEqual(p.states(), ["waiting", "filled", "verified"]);
+  for (let i = 0; i < 4; i++) await p.pass(5000);
+  assert.deepEqual(p.presses, ["Verify"]);
+});
+
+test("the worker isn't asked for a press the page already refuses", async (t) => {
+  const p = watching(t, `${FORM}<div class="g-recaptcha"></div>`, { codeLook: FOUND, codePress: "" });
+  await p.inject();
+  await p.pass(250);
+  assert.equal(p.count("codePress"), 0);
+  assert.deepEqual(p.presses, []);
+});
+
+for (const [name, act] of [
+  ["stop ran", (p) => p.ns.codeWatch.stop()],
+  ["a CAPTCHA came up", (p) => p.doc.body.insertAdjacentHTML("beforeend", '<div class="g-recaptcha"></div>')],
+  ["the box was redrawn", (p) => { p.doc.querySelector("form").outerHTML = FORM; }],
+]) {
+  test(`Verify isn't pressed when ${name} while the worker was asked`, async (t) => {
+    let allow;
+    const p = watching(t, FORM, { codeLook: FOUND, codePress: () => new Promise((r) => { allow = r; }) });
+    await p.inject();
+    await p.pass(250);
+    act(p);
+    allow("");
+    await p.pass(0);
+    assert.deepEqual(p.presses, []);
+    assert.ok(!p.states().includes("verified"));
+  });
+}
+
+const SITE = "https://jobs.acme.example/signup";
+const ME = { ...sampleData(), auto_apply: { submit_for_me: true, create_account_for_me: true } };
+const ROUTE = `/applicants/${ME.applicant_id}/gmail/code`;
+
+function signedUp({ answers = {}, statuses = {}, session = {}, local = {} } = {}) {
+  const calls = [];
+  const injected = [];
+  const listeners = { updated: [], removed: [] };
+  const all = { "/autofill/me": ME, "/site-accounts/for-page": { account: { login: "sam@example.com" }, created: true }, [ROUTE]: FOUND, ...answers };
+  const send = worker(async (url, init = {}) => {
+    const { pathname } = new URL(url);
+    calls.push({ path: pathname, body: init.body && JSON.parse(init.body) });
+    return new Response(JSON.stringify(all[pathname] ?? {}), { status: statuses[pathname] || 200 });
+  }, { local, chromeExtra: {
+    scripting: { executeScript: async (options) => { injected.push(options); return []; } },
+    tabs: { onUpdated: { addListener: (f) => listeners.updated.push(f) }, onRemoved: { addListener: (f) => listeners.removed.push(f) } },
+  } });
+  Object.assign(send.store.session, structuredClone(session));
+  return { send, calls, injected, all, statuses, store: send.store.session,
+    signUp: (tab = 1, url = SITE) => send({ type: "siteAccountForSignup" }, tab, url),
+    looks: () => calls.filter((c) => c.path === ROUTE),
+    loaded: async (tab) => { listeners.updated.forEach((f) => f(tab, { status: "complete" })); await new Promise((r) => setTimeout(r, 50)); },
+    closed: async (tab) => { listeners.removed.forEach((f) => f(tab)); await settle(); },
+    files: () => injected.filter((i) => i.files).map((i) => ({ target: { ...i.target }, files: [...i.files] })) };
+}
+
+test("a filled sign-up is remembered for 15 minutes, a new one replaces it and a failed one doesn't", async () => {
+  const w = signedUp();
+  const before = Date.now();
+  await w.signUp();
+  const first = { ...w.store.codePending[1] };
+  assert.equal(first.site, "jobs.acme.example");
+  assert.ok(Date.parse(first.since) >= before);
+  assert.equal(first.until - Date.parse(first.since), 15 * MINUTE);
+  await new Promise((r) => setTimeout(r, 5));
+  await w.signUp();
+  assert.ok(Date.parse(w.store.codePending[1].since) > Date.parse(first.since));
+  w.statuses["/site-accounts/for-page"] = 500;
+  assert.equal((await w.signUp(2)).ok, false);
+  assert.equal(w.store.codePending[2], undefined);
+});
+
+test("only the signed-up tab, on the same host and in time, may ask for the code", async () => {
+  const w = signedUp();
+  await w.signUp();
+  const until = w.store.codePending[1].until;
+  assert.deepEqual({ ...(await w.send({ type: "codePending" }, 1, SITE)).data }, { until });
+  const refused = async (tab, url) => {
+    assert.equal((await w.send({ type: "codePending" }, tab, url)).data, null, url);
+    assert.equal((await w.send({ type: "codeLook" }, tab, url)).ok, false, url);
+    assert.ok((await w.send({ type: "codePress" }, tab, url)).data, url);
+    assert.equal((await w.send({ type: "codeStatus", state: "waiting" }, tab, url)).ok, false, url);
+  };
+  await refused(1, "https://mail.acme.example/");
+  await refused(1, "https://jobs.acme.example.evil.example/");
+  await refused(2, SITE);
+  w.store.codePending[1].until = Date.now();
+  await refused(1, SITE);
+  assert.equal((await w.send({ type: "codeLook" }, 1, "chrome-extension://me/src/popup/popup.html")).ok, false);
+  assert.equal(w.looks().length, 0);
+});
+
+test("the look names Chrome's page and the stored time, never what the message says", async () => {
+  const w = signedUp();
+  await w.signUp();
+  const url = "https://jobs.acme.example/verify?step=2";
+  const reply = await w.send({ type: "codeLook", url: "https://victim.example/", company: "Victim", wide: true, since: "2020-01-01T00:00:00Z" }, 1, url);
+  assert.deepEqual(JSON.parse(JSON.stringify(reply.data)), FOUND);
+  assert.deepEqual(w.looks(), [{ path: ROUTE, body: { url, since: w.store.codePending[1].since } }]);
+  assert.ok(!JSON.stringify(w.store).includes(FOUND.code), "the code is never stored");
+});
+
+test("a look says when the switch is off, and passes other refusals on as errors", async () => {
+  const w = signedUp({ statuses: { [ROUTE]: 409 } });
+  await w.signUp();
+  assert.deepEqual({ ...(await w.send({ type: "codeLook" }, 1, SITE)).data }, { off: true });
+  for (const status of [429, 502]) {
+    w.statuses[ROUTE] = status;
+    assert.equal((await w.send({ type: "codeLook" }, 1, SITE)).ok, false);
+  }
+});
+
+test("only one frame of a tab looks at a time", async () => {
+  const w = signedUp();
+  await w.signUp();
+  const from = (frameId, message) => w.send(message, 1, SITE, { frameId, tab: { id: 1, url: SITE } });
+  await from(0, { type: "codeLook" });
+  assert.deepEqual({ ...(await from(4, { type: "codeLook" })).data }, NOTHING);
+  assert.equal(w.looks().length, 1);
+  await from(0, { type: "codeStatus", state: "filled", sender: FOUND.sender });
+  await from(4, { type: "codeStatus", state: "none" });
+  assert.equal(w.store.codeStatus[1].state, "filled");
+});
+
+test("a finished page load gets the code files only in a signed-up tab that isn't Auto Apply's", async () => {
+  const w = signedUp();
+  await w.signUp(1);
+  await w.signUp(3);
+  await w.signUp(4);
+  w.store.codePending[4].until = Date.now();
+  w.store.queueTabs = { 3: { jobId: "x", url: SITE, state: "applied" } };
+  for (const tab of [1, 2, 3, 4]) await w.loaded(tab);
+  assert.deepEqual(w.files(), [{ target: { tabId: 1 }, files: ["text", "scan", "submit", "fill", "code", "code-watch"].map((f) => `src/content/${f}.js`) }]);
+});
+
+test("a sign-up carried over a restart goes on being watched", async () => {
+  const entry = { site: "jobs.acme.example", since: new Date().toISOString(), until: Date.now() + MINUTE };
+  const w = signedUp({ local: { carried: { codePending: { 1: entry } } } });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(w.files().map((i) => i.target), [{ tabId: 1 }]);
+  assert.equal((await w.send({ type: "codePending" }, 1, SITE)).data.until, entry.until);
+});
+
+const QUEUE = { queueTabs: { 1: { jobId: "x", url: SITE, state: "needs_you" }, 5: { jobId: "y", url: SITE, state: "needs_you", refilled: true } } };
+const press = (w, tab = 1, url = SITE) => w.send({ type: "codePress" }, tab, url).then((r) => r.data);
+
+test("Verify is allowed once per tab and site, only in Auto Apply's own tabs", async () => {
+  const w = signedUp({ session: QUEUE });
+  for (const tab of [1, 2, 5]) await w.signUp(tab);
+  assert.match(await press(w, 2), /only in Auto Apply/);
+  assert.match(await press(w, 5), /restarted/);
+  assert.equal(await press(w), "");
+  assert.match(await press(w), /already pressed/);
+  await w.signUp(1);
+  assert.match(await press(w), /already pressed/, "a new sign-up on the site doesn't give it back");
+  await w.signUp(1, "https://other.example/signup");
+  assert.equal(await press(w, 1, "https://other.example/verify"), "");
+});
+
+test("a refused Verify isn't spent, and both settings are read fresh", async () => {
+  const w = signedUp({ session: QUEUE });
+  await w.signUp();
+  for (const auto_apply of [{ submit_for_me: true }, { create_account_for_me: true }, { submit_for_me: "yes", create_account_for_me: true }, undefined]) {
+    w.all["/autofill/me"] = { ...ME, auto_apply };
+    assert.match(await press(w), /off/);
+  }
+  w.all["/autofill/me"] = ME;
+  w.statuses["/autofill/me"] = 500;
+  assert.match(await press(w), /couldn't check/);
+  w.statuses["/autofill/me"] = 200;
+  assert.equal(await press(w), "");
+});
+
+test("the latest status is kept per tab: a known state and a short sender, never a code", async () => {
+  const w = signedUp();
+  await w.signUp();
+  for (const state of ["waiting", "filled", "verified", "none"]) {
+    assert.equal((await w.send({ type: "codeStatus", state, sender: "x".repeat(5000), code: "482913" }, 1, SITE)).ok, true);
+    const { at, ...kept } = w.store.codeStatus[1];
+    assert.ok(at <= Date.now());
+    assert.deepEqual(kept, { state, sender: "x".repeat(200) });
+  }
+  await w.send({ type: "codeStatus", state: "none", sender: { code: "482913" } }, 1, SITE);
+  assert.equal(w.store.codeStatus[1].sender, "");
+  assert.equal((await w.send({ type: "codeStatus", state: "482913" }, 1, SITE)).ok, false);
+});
+
+test("closing the tab or signing out forgets all of it", async () => {
+  const w = signedUp({ session: QUEUE });
+  const fill = async () => {
+    w.store.queueTabs = structuredClone(QUEUE.queueTabs);
+    await w.signUp();
+    await press(w);
+    await w.send({ type: "codeStatus", state: "waiting" }, 1, SITE);
+    assert.ok(w.store.codePending[1] && w.store.codeStatus[1] && w.store.codePressed[1]);
+  };
+  await fill();
+  await w.closed(1);
+  for (const key of ["codePending", "codeStatus", "codePressed"]) assert.equal(w.store[key][1], undefined, key);
+  await fill();
+  await w.send({ type: "signOut" }, 1, "chrome-extension://me/src/popup/popup.html");
+  for (const key of ["codePending", "codeStatus", "codePressed"]) assert.equal(w.store[key], undefined, key);
+});
+
+for (const [name, ok, expected] of [
+  ["starts the watch after a sign-up is filled, and Stop ends it", true, ["start", "stop"]],
+  ["starts no watch when the sign-up failed", false, ["stop"]],
+]) {
+  test(`main.js ${name}`, async () => {
+    const dom = load("workday-create-account.html", { url: SITE }).window;
+    const calls = [];
+    const filled = [];
+    const ns = {
+      scan: { scan: () => [{}], watchEmbedded: () => () => {}, embeddedForms: () => [], isFormAddress: () => true },
+      job: { closedPosting: () => false, pageJob: () => ({}), jobText: () => "", pageText: () => "" },
+      questionButton: { remove() {} },
+      profile: { buildFacts: () => ({}) },
+      matcher: { abroad: () => false },
+      fill: { targetOf() {}, clearMarks() {}, setText() {}, mark() {}, fillPage: () => new Promise((r) => filled.push(r)) },
+      account: { find: () => ({ mode: "signup" }), maxLength: () => null, fill: () => [], watch: () => () => {} },
+      review: { show() {} },
+      codeWatch: { start: () => calls.push("start"), stop: () => calls.push("stop") },
+    };
+    const replies = { bundle: { ok: true, data: {} }, siteAccountForSignup: ok ? { ok, data: { account: { login: "a" }, created: true } } : { ok, error: "no" } };
+    const chrome = { runtime: { sendMessage: (m, reply) => reply && reply(replies[m.type] || { ok: true, data: null }) } };
+    compileFile("content/main.js", ["chrome", "globalThis", "window", "document", "location", "performance", "setTimeout", "MutationObserver"])(
+      chrome, { __jfh: ns }, dom, dom.document, dom.location, { now: () => 1e9 }, (fn) => setTimeout(fn, 0), dom.MutationObserver);
+    for (let i = 0; i < 200 && !filled.length; i++) await new Promise((r) => setTimeout(r, 5));
+    assert.equal(filled.length, 1);
+    ns.stopFill();
+    assert.deepEqual(calls, expected);
+    dom.close();
+  });
+}

@@ -283,6 +283,8 @@
     watchTyping(globalThis.document);
   }
 
+  const typed = (els) => els.some((el) => typedAt.has(el));
+
   function typing(doc, boxes) {
     const at = doc.activeElement;
     return boxes.some((el) => (el === at && typedAt.has(el) && !/^(checkbox|radio|button|submit|reset)$/.test(el.type))
@@ -411,5 +413,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
+  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, typed, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
 });

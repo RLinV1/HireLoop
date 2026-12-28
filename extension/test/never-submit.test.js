@@ -64,6 +64,9 @@ test("src/ never submits a form, and clicks only in safeClick and the checked pr
   const main = fs.readFileSync(path.join(root, "src/content/main.js"), "utf8");
   assert.equal((main.match(/pressSignIn\(/g) || []).length, 1);
   assert.equal((main.match(/pressCreateAccount\(/g) || []).length, 1);
+  const watch = fs.readFileSync(path.join(root, "src/content/code-watch.js"), "utf8");
+  assert.equal(sources.reduce((n, f) => n + (fs.readFileSync(f, "utf8").match(/submit\.pressVerify\(/g) || []).length, 0), 1, "Verify is pressed only from the code watch");
+  assert.match(watch, /if \(submit\.verifyBlocked\(document, box\)\) return;\s*const reply = await ask\(\{ type: "codePress" \}\);\s*if \(!live\(\) \|\| !reply\.ok \|\| reply\.data !== ""[^;]*\) return;\s*if \(submit\.pressVerify\(document, box\)\)/);
   assert.match(main, /data\.auto_apply && data\.auto_apply\.create_account_for_me && !ctl\.stopped/);
   assert.match(main, /const maySubmit = Boolean\(data\.auto_apply && data\.auto_apply\.submit_for_me\) && !account && !ctl\.stopped;/);
   assert.match(main, /handsOff = maySubmit && choice\.submit_for_me === true && choice\.submit_without_review === true;/, "off unless the server says the person turned it on");

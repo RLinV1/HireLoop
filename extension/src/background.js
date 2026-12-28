@@ -25,8 +25,22 @@ const CONTENT_FILES = [
   "src/content/question-button.js",
   "src/content/answers.js",
   "src/content/apply-link.js",
+  "src/content/code.js",
+  "src/content/code-watch.js",
   "src/content/main.js",
 ];
+const CODE_FILES = [
+  "src/content/text.js",
+  "src/content/scan.js",
+  "src/content/submit.js",
+  "src/content/fill.js",
+  "src/content/code.js",
+  "src/content/code-watch.js",
+];
+const CODE_WAIT_MS = 15 * 60 * 1000;
+const CODE_FRAME_MS = 30 * 1000;
+const CODE_STATES = new Set(["waiting", "filled", "verified", "none"]);
+const CODE_KEYS = ["codePending", "codeStatus", "codePressed"];
 const BUNDLE_TTL_MS = 2 * 60 * 1000;
 const REFRESH_MARGIN_S = 60;
 const UPDATED = "HireLoop was updated on this computer. Press Restart HireLoop, then open this panel and press Fill again.";
@@ -34,7 +48,7 @@ const STALE_CHECK_MS = 60 * 1000;
 const BUSY_MS = 5 * 60 * 1000;
 const CARRIED = [
   "queueTabs", "queueClosed", "queueDown", "pendingSubmits", "resumeChoice", "trackedLinks",
-  "startedLinks", "startedJobs", "lettersGiven", "pagePanels", "drafts",
+  "startedLinks", "startedJobs", "lettersGiven", "pagePanels", "drafts", "codePending",
 ];
 
 // Tokens: the short-lived access token in session storage (memory, cleared
@@ -235,7 +249,7 @@ async function clearSession() {
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
-    "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed",
+    "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", ...CODE_KEYS,
   ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email", "carried", "createPressed"]);
@@ -508,6 +522,7 @@ const restored = local.get("carried").then(async ({ carried }) => {
     if (entry.pressed || carried.pendingSubmits?.[id]) continue;
     chrome.tabs.get(Number(id)).then((tab) => (tab ? queue.loaded(tab.id) : queue.removed(Number(id))), () => queue.removed(Number(id))).catch(() => {});
   }
+  for (const id of Object.keys(carried.codePending || {})) watchForCode(Number(id)).catch(() => {});
 }).catch(() => {});
 
 async function inject(tabId) {
@@ -520,6 +535,12 @@ async function inject(tabId) {
     // fill the page itself.
     await chrome.scripting.executeScript({ target: { tabId }, files });
   }
+}
+
+async function watchForCode(tabId) {
+  const { codePending = {}, queueTabs = {} } = await session.get(["codePending", "queueTabs"]);
+  if (!codePending[tabId] || Date.now() >= codePending[tabId].until || queueTabs[tabId] || (await stale())) return;
+  await chrome.scripting.executeScript({ target: { tabId }, files: CODE_FILES });
 }
 
 const PANEL_PATH = "src/popup/popup.html";
@@ -813,14 +834,16 @@ function createAccountNotPressed(sender, login) {
   });
 }
 
-async function accountsAreOurs() {
+async function accountsAreOurs(submits = false) {
   let me;
   try {
     me = await api("/autofill/me");
   } catch {
     return "HireLoop couldn't check your Create Accounts for Me setting";
   }
-  return me && me.auto_apply && me.auto_apply.create_account_for_me === true ? "" : "Create Accounts for Me is off";
+  const choices = (me && me.auto_apply) || {};
+  if (choices.create_account_for_me !== true) return "Create Accounts for Me is off";
+  return submits && choices.submit_for_me !== true ? "Submit for me is off" : "";
 }
 
 async function signInPress(sender, login) {
@@ -864,6 +887,68 @@ async function createAccountPress(sender, login) {
     await local.set({ createPressed });
     return "";
   });
+}
+
+function setForTab(key, tabId, value) {
+  return locked(key, async () => {
+    const all = (await session.get(key))[key] || {};
+    if (value) all[tabId] = value;
+    else delete all[tabId];
+    await session.set({ [key]: all });
+  });
+}
+
+async function codePendingFor(sender) {
+  const site = new URL(senderPage(sender)).hostname;
+  const { codePending = {} } = await session.get("codePending");
+  const entry = codePending[sender.tab.id];
+  return entry && entry.site === site && Date.now() < entry.until ? entry : null;
+}
+
+const codeFrames = new Map();
+
+function otherFrameLooks(sender) {
+  const held = codeFrames.get(sender.tab.id);
+  return Boolean(held) && held.frame !== (sender.frameId || 0) && Date.now() - held.at < CODE_FRAME_MS;
+}
+
+async function codeLook(sender) {
+  const entry = await codePendingFor(sender);
+  if (!entry) throw new ApiError("HireLoop made no account on this page.", 0);
+  if (otherFrameLooks(sender)) return { code: null, sender: null, at: null, for_page: false, reason: "none" };
+  codeFrames.set(sender.tab.id, { frame: sender.frameId || 0, at: Date.now() });
+  try {
+    return await api(`/applicants/${await applicantId()}/gmail/code`, { method: "POST", body: { url: senderPage(sender), since: entry.since } });
+  } catch (err) {
+    if (err && err.status === 409) return { off: true };
+    throw err;
+  }
+}
+
+async function codePress(sender) {
+  if (!(await codePendingFor(sender))) return "HireLoop made no account on this page";
+  const { queueTabs = {} } = await session.get("queueTabs");
+  const tab = queueTabs[sender.tab.id];
+  if (!tab) return "it presses Verify for you only in Auto Apply's tabs";
+  if (tab.refilled) return "HireLoop restarted while this tab was open";
+  const off = await accountsAreOurs(true);
+  if (off) return off;
+  const site = new URL(senderPage(sender)).hostname;
+  return locked("codePressed", async () => {
+    const { codePressed = {} } = await session.get("codePressed");
+    const sites = codePressed[sender.tab.id] || [];
+    if (sites.includes(site)) return "it already pressed it once on this site";
+    await session.set({ codePressed: { ...codePressed, [sender.tab.id]: [...sites, site] } });
+    return "";
+  });
+}
+
+async function codeStatus(message, sender) {
+  if (!CODE_STATES.has(message.state) || !(await codePendingFor(sender))) throw new ApiError("Not allowed from here.", 0);
+  if (otherFrameLooks(sender)) return false;
+  const from = typeof message.sender === "string" ? message.sender.slice(0, 200) : "";
+  await setForTab("codeStatus", sender.tab.id, { state: message.state, sender: from, at: Date.now() });
+  return true;
 }
 
 async function notePending(tabId, job, reported, attached, attempt = null) {
@@ -1055,6 +1140,7 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
     checkTab(tabId).catch(() => {});
     queue.loaded(tabId).catch(() => {});
     restorePagePanel(tabId).catch(() => {});
+    watchForCode(tabId).catch(() => {});
     quietRestart().catch(() => {});
   });
 });
@@ -1064,6 +1150,8 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   queue.removed(tabId).catch(() => {});
   noteBusy(tabId, false).catch(() => {});
   setPagePanel(tabId, null).catch(() => {});
+  codeFrames.delete(tabId);
+  for (const key of CODE_KEYS) setForTab(key, tabId, null).catch(() => {});
 });
 
 // --- Auto Apply's queue (src/queue.js) and the web app's bridge to it ---
@@ -1420,11 +1508,24 @@ async function handle(message, sender) {
       const data = await bundle({ tabId: tabOf(message, sender), pageUrl: url });
       const login = (data.profile && (data.profile.contact_email || data.profile.email)) || null;
       const max = Number(message.maxLength);
-      return api("/site-accounts/for-page", {
+      const made = await api("/site-accounts/for-page", {
         method: "POST",
         body: { url, label: String(message.label || "").slice(0, 200), login, max_length: max > 0 ? Math.min(max, 1000) : null },
       });
+      const now = Date.now();
+      await setForTab("codePending", sender.tab.id, { site: new URL(url).hostname, since: new Date(now).toISOString(), until: now + CODE_WAIT_MS });
+      return made;
     }
+    case "codePending": {
+      const entry = await codePendingFor(sender);
+      return entry && { until: entry.until };
+    }
+    case "codeLook":
+      return codeLook(sender);
+    case "codePress":
+      return codePress(sender);
+    case "codeStatus":
+      return codeStatus(message, sender);
     case "siteAccountTyped":
       return api("/site-accounts/typed", {
         method: "POST",
