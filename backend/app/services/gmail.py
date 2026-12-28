@@ -12,8 +12,9 @@ Two ways to connect, both straight to Google and nowhere else:
   GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET (their own Google
   Cloud client). Scope `gmail.send` only, so the token can send mail but
   never read it, unless the applicant turns on suggested updates
-  (services/gmail_reading.py), which asks for `gmail.readonly` too; `openid email` names the address. HireLoop keeps the
-  refresh token and sends through the Gmail API.
+  (services/gmail_reading.py) or verification codes (services/gmail_codes.py),
+  which ask for `gmail.readonly` too; `openid email` names the address.
+  HireLoop keeps the refresh token and sends through the Gmail API.
 
 **Secrets at rest.** The app password or refresh token is stored only as a
 Fernet token under GMAIL_ENCRYPTION_KEY (`encrypt`/`decrypt`). No route
@@ -240,7 +241,7 @@ def _state_key() -> bytes:
     return hashlib.sha256(b"hireloop-gmail-oauth-state:" + get_settings().gmail_encryption_key.encode()).digest()
 
 
-def oauth_url(applicant_id: uuid.UUID, *, read: bool = False) -> str:
+def oauth_url(applicant_id: uuid.UUID, *, read: bool = False, codes: bool = False) -> str:
     """Google's consent page for this applicant. `state` is signed and lasts
     STATE_MINUTES, so the callback, which has no sign-in, knows whose Gmail it is."""
     if not oauth_available():
@@ -248,7 +249,7 @@ def oauth_url(applicant_id: uuid.UUID, *, read: bool = False) -> str:
     _fernet()  # refuse before Google if the token could not be stored
     now = datetime.datetime.now(datetime.UTC)
     state = jwt.encode(
-        {"sub": str(applicant_id), "purpose": "gmail", "read": read, "exp": now + datetime.timedelta(minutes=STATE_MINUTES)},
+        {"sub": str(applicant_id), "purpose": "gmail", "read": read, "codes": codes, "exp": now + datetime.timedelta(minutes=STATE_MINUTES)},
         _state_key(),
         algorithm="HS256",
     )
@@ -256,7 +257,7 @@ def oauth_url(applicant_id: uuid.UUID, *, read: bool = False) -> str:
         "client_id": get_settings().google_oauth_client_id,
         "redirect_uri": redirect_uri(),
         "response_type": "code",
-        "scope": f"{OAUTH_SCOPES} {READ_SCOPE}" if read else OAUTH_SCOPES,
+        "scope": f"{OAUTH_SCOPES} {READ_SCOPE}" if read or codes else OAUTH_SCOPES,
         "access_type": "offline",
         # Always ask, so Google sends a refresh token even on a second connect.
         "prompt": "consent",
@@ -282,6 +283,10 @@ def read_state(state: str) -> uuid.UUID:
 
 def asks_to_read(state: str) -> bool:
     return bool(_state_claims(state).get("read"))
+
+
+def asks_for_codes(state: str) -> bool:
+    return bool(_state_claims(state).get("codes"))
 
 
 def _http() -> httpx.AsyncClient:

@@ -2,10 +2,21 @@ import base64
 import datetime
 import uuid
 
+import httpx
 import pytest
+from sqlalchemy import text
 
+from app.config import get_settings
+from app.db import get_session
+from app.main import app
 from app.models.dto import application_stage
-from app.services import gmail_codes, gmail_reading
+from app.models.gmail_connection import GmailConnection
+from app.routers import gmail as routes
+from app.services import gmail, gmail_codes, gmail_reading
+from tests.test_gmail import _clear_overrides, _client, _seed, key, oauth  # noqa: F401
+from tests.test_gmail_reading import inbox  # noqa: F401
+
+pytestmark = pytest.mark.anyio
 
 PAGE = "acme.wd5.myworkdayjobs.com"
 SINCE = datetime.datetime(2026, 12, 28, 12, tzinfo=datetime.UTC)
@@ -24,6 +35,9 @@ def _coded(code: str, sender: str = WORKDAY, minutes: int = 1) -> gmail_reading.
 @pytest.mark.parametrize(("subject", "body", "code"), [
     ("Verify your email", "Your verification code is 482913.", "482913"),
     ("482913 is your verification code", "", "482913"),
+    ("Verify", "Your one time code is 482913.", "482913"),
+    ("Verify", "Your 6-digit code is 482913.", "482913"),
+    ("Verify", "Enter the 8 digit code:\n\n48291357", "48291357"),
     ("Your code", "Enter this security code:\n\nK7P2QX\n\nIt expires soon.", "K7P2QX"),
     ("Verify", "Job 20261187: your verification code is 4821.", "4821"),
     ("Verify", "Reference 998877 - verification code is 4821.", "4821"),
@@ -129,3 +143,273 @@ def test_a_code_in_an_html_table():
     message = gmail_reading.parse({"id": "m1", "internalDate": "1766600000000", "payload": {
         "mimeType": "text/html", "headers": [], "body": {"data": base64.urlsafe_b64encode(markup.encode()).decode()}}})
     assert gmail_codes.code_in(message) == "482913"
+
+
+URL = f"https://{PAGE}/en-US/careers/login?token=x"
+SENDER = "Acme <acme@myworkday.com>"
+CODE_BODY = "Your verification code is 482913."
+NOTHING = {"code": None, "sender": None, "at": None, "for_page": False}
+
+
+def _now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.UTC).replace(microsecond=0)
+
+
+def _searches(inbox) -> list[str]:  # noqa: F811
+    return [one.url.params["q"] for one in inbox.seen
+            if str(one.url).split("?")[0] == gmail_reading.MESSAGES_URL]
+
+
+class _Db:
+    def __init__(self, row):
+        self.row, self.commits = row, 0
+
+    async def get(self, model, ident):
+        return self.row
+
+    async def execute(self, statement):
+        return []
+
+    async def commit(self):
+        self.commits += 1
+
+    async def refresh(self, row):
+        pass
+
+
+def _row(me: uuid.UUID, **values) -> GmailConnection:
+    return GmailConnection(**{
+        "applicant_id": me, "method": "oauth", "address": "sam@gmail.com", "secret": gmail.encrypt("rt"),
+        "notify_submitted": True, "notify_needs_input": True, "notify_errors": True,
+        "read_replies": False, "read_codes": True} | values)
+
+
+def _fake(me: uuid.UUID, row: GmailConnection | None) -> httpx.AsyncClient:
+    app.dependency_overrides[get_session] = lambda: _Db(row)
+    return _client(me)
+
+
+async def _ask(client, me, **body):
+    return await client.post(
+        f"/applicants/{me}/gmail/code", json={"url": URL, "since": _now().isoformat()} | body)
+
+
+@pytest.mark.parametrize(("host", "domains"), [
+    (PAGE, ("myworkday.com", "workday.com")),
+    ("boards.greenhouse.io", ("greenhouse.io", "greenhouse-mail.io")),
+    ("careers.acme.com", ("careers.acme.com", "acme.com")),
+    ("localhost", ()),
+])
+def test_the_mail_domains_of_a_page(host, domains):
+    assert gmail_codes.mail_domains(host) == domains
+
+
+@pytest.mark.parametrize("wide", [False, True])
+async def test_look_searches_after_letting_go_of_the_database(oauth, inbox, wide):  # noqa: F811
+    db = _Db(_row(uuid.uuid4()))
+    inbox("m1", "Verify", CODE_BODY, sender=SENDER, at=_now())
+    since = _now() - datetime.timedelta(minutes=1)
+    found = await gmail_codes.look(db, db.row, PAGE, since, wide)
+    assert (found.code, found.for_page, db.commits) == ("482913", True, 1)
+    narrow = "" if wide else " from:(myworkday.com OR workday.com)"
+    assert _searches(inbox) == [f"after:{int(since.timestamp())} -from:me -in:chats{narrow}"]
+
+
+async def test_look_reads_nothing_for_a_host_no_mail_can_name(oauth, inbox):  # noqa: F811
+    db = _Db(_row(uuid.uuid4()))
+    assert await gmail_codes.look(db, db.row, "localhost", _now(), False) == "none"
+    assert not inbox.seen
+
+
+async def test_the_route_answers_the_code_or_why_not(oauth, inbox, caplog):  # noqa: F811
+    me, at = uuid.uuid4(), _now()
+    caplog.set_level("DEBUG")
+    async with _fake(me, _row(me)) as client:
+        assert (await _ask(client, me)).json() == NOTHING | {"reason": "none"}
+        inbox("m1", "Verify", CODE_BODY, sender=SENDER, at=at)
+        answer = await _ask(client, me, since=at.isoformat())
+        assert answer.status_code == 200, answer.text
+        assert answer.headers["cache-control"] == "no-store"
+        said = answer.json()
+        assert datetime.datetime.fromisoformat(said.pop("at")) == at
+        assert said == {"code": "482913", "sender": SENDER, "for_page": True, "reason": None}
+        inbox("m2", "Verify", "Your verification code is 111111.", sender="x@workday.com", at=at)
+        assert (await _ask(client, me, since=at.isoformat())).json() == NOTHING | {"reason": "several"}
+    assert "482913" not in caplog.text
+
+
+async def test_since_is_clamped(oauth, inbox):  # noqa: F811
+    me = uuid.uuid4()
+    inbox("m1", "Verify", CODE_BODY, sender=SENDER, at=_now() - datetime.timedelta(hours=1))
+    async with _fake(me, _row(me)) as client:
+        for since in (_now() - datetime.timedelta(days=1), "0001-01-01T00:00:00+14:00"):
+            since = since if isinstance(since, str) else since.isoformat()
+            assert (await _ask(client, me, since=since)).json() == NOTHING | {"reason": "none"}
+        assert (await _ask(client, me, since="9999-12-31T23:59:59-14:00")).status_code == 200
+    floor = int((_now() - datetime.timedelta(minutes=15)).timestamp())
+    assert all(abs(int(one.split()[0].removeprefix("after:")) - floor) < 60 for one in _searches(inbox)[:2])
+
+
+async def test_a_bad_request_reads_nothing(oauth, inbox):  # noqa: F811
+    me = uuid.uuid4()
+    async with _fake(me, _row(me)) as client:
+        assert (await _ask(client, me, since="2026-12-28T12:00:00")).status_code == 422
+        for url in ("http://example.com", "https://a.com) OR (b.com/", "not a link"):
+            assert (await _ask(client, me, url=url)).status_code == 400, url
+    assert not inbox.seen
+
+
+@pytest.mark.parametrize("values", [None, {"read_codes": False, "read_replies": True}, {"method": "smtp"}, "hosted"])
+async def test_no_row_switch_or_permission_reads_nothing(oauth, inbox, monkeypatch, values):  # noqa: F811
+    me = uuid.uuid4()
+    row = None if values is None else _row(me, **({} if values == "hosted" else values))
+    if values == "hosted":
+        monkeypatch.setattr(get_settings(), "hireloop_hosted", True)
+    monkeypatch.setattr(routes.code_checks, "limit", 0)
+    async with _fake(me, row) as client:
+        answer = await _ask(client, me)
+        assert answer.status_code == 409
+        assert "Fill Verification Codes From Gmail" in answer.json()["detail"]
+    assert not inbox.seen
+
+
+async def test_a_refusal_from_google_is_502(oauth, monkeypatch):  # noqa: F811
+    me = uuid.uuid4()
+    monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(400))))
+    async with _fake(me, _row(me)) as client:
+        answer = await _ask(client, me)
+    assert (answer.status_code, answer.json()["detail"]) == (
+        502, "Google no longer accepts HireLoop's sign-in. Connect Gmail again.")
+
+
+@pytest.mark.parametrize(("before", "read", "codes", "address", "after"), [
+    ((False, False), False, True, "sam@gmail.com", (False, True)),
+    ((False, True), True, False, "sam@gmail.com", (True, True)),
+    ((True, False), False, True, "sam@gmail.com", (True, True)),
+    ((True, True), False, False, "sam@gmail.com", (False, False)),
+    ((True, False), False, True, "other@gmail.com", (False, True)),
+])
+async def test_a_reconnect_keeps_the_other_switch(oauth, inbox, before, read, codes, address, after):  # noqa: F811
+    me = uuid.uuid4()
+    db = _Db(_row(me, read_replies=before[0], read_codes=before[1]))
+    row = await routes._save(db, me, "oauth", address, "rt", read=read, codes=codes)
+    assert (row.read_replies, row.read_codes) == after
+
+
+async def test_patch_needs_permission_and_touches_one_switch(oauth):  # noqa: F811
+    me = uuid.uuid4()
+    row = _row(me, read_codes=False)
+    async with _fake(me, row) as client:
+        async def patch(**body):
+            return await client.patch(f"/applicants/{me}/gmail", json=body)
+
+        assert (await patch(read_codes=True)).status_code == 409
+        assert (await patch(read_codes=False)).status_code == 200
+        row.read_replies = True
+        assert (await patch(read_codes=True)).json()["read_codes"] is True
+        assert (await patch(read_replies=False)).json()["read_codes"] is True
+        row.read_replies = True
+        assert (await patch(read_codes=False)).json()["read_replies"] is True
+
+
+def test_asking_for_codes_asks_to_read(oauth):  # noqa: F811
+    me = uuid.uuid4()
+    url = gmail.oauth_url(me, codes=True)
+    assert gmail.READ_SCOPE in httpx.URL(url).params["scope"]
+    state = httpx.URL(url).params["state"]
+    assert gmail.asks_for_codes(state) and not gmail.asks_to_read(state)
+    assert not gmail.asks_for_codes(httpx.URL(gmail.oauth_url(me, read=True)).params["state"])
+
+
+async def _connect(client, me, **params) -> None:
+    url = (await client.get(f"/applicants/{me}/gmail/oauth/start", params=params)).json()["url"]
+    body = {"state": httpx.URL(url).params["state"], "code": "c"}
+    assert (await client.post(f"/applicants/{me}/gmail/oauth/complete", json=body)).status_code == 204
+
+
+async def test_a_code_is_found_and_never_kept(database, oauth, inbox, caplog):  # noqa: F811
+    me = await _seed(database)
+    caplog.set_level("DEBUG")
+    inbox("m1", "Verify", CODE_BODY, sender=SENDER, at=_now())
+    async with _client(me) as client:
+        await _connect(client, me, codes=True)
+        answer = await _ask(client, me)
+    assert (answer.status_code, answer.json()["code"]) == (200, "482913")
+    assert answer.headers["cache-control"] == "no-store"
+    assert "482913" not in caplog.text
+    async with database() as session:
+        assert await session.scalar(text("SELECT count(*) FROM application_events")) == 0
+
+
+async def test_codes_off_reads_nothing(database, oauth, inbox):  # noqa: F811
+    me = await _seed(database)
+    async with _client(me) as client:
+        await _connect(client, me, read=True)
+        assert (await _ask(client, me)).status_code == 409
+    assert not _searches(inbox)
+
+
+async def test_codes_do_not_turn_on_suggestions(database, oauth, inbox):  # noqa: F811
+    me = await _seed(database)
+    async with _client(me) as client:
+        await _connect(client, me, codes=True)
+        said = (await client.get(f"/applicants/{me}/gmail")).json()
+        assert (said["read_codes"], said["read_replies"]) == (True, False)
+        async with database() as session:
+            assert await gmail_reading.claim(session, datetime.timedelta(0), me) == []
+        await _connect(client, me, read=True)
+        said = (await client.get(f"/applicants/{me}/gmail")).json()
+        assert (said["read_codes"], said["read_replies"]) == (True, True)
+
+
+async def test_patch_turns_codes_on_only_with_permission(database, oauth, inbox):  # noqa: F811
+    me = await _seed(database)
+    async with _client(me) as client:
+        async def patch(value):
+            return await client.patch(f"/applicants/{me}/gmail", json={"read_codes": value})
+
+        await _connect(client, me)
+        assert (await patch(True)).status_code == 409
+        assert (await patch(False)).status_code == 200
+        await _connect(client, me, read=True)
+        assert (await patch(True)).json()["read_codes"] is True
+        assert (await patch(False)).status_code == 200
+
+
+async def test_an_app_password_never_reads_codes(database, key, inbox, monkeypatch):  # noqa: F811
+    me = await _seed(database)
+    monkeypatch.setattr(gmail, "_smtp_send", lambda *args: None)
+    async with _client(me) as client:
+        await client.put(f"/applicants/{me}/gmail/app-password",
+                         json={"address": "sam@gmail.com", "app_password": "abcdabcdabcdabcd"})
+        assert (await _ask(client, me)).status_code == 409
+    assert not inbox.seen
+
+
+async def test_the_live_site_never_reads_codes(database, oauth, inbox, monkeypatch):  # noqa: F811
+    me = await _seed(database)
+    async with _client(me) as client:
+        await _connect(client, me, codes=True)
+        monkeypatch.setattr(get_settings(), "hireloop_hosted", True)
+        assert (await _ask(client, me)).status_code == 409
+    assert not _searches(inbox)
+
+
+async def test_checks_are_capped(oauth, inbox):  # noqa: F811
+    me = uuid.uuid4()
+    async with _fake(me, _row(me)) as client:
+        for _ in range(120):
+            assert (await _ask(client, me)).status_code == 200
+        answer = await _ask(client, me)
+    assert answer.status_code == 429
+    assert 0 < int(answer.headers["retry-after"]) <= 600
+
+
+async def test_since_is_at_most_15_minutes_back(database, oauth, inbox):  # noqa: F811
+    me = await _seed(database)
+    inbox("m1", "Verify", CODE_BODY, sender=SENDER, at=_now() - datetime.timedelta(hours=1))
+    async with _client(me) as client:
+        await _connect(client, me, codes=True)
+        answer = await _ask(client, me, since=(_now() - datetime.timedelta(days=1)).isoformat())
+    assert answer.json() == NOTHING | {"reason": "none"}

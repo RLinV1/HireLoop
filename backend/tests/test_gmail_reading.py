@@ -154,10 +154,11 @@ def inbox(monkeypatch):
 
     monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
 
-    def put(one: str, subject: str, body: str) -> None:
-        messages[one] = {"id": one, "internalDate": str(int(NOW.timestamp() * 1000)), "payload": {
+    def put(one: str, subject: str, body: str, sender: str = "Acme <no-reply@greenhouse.io>",
+            at: datetime.datetime = NOW) -> None:
+        messages[one] = {"id": one, "internalDate": str(int(at.timestamp() * 1000)), "payload": {
             "mimeType": "text/plain", "body": {"data": base64.urlsafe_b64encode(body.encode()).decode()},
-            "headers": [{"name": "From", "value": "Acme <no-reply@greenhouse.io>"},
+            "headers": [{"name": "From", "value": sender},
                         {"name": "Subject", "value": subject}]}}
 
     put.seen = seen

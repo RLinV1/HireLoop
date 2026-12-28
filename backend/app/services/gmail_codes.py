@@ -5,11 +5,17 @@ from dataclasses import dataclass
 from email.utils import parseaddr
 from typing import Literal
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.gmail_connection import GmailConnection
+from app.services import gmail, gmail_reading
 from app.services.gmail_reading import HIRING_SYSTEMS, Email, Tracked, same_company
+
+HOST = re.compile(r"[a-z0-9_-]+(?:\.[a-z0-9_-]+)*")
 
 _CODE = re.compile(r"(?<![\w-])(?:[0-9]{4,8}|(?=[A-Z]*[0-9])[A-Z0-9]{6,8})(?![\w-])")
 _PHRASE = re.compile(
-    r"(?:\b(?:verification|security|confirmation|access|activation|one-time)\s+(?:pass)?code(?: is\b)?:?"
+    r"(?:\b(?:verification|security|confirmation|access|activation|one[- ]time|[0-9]+[- ]digit)\s+(?:pass)?code(?: is\b)?:?"
     r"|(?:^[^\S\n]*|(?<=[.!?] )|\b(?:your|the|this|following)\s+)(?:pass)?code(?=[ \t]*:|\s+(?:is|below)\b))",
     re.IGNORECASE | re.MULTILINE)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n\s*\n")
@@ -97,6 +103,14 @@ def _under(host: str, domain: str) -> bool:
     return host == domain or host.endswith(f".{domain}")
 
 
+def mail_domains(host: str) -> tuple[str, ...]:
+    for site, mails in MAIL_OF.items():
+        if _under(host, site):
+            return mails
+    labels = host.split(".")
+    return tuple(".".join(labels[start:]) for start in range(len(labels) - 1))
+
+
 def site_sends(host: str, sender: str) -> bool:
     page, mail = host.lower(), _host(sender)
     for site, mails in MAIL_OF.items():
@@ -125,3 +139,20 @@ def pick(
     if len(found) > 1:
         return "several"
     return found[0] if found else "none"
+
+
+async def look(
+    db: AsyncSession, row: GmailConnection, host: str, since: datetime.datetime, wide: bool,
+) -> Found | Literal["none", "several"]:
+    query = "-from:me -in:chats"
+    if not wide:
+        domains = mail_domains(host)
+        if not domains:
+            return "none"
+        query += f" from:({' OR '.join(domains)})"
+    refresh = gmail.decrypt(row.secret)
+    tracked = await gmail_reading._tracked(db, row.applicant_id) if wide else None
+    await db.commit()
+    messages = [one async for one in gmail_reading._new_messages(
+        await gmail._access_token(refresh), since, set(), query=query, most=20)]
+    return pick(messages, host, since, tracked)

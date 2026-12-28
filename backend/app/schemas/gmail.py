@@ -5,7 +5,16 @@ import datetime
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+)
+
+from app.schemas.site_accounts import Url
 
 MAX_LINK = 2048
 
@@ -48,6 +57,7 @@ class GmailStatus(BaseModel):
     read_available: bool = False
     read_replies: bool = False
     read_error: str | None = None
+    read_codes: bool = False
 
 
 class AppPasswordConnect(BaseModel):
@@ -65,6 +75,23 @@ class GmailPrefs(BaseModel):
     notify_needs_input: bool | None = None
     notify_errors: bool | None = None
     read_replies: Literal[False] | None = None
+    read_codes: bool | None = None
+
+
+class CodeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: Url
+    since: AwareDatetime
+    wide: bool = False
+
+
+class CodeAnswer(BaseModel):
+    code: str | None = None
+    sender: str | None = None
+    at: datetime.datetime | None = None
+    for_page: bool = False
+    reason: Literal["none", "several"] | None = None
 
 
 class CheckResult(BaseModel):
