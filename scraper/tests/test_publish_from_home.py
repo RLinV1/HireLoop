@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import json
 import subprocess
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -12,7 +13,7 @@ import pytest
 import publish_from_home
 from workit_scraper import __main__ as run
 from workit_scraper.providers import Board
-from workit_scraper.store import RunStats
+from workit_scraper.store import BoardReads, RunStats, Store, save
 
 WORKDAY = {"apply_url": "https://acme.wd1.myworkdayjobs.com/jobs/job/1", "title": "Intern"}
 ICIMS = {"apply_url": "https://careers-acme.icims.com/jobs/12/intern/job", "title": "Intern"}
@@ -67,7 +68,7 @@ def test_main_pushes_only_the_systems_it_read(
     monkeypatch.setattr(publish_from_home, "origin", lambda: "remote")
     monkeypatch.setattr(publish_from_home, "push", lambda rows, url: sent.append(rows))
     assert publish_from_home.main(argv) == code
-    assert asked == [["--only", "workday", "icims"]]
+    assert asked == [["--only", "workday", "icims", "--not-read-for", "12"]]
     assert sent == pushed
 
 
@@ -96,3 +97,28 @@ def test_only_reads_the_named_hiring_systems(tmp_path, monkeypatch) -> None:
         monkeypatch.setattr(run, name, tmp_path / name)
     assert run.main(["--only", "workday", "icims", "--boards", str(tmp_path / "boards.csv")]) == 0
     assert read == boards[1:]
+
+
+def test_a_board_read_in_the_last_hours_is_not_read_again(tmp_path, monkeypatch) -> None:
+    fresh, old, never = (Board("workday", f"{name}.wd12/jobs", name) for name in ("a", "b", "c"))
+    now = datetime.now(UTC)
+
+    def reads(hours: int) -> BoardReads:
+        at = (now - timedelta(hours=hours)).isoformat()
+        return BoardReads(first_read_at=at, last_read_at=at)
+
+    read: list[Board] = []
+
+    def scrape(due, robots, before):
+        read.extend(due)
+        return [], RunStats(), [], []
+
+    for name in ("JOBS_JSON", "PAGE_HTML", "FEED_JSON", "CLOSINGS_JSON", "METRICS_JSON"):
+        monkeypatch.setattr(run, name, tmp_path / name)
+    boards = {fresh.key: reads(1), old.key: reads(30)}
+    save(Store(now.isoformat(), RunStats(), [], boards), tmp_path / "JOBS_JSON")
+    monkeypatch.setattr(run, "load_boards", lambda path: [fresh, old, never])
+    monkeypatch.setattr(run, "scrape", scrape)
+    args = ["--not-read-for", "12", "--boards", str(tmp_path / "boards.csv")]
+    assert run.main(args) == 0
+    assert read == [never, old]
