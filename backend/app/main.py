@@ -20,6 +20,7 @@ from app.config import get_settings
 from app.connector.server import ROUTES as CONNECTOR_ROUTES
 from app.connector.server import connector
 from app.db import get_sessionmaker
+from app.metrics import RequestMetrics, serving
 from app.routers.admin_accounts import router as admin_accounts_router
 from app.routers.ai_settings import router as ai_settings_router
 from app.routers.app_contract import router as app_contract_router
@@ -99,8 +100,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # down leaves SCOUT_MODEL in use.
     await _load_local_model()
     # The connector's MCP server (KAN-377) answers only while this runs.
-    async with connector.running(), gmail_reading.running():
-        yield
+    with serving(get_settings().metrics_port):
+        async with connector.running(), gmail_reading.running():
+            yield
 
 
 app = FastAPI(
@@ -139,6 +141,8 @@ async def extension_version(request: Request, call_next):
         )
     return await call_next(request)
 
+
+app.add_middleware(RequestMetrics)
 
 app.include_router(auth_router)
 app.include_router(jobs_router)

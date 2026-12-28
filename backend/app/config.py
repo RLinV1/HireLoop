@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     # connection there took ~1 s, the most of every request (2026-10-21).
     db_pool_size: int = Field(default=0, ge=0)
 
+    metrics_port: int = Field(default=0, ge=0, le=65535)
+
     # The session pooler for alembic to use for migrations
     direct_url: str | None = None
 
