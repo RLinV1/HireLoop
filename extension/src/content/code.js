@@ -12,6 +12,8 @@
   const NOT_CODE = /\b(postal|postcode|zip|zipcode|country|area|dial(l?ing)?|referr?al|referrer|promo\w*|coupon|discount|invit\w*|requisition|employee)\b|\b(post|job|req) ?code\b/;
   const BARE = /^code( required)?$/;
   const OTHER_FIELD = /\b(phone|mobile|cell)( phone)? number\b|\be ?mail address\b|\bdate of birth\b|\bsocial security\b/;
+  const CONTACT_FIRST = /^((your|work|home|primary) )*(phone|mobile|cell|telephone|e ?mail)\b(?! (((verification|security|confirmation|access|activation|one time|\d+ digit) )?(code|passcode)|otp)\b)/;
+  const CHANNEL_CODE = /\b(sms|e ?mail) code\b|^code (from|sent to) (your )?(e ?mail|phone|sms|text)\b/;
   const OTHER_AUTOCOMPLETE = /^(tel.*|email|cc-.*|bday.*|postal-code)$/;
   const NEARBY = 300;
   const TEXT_TYPES = new Set(["", "text", "tel", "number"]);
@@ -20,11 +22,12 @@
 
   function namesOther(words) {
     const other = words.search(OTHER_FIELD);
-    const code = words.search(submit.PHRASE);
+    const code = words.search(new RegExp(`${submit.PHRASE.source}|${CHANNEL_CODE.source}`));
     return other >= 0 && (code < 0 || other < code);
   }
 
-  const isCode = (words) => words.some((w) => submit.PHRASE.test(w) || BARE.test(w)) && !words.some((w) => NOT_CODE.test(w) || namesOther(w));
+  const isCode = (words, names = words) => words.some((w) => [submit.PHRASE, CHANNEL_CODE, BARE].some((p) => p.test(w)))
+    && !words.some((w) => NOT_CODE.test(w) || namesOther(w)) && !names.some((w) => CONTACT_FIRST.test(w));
   const otherKind = (el) => (el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/).some((t) => OTHER_AUTOCOMPLETE.test(t));
   const textLike = (el) => TEXT_TYPES.has((el.getAttribute("type") || "").toLowerCase());
   const free = (el) => !el.value && !el.readOnly && !submit.disabled(el);
@@ -49,6 +52,9 @@
     return words;
   }
 
+  const groupNames = (group, els) => [...els.flatMap(submit.boxWords),
+    ...[group.closest("[aria-label]")?.getAttribute("aria-label"), group.closest("fieldset")?.querySelector("legend")?.textContent].map(text.norm)];
+
   function find(doc) {
     const inputs = [...doc.querySelectorAll("input")].filter((el) => textLike(el) && submit.onScreen(el) && !otherKind(el));
     const found = inputs.filter((el) => el.maxLength !== 1 && free(el) && isCode(submit.boxWords(el)))
@@ -59,7 +65,7 @@
       if (group) groups.set(group, [...(groups.get(group) || []), el]);
     }
     for (const [group, els] of groups) {
-      if (els.length >= 4 && els.length <= 8 && els.every(free) && isCode(groupWords(group, els))) found.push({ els });
+      if (els.length >= 4 && els.length <= 8 && els.every(free) && isCode(groupWords(group, els), groupNames(group, els))) found.push({ els });
     }
     return found.length === 1 ? found[0] : null;
   }

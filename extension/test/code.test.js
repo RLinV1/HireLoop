@@ -270,3 +270,53 @@ test("a long page around the boxes neither makes nor breaks a split group", () =
   assert.ok(find(page(`<section><p>Referral code programme</p>${filler}<div><p>Enter the verification code</p><div>${ones(6)}</div></div></section>`)));
   assert.equal(find(page(`<section><p>Verification code help</p>${filler}<div><div>${ones(8)}</div></div></section>`)), null);
 });
+
+const CONTACT_FIELDS = {
+  "a phone box that mentions a code": '<label for="c">Phone (we will text a verification code)</label><input id="c" type="tel">',
+  "a mobile box that mentions a code": '<label for="c">Mobile * - a verification code will be sent</label><input id="c" type="tel">',
+  "an email box that mentions a code": '<label for="c">Email (we will send you a verification code)</label><input id="c">',
+  "a box named email with a code placeholder": '<input name="email" placeholder="We send a verification code here">',
+  "a box named phone with a code placeholder": '<input name="phone" type="tel" placeholder="For your verification code">',
+  "a work email box": '<input aria-label="Your work email, for the security code">',
+  "a box of type email": '<input type="email" aria-label="Verification code">',
+  "split boxes under a Phone legend": `<fieldset><legend>Phone</legend><p>We will send a verification code</p><div>${ones(8)}</div></fieldset>`,
+};
+for (const [name, html] of Object.entries(CONTACT_FIELDS)) {
+  test(`no code box is found with ${name}`, () => {
+    assert.equal(find(page(`<form>${html}</form>`)), null);
+  });
+}
+
+const CHANNEL_CODES = {
+  ...Object.fromEntries(["Email verification code", "Phone verification code", "Email code", "SMS code", "Code from your email",
+    "Enter the code sent to your phone"].map((words) => [words, `<label for="c">${words}</label><input id="c">`])),
+  "name emailVerificationCode": '<input name="emailVerificationCode">',
+  "split boxes under an Email Verification heading": `<h2>Email Verification</h2><p>Enter the code</p><div>${ones(6)}</div>`,
+};
+for (const [name, html] of Object.entries(CHANNEL_CODES)) {
+  test(`a code box is found with ${name}`, () => {
+    assert.ok(find(page(`<form>${html}</form>`)));
+  });
+}
+
+const CUSTOM_FIELDS = {
+  "a custom dropdown": '<div role="combobox">Select One</div>',
+  "a custom list": '<ul role="listbox"><li role="option">One</li></ul>',
+  "a rich text box": '<div contenteditable="true"></div>',
+  "a bare editable box": "<div contenteditable></div>",
+  "a hidden file input": '<div hidden><input type="file"></div>',
+};
+for (const [name, extra] of Object.entries(CUSTOM_FIELDS)) {
+  test(`Verify is not pressed on a form that also has ${name}`, () => {
+    const p = verifyPage({ extra });
+    assert.match(p.why(), /more than a code/);
+    assert.equal(p.press(), false);
+    assert.deepEqual(p.presses, []);
+  });
+}
+
+test("Verify is pressed beside custom fields the person can't use", () => {
+  const p = verifyPage({ extra: '<div hidden><div role="combobox"></div><div contenteditable="true"></div></div>'
+    + '<input type="file" disabled><div contenteditable="false"></div>' });
+  assert.equal(p.why(), null);
+});

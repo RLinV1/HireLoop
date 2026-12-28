@@ -376,7 +376,10 @@
     if (!box.els.every((el) => el.value)) return "the code box is empty";
     const boxes = boxesOf(scope);
     if (boxes.some((el) => el.type === "password")) return "the form also asks for a password";
-    if (boxes.some((el) => !box.els.includes(el) && fillable(el))) return "the form asks for more than a code";
+    const custom = [...scope.querySelectorAll("[role='combobox'], [role='listbox'], [contenteditable]:not([contenteditable='false'])")]
+      .filter((el) => !el.matches("input, select, textarea"));
+    if (boxes.some((el) => !box.els.includes(el) && fillable(el)) || custom.some((el) => !disabled(el) && onScreen(el))
+      || scope.querySelector("input[type='file']:not(:disabled)")) return "the form asks for more than a code";
     if (typing(doc, boxes)) return "you're typing in the form";
     return verifyButton(scope) ? null : "there isn't exactly one Verify button";
   }
