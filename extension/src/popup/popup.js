@@ -8,13 +8,28 @@ const $ = (id) => document.getElementById(id);
 // The version Release Please writes into manifest.json (docs/releases.md).
 $("version").textContent = `v${chrome.runtime.getManifest().version}`;
 
+const GONE = "HireLoop was updated. Reload this page to use it again.";
+
 function send(message) {
   return new Promise((resolve) => {
-    chrome.runtime.sendMessage(message, (reply) => {
-      if (chrome.runtime.lastError) resolve({ ok: false, error: chrome.runtime.lastError.message });
-      else resolve(reply || { ok: false, error: "No answer from the extension." });
-    });
+    try {
+      chrome.runtime.sendMessage(message, (reply) => {
+        if (chrome.runtime.lastError) resolve({ ok: false, error: chrome.runtime.lastError.message });
+        else resolve(reply || { ok: false, error: "No answer from the extension." });
+      });
+    } catch {
+      resolve({ ok: false, error: GONE });
+    }
   });
+}
+
+for (const type of ["click", "change", "submit"]) {
+  window.addEventListener(type, (event) => {
+    if (chrome.runtime?.id) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    say(GONE, true);
+  }, true);
 }
 
 function say(text, error = false) {
