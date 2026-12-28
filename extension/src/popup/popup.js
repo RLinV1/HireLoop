@@ -57,10 +57,10 @@ function draw(status) {
     show(own ? "server" : "connect");
   } else if (!status.signedIn) {
     if (status.email) $("email").value = status.email;
+    const live = status.apiUrl === jfhServer.DEFAULT_API_URL && Boolean(webPattern);
+    $("sign-in-here").hidden = live;
+    $("website-sign-in").hidden = !live;
     show("sign-in");
-    send({ type: "signInWays" }).then((reply) => {
-      $("google-sign-in").hidden = !(reply.ok && Array.isArray(reply.data) && reply.data.includes("google"));
-    });
   } else {
     if (!$("sign-in").hidden) say("");
     $("who").textContent = status.email || "your account";
@@ -143,6 +143,7 @@ function connectTo(address, button, web) {
     const reply = await send({ type: "connect", apiUrl: server.base });
     if (!reply.ok) return say(reply.error, true);
     draw(reply.data);
+    if (web && !reply.data.signedIn) await openWebsite();
   });
 }
 
@@ -171,18 +172,21 @@ $("sign-in-form").addEventListener("submit", (event) => {
   });
 });
 
+async function openWebsite() {
+  const reply = await send({ type: "browserSignIn" });
+  if (!reply.ok) return say(reply.error, true);
+  say("Finish signing in on the page that opened.");
+}
+
 function signInOnWebsite(event) {
   busy(event.currentTarget, async () => {
     if (!webPattern) return say("Your server doesn't name its website. Sign in with your password.", true);
     const granted = await chrome.permissions.request({ origins: [webPattern] });
     if (!granted) return say("The extension needs to reach the HireLoop website to sign in there.", true);
-    const reply = await send({ type: "browserSignIn" });
-    if (!reply.ok) return say(reply.error, true);
-    say("Finish signing in on the page that opened.");
+    await openWebsite();
   });
 }
 $("browser-sign-in").addEventListener("click", signInOnWebsite);
-$("google-button").addEventListener("click", signInOnWebsite);
 
 function showRestart() {
   $("restart").hidden = false;
@@ -355,10 +359,11 @@ if (framed) {
     pageTab = tab.id;
     $("fold").hidden = $("close-panel").hidden = false;
   });
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && (changes.email || changes.apiUrl)) refresh();
-  });
 }
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.email || changes.apiUrl)) refresh();
+  if (area === "session" && changes.accessToken?.newValue && !$("sign-in").hidden) refresh();
+});
 async function tellPage(message) {
   try {
     await chrome.tabs.sendMessage(pageTab, { type: "pagePanel", ...message }, { frameId: 0 });

@@ -93,7 +93,7 @@ test("the service worker answers the web app's exact origin only: Auto Apply's m
 test("the service worker's privileged requests stay popup-only", () => {
   const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
   const set = /const POPUP_ONLY = new Set\(\[([\s\S]*?)\]\)/.exec(bg)[1];
-  for (const type of ["connect", "signIn", "signInWays", "browserSignIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken", "autoApply", "autoApplyAllowed", "resumeFile"]) {
+  for (const type of ["connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken", "autoApply", "autoApplyAllowed", "resumeFile"]) {
     assert.match(set, new RegExp(`"${type}"`), type);
   }
 });
