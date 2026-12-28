@@ -1,15 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: An emailed code is filled while an account is created
-With Fill Verification Codes From Gmail on, after HireLoop fills a Create Account form with the saved account, the extension SHALL look for the emailed code in that tab, on the same hostname, within 15 minutes, while the page shows one empty code box. It SHALL ask every 5 seconds for at most 2 minutes and fill one code for each sign-up. It SHALL type only a code whose email matches the page, and SHALL stop when the person types in the box. It SHALL NOT save the code, nor collect it as an answer to the form, whoever typed it.
+With Fill Verification Codes From Gmail on, after HireLoop fills a Create Account form with the saved account, the extension SHALL look for the emailed code in that tab, on the same hostname, within 15 minutes, while the page shows one empty code box. It SHALL ask every 5 seconds for at most 2 minutes and fill one code for each sign-up. It SHALL type only a code whose email matches the page.
 
 #### Scenario: The site emails a code
 - **WHEN** the page shows a code box after the form was filled and the site's email arrives
 - **THEN** the code is filled and the panel names the sender
 
-#### Scenario: The person types or pastes the code
-- **WHEN** a code box holds a code and the form's answers are saved
-- **THEN** the code is not among them, and an ordinary answer such as a code sample link still is
+#### Scenario: The person types in the code box
+- **WHEN** the person types in the code box while the extension waits for a code
+- **THEN** it stops looking, and a reload does not start it again
 
 #### Scenario: The page reloads
 - **WHEN** the page reloads after a code was filled, or after the 2 minutes
@@ -26,6 +26,13 @@ With Fill Verification Codes From Gmail on, after HireLoop fills a Create Accoun
 #### Scenario: The switch was just turned on
 - **WHEN** the person turns the switch on and then fills a Create Account form
 - **THEN** the extension waits for the code at once
+
+### Requirement: An emailed code is never saved
+The extension SHALL NOT save an emailed code, nor collect it as an answer to the form, whoever typed it.
+
+#### Scenario: The person types or pastes the code
+- **WHEN** a code box holds a code and the form's answers are saved
+- **THEN** the code is not among them, and an ordinary answer such as a code sample link still is
 
 ### Requirement: The envelope checks Gmail once for each press
 The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gmail once for each press. It SHALL fill only a code whose email matches the page. Otherwise, or when the page has no box to fill, the panel SHALL show the code, its sender and Copy. It SHALL NOT press Verify. The envelope SHALL show only to a signed-in person whose server offers codes.

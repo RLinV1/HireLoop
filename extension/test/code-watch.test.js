@@ -351,7 +351,7 @@ test("signing out while the setting is read leaves no wait behind", async () => 
   await w.signUp();
   w.all["/autofill/me"] = () => new Promise((r) => { answer = r; });
   const signing = w.signUp();
-  for (let i = 0; i < 50 && !answer; i++) await settle();
+  for (const end = Date.now() + 5000; !answer && Date.now() < end;) await new Promise((r) => setTimeout(r, 1));
   assert.ok(answer, "the setting is read");
   await w.send({ type: "signOut" }, 1, "chrome-extension://me/src/popup/popup.html");
   answer(ME);
