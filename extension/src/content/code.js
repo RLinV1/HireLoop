@@ -1,0 +1,73 @@
+(function (root, factory) {
+  const req = typeof require === "function";
+  const deps = { text: req ? require("./text.js") : root.__jfh.text, submit: req ? require("./submit.js") : root.__jfh.submit };
+  const api = factory(deps);
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.__jfh = Object.assign(root.__jfh || {}, { code: api });
+})(globalThis, function (deps) {
+  "use strict";
+
+  const { text, submit } = deps;
+
+  const NOT_CODE = /\b(postal|postcode|zip|zipcode|country|area|dial(l?ing)?|referr?al|referrer|promo\w*|coupon|discount|invit\w*|requisition|employee)\b|\b(post|job|req) ?code\b/;
+  const TEXT_TYPES = new Set(["", "text", "tel", "number"]);
+  const CONTROLS = "input:not([type='hidden']), select, textarea";
+  const BOUNDARY = "form, dialog, [role='form'], [role='dialog']";
+
+  const isCode = (words) => words.some((w) => submit.CODE.test(w)) && !words.some((w) => NOT_CODE.test(w));
+  const textLike = (el) => TEXT_TYPES.has((el.getAttribute("type") || "").toLowerCase());
+  const free = (el) => !el.value && !el.readOnly && !submit.disabled(el);
+
+  function groupOf(el) {
+    for (let n = el.parentElement; n && n !== el.ownerDocument.body; n = n.parentElement) {
+      if ([...n.querySelectorAll("input")].filter((i) => i.maxLength === 1).length >= 4) return n;
+    }
+    return null;
+  }
+
+  function groupWords(group, els) {
+    const words = els.flatMap(submit.boxWords);
+    let n = group;
+    for (; ; n = n.parentElement) {
+      words.push(...[n.getAttribute("aria-label"), n.id, n.getAttribute("name"),
+        ...(n.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => id && n.ownerDocument.getElementById(id)?.textContent)].map(text.norm));
+      const up = n.parentElement;
+      if (n.matches(BOUNDARY) || !up || up === n.ownerDocument.body || [...up.querySelectorAll(CONTROLS)].some((c) => !els.includes(c))) break;
+    }
+    words.push(text.norm(n.textContent));
+    return words;
+  }
+
+  function find(doc) {
+    const inputs = [...doc.querySelectorAll("input")].filter((el) => textLike(el) && submit.shown(el));
+    const found = inputs.filter((el) => el.maxLength !== 1 && free(el) && (el.getAttribute("autocomplete") === "one-time-code" || isCode(submit.boxWords(el))))
+      .map((el) => ({ els: [el] }));
+    const groups = new Map();
+    for (const el of inputs.filter((i) => i.maxLength === 1)) {
+      const group = groupOf(el);
+      if (group) groups.set(group, [...(groups.get(group) || []), el]);
+    }
+    for (const [group, els] of groups) {
+      if (els.length >= 4 && els.length <= 8 && els.every(free) && isCode(groupWords(group, els))) found.push({ els });
+    }
+    return found.length === 1 ? found[0] : null;
+  }
+
+  function fill(box, code, setText) {
+    const { els } = box;
+    if (!code || !els.every((el) => el.isConnected && free(el))) return false;
+    if (els.length === 1) {
+      const max = els[0].maxLength;
+      if (max > 0 && code.length > max) return false;
+      setText(els[0], code);
+      return els[0].value === code;
+    }
+    if (code.length !== els.length) return false;
+    els.forEach((el, i) => {
+      if (el.value !== code[i]) setText(el, code[i]);
+    });
+    return els.every((el, i) => el.value === code[i]);
+  }
+
+  return { find, fill };
+});
