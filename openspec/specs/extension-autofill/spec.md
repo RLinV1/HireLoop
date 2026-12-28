@@ -938,7 +938,7 @@ the form's questions and answers to the applicant's own server as a draft,
 about three seconds after the last change and when the page is left, and SHALL
 mark which answers HireLoop AI wrote. Each save SHALL replace the last one,
 keeping answers from earlier steps of the same form. Nothing SHALL be saved
-when "Track my applications and save my answers" is off.
+while the extension is signed out.
 
 #### Scenario: The applicant never presses Submit
 - **WHEN** the applicant fills a form, types an answer and closes the tab without submitting
@@ -2268,3 +2268,11 @@ With Submit Without Review and Submit for me both on, read fresh for each form, 
 #### Scenario: A tab the person opened
 - **WHEN** the person fills a form that Auto Apply did not open
 - **THEN** nothing is pressed for them
+
+### Requirement: The privacy policy names only controls that exist
+The extension's privacy policy SHALL name only buttons and settings that the
+extension or the website's Auto Apply settings show.
+
+#### Scenario: A setting is removed
+- **WHEN** a setting is removed from the side panel and the policy still names it
+- **THEN** the extension's tests fail

@@ -59,8 +59,8 @@ export default function TermsPage() {
       <p>
         AI features (tailoring, cover letters, answers, the ATS score) can be wrong. HireLoop checks
         that a tailored resume adds no facts you did not give it, but read everything before you
-        send it. The AI runs on a local Ollama model or on your own Claude app, never on a HireLoop
-        service.
+        send it. The AI is your own Claude or ChatGPT, your own Anthropic or OpenAI API key, or, on
+        a copy you run yourself, a model its operator picked.
       </p>
 
       <h2>Your Content</h2>

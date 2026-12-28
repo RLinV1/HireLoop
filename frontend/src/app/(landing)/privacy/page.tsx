@@ -25,8 +25,10 @@ export default function PrivacyPage() {
         installed it yourself, that is you.
       </p>
       <p>
-        The HireLoop authors never receive your data. Neither does WorkIt, the open-source project
-        HireLoop is built on. HireLoop has no analytics, no tracking and no ads.
+        The live site, gethireloop.me, is run by HireLoop&apos;s authors, so they are its operator
+        and it holds the data you save there. If you use any other copy, the authors never receive
+        your data. WorkIt, the open-source project HireLoop is built on, never does. HireLoop has no
+        analytics, no tracking and no ads.
       </p>
 
       <h2>What HireLoop Stores</h2>
@@ -50,12 +52,13 @@ export default function PrivacyPage() {
         </li>
         <li>
           If you connect them: your Gmail sign-in, the job-site passwords in the password manager,
-          and a Claude token.
+          your own Anthropic or OpenAI API key, and a Claude token.
         </li>
       </ul>
       <p>
         All of it lives in the database and file storage of this server&apos;s own Docker Compose
-        stack (a self-hosted Supabase). Nothing is copied to anyone else&apos;s server.
+        stack (a self-hosted Supabase). The live site runs on Google Cloud, which also keeps its
+        daily backups for 7 days.
       </p>
 
       <h2>How Secrets Are Protected</h2>
@@ -67,6 +70,10 @@ export default function PrivacyPage() {
         <li>
           Job-site passwords in the password manager are encrypted with their own key in the stack,
           each one bound to your account.
+        </li>
+        <li>
+          Your own API key is encrypted in the stack too. HireLoop shows only its last four
+          characters.
         </li>
         <li>HireLoop keeps only a hash of your Claude token, never the token itself.</li>
       </ul>
@@ -80,16 +87,24 @@ export default function PrivacyPage() {
 
       <h2>AI Features</h2>
       <p>
-        By default, AI features (reading resumes, tailoring, cover letters) use Ollama, a local
-        model that runs inside the stack. Your text stays on this server. The operator can point
-        HireLoop at a different model service instead; then the text a feature needs goes to that
-        service.
+        The live site has no AI model of its own. AI features there use only what you connect: your
+        own Claude or ChatGPT, or your own Anthropic or OpenAI API key.
       </p>
       <p>
-        You can also connect your own Claude app through HireLoop&apos;s MCP server. Claude then
-        reads only what its tools return, and only when you ask it to. Claude never gets your
-        contact details, your application answers or your resume files. What Claude does with that
-        text is covered by your own agreement with Anthropic. See{" "}
+        On a copy you run yourself, Local AI is off until someone turns it on in Settings &gt; AI
+        Models. It uses Ollama, a model that runs inside the stack, so your text stays on that
+        server. The operator can point HireLoop at a different model service instead; then the text
+        a feature needs goes to that service.
+      </p>
+      <p>
+        If you save your own API key, HireLoop sends the question and the parts of your experience
+        it needs to that provider, under your account, to draft answers and interview prep.
+      </p>
+      <p>
+        You can also connect your own Claude or ChatGPT through HireLoop&apos;s MCP server. It then
+        reads only what HireLoop&apos;s tools return, and only when you ask it to. It never gets
+        your contact details, your application answers or your resume files. What it does with that
+        text is covered by your own agreement with Anthropic or OpenAI. See{" "}
         <Link href="/docs/mcp">HireLoop Connector for Claude</Link> for the full list.
       </p>
 
@@ -102,22 +117,37 @@ export default function PrivacyPage() {
 
       <h2>The Chrome Extension</h2>
       <p>
-        The HireLoop extension talks only to the server address you give it. It fills job
-        applications from your own HireLoop data for you to review. It never solves a CAPTCHA: you
-        always do that yourself. With Create Accounts for Me on in Settings (on until you turn it
-        off), it presses a job site&apos;s Create Account button on a form it filled from your saved
-        account, once for each account, and presses Sign In once in the tabs Auto Apply opens. For
-        jobs in your Auto Apply queue, with Submit for Me on in Settings (on until you turn it off),
-        it presses Submit on a form it filled completely. With Submit Without Review on (off until
-        you turn it on), it also sends forms with answers AI wrote and goes through Workday forms
-        step by step, without you reading them first. With Tick Agreement Boxes for Me on in the
-        extension (on until you turn it off), it accepts the terms, privacy, required agreement and
-        application message boxes on the forms it fills and lists each one so you can untick it. It
-        also presses I Agree on a site&apos;s own privacy or terms notice and lists that too.
-        Installing it lets it work on every https site, because job applications are on many sites;
-        it sends nothing about a page that is not a job or an application, and you can limit its
-        site access in Chrome. It has no analytics and loads no code from the internet. When an
-        application goes in, it marks the job as Applied in your tracker.
+        The HireLoop extension talks only to the server you connect it to. It fills job applications
+        from your own HireLoop data for you to review. It never solves a CAPTCHA: you always do that
+        yourself. With Create Accounts for Me on in Settings (on until you turn it off), it presses
+        a job site&apos;s Create Account button on a form it filled from your saved account, once
+        for each account, and presses Sign In once in the tabs Auto Apply opens. For jobs in your
+        Auto Apply queue, with Submit for Me on in Settings (on until you turn it off), it presses
+        Submit on a form it filled completely. With Submit Without Review on (off until you turn it
+        on), it also sends forms with answers AI wrote and goes through Workday forms step by step,
+        without you reading them first. With Tick Agreement Boxes for Me on in the extension (on
+        until you turn it off), it accepts the terms, privacy, required agreement and application
+        message boxes on the forms it fills and lists each one so you can untick it. It also presses
+        I Agree on a site&apos;s own privacy or terms notice and lists that too. Installing it lets
+        it work on every https site, because job applications are on many sites; it sends nothing
+        about a page that is not a job or an application, and you can limit its site access in
+        Chrome. It has no analytics and loads no code from the internet. When an application goes
+        in, it marks the job as Applied in your tracker.
+      </p>
+      <p>
+        While its panel is open on a job page, it sends that page&apos;s address and title to this
+        server, to find the job, pick a resume and work out its ATS score. After a fill it also
+        sends the job&apos;s text and any written questions, and saves your answers as you type so
+        you can come back to them. It never saves passwords, codes, government IDs, birth dates,
+        payment fields or self-identification answers from a form.
+      </p>
+      <p>
+        The extension&apos;s use of information follows the Chrome Web Store User Data Policy,
+        including its Limited Use requirements. Its{" "}
+        <a href="https://github.com/RLinV1/HireLoop/blob/main/extension/PRIVACY.md">
+          own privacy policy
+        </a>{" "}
+        lists each kind of data and where it goes.
       </p>
 
       <h2>What The Server Contacts</h2>
