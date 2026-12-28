@@ -59,7 +59,10 @@ HireLoop is open source under the MIT license.
 `assets/screenshot-1-1280x800.png` to `screenshot-4-1280x800.png`; small promo
 tile `assets/promo-small-440x280.png`; marquee `assets/promo-marquee-1400x560.png`.
 
-**Official URL:** none. **Homepage URL:** https://github.com/RLinV1/HireLoop
+**Promo video:** optional, and only a YouTube link. The demo film is
+`frontend/public/demo/hireloop-film.mp4`; the user uploads it.
+
+**Official URL:** none. **Homepage URL:** https://gethireloop.me
 **Support URL:** https://github.com/RLinV1/HireLoop/issues
 
 ## Privacy practices tab
