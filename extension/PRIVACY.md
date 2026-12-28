@@ -1,9 +1,9 @@
 # HireLoop extension privacy policy
 
-Last updated: 2026-12-26
+Last updated: 2026-12-28
 
 The HireLoop Chrome extension ("the extension") fills job application forms
-with data from **the HireLoop server you connect to**. That is the live site,
+with data from the HireLoop server you connect to. That is the live site,
 gethireloop.me, which HireLoop's authors run, unless you set the address of your
 own self-hosted server in Settings. "Your server" below means the one you
 connected to. On the live site, your data is stored there under
@@ -18,11 +18,12 @@ receive nothing.
 | Your HireLoop email and password | You type them in the side panel | Sent only to your server to sign in. The password is never saved. |
 | Sign-in tokens | Your server | The short-lived token is kept in memory (session storage) and is cleared when the browser closes. The refresh token is kept in the extension's own storage on your computer, which web pages cannot read. |
 | Your profile, application answers, experience and resume | Your server | Held in memory while you fill a form, then dropped |
-| The form on the page you choose to fill (field labels, the written questions) | The page, only after you click **Fill this page** or press the shortcut | Read in your browser. When you fill a page, its empty written questions go to your server to be drafted. With **Answer Written Questions Automatically** off in Settings, a question goes only when you press **Autofill with HireLoop AI** in its box. |
+| The form on the page you choose to fill (field labels, the written questions) | The page, after you click **Fill** or press the shortcut, or in a tab Auto Apply opens | Read in your browser. When you fill a page, its empty written questions go to your server to be drafted. With **Answer Written Questions Automatically** off in Settings, a question goes only when you press **Autofill with HireLoop AI** in its box. |
+| The address and title of the open page | The page in front, only while HireLoop's panel is open there and the address is on a known hiring system or looks like a job | Sent to your server, which looks for that job in HireLoop, picks a resume and works out the ATS score. This happens without a press. After a fill, the job's text goes too, for the score. |
 | Your saved cover letters | Your server | The letter for the job you are filling is read, put into the form or attached as a file, then dropped. When you press **Write a cover letter**, the page's job text, company and title go to your server to write it. |
-| The job you started or submitted (page address, company, title) | The page you filled, when you press Fill, and after you press its Submit yourself | The address, company and title go to your server, which adds the job to your tracker as In Progress, then Applied. |
+| The job you started or submitted (page address, company, title) | The page you filled, when you press Fill, and when the application is submitted, by you or by Submit for me | The address, company and title go to your server, which adds the job to your tracker as In Progress, then Applied. |
 | The job you save with **Add to Tracker** (page address, company, title, the job's text on the page) | The open page, only when you press the button | Sent to your server, which keeps it on your Tracker for you only. |
-| Your answers to the form's questions, and whether the page says the application went in | The form, after you press Fill and as you type, and the page's text after you submit | The page's text is read in your browser only. The questions and your answers are saved to your server only, a few seconds after you stop typing, so you don't lose them if you never press Submit. They show in HireLoop, and the typed ones go back into the form's empty boxes when you press Fill on it again. Once the site confirms your submit, the final answers replace them, with which resume and cover letter the form took. They go to no one else. Turn all of this off with **Track my applications and save my answers** in the side panel. |
+| Your answers to the form's questions, and whether the page says the application went in | The form, after you press Fill and as you type, and the page's text after you submit | The page's text is read in your browser only. The questions and your answers are saved to your server only, a few seconds after you stop typing, so you don't lose them if you never press Submit. They show in HireLoop, and the typed ones go back into the form's empty boxes when you press Fill on it again. Once the site confirms your submit, the final answers replace them, with which resume and cover letter the form took. They go to no one else. There is no switch for this. It stops when you sign out or press **Forget server**. |
 | The resume file you press **View** on | Your server | Read with the extension's own sign-in and opened in a tab or downloaded, then dropped. |
 | Job-site account passwords | Your server, which makes and stores them encrypted | Filled only into that same site's sign-in or create-account form |
 
@@ -31,8 +32,9 @@ receive nothing.
 - It sends nothing to any third party. The only server it contacts is the one
   you connect to, and it contacts none until you press Connect.
 - It has no analytics, tracking, ads or crash reporting.
-- It reads a page only when you ask it to fill or score that page, or, once
-  you turn on Auto Apply, in the tabs it opens from your own queue.
+- It reads a page's form only when you ask it to fill that page, or in the
+  tabs Auto Apply opens from your own queue. With its panel open on a job page,
+  it also uses that page's address and title, as the table says.
 - It does not run code downloaded from the internet. All its code ships in
   the package.
 - It does not sell or transfer your data, and does not use it for anything

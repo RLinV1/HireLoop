@@ -88,7 +88,7 @@ Fill job application forms with the user's own data from the user's HireLoop acc
 **Remote code:** No, I am not using remote code. (All JavaScript ships in the
 package; the CSP is `script-src 'self'`.)
 
-**Data usage.** Tick these boxes, because the extension handles them, even
+**Data usage.** Tick the boxes marked yes and the first two, because the extension handles them, even
 though it only passes them between the page and the user's own server:
 
 - Personally identifiable information (name, email, address, phone)
@@ -96,13 +96,14 @@ though it only passes them between the page and the user's own server:
 - Personal communications: no
 - Location: no (beyond the address the user saved on their profile, covered
   above)
-- Web history: no
+- Web history: yes (the address and title of a job page open beside the panel,
+  and of the jobs the user tracks, go to the user's own server)
 - User activity: no
 - Website content: yes (the form fields and questions on the page the user
   fills, and, after that form's Submit is pressed, whether the page
   says the application went in)
-- Health, financial and payment information: no. (Self-identification
-  answers such as disability or veteran status count as PII here.)
+- Health information: yes (it can fill the user's saved disability answer)
+- Financial and payment information: no
 
 Then certify all three statements: not sold to third parties, not used for
 purposes unrelated to the single purpose, not used to decide credit.
