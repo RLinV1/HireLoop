@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "HireLoop: Job Application Autofill",
   "short_name": "HireLoop",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Fills job applications from your HireLoop account. You review every field, and Auto Apply can submit forms it fills completely.",
   "minimum_chrome_version": "116",
   "action": {
