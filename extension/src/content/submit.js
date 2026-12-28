@@ -258,7 +258,9 @@
   }
 
   const CREATE = /^(create (an |my |your )?account|create account and continue|register( now)?|sign up( now)?)$/i;
-  const CODE = /one[- ]time|\botp\b|passcode|\b(verification|security|confirmation|access|activation) code\b|\bdigit code\b|\benter (the |your )?code\b|^code\b/i;
+  const CODE = /one[- ]time|\botp\b|passcode|\b(verification|security|confirmation|access|activation) code\b|\benter (the |your )?code\b|^code\b/i;
+
+  const PHRASE = /\b(verification|security|confirmation|access|activation|one time) code\b|\bdigit code\b|passcode|\botp\b|\bone time (password|pin)\b|\benter (the |your )?code\b/;
 
   function createButton(scope) {
     const found = [...scope.querySelectorAll("button, input[type='submit'], input[type='button'], [role='button']")]
@@ -311,7 +313,11 @@
     ...[...(el.labels || [])].map((l) => l.textContent),
     ...(el.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => id && el.ownerDocument.getElementById(id)?.textContent)].map(text.norm);
 
-  const asksCode = (boxes) => boxes.some((el) => boxWords(el).some((words) => CODE.test(words)));
+  const asksCode = (boxes) => boxes.some((el) => el.autocomplete === "one-time-code" || [el.name, el.id, el.getAttribute("aria-label"), el.labels && el.labels[0] && el.labels[0].textContent]
+    .some((words) => CODE.test(String(words || "").trim())) || boxWords(el).some((words) => PHRASE.test(words)));
+
+  const onScreen = (el, more) => shown(el) && (typeof el.checkVisibility !== "function"
+    || el.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true, ...more }));
 
   function notSavedAccount(doc, found, saved, boxes) {
     if (botCheck(doc)) return "this page has a CAPTCHA or bot check";
@@ -353,11 +359,14 @@
   function verifyButton(scope) {
     const found = [...scope.querySelectorAll("button, input[type='submit'], input[type='button'], [role='button']")]
       .filter((el) => el.getAttribute("data-automation-id") !== "click_filter")
-      .filter((el) => VERIFY.test(wordsOf(el)) && !disabled(el) && shown(el));
+      .filter((el) => VERIFY.test(wordsOf(el)) && !disabled(el) && onScreen(el, { opacityProperty: true }));
     return found.length === 1 ? found[0] : null;
   }
 
   const codeScope = (box) => box.els[0].closest("form, dialog, [role='form'], [role='dialog']");
+
+  const fillable = (el) => onScreen(el) && !/^(submit|button|image|reset|checkbox)$/.test(el.type) && !el.readOnly && !disabled(el)
+    && !((el.type === "email" || el.getAttribute("autocomplete") === "email") && el.value);
 
   function verifyBlocked(doc, box) {
     if (!box || !box.els.length) return "there is no code box";
@@ -367,6 +376,7 @@
     if (!box.els.every((el) => el.value)) return "the code box is empty";
     const boxes = boxesOf(scope);
     if (boxes.some((el) => el.type === "password")) return "the form also asks for a password";
+    if (boxes.some((el) => !box.els.includes(el) && fillable(el))) return "the form asks for more than a code";
     if (typing(doc, boxes)) return "you're typing in the form";
     return verifyButton(scope) ? null : "there isn't exactly one Verify button";
   }
@@ -398,5 +408,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, asksCode, boxWords, verifyBlocked, pressVerify, shown, disabled, CODE, MAX_LABEL };
+  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
 });

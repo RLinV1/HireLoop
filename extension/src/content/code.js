@@ -10,11 +10,22 @@
   const { text, submit } = deps;
 
   const NOT_CODE = /\b(postal|postcode|zip|zipcode|country|area|dial(l?ing)?|referr?al|referrer|promo\w*|coupon|discount|invit\w*|requisition|employee)\b|\b(post|job|req) ?code\b/;
+  const BARE = /^code( required)?$/;
+  const OTHER_FIELD = /\b(phone|mobile|cell)( phone)? number\b|\be ?mail address\b|\bdate of birth\b|\bsocial security\b/;
+  const OTHER_AUTOCOMPLETE = /^(tel.*|email|cc-.*|bday.*|postal-code)$/;
+  const NEARBY = 300;
   const TEXT_TYPES = new Set(["", "text", "tel", "number"]);
   const CONTROLS = "input:not([type='hidden']), select, textarea";
   const BOUNDARY = "form, dialog, [role='form'], [role='dialog']";
 
-  const isCode = (words) => words.some((w) => submit.CODE.test(w)) && !words.some((w) => NOT_CODE.test(w));
+  function namesOther(words) {
+    const other = words.search(OTHER_FIELD);
+    const code = words.search(submit.PHRASE);
+    return other >= 0 && (code < 0 || other < code);
+  }
+
+  const isCode = (words) => words.some((w) => submit.PHRASE.test(w) || BARE.test(w)) && !words.some((w) => NOT_CODE.test(w) || namesOther(w));
+  const otherKind = (el) => (el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/).some((t) => OTHER_AUTOCOMPLETE.test(t));
   const textLike = (el) => TEXT_TYPES.has((el.getAttribute("type") || "").toLowerCase());
   const free = (el) => !el.value && !el.readOnly && !submit.disabled(el);
 
@@ -32,15 +43,15 @@
       words.push(...[n.getAttribute("aria-label"), n.id, n.getAttribute("name"),
         ...(n.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => id && n.ownerDocument.getElementById(id)?.textContent)].map(text.norm));
       const up = n.parentElement;
-      if (n.matches(BOUNDARY) || !up || up === n.ownerDocument.body || [...up.querySelectorAll(CONTROLS)].some((c) => !els.includes(c))) break;
+      if (n.matches(BOUNDARY) || !up || up === n.ownerDocument.body || text.norm(up.textContent).length > NEARBY || [...up.querySelectorAll(CONTROLS)].some((c) => !els.includes(c))) break;
     }
     words.push(text.norm(n.textContent));
     return words;
   }
 
   function find(doc) {
-    const inputs = [...doc.querySelectorAll("input")].filter((el) => textLike(el) && submit.shown(el));
-    const found = inputs.filter((el) => el.maxLength !== 1 && free(el) && (el.getAttribute("autocomplete") === "one-time-code" || isCode(submit.boxWords(el))))
+    const inputs = [...doc.querySelectorAll("input")].filter((el) => textLike(el) && submit.onScreen(el) && !otherKind(el));
+    const found = inputs.filter((el) => el.maxLength !== 1 && free(el) && isCode(submit.boxWords(el)))
       .map((el) => ({ els: [el] }));
     const groups = new Map();
     for (const el of inputs.filter((i) => i.maxLength === 1)) {
@@ -60,13 +71,13 @@
       const max = els[0].maxLength;
       if (max > 0 && code.length > max) return false;
       setText(els[0], code);
-      return els[0].value === code;
+      return els[0].isConnected && els[0].value === code;
     }
     if (code.length !== els.length) return false;
     els.forEach((el, i) => {
       if (el.value !== code[i]) setText(el, code[i]);
     });
-    return els.every((el, i) => el.value === code[i]);
+    return els.every((el, i) => el.isConnected && el.value === code[i]);
   }
 
   return { find, fill };

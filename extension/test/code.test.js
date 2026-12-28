@@ -173,3 +173,100 @@ test("a named or placeholder code box counts for the other presses' guards", () 
   }
   assert.equal(submit.asksCode([page('<input name="postalCode">').querySelector("input")]), false);
 });
+
+const OTHER_FIELDS = {
+  "a Postal code box with one-time-code autocomplete": '<label for="c">Postal code</label><input id="c" autocomplete="one-time-code">',
+  "a mobile number box that mentions a code": '<label for="c">Mobile number (we will text you a verification code)</label><input id="c" type="tel">',
+  "a code sample address": '<label for="c">Code sample URL</label><input id="c">',
+  "a code repository name": '<input name="code_repository">',
+  "code of conduct initials": '<input name="codeOfConductInitials">',
+  "a one-time signing bonus": '<label for="c">Desired one-time signing bonus</label><input id="c" type="number">',
+  "an email address box": '<input aria-label="Email address for your verification code">',
+  "a date of birth box": '<input aria-label="Date of birth, needed for your security code">',
+  "a Social Security box": '<input aria-label="Social Security code">',
+  "eight phone boxes": `<fieldset><legend>Phone number</legend><p>We will send a verification code</p><div>${ones(8, ' type="tel"')}</div></fieldset>`,
+  "split boxes with a phone autocomplete": `<p>We will send a verification code</p><div>${ones(8, ' autocomplete="tel-national"')}</div>`,
+};
+for (const token of ["tel", "shipping tel-national", "email", "cc-csc", "bday-year", "postal-code"]) {
+  OTHER_FIELDS[`autocomplete ${token}`] = `<input aria-label="Verification code" autocomplete="${token}">`;
+}
+for (const [name, html] of Object.entries(OTHER_FIELDS)) {
+  test(`no code box is found with ${name}`, () => {
+    assert.equal(find(page(`<form>${html}</form>`)), null);
+  });
+}
+
+const PHRASES = ["Code", "Code *", "Code (required)", "6-digit code", "Passcode", "OTP", "One-time password", "One-time PIN", "One-time code",
+  "Activation code", "Enter your code", "Enter the code sent to your phone number", "Verification code sent to your email address"];
+for (const words of PHRASES) {
+  test(`a box labelled "${words}" is a code box`, () => {
+    assert.ok(find(page(`<form><label for="c">${words}</label><input id="c"></form>`)));
+  });
+}
+
+test("a box or button the page only hides by visibility is left alone", () => {
+  const chrome = (el, hidden) => {
+    el.checkVisibility = (options = {}) => !hidden.some((key) => options[key]);
+  };
+  const boxes = page(`<form>${LABELLED}</form>`);
+  chrome(boxes.getElementById("c"), ["visibilityProperty"]);
+  assert.equal(find(boxes), null);
+  const clear = page(`<form>${LABELLED}</form>`);
+  chrome(clear.getElementById("c"), ["opacityProperty"]);
+  assert.ok(find(clear), "a transparent input over drawn boxes still counts");
+  for (const key of ["visibilityProperty", "opacityProperty"]) {
+    const p = verifyPage();
+    chrome(p.doc.querySelector("button"), [key]);
+    assert.match(p.why(), /one Verify button/, key);
+    assert.equal(p.press(), false);
+  }
+});
+
+test("split boxes the page replaces while they are filled answer false", () => {
+  const doc = split();
+  const box = find(doc);
+  box.els[0].addEventListener("input", () => { doc.querySelector("div").innerHTML = ones(6); });
+  assert.equal(fill(box, "482913", setText), false);
+});
+
+test("a single box the page replaces while it is filled answers false", () => {
+  const doc = page(`<form><div>${LABELLED}</div></form>`);
+  const box = find(doc);
+  box.els[0].addEventListener("input", () => { doc.querySelector("div").innerHTML = LABELLED; });
+  assert.equal(fill(box, "482913", setText), false);
+});
+
+const MORE_THAN_A_CODE = {
+  "a name box": '<input name="name">',
+  "a filled name box": '<input name="name" value="Sam">',
+  "a textarea": "<textarea></textarea>",
+  "a select": "<select><option>One</option></select>",
+  "a radio": '<input type="radio" name="r">',
+  "a file input": '<input type="file">',
+  "an empty email box": '<input type="email">',
+};
+for (const [name, extra] of Object.entries(MORE_THAN_A_CODE)) {
+  test(`Verify is not pressed on a form that also has ${name}`, () => {
+    const p = verifyPage({ extra, button: "<button type='button'>Confirm</button>" });
+    assert.match(p.why(), /more than a code/);
+    assert.equal(p.press(), false);
+    assert.deepEqual(p.presses, []);
+  });
+}
+
+test("Verify is pressed beside boxes the person has nothing to put in", () => {
+  const p = verifyPage({ extra: '<input type="email" value="sam@example.com"><input value="x" readonly><input disabled><input type="checkbox">'
+    + '<input type="hidden" name="t"><div hidden><input name="name"></div>' });
+  assert.equal(p.why(), null);
+});
+
+test("a code of conduct box doesn't stop Submit Without Review", () => {
+  const doc = page('<form><input type="checkbox" name="code_of_conduct" checked><button>Submit application</button></form>');
+  assert.equal(submit.canSubmit(doc, true), true);
+});
+
+test("a long page around the boxes neither makes nor breaks a split group", () => {
+  const filler = "<p>Read about our benefits and our offices. </p>".repeat(20);
+  assert.ok(find(page(`<section><p>Referral code programme</p>${filler}<div><p>Enter the verification code</p><div>${ones(6)}</div></div></section>`)));
+  assert.equal(find(page(`<section><p>Verification code help</p>${filler}<div><div>${ones(8)}</div></div></section>`)), null);
+});
