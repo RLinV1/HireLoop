@@ -94,6 +94,7 @@ def gapped_words(page) -> dict[str, str]:
                 if (
                     not any(_LONE_LETTER_RE.fullmatch(w) for w in pieces)
                     and not all(_NUMBER_RE.fullmatch(w) for w in pieces)
+                    and not any(_IN_NUMBER_RE.search(f"{a} {b}") for a, b in pairwise(pieces))
                     and not any(_HYPHEN_EDGE_RE.search(w) for w in pieces[1:])
                     and not any(_HYPHEN_END_RE.search(w) for w in pieces[:-1])
                 ):
@@ -113,6 +114,7 @@ _HYPHEN_EDGE_RE = re.compile(r"^-\w")
 _HYPHEN_END_RE = re.compile(r"\w-$")
 # Nor is a number split from a number: "April 2021" read "April 20 21"
 _NUMBER_RE = re.compile(r"[\d.,\-–]+")
+_IN_NUMBER_RE = re.compile(r"(?<!\d)\d{1,3}\. \d|\d/ \d|\d /\d")
 
 
 def _hugs(word: str, text: str) -> bool:

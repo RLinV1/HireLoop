@@ -29,6 +29,16 @@ export type SchoolYear = {
 
 const BEFORE_GRADUATION: ClassYear[] = ["Senior", "Junior", "Sophomore", "Freshman"];
 
+export function shownSchool<
+  T extends { section: string; end_month: string | null; resume_ids: string[] },
+>(entries: T[], resumes: { id: string; primary: boolean }[]): T | undefined {
+  const schools = entries
+    .filter((e) => e.section === "education")
+    .sort((a, b) => (b.end_month ?? "").localeCompare(a.end_month ?? ""));
+  const primary = resumes.find((r) => r.primary)?.id;
+  return schools.find((e) => primary && e.resume_ids.includes(primary)) ?? schools[0];
+}
+
 export function schoolYear(
   entries: { section: string; end_month: string | null }[],
   today: Date,

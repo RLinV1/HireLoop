@@ -282,7 +282,10 @@ text ("... | GPA  Sep 2022 – Expected Apr" / "3.8/4.0  2027") is joined back
   "B.S. in X", "B.S., X", "B.S. Computer Science"). A date after a degree is no
   field. A specialization (`SPECIALIZATION_RE`), a minor (`MINOR_RE`) and honors
   after the major (`DEGREE_HONOR_RE`) stay in the field of study. The field ends
-  at a PDF gap or "GPA".
+  at a PDF gap or "GPA". A gap beside "&", "and", "of" or "in" is no column
+  break (`_JOINING_GAP_RE`): a Word PDF left one in a major, which lost its end.
+- **Coursework can follow the GPA on its line** (`_COURSEWORK_AFTER_RE`): a
+  label with a colon after a "|", a ";" or a gap, up to the next "|".
 - **The GPA is the cumulative one** (`gpa_matches`). A major's GPA stays a line of
   its own. `GPA_RE` reads the scale too.
 - **A school's name a narrow column wrapped** ("University of New South" /
@@ -488,6 +491,8 @@ errors are logged and return `None`, so extraction failure never blocks an uploa
   goes before closing punctuation or after an opening bracket. A lone letter is
   never split off, nor a hyphen attached to a word, nor two numbers. Ceilings:
   text in a Form XObject is not walked.
+- **A gap inside a number is no space** (`_IN_NUMBER_RE`): a Word PDF drew
+  "3.45/4.00" as "3." and "45/4.00", and the reading saved a GPA of 3.0.
 - **`join_split_words` is the reverse fix**: layout mode can split a word's glyph
   runs ("i mproving"), so a run of pieces is joined when plain mode holds it as one
   word. Letters only, plus a few listed shapes (closing mark, hyphen, apostrophe,
