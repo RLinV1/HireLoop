@@ -32,6 +32,7 @@ import { JobDescription } from "./description";
 import { getCompany, getConnections, type JobCompany } from "./company-tab";
 import { getRequirements, KeyRequirementsCard, type Requirement } from "./key-requirements";
 import { AppliedNote } from "./page-actions";
+import { sentFiles } from "../../applications/[jobId]/sent-files";
 import { SentNote } from "./sent-note";
 import { TailorLabel } from "./tailor-label";
 import { WriteLetterButton } from "./write-letter-button";
@@ -121,7 +122,7 @@ export async function loadJobView(
     fromList?: FromList;
   } = {},
 ) {
-  const appliedRead = application
+  const appliedRead: ReturnType<typeof getApplied> = application
     ? application.then((known) => known && { appliedAt: known.appliedAt })
     : fromList
       ? isApplicant().then((applicant) => (applicant ? { appliedAt: null } : null))
@@ -410,8 +411,10 @@ export function JobViewBody({
   job: JobListing;
   descriptionOnly?: boolean;
 }) {
-  const { sent, applied, requirements } = view;
-  const lastSent = sent[0];
+  const { sent: kept, applied, requirements } = view;
+  const named = applied?.sentResumeId ?? null;
+  const sent = sentFiles(kept, named, applied?.appliedAt ?? null);
+  const lastSent = sent.find(({ id }) => id === named) ?? sent[0];
   const places = placesOf(job.location_label ?? job.location);
   const notes = !descriptionOnly && (lastSent || applied?.appliedAt);
 

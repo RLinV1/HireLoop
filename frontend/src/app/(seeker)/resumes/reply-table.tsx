@@ -1,3 +1,4 @@
+import Link from "@/components/intent-link";
 import {
   Table,
   TableBody,
@@ -36,7 +37,16 @@ export async function ReplyTable() {
           {data.rows.map((row, index) => (
             <TableRow key={index}>
               <th scope="row" className="py-2 pr-2 text-left font-medium wrap-anywhere">
-                {resumeLabel(row)}
+                {row.kind === "none" ? (
+                  <Link
+                    href="/applications?resume=none"
+                    className="text-brand hover:text-brand-hover underline underline-offset-2"
+                  >
+                    {resumeLabel(row)}
+                  </Link>
+                ) : (
+                  resumeLabel(row)
+                )}
                 {tooEarly(row.applications) && (
                   <span className="text-note text-ink-meta block font-normal">
                     Too early to compare (under {MIN_TO_COMPARE})

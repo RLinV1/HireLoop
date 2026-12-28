@@ -21,6 +21,7 @@ import { FollowUps } from "./follow-ups";
 import { ApplicationsList } from "./list";
 import { TrackerPickProvider } from "./pick";
 import { applicationHref, filterApplications, parseQuery } from "./query";
+import { lacksResume } from "./tracker-stage";
 import { ViewPanes } from "./view-panes";
 
 export const metadata: Metadata = {
@@ -68,7 +69,9 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
   // The saved jobs whose postings closed: the notice over the table counts
   // them, and ?closed=1 shows them alone (./closed-saved.tsx).
   const closedSaved = all.filter(isClosedSaved);
-  const shown = filterApplications(all, query).filter((app) => !query.closed || isClosedSaved(app));
+  const shown = filterApplications(all, query).filter(
+    (app) => (!query.closed || isClosedSaved(app)) && (!query.noResume || lacksResume(app)),
+  );
 
   return (
     // EVERY PIXEL THE SHELL GIVES (KAN-256): no width cap, where every
@@ -98,6 +101,12 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
 
         {closedSaved.length > 0 && (
           <ClosedNotice apps={closedSaved.map(({ id, role }) => ({ id, role }))} />
+        )}
+
+        {query.noResume && shown.length > 0 && (
+          <p className="text-body text-ink-meta mt-4">
+            You applied to these with no resume recorded. Select the resume you sent for each.
+          </p>
         )}
 
         <ViewPanes

@@ -9,10 +9,13 @@ import { Card } from "@/components/ui/card";
 
 import { isClosedSaved, type Application } from "../tracker";
 import { StageMenu } from "./[jobId]/tracker-controls";
+import { ApplicationLink } from "./application-link";
 import { ApplicationTile } from "./application-tile";
 import { ClosedSavedControl } from "./closed-saved";
 import { applicationHref, sortApplications } from "./query";
+import { PickSentResume } from "./pick-sent-resume";
 import { StageSteps } from "./stage-steps";
+import { lacksResume } from "./tracker-stage";
 import { TailoredChip } from "@/components/tailored-chip";
 import { ViewResumeButton } from "./view-resume";
 import { useApplicationsQuery } from "./view-switcher";
@@ -118,8 +121,10 @@ function ApplicationCard({
           className="@xl:col-span-2 @xl:row-start-2 @6xl:col-span-1 @6xl:col-start-2 @6xl:row-start-1"
         />
 
-        <div className="relative z-10 flex flex-wrap items-center gap-2 @xl:col-start-2 @xl:row-start-1 @xl:justify-end @6xl:col-start-3 @6xl:flex-nowrap">
+        <div className="relative z-10 flex flex-wrap items-center gap-2 @xl:col-start-2 @xl:row-start-1 @xl:justify-end @6xl:col-start-3">
           {item.sentResume && <ViewResumeButton resume={item.sentResume} quiet />}
+          {lacksResume(item) && <PickSentResume app={item} label="Select Resume" />}
+          <ApplicationLink app={item} />
           {closed ? (
             <ClosedSavedControl app={item} className="w-40 shrink-0" />
           ) : (

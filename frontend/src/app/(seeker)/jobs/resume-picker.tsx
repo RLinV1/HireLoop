@@ -59,6 +59,7 @@ export type Choice = {
   source: Source;
   isDefault: boolean;
 };
+export const NO_RESUME = "none";
 export type Source = { builtResumeId: string } | { uploadedResumeId: string };
 
 /** The resumes one job posting can take, and the uploads for the limit. */
@@ -148,6 +149,33 @@ export function pickRowClasses(picked: boolean) {
     RESUME_ROW,
     "group cursor-pointer transition-colors duration-150",
     picked ? "border-brand bg-brand-tint" : "hover:border-ink-meta hover:bg-hover",
+  );
+}
+
+export function NoResumeCard({
+  name,
+  picked,
+  onPick,
+}: {
+  name: string;
+  picked: string | null;
+  onPick: (key: string) => void;
+}) {
+  return (
+    <label className={cn(pickRowClasses(picked === NO_RESUME), "mt-0")}>
+      <Radio
+        name={name}
+        value={NO_RESUME}
+        checked={picked === NO_RESUME}
+        onChange={() => onPick(NO_RESUME)}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="text-label text-ink block">No Resume</span>
+        <span className="text-note text-ink-meta block">
+          You sent this application without a resume.
+        </span>
+      </span>
+    </label>
   );
 }
 

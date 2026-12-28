@@ -12,6 +12,7 @@ import type { Connections } from "@/lib/connections";
 import type { SentResume } from "@/lib/sent-resume-actions";
 
 import { ConnectionsSection } from "../../jobs/[jobId]/connections";
+import { hasApplied } from "../../applied";
 import type { JobListing } from "../../jobs/listings";
 import { MatchRail } from "../../jobs/match-rail";
 import { LocalDate } from "../../local-time";
@@ -24,11 +25,13 @@ import {
   type Application,
   type TimelineStep,
 } from "../../tracker";
+import { PickSentResume } from "../pick-sent-resume";
 import { Timeline } from "../timeline";
 import { SentResumeRow } from "../view-resume";
 import { splitAnswers } from "./key-answers";
 import { SentLetterRow } from "./sent-letter";
 import { ApplyBy } from "./apply-by";
+import { ONE_ACTION_MS, sentFiles } from "./sent-files";
 import { EmptySlot } from "./empty-slot";
 import { StageMenu, TrackerEvents } from "./tracker-controls";
 
@@ -95,7 +98,7 @@ function daysBetween(from: string, to: string | Date) {
 export function YourApplication({
   app,
   job,
-  sent,
+  sent: kept,
   answers = null,
   connections = null,
   now,
@@ -115,6 +118,7 @@ export function YourApplication({
    *  and the score shows here. */
   matchAbove?: boolean;
 }) {
+  const sent = sentFiles(kept, app.sentResume?.id ?? null, app.appliedOn);
   const cards: { label: string; value: string | number; unit?: string; note?: ReactNode }[] = [];
   // Every live application has `open`; the type leaves it optional.
   if (app.open != null) {
@@ -274,9 +278,17 @@ export function YourApplication({
                   <AnswerList answers={key} labelled />
                 </>
               )}
-              <h3 className={cn("text-label text-ink font-semibold", key.length > 0 && "mt-5")}>
-                Files
-              </h3>
+              <div
+                className={cn("flex items-center justify-between gap-2", key.length > 0 && "mt-5")}
+              >
+                <h3 className="text-label text-ink font-semibold">Files</h3>
+                {hasApplied(app.storedStage) && (
+                  <PickSentResume
+                    app={app}
+                    label={app.sentResume ? "Change Resume" : "Select Resume"}
+                  />
+                )}
+              </div>
               {sent.length > 0 || answers?.coverLetter ? (
                 <ul>
                   {sent.map((resume) => (
@@ -295,7 +307,7 @@ export function YourApplication({
                 </ul>
               ) : (
                 <EmptySlot icon={<FileIcon className="text-ink-meta size-5" />} className="mt-2">
-                  {app.stage === "in_progress" ? "No file sent yet" : "No resume sent yet"}
+                  {app.stage === "in_progress" ? "No file sent yet" : "No resume recorded"}
                 </EmptySlot>
               )}
 
@@ -374,11 +386,6 @@ export function AnswerList({
     </dl>
   );
 }
-
-/** A resume sent closer than this to applying went with the application:
- *  "Did You Apply?"'s Yes sends the resume and applies within a second or
- *  two. */
-const ONE_ACTION_MS = 2 * 60 * 1000;
 
 /** A save closer than this to applying came from the same click: Yes on a
  *  job never saved writes both in one statement, at one time. Two minutes
