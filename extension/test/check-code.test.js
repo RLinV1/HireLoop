@@ -435,3 +435,29 @@ test("the wait ending doesn't take the pressed code away", async (t) => {
   assert.equal(p.$("code-status").textContent, "");
   assert.equal(p.$("code-value").textContent, "482913");
 });
+
+test("a page that waits again keeps the shown code, and one that filled its own clears it", async (t) => {
+  for (const state of ["filled", "verified"]) {
+    const p = await panel(t, { answer: () => HANDED });
+    const now = Date.now();
+    await p.press();
+    await p.status(1, { state: "none", sender: "", at: now });
+    await p.status(1, { state: "waiting", sender: "", at: now + 1 });
+    assert.equal(p.$("code-status").textContent, "Waiting for the code from Gmail");
+    assert.equal(p.$("code-value").textContent, "482913");
+    assert.match(p.text(), /^Code from .*: 482913$/);
+    assert.equal(p.$("copy-code").hidden, false);
+    await p.status(1, { state, sender: "no-reply@acme.example", at: now + 2 });
+    assert.equal(p.$("code-status").textContent, "Filled the code from no-reply@acme.example");
+    assert.equal(p.text(), "");
+    assert.equal(p.$("copy-code").hidden, true);
+  }
+});
+
+test("a new wait replaces a line that holds no code", async (t) => {
+  const p = await panel(t);
+  await p.press();
+  assert.equal(p.text(), "No verification code in the last 15 minutes.");
+  await p.status(1, { state: "waiting", sender: "", at: Date.now() });
+  assert.equal(p.text(), "");
+});

@@ -335,7 +335,7 @@ async function drawCodeStatus() {
   $("code-status").textContent = line;
   clearTimeout(codeTimer);
   if (!line) return;
-  showCode();
+  if (state !== "waiting" || !$("code-value").textContent) showCode();
   codeTimer = setTimeout(drawCodeStatus, left);
 }
 
