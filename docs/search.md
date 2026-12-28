@@ -40,7 +40,7 @@ job_role_tags  (job_id → job_postings ON DELETE CASCADE,
 - **The key is a readable slug** (`software_engineer`), used in `?role=`. **A slug
   never changes once shipped.** Renaming what people see changes `name`.
 - RLS is enabled on both tables with no policies, as for every new table.
-- **Pickers list Software Engineer first, then the roles with the most open postings**
+- **Pickers list Software Engineer first, then the roles with the most open postings**, Other last
   (`role_options` in `queries/jobs/facets.py`), equal counts A to Z. The website and the
   phone apps keep the API's order and never sort again. Nothing reads `sort_order` now.
 - Changing the list is a migration. Removing a role needs the tags deleted first,
@@ -74,10 +74,13 @@ managers"). It matches **whole words in a row, never substrings** ("sales" is no
    Their aliases name the job, never only its field.
 5. **Tag every role left.** If none matched, a word for the job's field gives the role
    (`FIELDS`): "Retail Team Member" is retail. Only then, so "Software Engineer, Legal"
-   stays software alone. A search never uses `FIELDS`.
-6. **No match means no tag.** A bare "Engineer", "Analyst" or "Intern" resolves to
-   nothing. On 2026-12-27, 17% of the public lists' 17,226 recent titles still did,
-   down from 66%.
+   stays software alone. No field either: a broad word (`BROAD`), so a bare
+   "Engineer" is General Engineer and "Analyst I" a Business Analyst. A search uses
+   neither.
+6. **Every job gets a role** (Raymond's call, 2026-12-28). `resolve` returns nothing for
+   "Team Member" or "Intern"; the import calls `categorize`, which files them under
+   `other`. Pickers list Other last, and the word is no alias. On 2026-12-28, 22% of the
+   live site's visible jobs had no role; these words leave under 5% in Other.
 
 Noise words ("intern", "summer", "2027") start no alias, so the walk passes over them
 with no stop list.
@@ -96,7 +99,8 @@ The dictionary is built once from `ALIASES` plus each role's own `name`:
 
 **Precision over recall.** A wrong tag puts a job in a filter where it does not
 belong, which the user sees. A missing tag only means the job is found by keyword
-instead. When in doubt, leave the tag off. `tests/test_role_resolver.py` holds the
+instead. When in doubt between two roles, leave the tag off, and put a word that
+only hints at the work in `BROAD`, never in `ALIASES`. `tests/test_role_resolver.py` holds the
 cases and a coverage floor on a feed snapshot.
 
 ### In the import
@@ -104,7 +108,9 @@ cases and a coverage floor on a feed snapshot.
 `import_jobs.py` resolves each distinct title once, and after the upsert brings each
 job's `job_role_tags` in line (insert missing, delete stale). Every listed job is
 re-resolved on every run, so a new alias reaches every job on the next import with
-no backfill. **Titles that resolve to nothing go into the import report**: reading
+no backfill. A board that has not changed is not imported again, so the `jobs` service
+also files every listed job again when it starts (`retag`): 347 live jobs had waited for
+that. **Titles that resolve to nothing go into the import report**: reading
 that list is how the alias list grows, and every alias added also improves search.
 Jobs a user added by link are untouched.
 

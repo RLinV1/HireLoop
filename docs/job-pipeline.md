@@ -277,7 +277,7 @@ with its city alone, or "City, ST" in the US. The resolver
 ### 5.3 `job_roles` and `job_role_tags`
 
 `job_roles` is a short fixed list of job titles; `job_role_tags` links a posting to
-each role its title names. `backend/app/services/role_resolver.py` fills it
+each role its title names, or `other`. `backend/app/services/role_resolver.py` fills it
 (`docs/search.md`).
 
 ### 5.4 Changing the schema

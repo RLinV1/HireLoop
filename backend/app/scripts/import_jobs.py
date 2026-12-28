@@ -101,7 +101,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.exc import DBAPIError
-from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from workit_scout.llm import LLM, InvalidReply, ScoutUnavailable
 from workit_scraper.shortlist import _REPOST_DAYS
 
@@ -124,7 +124,7 @@ from app.services.location_resolver import LocationResolver, Place, Resolution
 from app.services.matching.embeddings import BATCH_SIZE, embed, job_text
 from app.services.models import get_small_llm
 from app.services.postings import ADDED
-from app.services.role_resolver import RoleResolver
+from app.services.role_resolver import OTHER, RoleResolver
 
 logger = logging.getLogger(__name__)
 
@@ -308,9 +308,9 @@ def prepare(
             no_place += 1
         places[listing.apply_url] = found
         if listing.title not in resolved_titles:
-            resolved_titles[listing.title] = role_resolver.resolve(listing.title)
+            resolved_titles[listing.title] = role_resolver.categorize(listing.title)
         role_tags[listing.apply_url] = resolved_titles[listing.title]
-        if not role_tags[listing.apply_url]:
+        if role_tags[listing.apply_url] <= {OTHER}:
             untagged[listing.title] = untagged.get(listing.title, 0) + 1
         rows.append({
             "apply_url": listing.apply_url,
@@ -567,6 +567,31 @@ async def _sync_roles(
         await conn.execute(insert(_tags).values(fresh[start:start + _CHUNK * 2]))
 
 
+async def retag(engine: AsyncEngine) -> int:
+    '''
+    every listed scraped job filed again by its stored title: a round reads
+    only the boards that changed, so a new alias would otherwise wait for each
+    of the rest. Returns how many jobs' tags changed
+    '''
+    async with engine.begin() as conn:
+        roles = {row.slug: row.name for row in await conn.execute(select(Job_Role.slug, Job_Role.name))}
+        resolver = RoleResolver(roles)
+        jobs = (await conn.execute(
+            select(_jobs.c.id, _jobs.c.apply_url, _jobs.c.title).where(
+                _jobs.c.company_id.is_(None), _jobs.c.added_by_student.is_(False),
+                _jobs.c.status == dto.job_post_status.published,
+            )
+        )).all()
+        report = Report()
+        await _sync_roles(
+            conn,
+            {row.apply_url: resolver.categorize(row.title) for row in jobs},
+            {row.apply_url: row.id for row in jobs},
+            report,
+        )
+    return report.roles_changed
+
+
 async def _close_outside_us(conn: AsyncConnection, urls: list[str]) -> int:
     if not urls:
         return 0
@@ -726,7 +751,7 @@ async def import_feed(
                 _jobs.c.company_id.is_(None), _jobs.c.apply_url == any_(_text_array(slugs))
             )
         ):
-            prepared.role_tags[row.apply_url] = role_resolver.resolve(row.title)
+            prepared.role_tags[row.apply_url] = role_resolver.categorize(row.title)
     await _sync_roles(conn, prepared.role_tags, ids, report)
     if close_missing:
         await _close_missing(

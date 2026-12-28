@@ -552,6 +552,7 @@ def _state(code, name, jobs):
 
 def test_roles_list_software_engineer_first_then_by_open_postings():
     options = role_options([
+        _role("other", "Other", 5000),
         _role("actuary", "Actuary", 0),
         _role("nurse", "Nurse", 826),
         _role("software_engineer", "Software Engineer", 957),
@@ -566,6 +567,7 @@ def test_roles_list_software_engineer_first_then_by_open_postings():
         ("accountant", "Accountant", 41),
         ("data_analyst", "Data Analyst", 41),
         ("actuary", "Actuary", 0),
+        ("other", "Other", 5000),
     ]
 
 
