@@ -17,6 +17,7 @@ import {
   type GmailStatus,
 } from "@/lib/gmail-actions";
 
+import { GmailCodes } from "./gmail-codes";
 import { GmailUpdates } from "./gmail-updates";
 
 const SWITCHES = [
@@ -36,6 +37,7 @@ const DISCONNECTED: Omit<GmailStatus, "oauth_available" | "read_available"> = {
   last_error: null,
   read_replies: false,
   read_error: null,
+  read_codes: false,
 };
 
 /** What Google's callback says on the way back (`?gmail=connected`, or
@@ -271,6 +273,7 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
         </p>
       )}
       <GmailUpdates status={current} onChange={setStatus} />
+      <GmailCodes status={current} onChange={setStatus} />
     </div>
   );
 }

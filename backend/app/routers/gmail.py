@@ -233,7 +233,7 @@ async def change_prefs(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Gmail is not connected.")
     if body.read_codes and not row.read_replies:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Turn on Fill Verification Codes From Gmail to sign in with Google again.")
+            status.HTTP_409_CONFLICT, "Sign in with Google again to turn on Fill Verification Codes From Gmail.")
     for name, value in body.model_dump(exclude_none=True).items():
         setattr(row, name, value)
     await session.commit()

@@ -27,7 +27,7 @@ export function GmailUpdates({
   function turnOn() {
     setMessage(null);
     start(async () => {
-      const { url, error } = await startGmailOAuth(true);
+      const { url, error } = await startGmailOAuth("replies");
       if (error || !url) return failed(error);
       window.location.assign(url);
     });
