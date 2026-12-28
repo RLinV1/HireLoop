@@ -109,6 +109,9 @@ A board still refused then is deferred: no failure is recorded and it never rest
 for it. After 25 refusals with no answer between them from one Workday data center (`wd1`, `wd5`, `wd12` and so on, the token's second part;
 `Provider.refusal_limit`) that data center is taken to be blocking us: its other boards
 are deferred and the next run asks again, while the other data centers are still read.
+The API's worker does not wait for the next run: it asks the refused boards again after
+3 minutes, up to three more times, inside the same 12 minutes (`_read_boards` in
+`backend/app/scraper/worker.py`), since the refusals come in spells.
 One count for all of Workday used to end the lane for them too. On 2026-12-27, from the
 live site's Google Cloud server, the newer data centers (not `wd1`, `wd3` or `wd5`)
 answered 23 of 24 requests. The refusals carry `cf-mitigated: challenge`: they are

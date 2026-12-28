@@ -1090,6 +1090,63 @@ async def test_a_board_not_read_this_cycle_is_counted_and_records_nothing(
     assert summary["boards_deferred"] == 2
 
 
+def _refusing(monkeypatch, looks):
+    asked, pauses = [], []
+
+    def read(board, robots):
+        asked.append(board.token)
+        if len(pauses) < looks:
+            return BoardRead(ReadStatus.FAILED, reason="refused"), [], 0.0
+        return BoardRead(ReadStatus.MISSING), [], 0.0
+
+    async def pause(seconds):
+        pauses.append(seconds)
+
+    monkeypatch.setattr(worker, "read_board_listing", read)
+    monkeypatch.setattr(worker, "_pause", pause)
+    return asked, pauses
+
+
+async def _read_workday(started=None):
+    boards = [SimpleNamespace(ats="workday", token=t, company="A") for t in ("a.wd1/s", "b.wd3/s")]
+    results, summary = asyncio.Queue(), {"boards_deferred": 0}
+    await worker._read_boards(boards, results, None, summary, workers=1, started=started)
+    return results, summary
+
+
+async def test_refused_boards_are_asked_again_in_the_same_cycle(monkeypatch):
+    asked, pauses = _refusing(monkeypatch, looks=1)
+    fetch._refusals["wd1.myworkdayjobs.com"] = 25
+
+    results, summary = await _read_workday()
+
+    assert asked == ["a.wd1/s", "b.wd3/s"] * 2
+    assert pauses == [worker.REFUSED_PAUSE]
+    assert results.qsize() == 2
+    assert summary["boards_deferred"] == 0
+
+
+async def test_boards_that_keep_refusing_are_left_after_a_few_looks(monkeypatch):
+    asked, pauses = _refusing(monkeypatch, looks=99)
+
+    results, summary = await _read_workday()
+
+    assert len(pauses) == worker.REFUSED_LOOKS - 1
+    assert len(asked) == 2 * worker.REFUSED_LOOKS
+    assert results.empty()
+    assert summary["boards_deferred"] == 2
+
+
+async def test_no_pause_that_would_outlast_the_time_the_boards_have(monkeypatch):
+    asked, pauses = _refusing(monkeypatch, looks=99)
+
+    _, summary = await _read_workday({"workday": time.monotonic() - 10 * 60})
+
+    assert pauses == []
+    assert len(asked) == 2
+    assert summary["boards_deferred"] == 2
+
+
 async def test_a_refused_description_is_neither_asked_nor_stamped(monkeypatch):
     row = SimpleNamespace(
         ats="workday", token="a.wd1/s", company="A", external_id="/job/1",
