@@ -30,3 +30,8 @@
   drawn lists other than Oracle's address ones. A guess that lands more than
   about 2 seconds after the fill needs Fill again.
 - The state still comes from the profile's location.
+
+## Later the same day
+
+Raymond asked for the home page's hiring systems section to sit directly above
+the reviews and be compact, so it is now one row of small chips.
