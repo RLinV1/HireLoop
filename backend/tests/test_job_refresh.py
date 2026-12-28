@@ -26,6 +26,19 @@ def _no_snapshot(monkeypatch):
 
     monkeypatch.setattr(job_refresh, "seed_once", no_seed)
     monkeypatch.setattr(job_refresh, "sweep", no_sweep)
+    monkeypatch.setattr(job_refresh, "add_workday", no_sweep)
+
+
+@pytest.fixture(autouse=True)
+def retags(monkeypatch) -> list[str]:
+    done: list[str] = []
+
+    async def fake_retag(engine) -> int:
+        done.append("retag")
+        return 0
+
+    monkeypatch.setattr(job_refresh, "retag", fake_retag)
+    return done
 
 
 @pytest.fixture(autouse=True)
@@ -335,3 +348,22 @@ async def test_the_boards_postings_reach_the_list_step(monkeypatch, lists) -> No
         assert given[0] is given[1] is not None
     else:
         assert given == [None]
+
+
+async def test_every_start_files_the_jobs_under_this_versions_roles(monkeypatch, retags) -> None:
+    async def fake_round(**kwargs) -> dict:
+        retags.append("round")
+        return {}
+
+    monkeypatch.setattr(job_refresh, "one_round", fake_round)
+    monkeypatch.setenv("JOBS_SNAPSHOT", "0")
+    await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
+    assert retags == ["retag", "round"]
+
+
+async def test_a_failed_retag_still_runs_the_round(monkeypatch) -> None:
+    async def broken(engine) -> int:
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(job_refresh, "retag", broken)
+    await job_refresh.retag_once()

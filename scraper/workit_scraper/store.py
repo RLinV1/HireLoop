@@ -24,6 +24,7 @@ from workit_scraper.scheduling import (
     is_quiet_board_due,
     quiet_slot,
     rest_for,
+    workday_read_priority,
 )
 from workit_scraper.shortlist import recent
 
@@ -237,6 +238,7 @@ class Store:
                 _at(seen) if (seen := self.sampled_at.get(b.key) or (
                     self.boards[b.key].last_read_at if b.key in self.boards else None
                 )) else never,
+                workday_read_priority(b.key, slot) if b.ats == "workday" else 0,
             ),
         )
 

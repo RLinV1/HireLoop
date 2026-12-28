@@ -144,16 +144,16 @@ def test_each_location_resolved_once(resolver, role_resolver, monkeypatch):
 def test_roles_and_untagged_titles(resolver, role_resolver):
     prepared = prepare([
         listing("https://x/1", title="Software Engineer (Machine Learning) Intern"),
-        listing("https://x/2", title="AI Labs Intern"),
-        listing("https://x/3", title="AI Labs Intern"),
+        listing("https://x/2", title="Team Member"),
+        listing("https://x/3", title="Team Member"),
     ], resolver, role_resolver)
     assert prepared.role_tags == {
         "https://x/1": {"software_engineer", "ai_ml_engineer"},
-        "https://x/2": set(),
-        "https://x/3": set(),
+        "https://x/2": {"other"},
+        "https://x/3": {"other"},
     }
     # Counted per title, so the report can put the commonest misses first.
-    assert prepared.untagged == {"AI Labs Intern": 2}
+    assert prepared.untagged == {"Team Member": 2}
 
 
 def test_each_title_resolved_once(resolver, role_resolver, monkeypatch):

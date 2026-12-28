@@ -75,6 +75,15 @@ to 2026-12-26, one read 24 boards and most read none, and the live site's Google
 server had read 13 of 1,731 boards in its first day. The same code on a home network
 read 12 of 20 in a minute. Jobs on Workday still reach those servers through Simplify's
 list (`lists.py`): 634 of the live site's 779 stored Workday jobs came that way.
+On 2026-12-28 the live site had ever read 155 of 1,731 boards: most of the newer data
+centers' (`wd12` 69 of 75, `wd108` 34 of 36), but 13 of the 1,527 on `wd1`, `wd3` and `wd5`.
+GitHub's runs reach other boards than that server does, so each round every stack adds
+the snapshot's recent Workday postings it does not hold (`add_workday` in
+`backend/app/scraper/snapshot.py`): 81 that day.
+
+**The refusals come in spells, not by board.** From the live server that day, 2 of 60
+sites on those three data centers answered their robots.txt; under a minute later 10 of
+30 that had just refused did. A sitemap or job page is refused like the API.
 
 ## Politeness
 
@@ -160,3 +169,8 @@ Set `JOBS_WORKDAY_SITEMAPS=1` for the jobs service or choose
 samples up to 24 early-career links from the employer's advertised sitemap,
 rotating later links on larger boards. Each posting needs a verified public
 date. Sitemap samples do not advance closure history.
+
+The workflow's `workday_all` input queues the full catalog in CXS mode.
+It remains a read-only test and keeps the normal pacing and rate-limit
+rules. Regular runs rotate equally old boards each round, so a short
+run does not always begin with the same unread employers.

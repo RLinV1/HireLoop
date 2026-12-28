@@ -1244,6 +1244,14 @@ class TestBudget:
         order = stored.to_read(boards, "2026-10-10T00:00:00+00:00", everything=True)
         assert order == [boards[2], boards[1], boards[0]]
 
+    def test_the_unread_workday_boards_rotate_between_scheduled_runs(self) -> None:
+        boards = [providers.Board("workday", f"t{i}.wd1/s", "T") for i in range(20)]
+        stored = Store("2026-10-10T00:00:00+00:00", RunStats(), [], {})
+        first = stored.to_read(boards, "2026-10-10T00:00:00+00:00", everything=True)
+        next_run = stored.to_read(boards, "2026-10-10T06:00:00+00:00", everything=True)
+        assert set(first) == set(next_run) == set(boards)
+        assert first != next_run
+
     def test_a_posting_that_aged_out_of_the_window_asks_for_no_second_read(self) -> None:
         reads = BoardReads(
             "2026-10-01T00:00:00+00:00",

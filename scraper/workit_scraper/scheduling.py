@@ -64,6 +64,11 @@ def quiet_slot(now_seconds: float) -> int:
     return int(now_seconds // RUN_EVERY.total_seconds())
 
 
+def workday_read_priority(board_key: str, slot: int) -> int:
+    """Rotate equally old Workday boards across rounds."""
+    return zlib.crc32(f"{slot}:{board_key}".encode())
+
+
 def is_quiet_board_due(
     board_key: str,
     slot: int,

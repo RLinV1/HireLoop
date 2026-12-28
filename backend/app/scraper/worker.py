@@ -29,6 +29,7 @@ from workit_scraper.providers import PROVIDERS, Board, Job, fetch
 from workit_scraper.providers.model import _placeless
 from workit_scraper.providers.text import _work_style as _stated_style
 from workit_scraper.scheduling import fingerprint as compute_fingerprint
+from workit_scraper.scheduling import quiet_slot, workday_read_priority
 from workit_scraper.shortlist import classify, recent
 
 from app.models import dto
@@ -226,7 +227,11 @@ def job_to_listing(job, company: str) -> JobListing:
 
 def _read_order(due: list) -> list:
     never = datetime.datetime.min.replace(tzinfo=datetime.UTC)
-    return sorted(due, key=lambda s: (s.ats == "workday", s.ats, s.last_read_at or never))
+    slot = quiet_slot(datetime.datetime.now(datetime.UTC).timestamp())
+    return sorted(due, key=lambda schedule: (
+        schedule.ats == "workday", schedule.ats, schedule.last_read_at or never,
+        workday_read_priority(f"workday/{schedule.token}", slot) if schedule.ats == "workday" else 0,
+    ))
 
 
 # ---------------------------------------------------------------------------

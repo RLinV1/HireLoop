@@ -34,6 +34,10 @@ on:
         description: "Check Workday on a sample without publishing or changing the cache"
         type: boolean
         default: false
+      workday_all:
+        description: "Queue every Workday board in a read-only CXS test"
+        type: boolean
+        default: false
       workday_sitemaps:
         description: "Use Workday's advertised sitemaps for this snapshot"
         type: boolean
@@ -47,7 +51,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: ${{ inputs.workday_probe && 'workday-probe' || 'scrape-jobs' }}
+  group: ${{ (inputs.workday_probe || inputs.workday_all) && 'workday-probe' || 'scrape-jobs' }}
   cancel-in-progress: false
 
 env:
@@ -55,15 +59,15 @@ env:
 
 jobs:
   workday-probe:
-    if: github.repository == 'RLinV1/HireLoop' && inputs.workday_probe
+    if: github.repository == 'RLinV1/HireLoop' && (inputs.workday_probe || inputs.workday_all)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: ${{ inputs.workday_all && 50 || 10 }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        mode: [cxs, sitemap]
+        mode: ${{ fromJSON(inputs.workday_all && '["cxs"]' || '["cxs","sitemap"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,11 +79,12 @@ jobs:
         working-directory: scraper
         env:
           WORKDAY_MODE: ${{ matrix.mode }}
-        run: python3 -u -m workit_scraper.workday_probe "$WORKDAY_MODE"
+          WORKDAY_SCOPE: ${{ inputs.workday_all && '--all' || '' }}
+        run: python3 -u -m workit_scraper.workday_probe "$WORKDAY_MODE" $WORKDAY_SCOPE
 
   scrape:
     # Only on the real repository, never on a fork's copy of this schedule.
-    if: github.repository == 'RLinV1/HireLoop' && !inputs.workday_probe
+    if: github.repository == 'RLinV1/HireLoop' && !inputs.workday_probe && !inputs.workday_all
     runs-on: ubuntu-latest
     # The scraper's own deadlines end a run by 40 minutes.
     timeout-minutes: 60
