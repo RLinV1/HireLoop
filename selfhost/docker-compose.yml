@@ -347,6 +347,7 @@ services:
       # Seals the job-site passwords the extension makes (generate-keys.sh
       # writes it; back it up with the database, a lost key loses them).
       SITE_ACCOUNTS_KEY: ${SITE_ACCOUNTS_KEY:-}
+      METRICS_PORT: 9464
     ports:
       - 127.0.0.1:${API_HOST_PORT:-8000}:8080
     healthcheck:
@@ -463,11 +464,76 @@ services:
       # the reply is cut off and the rules read the resume instead.
       OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-16384}
 
+  alloy:
+    image: grafana/alloy:v1.23.0
+    profiles: ["observability"]
+    restart: unless-stopped
+    user: root
+    command: ["run", "--disable-reporting", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
+    volumes:
+      - ./observability/config.alloy:/etc/alloy/config.alloy:ro
+      - /:/rootfs:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    mem_limit: 384m
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: ["observability"]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+      - --web.enable-remote-write-receiver
+    volumes:
+      - prometheus-data:/prometheus
+    mem_limit: 384m
+
+  loki:
+    image: grafana/loki:3.7.11
+    profiles: ["observability"]
+    restart: unless-stopped
+    volumes:
+      - ./observability/loki.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+    mem_limit: 384m
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    profiles: ["observability"]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/hireloop.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./observability/grafana:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - 127.0.0.1:${GRAFANA_HOST_PORT:-3001}:3000
+    mem_limit: 512m
+
 volumes:
   db-data:
   db-config:
   storage-data:
   ollama-data:
+  alloy-data:
+  prometheus-data:
+  loki-data:
+  grafana-data:
 
 # Optional CA bundle for builds behind a TLS-intercepting proxy
 # (EXTRA_CA_FILE in .env). Unset, it is the empty no-extra-ca.pem beside

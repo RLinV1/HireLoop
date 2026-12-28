@@ -106,6 +106,7 @@ with `--allow-mass-close`.
 | `web` | The Next.js app (`frontend/`). It calls the API from its server side. |
 | `jobs` | Scrapes and imports job postings at start and every `JOBS_REFRESH_HOURS` (see "Load some jobs"). |
 | `ollama` | The local model. Runs idle with no model; nothing uses it until you press **Turn On Local AI** in Settings > AI Models. |
+| `alloy`, `prometheus`, `loki`, `grafana` | Optional monitoring, off by default (see "Monitoring"). |
 
 Start order: `db`, then `auth`, then `migrate` and `storage`, then
 `supabase-buckets` and `supabase`, then `api`, then `web`. Each waits until
@@ -121,6 +122,7 @@ until you add a reverse proxy.
 | 54321 | Supabase gateway | your browser: signed file links and OAuth |
 | 8000 | API | the browser extension, Claude, debugging |
 | 8025 | Mailpit | you, while you have no SMTP |
+| 3001 | Grafana | you, with monitoring on |
 | 54322 | Postgres | you: debugging and backups |
 
 ## Configuration
@@ -382,6 +384,13 @@ $C restart api              # after changing API settings
 $C down                     # stop, keep data
 $C down -v                  # stop and DELETE all data
 ```
+
+## Monitoring
+
+Set `COMPOSE_PROFILES=observability` in `selfhost/.env` to add Grafana with
+request times, errors, container health and searchable logs. It is off by
+default. How to turn it on and off, and what it needs:
+`docs/observability.md`.
 
 ## Restricted networks
 

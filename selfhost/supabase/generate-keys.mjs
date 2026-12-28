@@ -46,6 +46,7 @@ const out = {
   ANON_KEY: signES256({ role: "anon", iss: "supabase", iat, exp }),
   SERVICE_ROLE_KEY: signES256({ role: "service_role", iss: "supabase", iat, exp }),
   SITE_ACCOUNTS_KEY: crypto.randomBytes(32).toString("base64"),
+  GRAFANA_PASSWORD: crypto.randomBytes(16).toString("hex"),
 };
 
 for (const [k, v] of Object.entries(out)) console.log(`${k}=${v}`);

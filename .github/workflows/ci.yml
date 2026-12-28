@@ -261,6 +261,10 @@ jobs:
         # filled from the postings snapshot and a real company's logo read
         # through the web app (both need the internet, which runners have).
         run: python3 selfhost/smoke_test.py --jobs-wait 600 --logos
+      - name: Optional monitoring starts and every dashboard panel has data
+        run: |
+          COMPOSE_PROFILES=observability $COMPOSE up -d --no-deps alloy prometheus loki grafana
+          python3 selfhost/observability_test.py
       - name: Chrome for Testing and the extension
         working-directory: extension
         run: |
@@ -277,11 +281,11 @@ jobs:
       - name: Stack logs
         if: failure()
         run: |
-          $COMPOSE ps -a
-          $COMPOSE logs --no-color --tail 300
+          $COMPOSE --profile observability ps -a
+          $COMPOSE --profile observability logs --no-color --tail 300
       - name: Stop the stack
         if: always()
-        run: $COMPOSE down -v
+        run: $COMPOSE --profile observability down -v
 
   terraform:
     name: Terraform (fmt, validate)

@@ -161,7 +161,9 @@ It starts HireLoop the way a new user does (`README.md`):
    stack, a refused logo for a domain no posting names, then sign-up, the
    emailed confirmation link (Mailpit), sign-in, the signed-in API routes, the
    MCP server and deleting the account.
-5. `extension/test/browser/real.mjs` loads the extension in Chrome for
+5. `selfhost/observability_test.py` turns on the optional monitoring and waits
+   until every panel of its dashboard has data (`docs/observability.md`).
+6. `extension/test/browser/real.mjs` loads the extension in Chrome for
    Testing, makes an account through the API, fills every fixture form from
    it and checks that nothing is submitted. The API restarts with
    `AUTH_AUTOCONFIRM=true` first, because the script signs the new account in

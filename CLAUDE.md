@@ -289,6 +289,8 @@ of its files. When you learn something the hard way, write it into the nearest
 - `docs/email_tracker.md`: application stages, events and the planned Gmail
   reading.
 - `docs/releases.md`: version numbers, the changelog and GitHub Releases.
+- `docs/observability.md`: request metrics, the optional Grafana stack for
+  self-hosters and the live site's Google Cloud monitoring.
 - `docs/ci.md`: every CI check, including the Compose stack job that builds
   the images, starts the stack and runs `selfhost/smoke_test.py` and the
   extension end to end, and how to run each one locally.
