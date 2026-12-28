@@ -71,8 +71,8 @@ export function GmailUpdates({
           HireLoop looks for emails that confirm or reject your applications, and asks before it
           moves one. It reads your Gmail every 15 minutes. Google asks you to let HireLoop read your
           mail and send your notification emails. It keeps the sender, the subject, the date, one
-          sentence and Gmail's id of an email, only for emails about your applications. No AI model
-          reads them.
+          sentence and Gmail&apos;s id of an email, only for emails about your applications. No AI
+          model reads them.
         </p>
       </div>
       {status.read_error && (
