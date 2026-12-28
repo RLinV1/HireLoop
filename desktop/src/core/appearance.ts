@@ -22,5 +22,5 @@ export function parseAppearance(value: unknown): Appearance {
 
 /** The window's color before a page paints, matching each theme's canvas. */
 export function backgroundFor(dark: boolean): string {
-  return dark ? "#0f1117" : "#fcfcfc";
+  return dark ? "#090a0f" : "#fcfcfc";
 }

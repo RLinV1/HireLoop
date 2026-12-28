@@ -60,17 +60,17 @@ val LightBrand = BrandColors(
 
 val DarkBrand = BrandColors(
     indigo = Color(0xFF6256F2),
-    indigoWords = Color(0xFF968EFF),
-    indigoDark = Color(0xFFAAA3FF),
+    indigoWords = Color(0xFFB0A9FF),
+    indigoDark = Color(0xFFC2BCFF),
     tint = Color(0xFF26224F),
-    ink = Color(0xFFE9EBF1),
-    muted = Color(0xFFA2AABA),
-    line = Color(0xFF2A2F3A),
-    well = Color(0xFF0F1117),
-    panel = Color(0xFF171A22),
+    ink = Color(0xFFF8F9FC),
+    muted = Color(0xFFC0C7D4),
+    line = Color(0xFF3A4152),
+    well = Color(0xFF090A0F),
+    panel = Color(0xFF191C26),
     mint = Color(0xFF1A9A69),
     mintTint = Color(0xFF10291F),
-    skip = Color(0xFFF4717E),
+    skip = Color(0xFFFF8D98),
 )
 
 private val LocalBrand = staticCompositionLocalOf { LightBrand }

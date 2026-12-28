@@ -46,7 +46,7 @@ const WORDS: [string, string[]][] = [
   ["--text-color-positive-ink", [...GROUNDS, "--color-positive-tint"]],
   ["--text-color-danger", [...GROUNDS, "--color-danger-tint"]],
   ["--color-warning", [...GROUNDS, "--color-warning-tint"]],
-  ["--color-advanced", [...GROUNDS, "--color-advanced-tint"]],
+  ["--text-color-advanced", [...GROUNDS, "--color-advanced-tint"]],
 ];
 
 const FILLS_UNDER_WHITE_WORDS = [
@@ -89,3 +89,53 @@ for (const [name, theme] of Object.entries(themes)) {
     }
   });
 }
+
+test("dark: words stand well clear of the cards and rows they sit on", () => {
+  const floors: [string, string, number][] = [
+    ["--color-ink", "--color-panel", 15],
+    ["--color-ink-muted", "--color-panel", 12],
+    ["--color-ink-meta", "--color-panel", 9],
+    ["--color-ink-meta", "--color-well", 7],
+    ["--color-ink-meta", "--color-hover", 7],
+    ["--text-color-brand", "--color-panel", 7],
+    ["--text-color-positive-ink", "--color-panel", 7],
+    ["--text-color-danger", "--color-panel", 7],
+    ["--color-warning", "--color-panel", 7],
+    ["--text-color-advanced", "--color-panel", 7],
+  ];
+  assert.deepEqual(short(floors), []);
+});
+
+test("dark: a card, a row and an edge can be told from what is behind them", () => {
+  const floors: [string, string, number][] = [
+    ["--color-panel", "--color-app", 1.15],
+    ["--color-well", "--color-panel", 1.15],
+    ["--color-hover", "--color-well", 1.15],
+    ["--color-selected", "--color-hover", 1.15],
+    ["--color-border", "--color-panel", 1.6],
+    ["--color-border-subtle", "--color-panel", 1.6],
+    ["--color-border-surface", "--color-panel", 2],
+    ["--color-border-strong", "--color-well", 1.6],
+    ["--color-streak-1", "--color-border-subtle", 1.15],
+  ];
+  assert.deepEqual(short(floors), []);
+});
+
+function short(floors: [string, string, number][]): string[] {
+  return floors
+    .map(([mark, ground, floor]) => ({
+      mark,
+      ground,
+      floor,
+      ratio: contrast(hex(themes.dark, mark), hex(themes.dark, ground)),
+    }))
+    .filter(({ ratio, floor }) => ratio < floor)
+    .map(
+      ({ mark, ground, floor, ratio }) =>
+        `${mark} on ${ground} is ${ratio.toFixed(2)}, under ${floor}`,
+    );
+}
+
+test("dark: a skipped step's white dash holds 3:1 on its badge", () => {
+  assert.ok(contrast("#ffffff", hex(themes.dark, "--color-ink-faint")) >= 3);
+});

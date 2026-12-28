@@ -49,25 +49,25 @@
  * slate-900 or a pale bar keeps its place against the ground behind it. */
 :root.dark .landing {
   --mk-hairline: color-mix(in srgb, var(--color-ink) 13%, transparent);
-  --mk-ground: #171a22;
+  --mk-ground: #191c26;
   --mk-page: var(--color-canvas);
-  --mk-mist: #151821;
-  --mk-well: #0b0d13;
+  --mk-mist: #12141c;
+  --mk-well: #050609;
   --mk-sheen: rgb(255 255 255 / 0.08);
-  --color-slate-50: #1b1f28;
-  --color-slate-100: #222733;
-  --color-slate-200: #2d3340;
-  --color-slate-300: #3f4757;
-  --color-slate-400: #6e7484;
-  --color-slate-500: #808a9c;
-  --color-slate-600: #a2aaba;
-  --color-slate-700: #c4c8d2;
-  --color-slate-900: #e9ebf1;
-  --color-landing-brand-500: #968eff;
-  --color-landing-brand-700: #aaa3ff;
-  --color-landing-brand-800: #bdb8ff;
+  --color-slate-50: #1e222d;
+  --color-slate-100: #252a37;
+  --color-slate-200: #3a4153;
+  --color-slate-300: #4f586c;
+  --color-slate-400: #868da0;
+  --color-slate-500: #98a2b4;
+  --color-slate-600: #c0c7d4;
+  --color-slate-700: #dfe2ea;
+  --color-slate-900: #f8f9fc;
+  --color-landing-brand-500: #b0a9ff;
+  --color-landing-brand-700: #c2bcff;
+  --color-landing-brand-800: #d2ceff;
   --color-landing-brand-900: #dcd9ff;
-  --color-landing-brand-950: #e9ebf1;
+  --color-landing-brand-950: #f8f9fc;
 }
 
 /* Headlines in Plus Jakarta Sans (app/fonts.ts, 2026-11-10), Jobright's
