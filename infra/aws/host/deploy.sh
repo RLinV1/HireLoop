@@ -130,6 +130,12 @@ show_failure() {
 log "Checking the Compose configuration"
 "${compose[@]}" config --quiet
 
+# Before the pull, not after it: a busy day of deploys once filled the disk,
+# and then no pull could finish. The running version stays, so the last one is
+# here for a rollback; an older one is pulled again.
+log "Removing images no container uses"
+docker image prune -af || log "warning: image prune failed"
+
 log "Pulling images"
 if ! "${compose[@]}" pull --quiet; then
   show_failure
@@ -144,10 +150,5 @@ if ! "${compose[@]}" up -d --wait --wait-timeout "$WAIT_TIMEOUT" api \
 fi
 
 "${compose[@]}" ps
-
-# 4. Images no container uses and older than a week. Recent ones stay, so a
-#    rollback to last week's commit finds its images without a pull.
-log "Removing unused images older than 7 days"
-docker image prune -af --filter until=168h || log "warning: image prune failed"
 
 log "Deployed $SHA"
