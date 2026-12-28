@@ -38,7 +38,11 @@
     press_fill: "HireLoop won't fill this page on its own. Press Fill in the HireLoop side panel.",
     site_down: "This site isn't answering. Try again later.",
     updated: "HireLoop was updated on this computer. Press Restart HireLoop in the HireLoop side panel, then press Fill.",
+    submit_captcha: "This site has a CAPTCHA, so HireLoop can't press Submit for you. Check the form and press Submit yourself.",
+    submit_answers: "HireLoop AI wrote answers on this form. Read them, then press Submit yourself.",
+    submit_prefilled: "This page filled in some answers by itself. Check them, then press Submit yourself.",
   };
+  const SUBMIT_WAITS = new Set(["submit_captcha", "submit_answers", "submit_prefilled"]);
 
   const WAITING = new Set(["press_apply", "bot_check", "press_fill", "site_down"]);
   const COMPANY_UNKNOWN = /(^|\.)(successfactors\.(com|eu)|sapsf\.(com|eu)|myworkdaysite\.com|paylocity\.com)$/;
@@ -192,7 +196,8 @@
    *   permitted(url), chooseResume(tabId, choice),
    *   tabs: {create, update, remove, get}, windows: {update},
    *   store: {get(key), set(obj)}, badge(tabId, text, title),
-   *   press(tabId, frameId): Submit for me's press in that frame, answers whether it pressed
+   *   press(tabId, frameId): Submit for me's press in that frame, answers whether it pressed,
+   *   submitMode(): the applicant's Submit for me choice now, read fresh, as one word
    * }
    */
   function create(deps) {
@@ -270,6 +275,7 @@
         if (!(await deps.signedIn())) return { opened: false, reason: "signed_out" };
         const picked = (Array.isArray(jobIds) ? jobIds : []).filter((id) => JOB_ID.test(String(id))).slice(0, 50);
         const applicant = await deps.applicantId();
+        const mode = deps.submitMode ? await deps.submitMode().catch(() => null) : null;
         const all = await tabs();
         const started = [];
         let free = MAX_TABS - openJobs(all).filter((t) => t.reason !== "site_down").length;
@@ -310,6 +316,7 @@
             jobId, url, state: "filling", title: application.job.title || "", company: application.job.company || "",
             // The sites this tab may fill: the form's own, and the page it first lands on.
             sites: [siteOf(hostOf(url))],
+            ...(mode ? { mode } : {}),
           };
           await saveTabs(now);
           // The server can offer a job again if it never received the failure.
@@ -328,6 +335,7 @@
           const loadedTab = await getTab(tab.id);
           if (loadedTab && loadedTab.status === "complete" && !(await heard.get(tab.id))) loaded(tab.id).catch(() => {});
         }
+        await fillAgain(picked, mode, started);
         if (!started.length && blocked) {
           throw new Error("Chrome is keeping HireLoop off job sites. Open chrome://extensions, press Details on HireLoop and set Site access to On all sites.");
         }
@@ -338,6 +346,23 @@
         const reply = answer(await tabs(), started.length ? "started" : "kept");
         return reply || { opened: false, reason: "queue_empty" };
       });
+    }
+
+    async function fillAgain(picked, mode, started) {
+      const all = await tabs();
+      const again = [];
+      for (const [id, entry] of Object.entries(all)) {
+        if (!OPEN_STATES.has(entry.state) || entry.pressed || entry.refilled || entry.reason === "site_down" || started.includes(entry.jobId)) continue;
+        if (picked.length ? !picked.includes(entry.jobId) : !mode || entry.mode === mode) continue;
+        if (mode) entry.mode = mode;
+        again.push(Number(id));
+      }
+      if (!again.length) return;
+      await saveTabs(all);
+      for (const id of again) {
+        const tab = await getTab(id);
+        if (tab && tab.status === "complete") loaded(id).catch(() => {});
+      }
     }
 
     async function getTab(tabId) {
@@ -585,9 +610,10 @@
         }
         // A page with no form (a posting whose Apply button leads to it): the applicant goes on.
         if (!state) {
-          if (entry.state !== "filling" && !entry.reason) return entry.state;
+          if (entry.state !== "filling" && (!entry.reason || SUBMIT_WAITS.has(entry.reason))) return entry.state;
           state = "needs_you";
         }
+        if (state === "ready") reason = Object.values(frames).map((c) => c && c.total > 0 && c.waits).find((w) => SUBMIT_WAITS.has(w));
         // A Submit pressed for the applicant whose page then shows its form
         // again (a full-page submit that came back with an error): theirs now.
         if (entry.pressed && entry.state === "ready" && counts && counts.total > 0) {
@@ -693,5 +719,5 @@
     return { open, status, show, close, loaded, filled, stuck, submitted, closeApplied, removed, isQueueTab, appliedJob, openJob };
   }
 
-  return { create, fillState, formUrl, resumeOf, submitFrame, MAX_TABS, REASONS };
+  return { create, fillState, formUrl, resumeOf, submitFrame, MAX_TABS, REASONS, SUBMIT_WAITS };
 });

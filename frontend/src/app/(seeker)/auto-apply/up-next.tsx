@@ -35,7 +35,7 @@ import {
   type QueueSort,
 } from "./queue-filters";
 import { useQueueGroupBy } from "./queue-layout";
-import { canOpen, groupOf, QueueTable, type QueueRow } from "./queue-table";
+import { canApply, groupOf, QueueTable, type QueueRow } from "./queue-table";
 import { ResumeDialog } from "./resume-dialog";
 
 /**
@@ -120,7 +120,7 @@ export function UpNext({ items, saved }: { items: ActivityItem[]; saved: SavedJo
   const shown = filterQueue(rows, filters);
   const checked = shown.filter((row) => picked.has(row.id));
   const closed = rows.filter((row) => row.group === "closed");
-  const openable = checked.filter(canOpen);
+  const openable = checked.filter(canApply);
 
   // A tab that closed or sent its application: its stage may have moved, so read the queue again.
   const seen = useRef<ReadonlyMap<string, string>>(new Map());

@@ -388,7 +388,12 @@ Next** gets that resume, for its file and its AI answers:
   further for the jobs you queued: it sends forms with answers HireLoop AI
   wrote, and on Workday it presses Save and Continue once on each filled step
   and then Submit. It still stops for a CAPTCHA, a code, a password box, a
-  question with no known answer, or a draft with a `[blank]` to fill in. A page where nothing was filled, where only its
+  question with no known answer, or a draft with a `[blank]` to fill in.
+  Both settings are read fresh for each form. After you change one, press
+  Auto Apply again and the open tabs are filled again under the new choice;
+  so is an open job you pick in Up Next. A Ready tab left to you says why: a
+  CAPTCHA (many Ashby and Greenhouse forms carry a small reCAPTCHA badge),
+  answers HireLoop AI wrote, or answers the page filled in by itself. A page where nothing was filled, where only its
   own pickers (language, country, location, city, state) were, or only an
   email and phone box, is never Ready: it shows Needs you.
 - **Needs you** (`!`): a required field your data doesn't answer, a written

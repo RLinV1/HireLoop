@@ -647,7 +647,7 @@
    * `preset`, maybe the page's own default, so nothing is submitted for them
    * (main.js).
    */
-  const seenBlank = new WeakSet();
+  const seenBlank = (globalThis.__jfhSeenBlank = globalThis.__jfhSeenBlank || new WeakSet());
   function heldAnswer(d) {
     return seenBlank.has(d.el) ? { status: "kept" } : { status: "kept", preset: true };
   }
