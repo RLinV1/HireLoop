@@ -173,7 +173,8 @@ Gmail: neither switch turns the other on.
   senders, or two codes in one email, give none: a wrong code typed is worse
   than none.
 - **Whose page.** The site is the address Chrome reports, never the page's text.
-  Only a code whose sender matches it is typed (`for_page`). The envelope also
+  Only a code whose sender matches it is typed (`for_page`), and none while two
+  companies on one hiring system signed up within 15 minutes. The envelope also
   takes a sender from any known hiring system or a tracked company, and the
   panel shows that code with its sender.
 - **Off or not offered.** `GET /autofill/me` answers `gmail_codes`: `on`, `off`,

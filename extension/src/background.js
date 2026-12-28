@@ -53,7 +53,7 @@ const STALE_CHECK_MS = 60 * 1000;
 const BUSY_MS = 5 * 60 * 1000;
 const CARRIED = [
   "queueTabs", "queueClosed", "queueDown", "pendingSubmits", "resumeChoice", "trackedLinks",
-  "startedLinks", "startedJobs", "lettersGiven", "pagePanels", "drafts", "codePending", "codePressed",
+  "startedLinks", "startedJobs", "lettersGiven", "pagePanels", "drafts", "codePending", "codePressed", "codeSignUps",
 ];
 
 // Tokens: the short-lived access token in session storage (memory, cleared
@@ -254,7 +254,7 @@ async function clearSession() {
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
-    "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", ...CODE_KEYS,
+    "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", "codeSignUps", ...CODE_KEYS,
   ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email", "carried", "createPressed"]);
@@ -917,8 +917,29 @@ async function startCodeWait(tabId, url, kept) {
   if (said === undefined) return;
   const now = Date.now();
   const entry = { site: new URL(url).hostname, since: new Date(now).toISOString(), until: now + CODE_WAIT_MS };
+  if (said === "on") await rememberSignUp(tabId, entry);
   await setForTab("codePending", tabId, said === "on" ? entry : null);
   if (said !== "on") await setForTab("codeStatus", tabId, null);
+}
+
+function rememberSignUp(tabId, { site, until }) {
+  return locked("codeSignUps", async () => {
+    const { codeSignUps = [] } = await session.get("codeSignUps");
+    const others = codeSignUps.filter((one) => Date.now() < one.until && !(one.tabId === tabId && one.site === site));
+    await session.set({ codeSignUps: [...others, { tabId, site, until }] });
+  });
+}
+
+function hiringSystem(site) {
+  const host = [...HIRING_HOSTS, "rippling.com"].find((h) => site === h || site.endsWith(`.${h}`));
+  return host && host.replace(/^(my)?workday.*/, "workday").replace(/^successfactors.*/, "successfactors");
+}
+
+async function sharedSystem(tabId, site) {
+  const system = hiringSystem(site);
+  if (!system) return false;
+  const { codeSignUps = [] } = await session.get("codeSignUps");
+  return codeSignUps.some((one) => Date.now() < one.until && hiringSystem(one.site) === system && !(one.tabId === tabId && one.site === site));
 }
 
 async function codePendingFor(sender) {
@@ -965,7 +986,7 @@ async function codeLook(sender) {
   try {
     const found = await api(`/applicants/${await applicantId()}/gmail/code`, { method: "POST", body: { url: senderPage(sender), since } });
     if (!found || found.for_page !== true || !found.code) return found;
-    if (!(await stillOpen(sender))) return NO_CODE;
+    if (await sharedSystem(tabId, new URL(senderPage(sender)).hostname) || !(await stillOpen(sender))) return NO_CODE;
     const given = await changeCodePending(sender, (entry) =>
       (entry.since === since && !entry.closed ? { ...entry, closed: true, frame: sender.frameId || 0 } : null));
     return given ? found : NO_CODE;
@@ -1000,7 +1021,7 @@ async function codeCheckNow(tabId) {
   });
   if (!found || !found.code) return { filled: false, code: null, sender: null, reason: (found && found.reason) || "none" };
   let filled = false;
-  if (found.for_page === true) {
+  if (found.for_page === true && !(await sharedSystem(tabId, page.hostname))) {
     await endCodeWait(tabId, asked);
     const deadline = Date.now() + CODE_FILL_MS - CODE_FILL_MARGIN_MS;
     filled = await Promise.race([

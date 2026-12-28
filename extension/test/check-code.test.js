@@ -504,3 +504,11 @@ test("a new wait replaces a line that holds no code", async (t) => {
   await p.status(1, { state: "waiting", sender: "", at: Date.now() });
   assert.equal(p.text(), "");
 });
+
+test("the envelope shows a code, never types it, while another company on the same hiring system signed up too", async () => {
+  const url = "https://careers-beta.icims.com/verify";
+  const codeSignUps = [{ tabId: 9, site: "careers-acme.icims.com", until: Date.now() + MINUTE }];
+  const w = tab({ url, frames: [frame(0, url)], session: { codeSignUps } });
+  assert.deepEqual(await w.check(), { ok: true, data: { filled: false, code: FOUND.code, sender: FOUND.sender, reason: null } });
+  assert.equal(w.frames[0].value(), "");
+});

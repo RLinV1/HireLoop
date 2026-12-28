@@ -11,7 +11,7 @@
 ## 2. Tests
 
 - [x] 2.1 Write tests for each part
-- [ ] 2.2 Run the database tests (they need Postgres and were skipped locally)
+- [x] 2.2 Run the database tests (GitHub runs them with Postgres)
 
 ## 3. Docs
 
@@ -19,6 +19,6 @@
 
 ## 4. Before the pull request
 
-- [ ] 4.1 Check the Android, iPhone, Windows and Mac apps with `port-sync`
+- [x] 4.1 Check the Android, iPhone, Windows and Mac apps with `port-sync`
 - [ ] 4.2 Try it with a real Gmail and a real sign-up
 - [ ] 4.3 Archive the change

@@ -352,3 +352,9 @@ for (const [name, html] of Object.entries(SENT)) {
     assert.ok(find(page(`<form>${html}</form>`)));
   });
 }
+
+test("a split group whose first box takes the whole code is left alone", () => {
+  for (const first of ['maxlength="6"', ""]) {
+    assert.equal(find(page(`<form><div aria-label="Verification code"><input ${first}>${ones(5)}</div></form>`)), null);
+  }
+});

@@ -751,3 +751,45 @@ test("two frames of a tab share the looks, and only the one given the code says 
   assert.equal(j.status(), "filled");
   inner.ns.codeWatch.leave();
 });
+
+for (const [name, first, second] of [
+  ["one hiring system", "https://careers-acme.icims.com/verify", "https://careers-beta.icims.com/verify"],
+  ["Workday's two domains", "https://acme.wd5.myworkdayjobs.com/verify", "https://wd3.myworkdaysite.com/verify"],
+  ["one shared address", "https://wd3.myworkdaysite.com/recruiting/acme", "https://wd3.myworkdaysite.com/recruiting/beta"],
+]) {
+  test(`sign-ups at two companies on ${name} never get each other's code, even once a tab closes`, async () => {
+    const w = signedUp();
+    await w.signUp(1, first);
+    await w.signUp(2, second);
+    for (const [tab, url] of [[1, first], [2, second]]) {
+      assert.deepEqual({ ...(await w.send({ type: "codeLook" }, tab, url)).data }, NOTHING, url);
+      assert.equal(w.store.codePending[tab].closed, undefined);
+    }
+    await w.closed(1);
+    w.store.codePending[2].lookedAt = 0;
+    assert.equal((await w.send({ type: "codeLook" }, 2, second)).data.code, null);
+    w.store.codeSignUps.forEach((one) => { if (one.tabId === 1) one.until = Date.now() - 1; });
+    w.store.codePending[2].lookedAt = 0;
+    assert.equal((await w.send({ type: "codeLook" }, 2, second)).data.code, FOUND.code);
+  });
+}
+
+test("a second sign-up elsewhere, or the same form filled again, doesn't hold back a code", async () => {
+  const icims = "https://careers-acme.icims.com/verify";
+  const w = signedUp();
+  await w.signUp(1, icims);
+  await w.signUp(1, icims);
+  await w.signUp(2, "https://jobs.lever.co/acme");
+  await w.signUp(3);
+  await w.signUp(4, "https://careers.acme.example/verify");
+  assert.equal((await w.send({ type: "codeLook" }, 1, icims)).data.code, FOUND.code);
+  assert.equal((await w.send({ type: "codeLook" }, 3, SITE)).data.code, FOUND.code);
+});
+
+test("signing out forgets the recent sign-ups", async () => {
+  const w = signedUp();
+  await w.signUp();
+  assert.equal(w.store.codeSignUps.length, 1);
+  await w.send({ type: "signOut" }, 1, "chrome-extension://me/src/popup/popup.html");
+  assert.equal(w.store.codeSignUps, undefined);
+});

@@ -15,6 +15,10 @@ With Fill Verification Codes From Gmail on, after HireLoop fills a Create Accoun
 - **WHEN** the page reloads after a code was filled, or after the 2 minutes
 - **THEN** HireLoop does not look again by itself
 
+#### Scenario: Two companies on one hiring system
+- **WHEN** HireLoop signs up at two companies on the same hiring system within 15 minutes
+- **THEN** no code is typed by itself on either page, and the envelope shows the code to copy
+
 #### Scenario: The page moves to another hostname
 - **WHEN** the code box is on another hostname than the Create Account form
 - **THEN** HireLoop does not look by itself, and the envelope still works

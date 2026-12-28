@@ -82,6 +82,7 @@
       const els = codeEls(el);
       if (!els) continue;
       els.forEach((one) => seen.add(one));
+      if (els.length > 1 && [...groupOf(els[0]).querySelectorAll("input")].some((i) => i.maxLength !== 1 && usable(i))) return null;
       if (els.every(free)) found.push({ els });
     }
     return found.length === 1 ? found[0] : null;
