@@ -22,11 +22,15 @@ HireLoop SHALL count wrong passwords per email and per browser address across th
 - **THEN** a person in another browser at another address can still sign in through the website
 
 ### Requirement: The extension can sign in through the website
-The extension SHALL offer to sign in on the HireLoop website, with any way to sign in the website offers. The website SHALL name the account and wait for the person to press Connect. The extension SHALL accept only a one-time code for a sign-in it started, from the website its server names.
+On the live server the extension SHALL offer one way to sign in, on the HireLoop website, with any way to sign in the website offers, and connecting to the live server SHALL open it in the same press. The website SHALL name the account and wait for the person to press Connect. The extension SHALL accept only a one-time code for a sign-in it started, from the website its server names, and its open panel SHALL then show the person signed in without being opened again.
 
 #### Scenario: Signing in with Google
-- **WHEN** a signed-out person presses Sign In on the Website, signs in with Google and presses Connect
-- **THEN** the extension is signed in to that account, with no password set
+- **WHEN** a signed-out person presses Connect in the panel, signs in with Google on the website and presses Connect there
+- **THEN** the extension is signed in to that account, with no password set, and the open panel shows it
+
+#### Scenario: The same account again
+- **WHEN** a person whose email the extension still remembers signs in on the website
+- **THEN** the open panel leaves the sign-in screen
 
 #### Scenario: A code the extension did not ask for
 - **WHEN** a page sends the extension a code and no sign-in was started from its popup
@@ -92,13 +96,9 @@ A signed-in person SHALL be able to connect a Google account from Settings, also
 - **WHEN** the Google account already signs in to another HireLoop account
 - **THEN** nothing is connected and Settings says why
 
-### Requirement: The extension offers Google where the server has it
-The extension's sign-in screen SHALL show Continue with Google only when its server has Google sign-in on. It SHALL open the website's sign-in, where the person presses Connect.
+### Requirement: The extension signs in to your own server with email and password
+On any server but the live one, the extension's sign-in screen SHALL ask for that server's email and password and SHALL offer no other way to sign in.
 
-#### Scenario: The live site
-- **WHEN** a signed-out person opens the panel on a server with Google sign-in
-- **THEN** Continue with Google is the first way to sign in
-
-#### Scenario: A server without Google
-- **WHEN** the server has no Google sign-in, or doesn't say
-- **THEN** the button is not shown
+#### Scenario: A self-hosted server
+- **WHEN** a signed-out person opens the panel on their own server
+- **THEN** it shows an email and password form, with no Google button and no link to a website

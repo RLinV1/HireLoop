@@ -290,9 +290,9 @@ it). `POST /autofill/session/refresh` renews it, and
 `POST /autofill/session/logout` revokes the refresh token at GoTrue. The
 extension keeps the refresh token in its own IndexedDB, never
 `chrome.storage.local`, which content scripts can read. See
-`extension/README.md`. The popup also offers **Sign In on the Website**, next,
-and **Continue with Google**, the same way in, where `GET /autofill/config`
-names `google` in `sign_in` (`GOOGLE_AUTH_ENABLED`).
+`extension/README.md`. On the
+live server the panel offers only **Sign In on the Website**, next; on any
+other server only the email and password form.
 
 ## Signing the apps and the extension in through the website
 

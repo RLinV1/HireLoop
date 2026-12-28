@@ -115,11 +115,11 @@ the check.
    Chrome asks to let the extension reach that one address. Allow it. Plain
    `http://` works only for this computer and private networks. Use `https://`
    for anything else.
-3. Press **Continue with Google** (shown when your server has Google sign-in
-   on), sign in with your HireLoop email and password, or press **Sign In on
-   the Website** to use LinkedIn or GitHub. Google and the website button open
-   HireLoop in a tab: sign in there and press **Connect**.
-   Chrome asks to let the extension reach the website's address the first time.
+3. On the live site, **Connect** also opens HireLoop in a tab: sign in there if
+   you need to (Google, LinkedIn, GitHub or email) and press **Connect**. The
+   panel signs in by itself. **Sign In on the Website** opens that tab again.
+   Your own server asks for its email and password in the panel, with no Google
+   button and no trip to the live site (Raymond's call, 2026-12-28).
 
 | Route | Use |
 | --- | --- |
@@ -711,7 +711,11 @@ Routes (`backend/app/routers/site_accounts.py`):
   open the tab with the plain path, as `clickedOnPage` does. To check that a message comes from the panel, compare with
   `chrome-extension://<id>/...`, as `review.js` does, or the panel is ignored.
 - Fields inside closed shadow roots cannot be reached.
-- An account without a password signs in with **Sign In on the Website**.
+- On your own server an account without a password can't sign in to the
+  extension: set one on the website first.
+- The panel learns of a website sign-in from `chrome.storage.session`'s
+  `accessToken`, not from `email`: signing in again with the email already
+  saved changes no `email`, and the panel stayed on Sign In.
 - The sign-in brake is five failures per email in 15 minutes, kept in the
   API's memory. It resets when the API restarts.
 
