@@ -208,7 +208,7 @@ async def queue_job(
     system HireLoop turned off (KAN-467) says that.
     """
     disabled = await fetch_disabled_job_systems(db)
-    if await queue_applications(db, applicant_id, [job_id], disabled=disabled):
+    if await queue_applications(db, applicant_id, [job_id], disabled=disabled, skipped_too=True):
         await db.commit()
         return application_stage.queued
     stage = await fetch_stage(db, applicant_id, job_id)

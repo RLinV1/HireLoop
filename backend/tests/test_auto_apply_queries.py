@@ -58,13 +58,11 @@ def test_queue_inserts_only_listed_jobs_and_moves_only_saved_rows():
     assert "job_postings.company_id IS NULL" in sql
     assert "job_postings.status = %(status_1)s" in sql
     assert "job_postings.apply_url ~* %(apply_url_1)s" in sql  # the hiring systems the extension fills (hosts.py)
-    # Only a saved, in progress or skipped job moves to queued; any other stage keeps its row.
+    # Only a saved or in progress job moves to queued; any other stage keeps its row.
     assert "ON CONFLICT (applicant_id, job_id) DO UPDATE SET stage = " in sql
     assert "created_at = now()" in sql
     assert "WHERE job_applications.stage IN (" in sql
-    assert db.sent[-1].compile().params["stage_1"] == [
-        application_stage.saved, application_stage.in_progress, application_stage.skipped,
-    ]
+    assert db.sent[-1].compile().params["stage_1"] == [application_stage.saved, application_stage.in_progress]
     assert "RETURNING job_applications.job_id" in sql
 
 
@@ -158,6 +156,12 @@ def test_the_feed_hides_saved_and_applied_jobs_and_keeps_auto_apply_s():
     assert "job_applications.stage NOT IN ('queued', 'needs_you', 'skipped')" in sql
     for later in ("interviewing", "offer", "rejected"):
         assert later not in sql
+
+
+def test_a_jobs_own_button_queues_a_skipped_one_too():
+    db = Recorder()
+    asyncio.run(queries.queue_applications(db, APPLICANT, [JOB], skipped_too=True))
+    assert application_stage.skipped in db.sent[-1].compile().params["stage_1"]
 
 
 def test_matches_hide_every_job_with_an_application_saved_ones_too():

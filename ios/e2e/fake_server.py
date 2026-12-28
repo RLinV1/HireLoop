@@ -275,7 +275,7 @@ class Api(BaseHTTPRequestHandler):
                 job_id = self.body().get("job_id", "")
                 if job_id not in jobs:
                     return self.reply(404, {"detail": "That job isn't one auto apply can fill."})
-                if job_id not in apps:
+                if apps.get(job_id, {}).get("stage", "skipped") == "skipped":
                     apps[job_id] = {"job": jobs[job_id], "stage": "queued", "added_at": iso(0), "applied_at": None, "open": True}
                 return self.reply(200, {"job_id": job_id, "stage": apps[job_id]["stage"]})
             if len(rest) >= 2 and rest[0] == "applications":
