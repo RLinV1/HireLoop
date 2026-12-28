@@ -1,0 +1,366 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { JSDOM } = require("jsdom");
+const { sampleData, worker } = require("./helpers.js");
+const submit = require("../src/content/submit.js");
+const code = require("../src/content/code.js");
+const fill = require("../src/content/fill.js");
+
+const MINUTE = 60 * 1000;
+const PANEL = "chrome-extension://me/src/popup/popup.html";
+const SITE = "https://jobs.acme.example/verify?step=2";
+const FORM = '<form><label for="c">Verification code</label><input id="c"><button type="button">Verify</button></form>';
+const ME = sampleData();
+const ROUTE = `/applicants/${ME.applicant_id}/gmail/code`;
+const FOUND = { code: "482913", sender: "no-reply@acme.example", at: "2026-12-28T12:00:30Z", for_page: true, reason: null };
+const NOTHING = { code: null, sender: null, at: null, for_page: false, reason: "none" };
+const src = (file) => fs.readFileSync(path.join(__dirname, "..", "src", file), "utf8");
+const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
+const until = async (ready) => { while (!ready()) await tick(1); };
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+function frame(frameId, url, html = FORM) {
+  const { document, location } = new JSDOM(`<!doctype html><body>${html}</body>`, { url }).window;
+  const clicks = [];
+  document.addEventListener("click", (e) => clicks.push(e.target));
+  return { frameId, documentId: `document-${frameId}`, document, location, clicks, root: {}, files: [], value: () => document.getElementById("c")?.value };
+}
+
+function tab({ url = SITE, frames = [frame(0, SITE)], answer = FOUND, status = 200, session = {}, onRun = () => {}, setTimeout } = {}) {
+  const calls = [];
+  const send = worker(async (address, init = {}) => {
+    const { pathname } = new URL(address);
+    if (pathname !== ROUTE) return new Response(JSON.stringify(pathname === "/autofill/me" ? ME : { account: { login: "a" }, created: true }));
+    calls.push(JSON.parse(init.body));
+    return new Response(JSON.stringify(typeof answer === "function" ? await answer() : answer), { status });
+  }, { setTimeout, chromeExtra: {
+    tabs: { get: async (id) => ({ id, url }) },
+    scripting: { executeScript: async ({ target, files, func, args = [] }) => {
+      await onRun({ target, files, func });
+      const into = target.documentIds ? frames.filter((f) => target.documentIds.includes(f.documentId)) : frames.filter((f) => target.allFrames || !f.frameId);
+      if (!into.length) throw new Error("No document with id");
+      return into.map((f) => {
+        if (files) {
+          f.files.push(...files);
+          f.root.__jfh = { submit, code, fill };
+        }
+        const run = func && new Function("document", "location", "globalThis", `return (${func})`)(f.document, f.location, f.root);
+        return { frameId: f.frameId, documentId: f.documentId, result: run ? run(...args) : undefined };
+      });
+    } },
+  } });
+  Object.assign(send.store.session, structuredClone(session));
+  return { send, calls, frames, store: send.store.session,
+    check: async () => plain(await send({ type: "codeCheckNow", tabId: 1 }, 1, PANEL, { tab: undefined })) };
+}
+
+test("one press is one wide check of the last 15 minutes for the tab's own address", async () => {
+  const before = Date.now();
+  const w = tab({ answer: NOTHING });
+  const reply = await w.send({ type: "codeCheckNow", tabId: 1, url: "https://victim.example/", pageUrl: "https://victim.example/" }, 1, PANEL, { tab: undefined });
+  assert.deepEqual(plain(reply), { ok: true, data: { filled: false, code: null, sender: null, reason: "none" } });
+  assert.equal(w.calls.length, 1);
+  const { since, ...rest } = w.calls[0];
+  assert.deepEqual(rest, { url: SITE, wide: true });
+  const age = Date.parse(since) - (before - 15 * MINUTE);
+  assert.ok(age >= 0 && age < 5000, since);
+});
+
+test("a page may neither check Gmail nor read the status", async () => {
+  const w = tab();
+  for (const type of ["codeCheckNow", "codeStatusOf"]) {
+    const reply = await w.send({ type, tabId: 1 }, 1, SITE);
+    assert.equal(reply.ok, false);
+    assert.match(reply.error, /Not allowed from a page/);
+  }
+  assert.equal(w.calls.length, 0);
+});
+
+test("a tab with no web address gets a line, not a check", async () => {
+  for (const url of [null, "", "chrome://extensions/", "file:///C:/form.html", "about:blank"]) {
+    const w = tab({ url });
+    const reply = await w.check();
+    assert.equal(reply.ok, false, String(url));
+    assert.match(reply.error, /Open the page that asks for the code/);
+    assert.equal(w.calls.length, 0);
+  }
+});
+
+test("a code for the page is typed into its box, kept from the panel and never verified", async () => {
+  const w = tab({ session: { queueTabs: { 1: { jobId: "x", url: SITE, state: "needs_you" } } } });
+  assert.deepEqual((await w.check()).data, { filled: true, code: null, sender: FOUND.sender, reason: null });
+  assert.equal(w.frames[0].value(), FOUND.code);
+  assert.deepEqual(w.frames[0].clicks, []);
+  assert.ok(!w.frames[0].files.some((f) => f.endsWith("code-watch.js")), "no automatic wait is started");
+  assert.ok(!JSON.stringify(w.store).includes(FOUND.code), "the code is never stored");
+});
+
+const typed = () => {
+  const f = frame(0, SITE);
+  submit.watchTyping(f.document, () => true);
+  f.document.getElementById("c").dispatchEvent(new f.document.defaultView.Event("input", { bubbles: true }));
+  return f;
+};
+for (const [name, options] of Object.entries({
+  "the email isn't for the page": { answer: { ...FOUND, for_page: false } },
+  "for_page only looks true": { answer: { ...FOUND, for_page: "yes" } },
+  "the page has no code box": { frames: [frame(0, SITE, "<p>Hello</p>")] },
+  "the box holds something": { frames: [frame(0, SITE, FORM.replace('id="c"', 'id="c" value="7"'))] },
+  "the person typed in the box and cleared it": { frames: [typed()] },
+  "the tab went to another site": { frames: [frame(0, "https://other.example/verify")] },
+  "only another site's frame has a box": { frames: [frame(0, SITE, ""), frame(3, "https://ads.example/verify")] },
+  "the page can't be reached": { onRun: () => { throw new Error("Cannot access this page"); } },
+  "the page changed after it was looked at": { onRun: ({ target }) => { if (target.documentIds) throw new Error("No document with id"); } },
+  "the page never answers": { onRun: () => new Promise(() => {}), setTimeout: (done, ms, ...args) => setTimeout(done, 1, ...args) },
+})) {
+  test(`the code goes to the panel and nothing is typed when ${name}`, async () => {
+    const w = tab(options);
+    const before = w.frames.map((f) => f.value());
+    assert.deepEqual((await w.check()).data, { filled: false, code: FOUND.code, sender: FOUND.sender, reason: null });
+    assert.deepEqual(w.frames.map((f) => f.value()), before);
+    for (const f of w.frames.slice(1)) assert.deepEqual(f.files, []);
+    assert.ok(!JSON.stringify(w.store).includes(FOUND.code));
+  });
+}
+
+test("a frame of the tab's own site is filled, and only one box ever is", async () => {
+  const inner = tab({ frames: [frame(0, SITE, ""), frame(2, "https://jobs.acme.example/widget")] });
+  assert.equal((await inner.check()).data.filled, true);
+  assert.equal(inner.frames[1].value(), FOUND.code);
+  const both = tab({ frames: [frame(2, "https://jobs.acme.example/widget"), frame(0, SITE)] });
+  await both.check();
+  assert.deepEqual(both.frames.map((f) => f.value()), ["", FOUND.code], "the page itself first");
+});
+
+test("a page whose other frames can't be entered is still filled", async () => {
+  const w = tab({ onRun: ({ target }) => { if (target.allFrames) throw new Error("Cannot access contents of the frame"); } });
+  assert.equal((await w.check()).data.filled, true);
+});
+
+test("several codes are named, and a refusal keeps its status and words", async () => {
+  assert.deepEqual((await tab({ answer: { ...NOTHING, reason: "several" } }).check()).data, { filled: false, code: null, sender: null, reason: "several" });
+  for (const status of [409, 429, 502]) {
+    assert.deepEqual(await tab({ status, answer: { detail: "Wait a minute." } }).check(), { ok: false, error: "Wait a minute.", status });
+  }
+});
+
+const wait = (since = Date.now() - 1000) => ({
+  codePending: { 1: { site: "jobs.acme.example", since: new Date(since).toISOString(), until: since + 15 * MINUTE } },
+  codeStatus: { 1: { state: "waiting", sender: "", at: since } },
+});
+
+for (const for_page of [true, false]) {
+  test(`a press that ${for_page ? "filled" : "handed out"} a code ends the tab's automatic wait`, async () => {
+    const w = tab({ answer: { ...FOUND, for_page }, session: wait() });
+    assert.equal((await w.check()).data.filled, for_page);
+    assert.equal((await w.send({ type: "codePending" }, 1, SITE)).data, null);
+    assert.equal((await w.send({ type: "codeLook" }, 1, SITE)).ok, false);
+    assert.equal((await w.send({ type: "codeStatus", state: "waiting" }, 1, SITE, { frameId: 0 })).data, false);
+    assert.equal((await w.send({ type: "codeStatusOf", tabId: 1 }, 1, PANEL, { tab: undefined })).data, null);
+    assert.equal(w.calls.length, 1);
+  });
+}
+
+test("the automatic look that was under way hands out nothing after the press did", async () => {
+  const answers = [];
+  const w = tab({ session: wait(), answer: () => new Promise((r) => answers.push(r)) });
+  const look = w.send({ type: "codeLook" }, 1, SITE, { frameId: 0, documentId: "document-0" });
+  await until(() => answers.length === 1);
+  const press = w.check();
+  await until(() => answers.length === 2);
+  answers[1](FOUND);
+  assert.equal((await press).data.filled, true);
+  answers[0](FOUND);
+  assert.equal((await look).data.code, null);
+});
+
+test("a press that found nothing leaves the automatic wait alone, and so does one older than the sign-up", async () => {
+  const none = tab({ answer: NOTHING, session: wait() });
+  await none.check();
+  assert.ok((await none.send({ type: "codePending" }, 1, SITE)).data);
+  assert.equal((await none.send({ type: "codeStatusOf", tabId: 1 }, 1, PANEL, { tab: undefined })).data.state, "waiting");
+  let answer;
+  const late = tab({ answer: () => new Promise((r) => { answer = r; }) });
+  const press = late.check();
+  await until(() => answer);
+  Object.assign(late.store, wait(Date.now()));
+  answer(FOUND);
+  await press;
+  assert.ok((await late.send({ type: "codePending" }, 1, SITE)).data);
+});
+
+async function panel(t, { signedIn = true, answer = () => ({ ok: true, data: { filled: false, code: null, sender: null, reason: "none" } }), statuses = {}, clipboard = async () => {} } = {}) {
+  const dom = new JSDOM(src("popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { runScripts: "outside-only", url: "https://panel.example/" });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const sent = [];
+  const copied = [];
+  const on = { activated: [], updated: [], storage: [] };
+  let account = { apiUrl: "https://a.example", webUrl: "", email: "sam@example.com", connected: true, signedIn };
+  const reply = async (message) => {
+    if (message.type === "codeCheckNow") return answer(message);
+    if (message.type === "codeStatusOf") return { ok: true, data: statuses[message.tabId] || null };
+    return { ok: true, data: message.type === "status" ? account : false };
+  };
+  const listen = (list) => ({ addListener: (f) => list.push(f) });
+  window.chrome = {
+    runtime: { id: "me", getManifest: () => ({ version: "1.0.0" }), onMessage: { addListener() {} },
+      sendMessage: (message, done) => { sent.push(message); reply(message).then(done); } },
+    storage: { local: { get: async () => ({}), set: async () => {} }, session: { get: async () => ({}) }, onChanged: listen(on.storage) },
+    tabs: { query: async () => [{ id: 1, windowId: 1 }], getCurrent: async () => undefined, get: async (id) => ({ id, windowId: 1, url: SITE }),
+      sendMessage: async () => {}, onActivated: listen(on.activated), onUpdated: listen(on.updated), onRemoved: { addListener() {} } },
+  };
+  Object.defineProperty(window.navigator, "clipboard", { value: { writeText: async (text) => { await clipboard(); copied.push(text); } } });
+  window.__jfh = { job: { systemOf: () => null }, panel: { render() {} } };
+  window.eval(["shared/server.js", "queue.js", "popup/sidebar.js", "popup/popup.js"].map(src).join("\n"));
+  await tick(30);
+  const $ = (id) => window.document.getElementById(id);
+  return { $, sent, copied, statuses, window,
+    checks: () => sent.filter((m) => m.type === "codeCheckNow"),
+    text: () => $("code-line").closest("[role='status']").textContent.replace(/\s+/g, " ").trim(),
+    press: async () => { $("check-code").click(); await tick(); },
+    go: async (id) => { on.activated.forEach((f) => f({ tabId: id, windowId: 1 })); await tick(); },
+    update: async (id, info) => { on.updated.forEach((f) => f(id, info, { id })); await tick(); },
+    status: async (id, value) => {
+      const oldValue = { ...statuses };
+      if (value) statuses[id] = value;
+      else delete statuses[id];
+      on.storage.forEach((f) => f({ codeStatus: { oldValue, newValue: { ...statuses } } }, "session"));
+      await tick();
+    },
+    signOut: async () => { account = { ...account, signedIn: false }; $("sign-out").click(); on.storage.forEach((f) => f({ email: {} }, "local")); await tick(); } };
+}
+
+test("the envelope shows only when signed in", async (t) => {
+  assert.equal((await panel(t)).$("check-code").hidden, false);
+  assert.equal((await panel(t, { signedIn: false })).$("check-code").hidden, true);
+  const p = await panel(t);
+  await p.signOut();
+  assert.equal(p.$("check-code").hidden, true);
+});
+
+test("Gmail is checked only by a press: never by opening, switching tabs, loading or a status", async (t) => {
+  const p = await panel(t);
+  await p.go(2);
+  await p.update(2, { status: "loading" });
+  await p.update(2, { status: "complete", url: SITE, title: "x" });
+  await p.status(2, { state: "waiting", sender: "", at: Date.now() });
+  p.$("settings").click();
+  await tick();
+  assert.equal(p.checks().length, 0);
+  await p.press();
+  assert.deepEqual(plain(p.checks()), [{ type: "codeCheckNow", tabId: 2 }]);
+});
+
+test("the button waits for the answer, so a second press checks nothing", async (t) => {
+  let done;
+  const p = await panel(t, { answer: () => new Promise((r) => { done = r; }) });
+  await p.press();
+  assert.equal(p.$("check-code").disabled, true);
+  await p.press();
+  assert.equal(p.checks().length, 1);
+  done({ ok: true, data: { filled: true, code: null, sender: "Acme <no-reply@acme.example>", reason: null } });
+  await tick();
+  assert.equal(p.$("check-code").disabled, false);
+  assert.equal(p.text(), "Filled the code from Acme <no-reply@acme.example>");
+  assert.equal(p.$("copy-code").hidden, true);
+});
+
+const HANDED = { ok: true, data: { filled: false, code: "482913", sender: "Evil <img src=x> <a@b.example>", reason: null } };
+
+test("a code that wasn't filled shows after its sender, as plain text, with Copy", async (t) => {
+  const p = await panel(t, { answer: () => HANDED });
+  await p.press();
+  assert.equal(p.text(), "Code from Evil <img src=x> <a@b.example>: 482913");
+  assert.equal(p.$("copy-code").hidden, false);
+  assert.equal(p.$("code-result").querySelector("img"), null);
+  assert.ok(p.$("code-value").closest("[role='status']"));
+  p.$("copy-code").click();
+  await tick();
+  assert.deepEqual(p.copied, ["482913"]);
+  assert.equal(p.$("message").textContent, "Copied.");
+});
+
+test("a Copy Chrome refuses selects the code instead", async (t) => {
+  const p = await panel(t, { answer: () => HANDED, clipboard: async () => { throw new Error("no"); } });
+  await p.press();
+  p.$("copy-code").click();
+  await tick();
+  assert.equal(p.window.getSelection().toString(), "482913");
+  assert.match(p.$("message").textContent, /to copy/);
+});
+
+for (const [name, leave] of [
+  ["the panel moves to another tab", (p) => p.go(2)],
+  ["the page loads again", (p) => p.update(1, { status: "loading" })],
+  ["the page's address changes", (p) => p.update(1, { url: `${SITE}&next` })],
+  ["the person signs out", (p) => p.signOut()],
+]) {
+  test(`the code is gone once ${name}, shown or still on its way`, async (t) => {
+    const p = await panel(t, { answer: () => HANDED });
+    await p.press();
+    await leave(p);
+    assert.ok(!p.window.document.documentElement.outerHTML.includes("482913"));
+    let done;
+    const late = await panel(t, { answer: () => new Promise((r) => { done = r; }) });
+    await late.press();
+    await leave(late);
+    done(HANDED);
+    await tick();
+    assert.ok(!late.window.document.documentElement.outerHTML.includes("482913"));
+  });
+}
+
+test("each empty answer and refusal has its own short line", async (t) => {
+  let answer;
+  const p = await panel(t, { answer: () => answer });
+  for (const [reason, line] of [["none", "No verification code in the last 15 minutes."], ["several", "More than one code came. Open Gmail to pick the right one."]]) {
+    answer = { ok: true, data: { filled: false, code: null, sender: null, reason } };
+    await p.press();
+    assert.equal(p.$("code-line").textContent, line);
+  }
+  for (const [status, error, line] of [
+    [409, "Off.", "Turn on Fill Verification Codes From Gmail in HireLoop's Settings, under Notifications."],
+    [429, "Too many tries. Wait 2 minutes and try again."], [502, "Gmail could not be reached (OSError)."],
+  ]) {
+    answer = { ok: false, status, error };
+    await p.press();
+    assert.equal(p.$("message").textContent, line || error);
+    assert.equal(p.$("message").className, "error");
+    assert.equal(p.$("code-line").textContent, "", "the last answer is gone");
+  }
+});
+
+test("the automatic wait shows for the panel's own tab, and not once it is over", async (t) => {
+  const now = Date.now();
+  const p = await panel(t, { statuses: { 1: { state: "waiting", sender: "", at: now }, 2: { state: "waiting", sender: "", at: now - 3 * MINUTE }, 3: { state: "none", sender: "", at: now } } });
+  const line = () => p.$("code-status").textContent;
+  assert.equal(line(), "Waiting for the code from Gmail");
+  assert.ok(p.$("code-status").matches("[role='status']"));
+  await p.status(2, { state: "filled", sender: "x@other.example", at: now });
+  assert.equal(line(), "Waiting for the code from Gmail");
+  await p.press();
+  assert.equal(p.$("code-line").textContent, "No verification code in the last 15 minutes.");
+  await p.status(1, { state: "filled", sender: "no-reply@acme.example", at: now + 1 });
+  assert.equal(line(), "Filled the code from no-reply@acme.example");
+  assert.equal(p.$("code-line").textContent, "", "an older press's answer gives way");
+  await p.status(1, { state: "verified", sender: "no-reply@acme.example", at: now + 2 });
+  assert.equal(line(), "Filled the code from no-reply@acme.example");
+  await p.go(3);
+  assert.equal(line(), "");
+  p.statuses[2] = { state: "waiting", sender: "", at: now - 3 * MINUTE };
+  await p.go(2);
+  assert.equal(line(), "", "a wait older than 2 minutes is over");
+});
+
+test("the wait ending doesn't take the pressed code away", async (t) => {
+  const p = await panel(t, { answer: () => HANDED, statuses: { 1: { state: "waiting", sender: "", at: Date.now() } } });
+  await p.press();
+  await p.status(1, null);
+  assert.equal(p.$("code-status").textContent, "");
+  assert.equal(p.$("code-value").textContent, "482913");
+});

@@ -42,7 +42,9 @@ function show(id) {
   for (const section of ["connect", "server", "sign-in", "ready"]) $(section).hidden = section !== id;
   $("server-settings").hidden = id !== "connect" && id !== "server";
   $("server-settings").textContent = id === "server" ? "Back" : "Settings";
+  $("check-code").hidden = id !== "ready";
   if (id !== "ready") {
+    resetCode(codeTab);
     $("claude").open = false;
     $("claude-setup").hidden = true;
     $("claude-code").value = $("claude-desktop").value = "";
@@ -292,18 +294,76 @@ $("claude-revoke").addEventListener("click", (event) => {
   });
 });
 
-for (const button of document.querySelectorAll("[data-copy]")) {
-  button.addEventListener("click", async () => {
-    const area = $(button.dataset.copy);
-    try {
-      await navigator.clipboard.writeText(area.value);
-      say("Copied.");
-    } catch {
-      area.select();
-      say("Press Ctrl+C (or Cmd+C) to copy.");
-    }
-  });
+async function copy(text, select) {
+  try {
+    await navigator.clipboard.writeText(text);
+    say("Copied.");
+  } catch {
+    select();
+    say("Press Ctrl+C (or Cmd+C) to copy.");
+  }
 }
+
+for (const button of document.querySelectorAll("[data-copy]")) {
+  const area = $(button.dataset.copy);
+  button.addEventListener("click", () => copy(area.value, () => area.select()));
+}
+
+const CODE_STATUS_MS = 2 * 60 * 1000;
+const NO_CODE = {
+  none: "No verification code in the last 15 minutes.",
+  several: "More than one code came. Open Gmail to pick the right one.",
+};
+let codeTab = null;
+let codeView = 0;
+let codeTimer = null;
+
+function showCode(line = "", code = "") {
+  $("code-line").textContent = line;
+  $("code-value").textContent = code;
+  $("copy-code").hidden = !code;
+}
+
+async function drawCodeStatus() {
+  const view = codeView;
+  const reply = await send({ type: "codeStatusOf", tabId: codeTab });
+  if (view !== codeView) return;
+  const { state, sender, at } = reply.data || {};
+  const left = at + CODE_STATUS_MS - Date.now();
+  const line = !(left > 0) ? "" : state === "waiting" ? "Waiting for the code from Gmail"
+    : state === "filled" || state === "verified" ? `Filled the code from ${sender || "Gmail"}` : "";
+  $("code-status").textContent = line;
+  clearTimeout(codeTimer);
+  if (!line) return;
+  showCode();
+  codeTimer = setTimeout(drawCodeStatus, left);
+}
+
+function resetCode(tabId) {
+  codeTab = tabId;
+  codeView += 1;
+  $("code-status").textContent = "";
+  showCode();
+  if (tabId !== null) drawCodeStatus();
+}
+
+$("check-code").addEventListener("click", (event) => {
+  busy(event.currentTarget, async () => {
+    say("");
+    showCode();
+    const view = codeView;
+    const reply = await send({ type: "codeCheckNow", tabId: codeTab });
+    if (view !== codeView) return;
+    if (reply.status === 409) return say("Turn on Fill Verification Codes From Gmail in HireLoop's Settings, under Notifications.", true);
+    if (!reply.ok) return say(reply.error, true);
+    const { filled, code, sender, reason } = reply.data;
+    if (filled) showCode(`Filled the code from ${sender}`);
+    else if (code) showCode(`Code from ${sender}:`, code);
+    else showCode(NO_CODE[reason] || NO_CODE.none);
+  });
+});
+
+$("copy-code").addEventListener("click", () => copy($("code-value").textContent, () => getSelection().selectAllChildren($("code-value"))));
 
 const WORKDAY = /(^|\.)(myworkdayjobs|myworkdaysite|myworkday)\.com$/;
 function drawWorkday(address) {
@@ -311,7 +371,7 @@ function drawWorkday(address) {
 }
 
 const framed = window.top !== window;
-const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage() { say(""); }, page: drawWorkday });
+const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage(tabId) { say(""); resetCode(tabId); }, page: drawWorkday });
 
 const CHOICES = {
   "answer-on-fill": "answerOnFill", "tick-agreements": "tickAgreements", "never-worked-here": "neverWorkedHere", "workday-skills": "workdaySkills",
@@ -334,6 +394,7 @@ if (framed) {
 }
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && (changes.email || changes.apiUrl)) refresh();
+  if (area === "session" && changes.codeStatus?.newValue?.[codeTab]?.at !== changes.codeStatus?.oldValue?.[codeTab]?.at) drawCodeStatus();
   if (area === "session" && changes.accessToken?.newValue && !$("sign-in").hidden) refresh();
 });
 async function tellPage(message) {

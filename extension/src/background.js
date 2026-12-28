@@ -38,6 +38,7 @@ const CODE_FILES = [
   "src/content/code-watch.js",
 ];
 const CODE_WAIT_MS = 15 * 60 * 1000;
+const CODE_FILL_MS = 5000;
 const CODE_LOOK_FOR_MS = 2 * 60 * 1000;
 const CODE_LOOK_EVERY_MS = 5000;
 const CODE_LOOK_OPEN_MS = 1000;
@@ -640,7 +641,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart", "trackPage",
+  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeStatusOf",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -958,6 +959,66 @@ async function codeLook(sender) {
 
 function stillOpen(sender) {
   return chrome.scripting.executeScript({ target: { tabId: sender.tab.id, documentIds: [sender.documentId] }, func: () => true }).then(() => true, () => false);
+}
+
+async function webAddress(tabId) {
+  try {
+    const url = new URL((await chrome.tabs.get(tabId)).url);
+    return ["https:", "http:"].includes(url.protocol) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+async function codeCheckNow(tabId) {
+  const page = await webAddress(tabId);
+  if (!page) throw new ApiError("Open the page that asks for the code, then try again. If it is open, click the HireLoop toolbar icon first.", 0);
+  const asked = Date.now();
+  const found = await api(`/applicants/${await applicantId()}/gmail/code`, {
+    method: "POST", body: { url: page.href, since: new Date(asked - CODE_WAIT_MS).toISOString(), wide: true },
+  });
+  if (!found || !found.code) return { filled: false, code: null, sender: null, reason: (found && found.reason) || "none" };
+  await endCodeWait(tabId, asked);
+  const filled = found.for_page === true && (await Promise.race([
+    fillCode(tabId, page.hostname, found.code).catch(() => false),
+    new Promise((resolve) => setTimeout(resolve, CODE_FILL_MS, false)),
+  ]));
+  return { filled, code: filled ? null : found.code, sender: found.sender, reason: null };
+}
+
+async function endCodeWait(tabId, asked) {
+  const ended = await locked("codePending", async () => {
+    const { codePending = {} } = await session.get("codePending");
+    const entry = codePending[tabId];
+    if (!entry || entry.closed || Date.parse(entry.since) > asked) return false;
+    await session.set({ codePending: { ...codePending, [tabId]: { ...entry, closed: true, frame: -1 } } });
+    return true;
+  });
+  if (ended) await setForTab("codeStatus", tabId, null);
+}
+
+async function fillCode(tabId, site, value) {
+  if (await stale()) return false;
+  const func = () => location.hostname;
+  const frames = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func })
+    .catch(() => chrome.scripting.executeScript({ target: { tabId }, func }));
+  const same = frames.filter((f) => f.result === site).sort((a, b) => a.frameId - b.frameId);
+  if (!same.length || same[0].frameId !== 0) return false;
+  for (const { documentId } of same) {
+    const target = { tabId, documentIds: [documentId] };
+    await chrome.scripting.executeScript({ target, files: CODE_FILES.filter((f) => !f.endsWith("/code-watch.js")) });
+    const [done] = await chrome.scripting.executeScript({
+      target,
+      func: (text) => {
+        const { submit, code, fill } = globalThis.__jfh;
+        const box = code.find(document);
+        return Boolean(box) && !submit.typed(box.els) && code.fill(box, text, fill.setText);
+      },
+      args: [value],
+    });
+    if (done && done.result) return true;
+  }
+  return false;
 }
 
 async function codePress(sender) {
@@ -1563,6 +1624,10 @@ async function handle(message, sender) {
       return codePress(sender);
     case "codeStatus":
       return codeStatus(message, sender);
+    case "codeStatusOf":
+      return ((await session.get("codeStatus")).codeStatus || {})[tabOf(message, sender)] || null;
+    case "codeCheckNow":
+      return codeCheckNow(tabOf(message, sender));
     case "siteAccountTyped":
       return api("/site-accounts/typed", {
         method: "POST",

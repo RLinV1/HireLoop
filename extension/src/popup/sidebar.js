@@ -280,7 +280,7 @@ function sidebar({ resetPage, page = () => {}, say, send, fill, allow, framed = 
   function activate(tabId) {
     active = tabId;
     settings = ownTab === tabId;
-    resetPage();
+    resetPage(tabId);
     showPage(tabId);
     draw();
     // This reaches only frames already injected by a user gesture.
@@ -298,7 +298,7 @@ function sidebar({ resetPage, page = () => {}, say, send, fill, allow, framed = 
   chrome.tabs.onUpdated.addListener((id, info) => {
     if (info.status === "loading") for (const k of [...filling.keys()]) if (k.startsWith(`${id}:`)) filling.delete(k);
     if (id === active && (info.status === "loading" || info.url)) {
-      resetPage();
+      resetPage(id);
       showPage(id);
     }
     if (id === active && (info.url || info.title || info.status === "complete")) draw();
