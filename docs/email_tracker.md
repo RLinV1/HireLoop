@@ -174,7 +174,7 @@ Gmail: neither switch turns the other on.
   than none.
 - **Whose page.** The site is the address Chrome reports, never the page's text.
   Only a code whose sender matches it is typed (`for_page`), and none while two
-  companies on one hiring system signed up within 15 minutes. The envelope also
+  tabs signed up on one hiring system within 15 minutes, even at one company. The envelope also
   takes a sender from any known hiring system or a tracked company, and the
   panel shows that code with its sender.
 - **Off or not offered.** `GET /autofill/me` answers `gmail_codes`: `on`, `off`,

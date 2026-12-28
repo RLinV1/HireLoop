@@ -68,7 +68,8 @@ docker compose -f selfhost/docker-compose.yml up -d migrate
 1. Turn on 2-Step Verification for the Google account.
 2. Make an app password at <https://myaccount.google.com/apppasswords>.
 3. In HireLoop, Settings > Notifications > Gmail: enter the Gmail address and
-   the 16-letter app password, then **Connect**. HireLoop checks the login with
+   the 16-letter app password, then **Connect With App Password** (behind **Use an App Password** when the
+   server offers Google). HireLoop checks the login with
    Gmail before saving it, and sends nothing yet.
 4. Press **Send Test Email**.
 
@@ -76,12 +77,16 @@ Google Workspace accounts work too if the admin allows app passwords.
 
 ### 2b. Sign in with Google (optional, set up once by the self-hoster)
 
-This adds a **Sign In With Google** button, so users don't handle app
-passwords. It needs your own Google Cloud OAuth client:
+This lets users connect with Google, so they don't handle app passwords, and
+is the only way to turn on the two switches that read Gmail. It needs your own
+Google Cloud OAuth client. An AI coding tool can walk you through it with the
+prompt under "Setup prompt for an AI tool". By hand:
 
 1. In Google Cloud Console, make a project, enable the **Gmail API**, and set up
-   the OAuth consent screen (External, Testing is fine; add each user's Gmail
-   as a test user). Add the scope `.../auth/gmail.send`, and
+   the OAuth consent screen. Choose **Personal** if Google offers it and only
+   one person uses this server: it has no 7-day limit and no warning screen,
+   but it can't be chosen later. Otherwise choose External (Testing is fine;
+   add each user's Gmail as a test user). Add the scope `.../auth/gmail.send`, and
    `.../auth/gmail.readonly` for suggested stage changes and verification codes.
 2. Credentials > Create credentials > OAuth client ID > **Web application**.
    Authorized redirect URI: `<API_PUBLIC_URL>/gmail/oauth/callback`, for
@@ -95,10 +100,46 @@ passwords. It needs your own Google Cloud OAuth client:
 
 4. `docker compose -f selfhost/docker-compose.yml up -d api`.
 
-While the consent screen is in Testing, Google expires refresh tokens after
+While an External app is in Testing, Google expires refresh tokens after
 7 days, so users reconnect weekly; the app password method has no such limit.
+Google states that limit for Testing only. **Publish App** moves the app to In
+production. Without Google's verification, users then see an "unverified app"
+warning, and at most 100 people can ever sign in. Google also ends a sign-in
+after six months without use, or when the user changes their Google password.
+(Google's pages, read 2026-12-28:
+<https://developers.google.com/identity/protocols/oauth2>,
+<https://support.google.com/cloud/answer/15549945>.)
+
 After a sign-in, Google sends the browser back to
 `<SITE_URL>/settings/notifications?gmail=connected` (or `?gmail=error`).
+
+### Setup prompt for an AI tool
+
+Settings > Notifications shows **Copy Setup Prompt** on a self-hosted server
+with no Google client. It copies this text, for an AI coding tool opened in the
+HireLoop folder (`gmail-setup.ts`; a test keeps the two the same):
+
+```text
+Help me set up Google sign-in for Gmail on my own HireLoop server. You are in the HireLoop folder on my computer.
+
+Rules:
+- Never ask me for the client secret in this chat, and never print selfhost/.env or any secret in it.
+- Take one browser step at a time and wait for me. I do every sign-in and accept every Google term myself.
+- Read "Setup for self-hosters" in docs/gmail-notifications.md first. If it differs from this prompt, follow the document.
+
+Steps:
+1. Read only API_PUBLIC_URL from selfhost/.env. My redirect address is that value followed by /gmail/oauth/callback. Show it to me.
+2. Check whether GMAIL_ENCRYPTION_KEY has a value, without showing it. If it is empty, run: sh selfhost/supabase/generate-keys.sh (in Git Bash on Windows). Never replace a key that is there.
+3. Walk me through Google Cloud Console:
+   - Create a project and turn on the Gmail API.
+   - Set up the consent screen. If I am the only person who will use this server and Google offers the Personal type, choose it now, because it can't be changed later. Otherwise choose External and add each person's Gmail address as a test user.
+   - Add the scopes gmail.send and gmail.readonly.
+   - Create an OAuth client of type Web application with my redirect address.
+4. Tell me to put GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in selfhost/.env myself. Then check only that both have a value.
+5. Ask me first, then run: docker compose -f selfhost/docker-compose.yml up -d
+6. Tell me to open Settings > Notifications in HireLoop, turn on Fill Verification Codes From Gmail and sign in with Google. If Google says redirect_uri_mismatch, compare the two addresses character by character.
+7. If I chose External, tell me that Google ends the sign-in every 7 days while the app is in Testing. Offer to show me Publish App and explain its warning screen and its limit of 100 people first.
+```
 
 ## How it works (for contributors)
 

@@ -55,6 +55,7 @@ class GmailStatus(BaseModel):
     last_sent_at: datetime.datetime | None = None
     last_error: str | None = None
     read_available: bool = False
+    setup_needed: bool = False
     read_replies: bool = False
     read_error: str | None = None
     read_codes: bool = False

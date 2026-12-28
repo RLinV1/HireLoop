@@ -19,6 +19,7 @@ import {
 
 import { SettingRow } from "../setting-row";
 import { GmailCodes } from "./gmail-codes";
+import { GMAIL_SETUP_PROMPT } from "./gmail-setup";
 import { GmailSwitch } from "./gmail-switch";
 import { GmailUpdates } from "./gmail-updates";
 
@@ -28,7 +29,7 @@ const SWITCHES = [
   { key: "notify_errors", title: "Errors" },
 ] as const;
 
-const DISCONNECTED: Omit<GmailStatus, "oauth_available" | "read_available"> = {
+const DISCONNECTED: Omit<GmailStatus, "oauth_available" | "read_available" | "setup_needed"> = {
   connected: false,
   method: null,
   address: null,
@@ -90,6 +91,7 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
   const [appPassword, setAppPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -156,6 +158,16 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
     });
   }
 
+  async function copySetup() {
+    setError(null);
+    try {
+      await navigator.clipboard.writeText(GMAIL_SETUP_PROMPT);
+      setCopied(true);
+    } catch {
+      setError("Couldn't copy. The prompt is in docs/gmail-notifications.md.");
+    }
+  }
+
   function disconnect() {
     setError(null);
     startTransition(async () => {
@@ -165,6 +177,7 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
         ...DISCONNECTED,
         oauth_available: current.oauth_available,
         read_available: current.read_available,
+        setup_needed: current.setup_needed,
       });
       setTestResult(null);
     });
@@ -182,7 +195,14 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
           label="Gmail"
           value={
             current.connected ? (
-              current.address
+              <>
+                {current.address}
+                {current.method === "oauth" && current.read_available && (
+                  <span className="block break-normal">
+                    If your Google app is in Testing mode, reconnect every 7 days.
+                  </span>
+                )}
+              </>
             ) : (
               <span className="break-normal">
                 Email me about my applications from my own Gmail.
@@ -283,7 +303,7 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
           {error}
         </p>
       )}
-      {(current.connected || current.oauth_available || reads) && (
+      {(current.connected || current.oauth_available || current.setup_needed || reads) && (
         <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-3">
           {current.connected && (
             <Button type="button" variant="section" disabled={pending} onClick={test}>
@@ -293,6 +313,11 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
           {!current.connected && current.oauth_available && !passwordOpen && (
             <Button type="button" variant="section" onClick={() => setPasswordOpen(true)}>
               Use an App Password
+            </Button>
+          )}
+          {current.setup_needed && (
+            <Button type="button" variant="section" onClick={copySetup}>
+              {copied ? "Copied" : "Copy Setup Prompt"}
             </Button>
           )}
           {reads && (

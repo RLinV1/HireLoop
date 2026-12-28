@@ -607,7 +607,7 @@ Your server reads Gmail for a code at two times only:
   the extension asks your server every 5 seconds, for at most 2 minutes. It
   fills one code for each sign-up, and a reload does not start the 2 minutes
   again. It stops when you type in the box.
-  When you sign up at two companies on one hiring system within 15 minutes, it
+  When two tabs sign up on one hiring system within 15 minutes, it
   types no code by itself: their emails look alike. Press the envelope instead.
 - **When you press the envelope** in the panel's top bar: one check of the last
   15 minutes. Use it for a code the first way missed, such as a resent one.

@@ -489,3 +489,10 @@ async def test_since_is_at_most_15_minutes_back(database, oauth, inbox):  # noqa
         await _connect(client, me, codes=True)
         answer = await _ask(client, me, since=(_now() - datetime.timedelta(days=1)).isoformat())
     assert answer.json() == NOTHING | {"reason": "none"}
+
+
+@pytest.mark.parametrize(("client", "hosted", "needed"), [(False, False, True), (True, False, False), (False, True, False)])
+def test_only_a_self_hosted_server_with_no_google_client_offers_the_setup_prompt(monkeypatch, client, hosted, needed):
+    monkeypatch.setattr(get_settings(), "hireloop_hosted", hosted)
+    monkeypatch.setattr(gmail, "oauth_available", lambda: client)
+    assert routes._status(None).setup_needed is needed

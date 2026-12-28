@@ -18,6 +18,7 @@ export type GmailStatus = {
   last_sent_at: string | null;
   last_error: string | null;
   read_available: boolean;
+  setup_needed?: boolean;
   read_replies: boolean;
   read_error: string | null;
   read_codes: boolean;

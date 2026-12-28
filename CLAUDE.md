@@ -124,8 +124,8 @@ Python tooling.
   hostname, within 15 minutes, while the page shows a code box, every 5 seconds
   for at most 2 minutes, one code for each sign-up), and once for each press of
   the envelope in the panel's top bar. It types only a code whose email matches
-  the page, and none by itself while two companies on one hiring system signed
-  up within 15 minutes (`sharedSystem` in `background.js`: they send from one
+  the page, and none by itself while two tabs signed up on one hiring system
+  within 15 minutes (`sharedSystem` in `background.js`: they send from one
   address, so the codes could cross). For the envelope, the panel can also show a code from another hiring
   system or a company on the tracker, to copy. It presses Verify only in Auto
   Apply's own tabs, once for each tab and site, with Submit for me and Create

@@ -19,7 +19,7 @@ const ROWS = [
   {
     name: "create_account_for_me",
     title: "Create Accounts for Me",
-    line: "Press Create Account and Sign In on job sites with the account saved in your Password Manager. CAPTCHAs are left to you. Emailed codes are filled and verified only with Fill Verification Codes From Gmail on.",
+    line: "Press Create Account on job sites, and Sign In in Auto Apply's tabs, with the account saved in your Password Manager. CAPTCHAs are left to you. Emailed codes are filled and verified only with Fill Verification Codes From Gmail on.",
   },
 ] as const;
 

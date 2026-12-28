@@ -68,3 +68,14 @@ The server SHALL NOT store or log the code, the subject or the body. Its answer 
 #### Scenario: A code is found
 - **WHEN** the server answers a code
 - **THEN** no table and no log holds the code, the subject or the body
+
+### Requirement: Settings helps a self-hoster set up Google sign-in
+On a self-hosted server with no Google client, Settings > Notifications SHALL offer Copy Setup Prompt, a text the person can give an AI tool. The prompt SHALL tell the tool never to ask for or print a secret. While Gmail is connected with Google on a self-hosted server, the Gmail row SHALL say that a Google app in Testing mode needs a new sign-in every 7 days. The live site SHALL show neither.
+
+#### Scenario: No Google client
+- **WHEN** a person opens Settings > Notifications on a self-hosted server with no Google client and presses Copy Setup Prompt
+- **THEN** the same text as in `docs/gmail-notifications.md` is copied
+
+#### Scenario: The live site
+- **WHEN** a person opens Settings > Notifications on the live site
+- **THEN** neither the prompt nor the 7-day line is shown

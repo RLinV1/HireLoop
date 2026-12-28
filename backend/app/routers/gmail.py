@@ -75,10 +75,15 @@ router = APIRouter(tags=["gmail"])
 _PATH = "/applicants/{applicant_id}/gmail"
 
 
+def _setup_needed() -> bool:
+    return not gmail.oauth_available() and not get_settings().hireloop_hosted
+
+
 def _status(row: GmailConnection | None) -> GmailStatus:
     if row is None:
         return GmailStatus(
-            connected=False, oauth_available=gmail.oauth_available(), read_available=gmail_reading.available())
+            connected=False, oauth_available=gmail.oauth_available(), read_available=gmail_reading.available(),
+            setup_needed=_setup_needed())
     return GmailStatus(
         connected=True,
         oauth_available=gmail.oauth_available(),
@@ -90,6 +95,7 @@ def _status(row: GmailConnection | None) -> GmailStatus:
         last_sent_at=row.last_sent_at,
         last_error=row.last_error,
         read_available=gmail_reading.available(),
+        setup_needed=_setup_needed(),
         read_replies=row.read_replies,
         read_error=row.read_error,
         read_codes=row.read_codes,

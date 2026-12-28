@@ -328,7 +328,7 @@ async function signOut() {
 async function bundle({ fresh = false, tabId = null, pageUrl = "" } = {}) {
   const choice = await chosenResume(tabId);
   const q = new URLSearchParams();
-  if (pageUrl) q.set("page_url", String(pageUrl).slice(0, 2000));
+  if (pageUrl) q.set("page_url", withoutCode(pageUrl).slice(0, 2000));
   if (choice) {
     q.set("resume_kind", choice.kind);
     q.set("resume_id", choice.id);
@@ -411,7 +411,7 @@ async function resumeFields(message, sender) {
 /** The resumes the panel offers for a page, with the one this tab uses. */
 async function resumes(tabId, pageUrl) {
   const q = new URLSearchParams();
-  if (pageUrl) q.set("page_url", String(pageUrl).slice(0, 2000));
+  if (pageUrl) q.set("page_url", withoutCode(pageUrl).slice(0, 2000));
   const data = await api(`/autofill/resumes?${q}`);
   const choice = await chosenResume(tabId);
   const chosen = choice && data.resumes.find((r) => r.kind === choice.kind && r.id === choice.id);
@@ -442,7 +442,22 @@ function ownPage(sender) {
 
 /** Where a message's page is: the content script's own page from Chrome, else the side panel's active tab. */
 function pageOf(message, sender) {
-  return sender.tab && !ownPage(sender) ? sender.url || "" : String(message.pageUrl || "");
+  return withoutCode(sender.tab && !ownPage(sender) ? sender.url : message.pageUrl);
+}
+
+const CODE_PARAM = /otp|pass_?code|(verif|confirm|activat|security|access|one_?time)\w*code/i;
+
+function withoutCode(address) {
+  const said = String(address || "");
+  try {
+    const url = new URL(said);
+    const codes = [...url.searchParams].filter(([name, value]) => CODE_PARAM.test(name.replace(/-/g, "_")) || (/^code$/i.test(name) && /^\d{4,8}$/.test(value)));
+    if (!codes.length) return said;
+    codes.forEach(([name]) => url.searchParams.delete(name));
+    return url.href;
+  } catch {
+    return said;
+  }
 }
 
 function tabOf(message, sender) {
@@ -651,7 +666,7 @@ const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
 /** The query for a cover letter lookup: what the page says about the job. */
 function letterQuery(message) {
   const q = new URLSearchParams();
-  q.set("page_url", String(message.pageUrl || "").slice(0, 2000));
+  q.set("page_url", withoutCode(message.pageUrl).slice(0, 2000));
   if (message.company) q.set("company", String(message.company).slice(0, 300));
   if (message.title) q.set("title", String(message.title).slice(0, 300));
   return q.toString();
@@ -914,10 +929,10 @@ async function startCodeWait(tabId, url, kept) {
     gmailCodes().catch(() => undefined),
     new Promise((resolve) => setTimeout(resolve, CODE_SETTING_MS)),
   ]);
-  if (said === undefined) return;
   const now = Date.now();
   const entry = { site: new URL(url).hostname, since: new Date(now).toISOString(), until: now + CODE_WAIT_MS };
-  if (said === "on") await rememberSignUp(tabId, entry);
+  if (said === "on" || said === undefined) await rememberSignUp(tabId, entry);
+  if (said === undefined) return;
   await setForTab("codePending", tabId, said === "on" ? entry : null);
   if (said !== "on") await setForTab("codeStatus", tabId, null);
 }
@@ -931,13 +946,12 @@ function rememberSignUp(tabId, { site, until }) {
 }
 
 function hiringSystem(site) {
-  const host = [...HIRING_HOSTS, "rippling.com"].find((h) => site === h || site.endsWith(`.${h}`));
-  return host && host.replace(/^(my)?workday.*/, "workday").replace(/^successfactors.*/, "successfactors");
+  return site.split(".").slice(-2).join(".")
+    .replace(/^(workday|myworkday(jobs|site)?)\.com$/, "workday").replace(/^(successfactors|sapsf)\.(com|eu)$/, "successfactors");
 }
 
 async function sharedSystem(tabId, site) {
   const system = hiringSystem(site);
-  if (!system) return false;
   const { codeSignUps = [] } = await session.get("codeSignUps");
   return codeSignUps.some((one) => Date.now() < one.until && hiringSystem(one.site) === system && !(one.tabId === tabId && one.site === site));
 }
@@ -1737,7 +1751,7 @@ async function handle(message, sender) {
       return api("/autofill/claude/requests", {
         method: "POST",
         body: {
-          page_url: String(message.pageUrl || "").slice(0, 2000),
+          page_url: withoutCode(message.pageUrl).slice(0, 2000),
           company: message.company ? String(message.company).slice(0, 300) : null,
           title: message.title ? String(message.title).slice(0, 300) : null,
           posting: String(message.posting || "").slice(0, 60000),
@@ -1756,7 +1770,7 @@ async function handle(message, sender) {
       return api("/autofill/cover-letter", {
         method: "POST",
         body: {
-          page_url: String(message.pageUrl || "").slice(0, 2000),
+          page_url: withoutCode(message.pageUrl).slice(0, 2000),
           company: message.company ? String(message.company).slice(0, 300) : null,
           title: message.title ? String(message.title).slice(0, 300) : null,
           posting: String(message.posting || "").slice(0, 60000),
