@@ -10,18 +10,16 @@ from app.services.gmail_reading import HIRING_SYSTEMS, Email, Tracked, same_comp
 _CODE = re.compile(r"(?<![\w-])(?:[0-9]{4,8}|(?=[A-Z]*[0-9])[A-Z0-9]{6,8})(?![\w-])")
 _PHRASE = re.compile(
     r"(?:\b(?:verification|security|confirmation|access|activation|one-time)\s+(?:pass)?code(?: is\b)?:?"
-    r"|(?<!zip )(?<!postal )\b(?:pass)?code(?: is\b:?|:))", re.IGNORECASE)
+    r"|(?<!zip )(?<!postal )(?<!job )\b(?:pass)?code(?: is\b:?|:))", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n\s*\n")
 _PARAGRAPH_END = re.compile(r"\n\s*\n")
 _LISTED = {",", "/", "or", "and", ", or", ", and"}
 _YEAR = re.compile(r"19[0-9]{2}|20[0-9]{2}")
-_TIE = re.compile(r"(?:\s|:|\bis\b)*", re.IGNORECASE)
+_TIE = re.compile(r"(?:\s|:|-|\bis\b)*", re.IGNORECASE)
 _TIED_AFTER = re.compile(r"[ \t]+is your (?:[\w-]+[ \t]+){0,4}?(?:pass)?code\b", re.IGNORECASE)
-_OTHER_LABEL = re.compile(
-    r"(?:(?:\b(?:job|requisition|req|ref|reference|id)(?: (?:code|id|number|no))?|\bno(?=\.))\b|#)[\s:#.]*$", re.IGNORECASE)
+_INTRODUCED = re.compile(r"(?:\bis|:)\s*$", re.IGNORECASE)
+_LABELLED = re.compile(r"\b(?:job|requisition|req|ref|reference|id|number)\.?(?:\s*(?:\bis\b|:))+\s*$", re.IGNORECASE)
 _ALONE = re.compile(r"^[^\S\n]*(\S+)[^\S\n]*$", re.MULTILINE)
-_STATE = re.compile(r"\b[A-Z]{2}[ \t]+$")
-_DURATION = re.compile(r"\s*(?:minute|hour|day|second)s?\b", re.IGNORECASE)
 
 _WORKDAY = ("myworkday.com", "workday.com")
 _SUCCESSFACTORS = ("successfactors.com", "successfactors.eu")
@@ -44,11 +42,6 @@ class Found:
     for_page: bool
 
 
-def _near(breaks: list[int], phrases: list[tuple[int, int]], position: int) -> bool:
-    here = bisect_right(breaks, position)
-    return any(abs(bisect_right(breaks, start) - here) <= 1 for start, _ in phrases)
-
-
 def _codes_in(message: Email) -> set[str]:
     text = f"{message.subject}\n\n{message.body}"
     sentences = [found.end() for found in _SENTENCE_END.finditer(text)]
@@ -56,24 +49,24 @@ def _codes_in(message: Email) -> set[str]:
     phrases = [found.span() for found in _PHRASE.finditer(text)]
     starts = [start for start, _ in phrases]
     alone = {found.span(1) for found in _ALONE.finditer(text)}
+    near = [{bisect_right(breaks, start) for start in starts} for breaks in (sentences, paragraphs)]
     groups: list[tuple[set[str], list[bool]]] = []
     previous = None
     for found in _CODE.finditer(text):
         start, end = found.span()
-        before = text[max(0, start - 40):start]
-        if (_OTHER_LABEL.search(before) or _DURATION.match(text, end)
-                or (len(found[0]) == 5 and _STATE.search(before))):
-            continue
         following = bisect_right(starts, start)
-        after_phrase = following > 0 and _TIE.fullmatch(text, phrases[following - 1][1], start) is not None
-        if _YEAR.fullmatch(found[0]) and not after_phrase:
+        last = phrases[following - 1][1] if following else None
+        directly = last is not None and _TIE.fullmatch(text, last, start) is not None
+        if _YEAR.fullmatch(found[0]) and not directly:
             continue
-        around = phrases[max(0, following - 2):following + 2]
-        near = _near(sentences, around, start)
+        before = text[max(0, start - 40):start]
+        later = (last is not None and bisect_right(sentences, starts[following - 1]) == bisect_right(sentences, start)
+                 and _INTRODUCED.search(before) is not None and _LABELLED.search(before) is None)
         fits = [
-            after_phrase or _TIED_AFTER.match(text, end) is not None,
-            (start, end) in alone and (near or _near(paragraphs, around, start)),
-            near,
+            directly or later or _TIED_AFTER.match(text, end) is not None,
+            (start, end) in alone and any(
+                bisect_right(breaks, start) + step in held
+                for breaks, held in zip((sentences, paragraphs), near) for step in (-1, 0, 1)),
         ]
         if previous is not None and text[previous:start].strip().lower() in _LISTED:
             codes, earlier = groups[-1]
@@ -82,8 +75,8 @@ def _codes_in(message: Email) -> set[str]:
         else:
             groups.append(({found[0]}, fits))
         previous = end
-    for step in range(3):
-        codes = set().union(*(codes for codes, fits in groups if fits[step]))
+    for way in range(2):
+        codes = set().union(*(codes for codes, fits in groups if fits[way]))
         if codes:
             return codes
     return set()

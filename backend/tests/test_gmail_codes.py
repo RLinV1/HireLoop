@@ -49,6 +49,16 @@ def _coded(code: str, sender: str = WORKDAY, minutes: int = 1) -> gmail_reading.
     ("Verify", "Your verification code expires in 1440 minutes.", None),
     ("Verify", "Your verification code is below. It expires soon.\n\n482913", "482913"),
     ("Verify", "Verification code page for posting #104322 and No. 104323.", None),
+    ("Verify", "Use the verification code below to finish applying for this job.\n\n482913", "482913"),
+    ("Verify", "Enter this verification code to apply for the job:\n\n482913", "482913"),
+    ("Verify", "Your verification code is 482913\n\nHours of support: 9-5", "482913"),
+    ("Verify", "Your verification code will follow. Candidate ID is 482913", None),
+    ("Verify", "Your verification code will follow. Job ID - 482913", None),
+    ("Verify", "Do not share your security code. Posting ID - 104322", None),
+    ("Verify", "Your verification code will follow. Order number 482913", None),
+    ("Verify", "Your verification code will follow. Application number: 482913", None),
+    ("Verify", "Your verification code will follow. Write to PO Box 12345, Austin, Texas 78701.", None),
+    ("Verify", "Your verification code expires in 1440 mins.", None),
 ])
 def test_the_code_in_an_email(subject, body, code):
     assert gmail_codes.code_in(_email(subject, body)) == code
