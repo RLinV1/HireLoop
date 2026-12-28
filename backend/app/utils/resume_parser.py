@@ -770,13 +770,17 @@ def _big_city(name: str) -> bool:
     return any(c.population >= 100_000 for c in own)
 
 
+_LOWERCASE_NAME_RE = re.compile(r"[a-z][A-Z]\S*(?: \S+)*\s{2,}[A-Z]")
+
+
 def _is_header_line(line: str) -> bool:
     """A header line (company/org name) starts with an uppercase letter.
     Bullet continuations from PDF line-wrapping start lowercase."""
     stripped = line.strip()
     if not stripped or BULLET_RE.match(stripped):
         return False
-    return stripped[0].isupper()
+    return stripped[0].isupper() or bool(
+        _LOWERCASE_NAME_RE.match(stripped) and all(_extract_location(stripped)))
 
 
 def _has_date(line: str) -> bool:

@@ -1013,3 +1013,32 @@ def test_a_certifications_date_lands_in_the_bank_as_its_end_month():
     assert (first.title, first.issuer, first.start_month, first.end_month, first.end_kind.value) == (
         "AWS Cloud Quest: Cloud Practitioner", "Amazon Web Services", None, date(2025, 1, 1), "month")
     assert (second.end_month, second.year_only) == (date(2021, 1, 1), ["end_month"])
+
+
+LOWERCASE_COMPANY = """Sam Rivera
+sam@example.com
+
+EXPERIENCE
+Harbor Law Group  Albany, NY
+Research Intern  June 2025 – August 2025
+• Filed case records for the team and
+consistent firm-wide filing practices
+{company}
+IT Intern  June 2024 – August 2024
+• Tracked devices for schools
+"""
+
+
+@pytest.mark.parametrize("name", ["iBright Consulting", "eBay"])
+def test_a_company_that_starts_lowercase_heads_its_own_job(name):
+    first, second = parse_resume(LOWERCASE_COMPANY.format(company=f"{name}  Brooklyn, NY")).experience
+    assert (second.company_name, second.location) == (name, "Brooklyn, NY")
+    assert first.company_name == "Harbor Law Group"
+    assert name not in (first.description or "")
+
+
+@pytest.mark.parametrize("line", ["iOS app releases", "iOS app releases in Brooklyn, NY", "schools  Brooklyn, NY"])
+def test_a_wrapped_bullet_that_starts_lowercase_stays_a_bullet(line):
+    first, second = parse_resume(LOWERCASE_COMPANY.format(company=line)).experience
+    assert line.split()[0] in first.description
+    assert second.company_name != line.split("  ")[0]
