@@ -57,6 +57,23 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
     return reply.data === "saved" ? "This job is on your Tracker." : "Already on your Tracker.";
   };
 
+  const JOB_ADDRESS = /job|career|position|opening|vacanc|requisition|apply|recruit|hiring/i;
+
+  function looksLikeJob(url) {
+    try {
+      const { hostname, pathname } = new URL(url);
+      return JOB_ADDRESS.test(hostname + pathname);
+    } catch {
+      return false;
+    }
+  }
+
+  const resumesAt = async (tabId, pageUrl) => {
+    const reply = await send({ type: "resumes", tabId, pageUrl });
+    if (!reply.ok) throw new Error(reply.error);
+    return reply.data;
+  };
+
   async function drawPreview() {
     if (!signedIn || active == null) return;
     const tab = await chrome.tabs.get(active).catch(() => null);
@@ -93,10 +110,12 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
       panel.render(document, { ...common, noPage: true, declined: declined === tab.id, job: {} }, preview);
       return;
     }
-    common.onTrack = track(tab.id, 0);
+    let loading;
+    const resumes = () => (loading ??= resumesAt(tab.id, tab.url));
+    const tracking = { onTrack: track(tab.id, 0), onListed: async () => Boolean((await resumes()).job_posting_id) };
     const hiring = job.systemOf(tab.url) || (await send({ type: "hiringHost", url: tab.url })).data === true;
     if (!hiring) {
-      panel.render(document, { ...common, notJob: true, job: {} }, preview);
+      panel.render(document, { ...common, ...(looksLikeJob(tab.url) ? tracking : {}), notJob: true, job: {} }, preview);
       return;
     }
     const found = job.previewJob(tab.url, tab.title || "");
@@ -106,8 +125,8 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
       return reply.data;
     };
     panel.render(document, {
-      ...common, job: found,
-      onResumes: () => ask({ type: "resumes" }),
+      ...common, ...tracking, job: found,
+      onResumes: resumes,
       onChooseResume: async (option) => {
         await ask({ type: "chooseResume", choice: { kind: option.kind, id: option.id, name: option.name } });
         return `Using ${option.name} on this tab.`;
@@ -214,6 +233,13 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
       if (!reply?.ok) throw new Error(reply?.error || "The form is no longer available.");
       return reply.data;
     }
+    let loading;
+    const resumes = () => (loading ??= call("resumes"));
+    const listed = async () => {
+      if ((await resumes()).job_posting_id) return true;
+      const { url } = frameId ? await chrome.tabs.get(tabId) : {};
+      return Boolean(url && (await resumesAt(tabId, url)).job_posting_id);
+    };
     const report = (err) => { if (active === tabId) say(err.message, true); };
     globalThis.__jfh.panel.render(document, {
       ...message,
@@ -221,12 +247,13 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
       onPassword: (index) => call("password", index).catch(report),
       onRefill: () => call("refill").catch(report),
       onTrack: track(tabId, frameId),
+      onListed: listed,
       onBusy: (set) => { r.setBusy = set; set(filling.get(key) || null); },
       onCancel: cancelFill,
       onWriteLetter: () => call("write"),
       onLetterLookup: (id) => call("lookup", id),
       onUseLetter: (letter) => call("use", letter),
-      onResumes: () => call("resumes"),
+      onResumes: resumes,
       onChooseResume: (choice) => call("choose", choice),
       onViewResume: async (r) => {
         const reply = await send({ type: "resumeFile", kind: r.kind, id: r.id });
