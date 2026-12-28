@@ -42,6 +42,20 @@ form input { width: 100%; color: inherit; padding: 9px 10px; border: 1px solid v
 :focus-visible { outline: 2px solid var(--link); outline-offset: 1px; border-color: var(--link); }
 button { font: inherit; font-weight: 500; color: inherit; cursor: pointer; border: 1px solid var(--edge); background: var(--panel); border-radius: 8px; padding: 7px 12px; margin-top: 10px; }
 button:hover { background: var(--well); }
+select { width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 8px; color: inherit; background: var(--panel); font: inherit; cursor: pointer; }
+select:hover { background: var(--well); }
+.tracking > label:first-child { margin-top: 0; }
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: flex; align-items: center; }
+  select::picker-icon { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 3px 0 auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  select:open::picker-icon { margin-top: 4px; transform: rotate(225deg); }
+  ::picker(select) { margin: 6px 0; padding: 5px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--panel); box-shadow: 0 12px 32px -12px rgb(14 19 32 / .35); }
+  option { min-height: 34px; padding: 7px 10px; border-radius: 6px; font-weight: 500; }
+  option:hover, option:focus-visible { outline: none; background: var(--well); }
+  option:checked { color: var(--link); background: var(--tint); font-weight: 600; }
+  option::checkmark { order: 1; margin-left: auto; color: var(--link); }
+}
 /* The main action is the Orbit indigo, as in the in-page panel (panel.js), so the
    whole extension matches (Raymond's pick, 2026-12-13). */
 button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
