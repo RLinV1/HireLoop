@@ -164,6 +164,12 @@ profile's empty fields.
   splits at the comma when the line held a place or the company is more than
   one word and has no role keyword (`_title_comma_org`); "Software Engineer,
   Backend" stays whole.
+- **A role and its employer above a bare date line** also split at a PDF gap
+  (`_gap_title_company`) or, when that line is the whole header, at the comma.
+  Two groups after a role ("Research Assistant, Ruiz Lab, Lakeside University")
+  are the employer only when the last names a school or hospital (`_role_groups`).
+- **A season in brackets** ("(Summer 2024)") is a date only off a bullet's line, so
+  a bullet keeps its words (`_SEASON_BRACKET_RE`).
 - **Location** (`_extract_location`): "City, ST" at a line's end with a US code
   from `US_STATES`; first after a multi-space gap, then a 1-2 word city. After a
   gap a full state name, a Canadian province code or a country from `COUNTRIES`
@@ -286,6 +292,21 @@ text ("... | GPA  Sep 2022 – Expected Apr" / "3.8/4.0  2027") is joined back
   after the major (`DEGREE_HONOR_RE`) stay in the field of study. The field ends
   at a PDF gap or "GPA". A gap beside "&", "and", "of" or "in" is no column
   break (`_JOINING_GAP_RE`): a Word PDF left one in a major, which lost its end.
+- **A degree and its school on one line** ("Ph.D. in Chemistry, Lakeside
+  University, 2021 – 2026") name the school by its comma field
+  (`_school_beside_degree`), and that line starts its entry. A "College of ..."
+  or "School of ..." field is part of the school above, not a school.
+- **A degree line over its school** (`_school_under`) is a layout of the whole
+  section: only when the first entry has it does a school line stay with the
+  dates above it.
+- **A graduation year alone** ("Harbor College, B.S., 2022", "Class of 2027") is
+  written out as "Expected 2022" before entries split (`_year_expected`), and
+  marked `year_only`. Never on an award's line: "Best Thesis, Harbor College
+  (2019)" became a school.
+- **Test a school's line with `_names_degree`, not `DEGREE_RE`**: the "MA" of
+  "Harbor College, Boston, MA" is a master's degree to the regex.
+- **Latin honors** go to `honors` when the field of study does not hold them. A
+  "Study Abroad" line is a line of its school, never an entry.
 - **"Dean's List" between bars** on a school's line is its honors (`_DEANS_LIST_RE`).
 - **Coursework can follow the GPA on its line** (`_COURSEWORK_AFTER_RE`): a
   label with a colon after a "|", a ";" or a gap, up to the next "|".
