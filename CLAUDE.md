@@ -92,18 +92,23 @@ Python tooling.
   Automatically** (Settings, on by default, Raymond's call, 2026-12-26) Fill
   also drafts every empty one by itself; off, nothing is drafted until the
   press. A form holding an answer HireLoop AI wrote is never submitted for the
-  user (`holdsWritten`). The user can hide the buttons in Settings, which
-  stops both. It
-  never presses Next or Sign In. It presses Create Account only for Create
+  user (`holdsWritten`). The buttons and tracking have no off setting
+  (Raymond's call, 2026-12-27). It
+  never presses Next. It presses Sign In only in a tab Auto Apply opened, once
+  for each site and saved account until that site lets it in, under the same
+  setting and guards as Create Account (Raymond's call, 2026-12-27;
+  `pressSignIn`). It presses Create Account only for Create
   Accounts for Me (on by default, Raymond's call, 2026-12-25): a form it
   filled from the account saved on the server, every required box filled, no
   CAPTCHA or code box, one button, once for each saved account, not while the person is typing there, the setting read fresh. It presses Submit only
   for Auto Apply's Submit for me (Settings > Auto Apply, on by default): a
   queued job's one-page form, filled with nothing left, one final Submit,
   no CAPTCHA or account form (`src/content/submit.js`;
-  `extension/test/never-submit.test.js` enforces it). It always ticks terms,
-  privacy-policy and data-processing boxes, on account pages too, never a box
-  that states a fact about the user (Raymond's call, 2026-12-25). It presses
+  `extension/test/never-submit.test.js` enforces it). It ticks terms,
+  privacy-policy, data-processing and required agreement boxes, and consent to
+  messages about the application, on account pages too, unless Tick Agreement
+  Boxes for Me is off; never marketing or a box that states a fact about the
+  user (Raymond's calls, 2026-12-25 and 2026-12-27). It presses
   I Agree on a site's own privacy or terms notice, never on anything else
   (`noticeButton`; Raymond's call, 2026-12-27). It never touches a CAPTCHA,
   and talks only to the server the user connected to: the live site by default,

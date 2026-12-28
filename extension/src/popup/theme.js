@@ -8,15 +8,15 @@
     document.documentElement.classList.toggle("dark", pick === "dark" || (pick !== "light" && system.matches));
   }
 
-  function follow(theme) {
-    pick = theme;
-    paint();
-  }
-
   paint();
   system.addEventListener("change", paint);
-  chrome.storage.local.get("webTheme").then(({ webTheme }) => follow(webTheme));
+  chrome.storage.local.get("appearance").then(({ appearance }) => {
+    pick = appearance;
+    paint();
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.webTheme) follow(changes.webTheme.newValue);
+    if (area !== "local" || !changes.appearance) return;
+    pick = changes.appearance.newValue;
+    paint();
   });
 })();

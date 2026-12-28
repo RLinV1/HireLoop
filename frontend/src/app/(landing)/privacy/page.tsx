@@ -106,15 +106,16 @@ export default function PrivacyPage() {
         applications from your own HireLoop data for you to review. It never solves a CAPTCHA: you
         always do that yourself. With Create Accounts for Me on in Settings (on until you turn it
         off), it presses a job site&apos;s Create Account button on a form it filled from your saved
-        account, once for each account. For jobs in your Auto Apply queue, with Submit for Me on in
-        Settings (on until you turn it off), it presses Submit on a form it filled completely. On
-        every form it fills, it ticks the terms, privacy policy and data processing boxes and lists
-        each one so you can untick it. It also presses I Agree on a site&apos;s own privacy or terms
-        notice and lists that too. Installing it lets it work on every https site, because job
-        applications are on many sites; it sends nothing about a page that is not a job or an
-        application, and you can limit its site access in Chrome. It has no analytics and loads no
-        code from the internet. When an application goes in, it marks the job as Applied in your
-        tracker.
+        account, once for each account, and presses Sign In once in the tabs Auto Apply opens. For
+        jobs in your Auto Apply queue, with Submit for Me on in Settings (on until you turn it off),
+        it presses Submit on a form it filled completely. With Tick Agreement Boxes for Me on in the
+        extension (on until you turn it off), it accepts the terms, privacy, required agreement and
+        application message boxes on the forms it fills and lists each one so you can untick it. It
+        also presses I Agree on a site&apos;s own privacy or terms notice and lists that too.
+        Installing it lets it work on every https site, because job applications are on many sites;
+        it sends nothing about a page that is not a job or an application, and you can limit its
+        site access in Chrome. It has no analytics and loads no code from the internet. When an
+        application goes in, it marks the job as Applied in your tracker.
       </p>
 
       <h2>What The Server Contacts</h2>

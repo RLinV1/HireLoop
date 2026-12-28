@@ -165,6 +165,7 @@
       view.count = list.length;
       if (!list.length) return view;
       view.login = list[0].login;
+      if (list.length === 1) saved = list[0];
       view.results = ns.account.fill(found, list[0], ns.fill.setText);
     }
     for (const r of view.results) if (r.status !== "kept") ns.fill.mark(r.d, r.status);
@@ -172,6 +173,17 @@
   }
 
   const SAYS_AFTER_MS = 5000;
+
+  async function signInForThem(ctl, account) {
+    if (!saved || !ns.submit) return;
+    const found = () => ns.account.find(ns.scan.scan(document), document);
+    account.notPressed = ns.submit.signInBlocked(document, found(), saved);
+    if (account.notPressed) return;
+    const reply = await ask({ type: "signInPress", login: saved.login });
+    if (ctl !== ns.control || ctl.stopped) return;
+    account.notPressed = reply.ok ? reply.data : reply.error;
+    if (!account.notPressed) account.pressed = ns.submit.pressSignIn(document, found(), saved);
+  }
 
   async function createForThem(ctl, account, results) {
     if (!saved || !ns.submit) return;
@@ -403,7 +415,8 @@
     };
     const page = ns.applyLink && isTop && !base.embedded.length ? ns.applyLink.look(document, fields, ns.scan.visible) : null;
 
-    const bundle = await ask({ type: "bundle" });
+    const [bundle, chosen] = await Promise.all([ask({ type: "bundle" }), ask({ type: "fillChoices" })]);
+    const choices = (chosen.ok && chosen.data) || {};
     if (ctl !== ns.control) return;
     if (!bundle.ok) {
       ns.review.show({ ...base, error: bundle.error || "Couldn't read your saved data." });
@@ -412,6 +425,7 @@
     }
     const data = bundle.data;
     const facts = ns.profile.buildFacts(data);
+    if (choices.neverWorkedHere && ns.workday && ns.workday.isWorkday(document)) facts.never_worked_here = true;
     let profileUrl = null;
     try {
       profileUrl = data.web_url ? new URL("/profile", data.web_url).href : null;
@@ -426,17 +440,18 @@
     const skip = new Set(account ? account.results.map((r) => r.d.el) : []);
     // Workday's own parts first (repeatable panels, prompts, split dates);
     // the general fill leaves every element they dealt with alone.
-    const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped }) : null;
+    const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped, tickAgreements: choices.tickAgreements, skipSkills: choices.workdaySkills === false }) : null;
     if (workday) workday.handled.forEach((el) => skip.add(el));
     const ownForm = !ns.applyLink || ns.applyLink.ownForm(fields, isTop ? ns.scan.embeddedForms(document, true) : []);
     const own = (d) => ownForm && !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel));
     const results = [
       ...(workday ? workday.results : []),
-      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped })),
+      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickAgreements: choices.tickAgreements })),
     ];
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);
     if (account && account.mode === "signup" && data.auto_apply && data.auto_apply.create_account_for_me && !ctl.stopped) await createForThem(ctl, account, results);
+    if (account && account.mode === "signin" && data.auto_apply && data.auto_apply.create_account_for_me && !ctl.stopped) await signInForThem(ctl, account);
     if (workday && isTop && !ctl.stopped) followWorkday();
 
     const writer = {
@@ -538,6 +553,8 @@
     ns.review.show(view);
     if (account && account.pressed) sayAfterPress(ctl, view);
     ns.results = results;
+    if (ns.stopWatchingAnswers) ns.stopWatchingAnswers();
+    ns.stopWatchingAnswers = ns.fill.watchAnswers(document, results, () => ns.review.show(view));
     ns.questionButton.show(document, results, writer);
     // Auto Apply's queue (src/queue.js) marks the tab Ready or Needs you from
     // this count. Outside a queue tab the service worker ignores it.

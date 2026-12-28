@@ -41,7 +41,7 @@
   const written = new WeakSet();
 
   function pickWriter(ai) {
-    if (!ai || ai.off) return null;
+    if (!ai) return null;
     if (ai.api_key) return "key";
     const can = { local: Boolean(ai.local) && Number(ai.drafts_left) > 0, claude: Boolean(ai.claude) };
     const order = ai.writer === "claude" ? ["claude", "local"] : ["local", "claude"];
@@ -380,7 +380,6 @@
 
     state.ready = Promise.resolve().then(() => hooks.aiStatus()).catch(() => null).then((ai) => {
       if (state.dead) return null;
-      if (ai && ai.off) remove();
       else draw();
       return ai;
     });

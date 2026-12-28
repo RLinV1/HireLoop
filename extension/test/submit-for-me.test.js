@@ -69,7 +69,53 @@ test("a fill ticks the privacy box, reports it, and leaves the certify box alone
   assert.equal(row.status, "review", "a ticked box is shown in the review, to untick if they disagree");
 });
 
-test("terms boxes are ticked with no setting to say so", async () => {
+const agreement = (html) => page(`<form>${html}</form>`);
+const fillAgreements = (doc, extra = {}) => fillAll(scan(doc), { disability_status: "no" }, { wait: () => Promise.resolve(), ...extra });
+
+test("a company named Partners does not make its terms box an opt-in", async () => {
+  const doc = agreement(`<label for="t">I accept the Terms and Conditions for submitting an application with Cerity Partners.*</label><input type="checkbox" id="t" aria-required="true">`);
+  await fillAgreements(doc);
+  assert.equal(doc.getElementById("t").checked, true);
+  assert.equal(submit.termsBox("I accept the terms and agree that Acme may share my details with its partners"), false);
+});
+
+const TEXTS = "Do you consent to receiving text communications related to your job application via SMS from Cerity Partners? Message and data rates may apply. Reply STOP to opt out.";
+test("a box to get texts about this application is ticked, marketing texts are not", async () => {
+  const doc = agreement(`<fieldset><legend>${TEXTS}</legend><label><input type="checkbox" id="sms"> I agree</label></fieldset>
+    <fieldset><legend>Do you consent to receiving marketing texts and job alerts from Cerity Partners?</legend><label><input type="checkbox" id="ads"> I agree</label></fieldset>`);
+  const results = await fillAgreements(doc);
+  assert.equal(doc.getElementById("sms").checked, true);
+  assert.equal(doc.getElementById("ads").checked, false);
+  assert.equal(results.find((r) => (r.d.els || [r.d.el]).concat((r.d.options || []).map((o) => o.el)).includes(doc.getElementById("sms"))).status, "review");
+});
+
+test("a required agreement on a sign-up page is ticked, a required fact is not", async () => {
+  const doc = agreement(`<label><input type="checkbox" id="a" required> I agree to receive emails about my account</label>
+    <label><input type="checkbox" id="b"> I agree to receive emails about offers</label>
+    <label><input type="checkbox" id="c" required> I certify that I am authorized to work in the United States</label>
+    <label><input type="checkbox" id="d" required> I do not agree to the processing of my data</label>`);
+  await fillAgreements(doc);
+  assert.deepEqual(["a", "b", "c", "d"].map((id) => doc.getElementById(id).checked), [true, false, false, false]);
+});
+
+test("with Tick Agreement Boxes off, every agreement is left to the person", async () => {
+  const doc = agreement(`<label><input type="checkbox" id="t" required> I agree to the privacy policy</label>
+    <label for="s">I have read and understand and I agree to the above*</label><select id="s" required><option value="">Select</option><option>Yes</option><option>No</option></select>`);
+  const results = await fillAgreements(doc, { tickAgreements: false });
+  assert.equal(doc.getElementById("t").checked, false);
+  assert.equal(doc.getElementById("s").value, "");
+  assert.deepEqual(results.map((r) => r.status), ["needs", "needs"]);
+});
+
+test("an agreement asked as a list is answered Yes, a fact or a refusal is not", async () => {
+  const list = (id, label) => `<label for="${id}">${label}*</label><select id="${id}" required><option value="">Select</option><option>Yes</option><option>No</option></select>`;
+  const doc = agreement(list("a", "I have read and understand and I agree to the above") + list("b", "I agree that I have never been convicted of a felony") + list("c", "I certify my answers are true"));
+  const results = await fillAgreements(doc);
+  assert.deepEqual(["a", "b", "c"].map((id) => doc.getElementById(id).value), ["Yes", "", ""]);
+  assert.equal(results[0].status, "review");
+});
+
+test("terms boxes are ticked by default", async () => {
   const doc = page(`<form><label><input type="checkbox" id="terms" required> I agree to the privacy policy</label></form>`);
   await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
   assert.equal(doc.getElementById("terms").checked, true);

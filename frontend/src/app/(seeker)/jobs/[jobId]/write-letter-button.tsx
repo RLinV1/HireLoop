@@ -30,7 +30,7 @@ export function WriteLetterButton({ jobId }: { jobId: string }) {
     toast.show({
       message:
         data.status === "pending"
-          ? "Asked your Claude to write it. Open Claude and run 'Answer my HireLoop questions'."
+          ? "Waiting for your Claude or ChatGPT. Open it and say 'Answer my HireLoop questions'. Not connected yet? Go to Settings, then AI Models."
           : "Your cover letter is ready.",
       action: { label: "View", onClick: () => router.push(href) },
     });

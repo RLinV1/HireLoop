@@ -43,12 +43,15 @@ receive nothing.
   account form. Turn it off there to press every Submit yourself.
 - With **Create Accounts for Me** on (Settings > Auto Apply, on by default),
   it presses a job site's Create Account button on a form it filled from the
-  account saved on your server, once for each saved account. Turn it off there
-  to press every Create Account yourself.
+  account saved on your server, once for each saved account, and presses Sign In
+  once in a tab Auto Apply opened. Turn it off there to press both yourself.
 
-- On every form it fills, it ticks the terms,
-  privacy-policy and data-processing boxes, and presses I Agree on a site's own
-  privacy or terms notice. Your server keeps the list on that application.
+- With **Tick Agreement Boxes for Me** on (the side panel's Settings, on by
+  default), it ticks the terms, privacy-policy and data-processing boxes on the
+  forms it fills, required agreements, and consent to messages about your
+  application, never marketing, and presses I Agree on a site's own privacy or
+  terms notice. Turn it off to do both yourself. Your server keeps the list on
+  that application.
 - It never collects passwords, one-time or verification codes, government or
   tax ids, birth dates, bank, card or other payment fields, CAPTCHA or hidden
   fields, the contents of files you attach (only the file name), or the
@@ -67,8 +70,7 @@ server under your settings, not in the extension. The
 extension calls this model "HireLoop AI". It drafts a
 form's empty written questions when you fill the page. Turn off **Answer
 Written Questions Automatically** in the side panel's Settings and it drafts
-only when you press **Autofill with HireLoop AI** in a question's box. Turn
-off "Show Autofill with HireLoop AI on job questions" and it drafts nothing.
+only when you press **Autofill with HireLoop AI** in a question's box.
 
 ## Your control
 

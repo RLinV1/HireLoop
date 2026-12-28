@@ -200,6 +200,18 @@
     return only(labels, (w) => (w === city || w.startsWith(city + " ")) && (!state || state.test(w.slice(city.length))));
   }
 
+  const METRO = /^( city)?( metro(politan)?( area| region)?| area)$/;
+  const chooseMetro = (labels, city) => only(labels, (w) => {
+    const name = w.replace(/^(the )?(greater )?/, "");
+    return name.startsWith(city) && METRO.test(name.slice(city.length));
+  });
+
+  const UPSTATE = /^(buffalo|rochester|syracuse|albany|ithaca|utica|binghamton|vestal|schenectady|troy|saratoga springs|plattsburgh|niagara falls|oswego|potsdam|canton|elmira|geneseo|brockport|cortland|oneonta|fredonia)$/;
+  function nearNewYorkCity(value, facts = {}) {
+    const parts = String(value).split(",").map(words);
+    return /^(ny|new york)$/.test(parts[1] || words(facts.state || "")) && !UPSTATE.test(parts[0]);
+  }
+
   const BOROUGH = /^(the )?(brooklyn|queens|bronx|manhattan|staten island)$/;
 
   function inNewYorkCity(value, facts = {}) {
@@ -209,7 +221,9 @@
 
   function choosePlace(labels, value, facts) {
     const own = chooseLocation(labels, value, facts);
-    if (own >= 0 || !inNewYorkCity(value, facts)) return own;
+    if (own >= 0) return own;
+    const metro = chooseMetro(labels, inNewYorkCity(value, facts) ? "new york" : words(String(value).split(",")[0]));
+    if (metro >= 0 || !inNewYorkCity(value, facts)) return metro;
     const city = chooseLocation(labels, "New York City, NY", facts);
     return city >= 0 ? city : chooseLocation(labels, "New York, NY", facts);
   }
@@ -346,6 +360,7 @@
 
     if (Array.isArray(value)) value = value[0];
 
+    if (key === "agreement") return only(real, (w) => /^(yes\b|(i )?(have read (and understand )?(and )?)?(i )?(agree|accept|consent|acknowledge)\b)/.test(w) && !/\b(not|no)\b/.test(w));
     if (profile.YES_NO.has(key)) {
       if (real.some((w) => /\backnowledge\b/.test(w))) return -1;
       if ((key === "us_work_unsponsored" || key === "needs_sponsorship") && real.some((w) => NO_SPONSOR.test(w)) && real.some((w) => SPONSOR.test(w) && !NO_SPONSOR.test(w))) {
@@ -463,6 +478,8 @@
       return labels.findIndex((w) => w.split(" ").includes(year));
     }
     if (key === "location") {
+      const metro = nearNewYorkCity(value, facts) ? chooseMetro(labels, "new york") : -1;
+      if (metro >= 0) return metro;
       const region = words(String(value).split(",")[1] || facts.state || "");
       const state = STATES[region] || region;
       const named = labels.findIndex((w) => state && w.startsWith(state) && (w === state || US_NAMES.test(w.slice(state.length + 1))));
@@ -609,5 +626,5 @@
     return facts[key];
   }
 
-  return { choose, closest, isOther: (label) => OTHER.test(words(label)), otherNames, workdayMajors, chooseMany, textFor, limitFor, factFor, formatDate, isPlaceholder, inNewYorkCity, CHOICES, STATES };
+  return { choose, closest, isOther: (label) => OTHER.test(words(label)), otherNames, workdayMajors, chooseMany, textFor, limitFor, factFor, formatDate, isPlaceholder, inNewYorkCity, nearNewYorkCity, CHOICES, STATES };
 });

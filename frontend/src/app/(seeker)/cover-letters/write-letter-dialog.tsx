@@ -51,6 +51,7 @@ export function WriteLetterDialog({
   const [title, setTitle] = useState("");
   const [posting, setPosting] = useState("");
   const [writer, setWriter] = useState<Writer>("local");
+  const [hosted, setHosted] = useState(false);
   const picked = useRef(false);
   const [baseId, setBaseId] = useState(NO_BASE);
   const [notes, setNotes] = useState("");
@@ -62,7 +63,9 @@ export function WriteLetterDialog({
     if (!open) return;
     let live = true;
     void getAISettings().then(({ data }) => {
-      if (live && data && !picked.current) setWriter(data.writer);
+      if (!live || !data) return;
+      setHosted(data.hosted);
+      if (!picked.current) setWriter(data.writer);
     });
     return () => {
       live = false;
@@ -207,19 +210,21 @@ export function WriteLetterDialog({
               </div>
             </>
           )}
-          <SelectField
-            id="letter-writer"
-            label="Who Writes It"
-            value={writer}
-            onValueChange={(value) => {
-              picked.current = true;
-              setWriter(value as Writer);
-            }}
-            options={[
-              { value: "local", label: "Local Model" },
-              { value: "claude", label: "My Claude" },
-            ]}
-          />
+          {!hosted && (
+            <SelectField
+              id="letter-writer"
+              label="Who Writes It"
+              value={writer}
+              onValueChange={(value) => {
+                picked.current = true;
+                setWriter(value as Writer);
+              }}
+              options={[
+                { value: "local", label: "Local Model" },
+                { value: "claude", label: "My Claude" },
+              ]}
+            />
+          )}
           {bases.length > 0 && (
             <SelectField
               id="letter-base"
@@ -259,8 +264,8 @@ export function WriteLetterDialog({
           )}
           {writer === "claude" && (
             <p className="text-note text-ink-meta">
-              Your Claude writes it. The letter waits here until you open Claude and run
-              &apos;Answer my HireLoop questions&apos;.
+              Your Claude or ChatGPT writes it. The letter waits here until you open it and say
+              &apos;Answer my HireLoop questions&apos;. Connect it in Settings, then AI Models.
             </p>
           )}
           {error && (

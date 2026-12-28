@@ -583,10 +583,10 @@ export function AICard({ initial }: { initial: AISettings }) {
             {claude.has_token && <Badge tone="positive">Token Active</Badge>}
           </h4>
           <p className="text-note text-ink-meta">
-            Your own Claude app connects to HireLoop&apos;s MCP server at {claude.mcp_url}. It reads
-            your profile, the questions you send with Ask Claude and the resumes you tailor, then
-            saves answers, cover letters and tailored resumes back. No API key: it uses your{" "}
-            {hosted ? "own plan" : "Claude plan"}.
+            Your own {hosted ? "Claude or ChatGPT" : "Claude app"} connects to HireLoop&apos;s MCP
+            server at {claude.mcp_url}. It reads your profile, the questions you send with Ask
+            Claude and the resumes you tailor, then saves answers, cover letters and tailored
+            resumes back. No API key: it uses your {hosted ? "own plan" : "Claude plan"}.
           </p>
         </div>
         <ol className="text-note text-ink list-decimal pl-5">
@@ -610,12 +610,14 @@ export function AICard({ initial }: { initial: AISettings }) {
             )}
           </li>
           <li>
-            On an application, press <b>Ask Claude</b> in the extension&apos;s panel, then tell
-            Claude &quot;Answer my HireLoop questions&quot;.
+            On an application, press <b>Ask Claude</b> in the extension&apos;s panel, or{" "}
+            <b>Write Cover Letter</b> on a job. Then tell{" "}
+            {hosted ? "your Claude or ChatGPT" : "Claude"} &quot;Answer my HireLoop questions&quot;.
           </li>
           <li>
-            On a job, press <b>Tailor Resume</b>, then tell Claude &quot;Tailor my HireLoop
-            resume&quot;. The Tailor screen opens the result when Claude saves it.
+            On a job, press <b>Tailor My Resume</b>, then tell{" "}
+            {hosted ? "your Claude or ChatGPT" : "Claude"} &quot;Tailor my HireLoop resume&quot;.
+            The Tailor screen opens the result once it is saved.
           </li>
         </ol>
         <div className="flex flex-wrap gap-2">

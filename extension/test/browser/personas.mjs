@@ -229,7 +229,7 @@ const siteNames = only("SITES", Object.keys(SITES));
 
 const pages = await servePages({ port: PAGE_PORT });
 const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*"], { openPanel: true });
-const { context, worker, extensionId } = await launch(copy, work, { args: ["--no-proxy-server"], autoDraft: true });
+const { context, worker, extensionId } = await launch(copy, work, { args: ["--no-proxy-server"] });
 const popup = await context.newPage();
 await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
 await popup.waitForSelector("#connect:not([hidden])", { timeout: 10000 });

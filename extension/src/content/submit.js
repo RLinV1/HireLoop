@@ -64,7 +64,7 @@
     "\\bkeep me (informed|updated|posted)\\b", "\\bcontact(ed| me)\\b(?! (about|regarding|concerning|in connection with) (this|my|the) (application|role|position|job)\\b)", "\\bcalls?\\b", "\\bphone\\b",
     "\\bauto-?dial", "\\bprerecorded\\b", "\\bsubscribe", "\\bupdates? (about|on|from)\\b",
     "\\bevents?\\b", "\\bsurvey", "\\bshare (my )?(data|information|profile) with (third|other|partner)",
-    "\\bthird[- ]part", "\\bpartners?\\b", "\\baffiliates?\\b",
+    "\\bthird[- ]part", "\\b(our|its|their|your|and|other|business|trusted|selected|marketing) partners?\\b", "\\baffiliates?\\b",
     "\\bremember me\\b", "\\b(keep|stay) (me )?(signed|logged) ?in\\b",
   ].join("|"), "i");
 
@@ -99,8 +99,33 @@
     return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, HISTORY].some((no) => no.test(words)) && !REFUSAL.test(words.replace(RIGHTS, " "));
   }
 
-  const AGREE = /^(yes,? )?(i )?(agree|accept|consent|acknowledge)\W*$/i;
+  const AGREES = /\b(agree|consent|accept|acknowledge)\b/i;
+  const MARKETING = /\bmarketing\b|\bnewsletter|\bpromotion|\boffers\b|\bjob alerts?\b|\btalent (community|network|pool|pipeline)|\b(future|other) (opportunit|job|role|position|opening|vacanc)|\bthird[- ]part|\b(our|other|trusted) partners?\b|\bremember me\b|\b(keep|stay) (me )?(signed|logged) ?in\b/i;
+  const ABOUT_APPLYING = /\b(your|my|this|the) (job |employment )?(application|candidacy)\b/i;
+  const CAN_STOP = /\b(reply|text|send|you (may|can)|to)\b[^.;]*\b(stop|opt[- ]?out|unsubscribe)\b[^.;]*|\b(consent|this) is not (a |an )?(condition|require)[^.;]*/gi;
+  const RELATED = /\brelated to (my|your|this|the) (job |employment )?(application|candidacy)\b/gi;
   const SWORN = /\bcertif|\battest|\bunder penalty\b|\bsignature\b|\barbitration\b|\bwaive|\bbackground (check|screen|investigation)|\bnon[- ]?(compete|disclosure)\b/i;
+
+  function onlyAgrees(words) {
+    const rest = words.replace(RIGHTS, " ").replace(CAN_STOP, " ").replace(RELATED, " application ");
+    return AGREES.test(words) && ![FACT, HISTORY, MARKETING, SWORN, REFUSAL].some((no) => no.test(rest));
+  }
+
+  /** Whether a box only agrees to something the person must accept to apply or sign up: never a fact, a refusal or marketing. */
+  function agreementBox(label, el, required) {
+    if (termsBox(label, el)) return true;
+    const said = String(label || "").replace(/\s+/g, " ").trim();
+    const bare = BARE.test(said);
+    const words = bare ? around(el) : said;
+    return words.length <= UNREADABLE && onlyAgrees(words) && ((required && !bare) || ABOUT_APPLYING.test(words));
+  }
+
+  /** The same for an agreement asked as a list with Yes and No. */
+  function agreementQuestion(label) {
+    return onlyAgrees(String(label || ""));
+  }
+
+  const AGREE = /^(yes,? )?(i )?(agree|accept|consent|acknowledge)\W*$/i;
   const COOKIES = /\bcookies?\b/i;
 
   /**
@@ -238,15 +263,42 @@
     return el.type === "checkbox" ? !el.checked : !String(el.value || "").trim();
   }
 
-  function createBlocked(doc, found, saved, results) {
-    if (!found || found.mode !== "signup" || !found.login || !saved || found.scope === doc) return "it isn't a Create Account form HireLoop filled";
+  const SIGN_IN = /^(sign|log) ?in$/i;
+
+  function signInButton(scope) {
+    const found = [...scope.querySelectorAll("button, input[type='submit'], input[type='button'], [role='button']")]
+      .filter((el) => el.getAttribute("data-automation-id") !== "click_filter")
+      .filter((el) => SIGN_IN.test(wordsOf(el)) && !disabled(el) && shown(el));
+    return found.length === 1 ? found[0] : null;
+  }
+
+  const boxesOf = (scope) => [...scope.querySelectorAll("input, select, textarea")].filter((el) => el.type !== "hidden" && shown(el));
+
+  function notSavedAccount(doc, found, saved, boxes) {
     if (botCheck(doc)) return "this page has a CAPTCHA or bot check";
-    const boxes = [...found.scope.querySelectorAll("input, select, textarea")].filter((el) => el.type !== "hidden" && shown(el));
     if (boxes.some((el) => el.autocomplete === "one-time-code" || [el.name, el.id, el.getAttribute("aria-label"), el.labels && el.labels[0] && el.labels[0].textContent]
       .some((words) => CODE.test(String(words || "").trim())))) return "it asks for a code";
     const login = saved.login.toLowerCase();
     if (![found.login, found.confirmLogin].filter(Boolean).every((d) => d.el.value.trim().toLowerCase() === login)
       || !found.passwords.every((d) => d.el.value === saved.password)) return "the email or password boxes don't hold your saved account";
+    return null;
+  }
+
+  function signInBlocked(doc, found, saved) {
+    if (!found || found.mode !== "signin" || !found.login || !found.passwords.length || !saved || found.scope === doc) return "it isn't a Sign In form HireLoop filled";
+    if (pageSays(doc)) return "the page shows an error";
+    const boxes = boxesOf(found.scope);
+    const wrong = notSavedAccount(doc, found, saved, boxes);
+    if (wrong) return wrong;
+    if (typing(doc, boxes)) return "you're typing in the form";
+    return signInButton(found.scope) ? null : "there isn't exactly one Sign In button";
+  }
+
+  function createBlocked(doc, found, saved, results) {
+    if (!found || found.mode !== "signup" || !found.login || !saved || found.scope === doc) return "it isn't a Create Account form HireLoop filled";
+    const boxes = boxesOf(found.scope);
+    const wrong = notSavedAccount(doc, found, saved, boxes);
+    if (wrong) return wrong;
     const mine = (results || []).filter((r) => r.d && r.d.el && found.scope.contains(r.d.el));
     if (mine.some((r) => r.key === "consent" && termsBox(labelOf(r.d), r.d.el) && !r.d.el.checked)) return "the terms box isn't ticked";
     if (boxes.some((el) => (el.required || el.getAttribute("aria-required") === "true") && empty(el, found.scope))
@@ -256,11 +308,19 @@
     return createButton(found.scope) ? null : "there isn't exactly one Create Account button";
   }
 
+  const filterOver = (el) => [...el.parentElement.children].find((c) => c.getAttribute("data-automation-id") === "click_filter" && wordsOf(c) === wordsOf(el));
+
+  function pressSignIn(doc, found, saved) {
+    if (signInBlocked(doc, found, saved)) return false;
+    const el = signInButton(found.scope);
+    (filterOver(el) || el).click();
+    return true;
+  }
+
   function pressCreateAccount(doc, found, saved, results) {
     if (createBlocked(doc, found, saved, results)) return false;
     const el = createButton(found.scope);
-    const filter = [...el.parentElement.children].find((c) => c.getAttribute("data-automation-id") === "click_filter" && wordsOf(c) === wordsOf(el));
-    (filter || el).click();
+    (filterOver(el) || el).click();
     return true;
   }
 
@@ -270,5 +330,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, watchTyping, MAX_LABEL };
+  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, MAX_LABEL };
 });

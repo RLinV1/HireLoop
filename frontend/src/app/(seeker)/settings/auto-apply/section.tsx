@@ -14,15 +14,15 @@ const ROWS = [
   {
     name: "create_account_for_me",
     title: "Create Accounts for Me",
-    line: "Press Create Account on a job site once HireLoop has filled the form with the account saved in your Password Manager. CAPTCHAs, emailed codes and Sign In are left to you.",
+    line: "Press Create Account on a job site once HireLoop has filled the form with the account saved in your Password Manager, and Sign In once in the tabs Auto Apply opens. CAPTCHAs and emailed codes are left to you.",
   },
 ] as const;
 
 /**
  * Settings > Auto Apply (2026-12-23): how the Chrome extension finishes a
  * queued job. Its switches are on until the student turns them off,
- * Raymond's call ("no it should be default on"). Terms boxes are always
- * ticked, with no switch. Each application lists the boxes ticked for it (../../applications/[jobId]/your-application.tsx). A
+ * Raymond's call ("no it should be default on"). Agreement boxes
+ * have their switch in the extension's own Settings. Each application lists the boxes ticked for it (../../applications/[jobId]/your-application.tsx). A
  * failed read says so, never a guessed state.
  */
 export async function AutoApplySection() {
