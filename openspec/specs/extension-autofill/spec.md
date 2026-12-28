@@ -1999,11 +1999,15 @@ submit without its optional written questions SHALL get no new drafts.
 - **WHEN** Submit for me is on and a queued form holds a drafted answer
 - **THEN** the form is not submitted and waits for the applicant
 
-### Requirement: The extension follows the computer's theme
-The panel, its Settings and its sign-in form SHALL draw dark when the computer is set to dark and light otherwise. Words SHALL hold 4.5:1 against what they sit on in both.
+### Requirement: The extension follows the website's theme
+The panel, its Settings and its sign-in form SHALL draw in the Appearance the person picked on the HireLoop website the extension is connected to. With System picked, or no pick, they SHALL draw dark when the computer is set to dark and light otherwise. Words SHALL hold 4.5:1 against what they sit on in both.
+
+#### Scenario: Dark picked on the website
+- **WHEN** the person picks Dark on the website on a computer set to light
+- **THEN** an open panel turns dark at once, and later panels open dark
 
 #### Scenario: A dark computer
-- **WHEN** the panel opens on a computer set to dark
+- **WHEN** the panel opens on a computer set to dark and the person never picked a theme
 - **THEN** it draws dark, in the side panel and on top of the page
 
 ### Requirement: The panel's fold and close buttons are easy to press

@@ -27,7 +27,7 @@
       --brand: #4b3df5; --brand-dark: #3a2de0; --bar: #696afe; --tint: #efedff; --note: #f4f6ff; --link: #4b3df5; --link-hover: #3a2de0;
       --good: #13733e; --good-tint: #effaf3; --bad: #bc3030; --bad-tint: #fdf1f1; --ask: #215dcc; --ask-tint: #eff4fe; --warn: #92400e; --danger: #b91c1c;
       height: 100%; min-width: 0;
-      display: flex; flex-direction: column; background: var(--panel); color: var(--ink); color-scheme: light dark;
+      display: flex; flex-direction: column; background: var(--panel); color: var(--ink);
       overflow-wrap: anywhere; text-align: left;
       font: 13px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     .job { padding: 16px 18px 0; min-width: 0; }
@@ -107,11 +107,11 @@
     .ats .strong { color: var(--good); } .ats .fair { color: var(--warn); } .ats .weak { color: var(--bad); }
     .tips { margin: 4px 0 0; padding-left: 16px; list-style: disc; }
     .tips li { margin: 0; padding: 2px 0; font-size: 12px; }
-    @media (prefers-color-scheme: dark) {
-      .panel { --panel: #191c26; --ink: #f8f9fc; --muted: #c0c7d4; --line: #3a4152; --edge: #868da0; --hover: #303646; --off: #303646; --track: #3a4152;
-        --brand: #6256f2; --brand-dark: #5347e0; --bar: #b0a9ff; --tint: #26224f; --note: #252a37; --link: #b0a9ff; --link-hover: #c8c3ff;
-        --good: #4fcf9c; --good-tint: #10291f; --bad: #ff8d98; --bad-tint: #3a1a21; --ask: #6fbdf0; --ask-tint: #0f2737; --warn: #f7c263; --danger: #ff8d98; }
-    }
+    :host-context(.dark) .panel { --panel: #191c26; --ink: #f8f9fc; --muted: #c0c7d4; --line: #3a4152; --edge: #868da0; --hover: #303646; --off: #303646; --track: #3a4152;
+      --brand: #6256f2; --brand-dark: #5347e0; --bar: #b0a9ff; --tint: #26224f; --note: #252a37; --link: #b0a9ff; --link-hover: #c8c3ff;
+      --good: #4fcf9c; --good-tint: #10291f; --bad: #ff8d98; --bad-tint: #3a1a21; --ask: #6fbdf0; --ask-tint: #0f2737; --warn: #f7c263; --danger: #ff8d98; }
+    :host-context(.dark) .filled { background: var(--good); } :host-context(.dark) .review { background: var(--warn); }
+    :host-context(.dark) .needs { background: var(--bad); } :host-context(.dark) .question { background: var(--ask); }
     @media (max-height: 460px) {
       .panel { overflow: auto; }
       .body { flex: none; overflow: visible; }
