@@ -14,12 +14,12 @@ const ROWS = [
   {
     name: "submit_without_review",
     title: "Submit Without Review",
-    line: "Send queued jobs without you reading them first, while Submit for Me is on. That includes answers HireLoop AI wrote, and Workday forms, step by step. You can't take an application back once it is sent. CAPTCHAs, emailed codes and questions HireLoop has no answer for still wait for you.",
+    line: "Send queued jobs without you reading them first, while Submit for Me is on. That includes answers HireLoop AI wrote, and Workday forms, step by step. You can't take an application back once it is sent. CAPTCHAs, a code the application asks for and questions HireLoop has no answer for still wait for you.",
   },
   {
     name: "create_account_for_me",
     title: "Create Accounts for Me",
-    line: "Press Create Account on a job site once HireLoop has filled the form with the account saved in your Password Manager, and Sign In once in the tabs Auto Apply opens. CAPTCHAs and emailed codes are left to you.",
+    line: "Press Create Account on a job site once HireLoop has filled the form with the account saved in your Password Manager, and Sign In once in the tabs Auto Apply opens. CAPTCHAs are left to you. So are emailed codes, unless HireLoop fills them with Fill Verification Codes From Gmail (off by default, only on your own server).",
   },
 ] as const;
 
