@@ -488,6 +488,8 @@ errors are logged and return `None`, so extraction failure never blocks an uploa
   goes before closing punctuation or after an opening bracket. A lone letter is
   never split off, nor a hyphen attached to a word, nor two numbers. Ceilings:
   text in a Form XObject is not walked.
+- **A gap inside a number is no space** (`_IN_NUMBER_RE`): a Word PDF drew
+  "3.45/4.00" as "3." and "45/4.00", and the reading saved a GPA of 3.0.
 - **`join_split_words` is the reverse fix**: layout mode can split a word's glyph
   runs ("i mproving"), so a run of pieces is joined when plain mode holds it as one
   word. Letters only, plus a few listed shapes (closing mark, hyphen, apostrophe,
