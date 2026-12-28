@@ -95,6 +95,7 @@ export function ConnectionsSection({
                   key={`${contact.role}-${contact.name}-${contact.email}`}
                   name={contact.name ?? contact.role}
                   title={contact.name ? contact.role : null}
+                  email={contact.email}
                   kind="posting"
                   person={contact.name != null}
                   why={

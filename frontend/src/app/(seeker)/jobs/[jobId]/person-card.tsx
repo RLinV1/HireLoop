@@ -39,6 +39,7 @@ export function PersonCard({
   title,
   kind,
   why,
+  email,
   href,
   person = true,
   company,
@@ -49,6 +50,7 @@ export function PersonCard({
   title?: string | null;
   kind: Kind;
   why?: ReactNode;
+  email?: string | null;
   href?: string | null;
   /** False for a recruiting inbox, which has no LinkedIn. */
   person?: boolean;
@@ -78,6 +80,7 @@ export function PersonCard({
           </Badge>
         </div>
         {title && <p className="text-ink-muted break-words">{title}</p>}
+        {email && <p className="text-ink break-words">{email}</p>}
         {why && <p className="text-note text-ink-meta break-words">{why}</p>}
         <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
           {linkedin && (
