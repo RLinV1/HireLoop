@@ -204,6 +204,8 @@ profile's empty fields.
   (`_wrap_join`: "no-" / "shows", but "front-" / "and back-end" keeps its
   hyphen); and where a date stands alone on a line ("May" / "2025"), an award
   runs to the line that ends in a year (`_join_wrapped_awards`).
+- **A certification's own code is no issuer** (`_is_own_code`): "GIAC Security
+  Essentials, GSEC" keeps the code when the name opens with a known issuer.
 - **Certifications** are one per line (a PDF gap also splits the issuer); the issuer follows the last dash
   ("... Architect – Professional – Amazon Web Services"). With no dash or gap, the
   last comma splits when what follows is a short capitalized name with no digit
@@ -284,6 +286,7 @@ text ("... | GPA  Sep 2022 – Expected Apr" / "3.8/4.0  2027") is joined back
   after the major (`DEGREE_HONOR_RE`) stay in the field of study. The field ends
   at a PDF gap or "GPA". A gap beside "&", "and", "of" or "in" is no column
   break (`_JOINING_GAP_RE`): a Word PDF left one in a major, which lost its end.
+- **"Dean's List" between bars** on a school's line is its honors (`_DEANS_LIST_RE`).
 - **Coursework can follow the GPA on its line** (`_COURSEWORK_AFTER_RE`): a
   label with a colon after a "|", a ";" or a gap, up to the next "|".
 - **The GPA is the cumulative one** (`gpa_matches`). A major's GPA stays a line of
@@ -370,8 +373,9 @@ text ("... | GPA  Sep 2022 – Expected Apr" / "3.8/4.0  2027") is joined back
   (`_name_like`); "Acme" alone (one word) or "Lakeside labs" still reads as one.
 - Plain mode loses PDF gaps, so a sidebar resume's "Institute of Technology
   Cambridge, MA" keeps "Technology" with the place.
-- `_is_header_line` needs an uppercase start, so lowercase company names (eBay)
-  are missed as the second or later entry.
+- `_is_header_line` needs an uppercase start, or a name such as "iBright" with a
+  place after a gap (`_LOWERCASE_NAME_RE`). "eBay" with no place on its line is
+  missed as the second or later entry: "iOS app ..." can open a wrapped bullet.
 - Three columns, or a sidebar with no heading of its own, read across the page as before
   (`pdf_columns.by_columns` splits two columns only).
 - No OCR: scanned images give no text.

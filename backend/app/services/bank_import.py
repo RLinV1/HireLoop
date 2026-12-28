@@ -17,6 +17,7 @@ import asyncio
 import calendar
 import datetime
 import functools
+import itertools
 import logging
 import re
 import unicodedata
@@ -208,6 +209,7 @@ def _raw_drafts(parsed: ParsedResume, today: datetime.date) -> list[dict]:
             "field_of_study": _clip(school.field_of_study),
             "gpa": school.gpa,
             "gpa_scale": school.gpa_scale,
+            "honors": _clip(school.honors, _LONG),
             "coursework": coursework[:40],
             "start_month": school.start_date,
             "end_month": end,
@@ -297,13 +299,20 @@ def parsed_skills(parsed: ParsedResume) -> list[tuple[str, str | None]]:
     return pairs + [(tool, None) for item in beside for tool in item.technologies]
 
 
+def _full_stop_split(name: str, group: str | None) -> list[tuple[str, str | None]]:
+    parts = re.split(r"\.\s+", name)
+    if len(parts) > 1 and not skill_catalog.is_skill(name) and all(map(skill_catalog.is_skill, parts)):
+        return [(part, group) for part in parts]
+    return [(name, group)]
+
+
 def skill_pairs(skills: list[tuple[str, str | None]]) -> list[tuple[str, str | None]]:
     """(name, group) pairs clipped to the field limits, keeping only the
     skills the catalog knows (`skill_catalog`, KAN-369), in the resume's
     spelling, one per catalog skill ("ReactJS" and "React" are one)."""
     seen: set[str] = set()
     out: list[tuple[str, str | None]] = []
-    for raw_name, group in skills:
+    for raw_name, group in itertools.chain.from_iterable(itertools.starmap(_full_stop_split, skills)):
         name = _clip(raw_name, _NAME)
         if not name or not_a_skill(name) or (known := skill_catalog.canonical(name)) is None or known in seen:
             continue

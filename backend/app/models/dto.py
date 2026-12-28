@@ -31,6 +31,7 @@ class Education(PydanticBase):
     gpa: float | None = None
     # the "4.00" of "GPA: 3.81/4.00"
     gpa_scale: float | None = None
+    honors: str | None = None
     start_date: date | None = None
     end_date: date | None = None
     description: str | None = None

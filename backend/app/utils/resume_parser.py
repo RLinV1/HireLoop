@@ -1176,6 +1176,7 @@ def _bullets(lines: list[str]) -> str | None:
 _EDUCATION_LABEL_RE = re.compile(r'\s+(?=(?:Honors|Awards|Activities|Achievements|Distinctions)\s*:)')
 
 _JOINING_GAP_RE = re.compile(r'(?:(?<=\s&)|(?<=\sand)|(?<=\s(?:of|in)))\s{2,}(?=\S)|\s{2,}(?=(?:&|and|of|in)\s)')
+_DEANS_LIST_RE = re.compile(r"\|\s*(Dean[’']?s\s+List\b[^|\n]{0,30}?)\s*(?:\||$)", re.IGNORECASE | re.MULTILINE)
 _COURSEWORK_AFTER_RE = re.compile(rf'(?:\s*[|;]\s*|\s{{2,}})((?:{COURSEWORK_RE.pattern})\s*:[^|]*)', re.IGNORECASE)
 
 
@@ -1408,7 +1409,9 @@ def _parse_education(text: str) -> list[Education]:
 
         results.append(Education(
             institution=inst, degree=degree, field_of_study=field, location=location,
-            gpa=gpa, gpa_scale=gpa_scale, start_date=start, end_date=end, year_only=years, description=desc,
+            gpa=gpa, gpa_scale=gpa_scale,
+            honors=" ".join(deans[1].split()) if (deans := _DEANS_LIST_RE.search(all_text)) else None,
+            start_date=start, end_date=end, year_only=years, description=desc,
         ))
     return results
 
@@ -1831,6 +1834,7 @@ _CERT_ISSUERS = (
     (r"IBM", "IBM"),
     (r"Red Hat", "Red Hat"),
     (r"Meta", "Meta"),
+    (r"GIAC", "GIAC"),
 )
 _CERT_ISSUER_RES = [(re.compile(rf"(?:{lead})\b"), issuer) for lead, issuer in _CERT_ISSUERS]
 # A level after a dash is part of the name ("AWS Certified Developer –
@@ -1864,6 +1868,11 @@ def _cert_date(line: str) -> tuple[str, date | None, list[str]]:
     return rest.strip().rstrip(",|–—-").strip(), when, ["date"] if when and field in years else []
 
 
+def _is_own_code(name: str, code: str) -> bool:
+    return bool(re.fullmatch(r"[A-Z]{3,6}", code)) and any(
+        lead.match(name) and not lead.match(code) for lead, _ in _CERT_ISSUER_RES)
+
+
 def _parse_certifications(text: str) -> list[Certification]:
     """One certification per line: "Name – Issuer", "Name | Issuer | Date",
     "Name, Issuer, Year", "Name (Issuer)"; the issuer and the date are
@@ -1888,7 +1897,10 @@ def _parse_certifications(text: str) -> list[Certification]:
                 # a PDF gap between the name and its issuer: the dash was lost
                 parts = re.split(r'\s{2,}', parts[0], maxsplit=1)
             if len(parts) == 1:
-                parts = [p for p in _comma_issuer(parts[0]) if p]
+                whole = parts[0]
+                parts = [p for p in _comma_issuer(whole) if p]
+                if len(parts) > 1 and _is_own_code(*parts):
+                    parts = [whole]
             if len(parts) > 1 and parts[-1].lower() in _CERT_LEVELS:
                 parts = [" – ".join(parts)]
             if len(parts) > 2:

@@ -2398,3 +2398,35 @@ def test_a_date_between_commas_leaves_one_comma():
     raw = "Sam Rivera\nEducation\nExample State University, BS Computer Science, Expected May 2027, GPA 3.8\n"
     entry = read(raw)[0][0]
     assert ",," not in entry.title and entry.end_month.year == 2027
+
+
+def test_a_reading_keeps_the_tools_students_list():
+    text = ("Sam Rivera\nsam@example.com\n\nTECHNICAL SKILLS\n"
+            "AI: ChatGPT, Codex, OpenAI, Gemini, AI agents\n"
+            "Tools: Quarkus, DataGrip, SonarQube, MongoDB. Visual Studio, Node.js\n")
+    assert [name for name, _ in read(text)[1]] == [
+        "ChatGPT", "Codex", "OpenAI", "Gemini", "AI agents",
+        "Quarkus", "DataGrip", "SonarQube", "MongoDB", "Visual Studio", "Node.js",
+    ]
+
+
+@pytest.mark.parametrize("line", [
+    "B.S. in Economics | GPA: 3.45 | Dean's List 4x | May 2027",
+    "B.S. in Economics | Dean’s List | May 2027",
+])
+def test_deans_list_between_bars_is_the_schools_honor(line):
+    school = read(f"Sam Rivera\nsam@example.com\n\nEDUCATION\nLakeside State University\n{line}\n")[0][0]
+    assert school.honors == line.split(" | ")[-2].replace("’", "'")
+    assert school.field_of_study == "Economics"
+    assert school.bullets == []
+
+
+@pytest.mark.parametrize(("line", "title", "issuer"), [
+    ("GIAC Security Essentials, GSEC", "GIAC Security Essentials, GSEC", "GIAC"),
+    ("AWS Certified Developer, Amazon Web Services", "AWS Certified Developer", "Amazon Web Services"),
+    ("CFA Level I, CFA Institute", "CFA Level I", "CFA Institute"),
+    ("Certified Ethical Hacker, EC-Council", "Certified Ethical Hacker", "EC-Council"),
+])
+def test_a_certifications_short_code_is_no_issuer(line, title, issuer):
+    entry = read(f"Sam Rivera\nsam@example.com\n\nCERTIFICATIONS\n- {line} | May 2025\n")[0][0]
+    assert (entry.title, entry.issuer) == (title, issuer)
