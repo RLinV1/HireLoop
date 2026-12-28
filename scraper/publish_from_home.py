@@ -11,7 +11,8 @@ to the job postings snapshot at its next run (`app.scripts.merge_feed`), which
 every stack reads.
 
 It needs git and push access to `origin`. Run it whenever you like: each run
-starts with the boards read longest ago, and `jobs.json` keeps earlier ones.
+starts with the boards read longest ago, leaves out those read in the last 12
+hours, and `jobs.json` keeps earlier jobs.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from workit_scraper.__main__ import main as scrape
 
 BRANCH = "home-postings"
 SYSTEMS = ("workday", "icims")
+NOT_READ_FOR_HOURS = "12"
 
 
 def origin() -> str:
@@ -57,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-push", action="store_true", help="read only; push nothing")
     args = parser.parse_args(argv)
     url = None if args.no_push else origin()
-    if code := scrape(["--only", *SYSTEMS]):
+    if code := scrape(["--only", *SYSTEMS, "--not-read-for", NOT_READ_FOR_HOURS]):
         return code
     links = [providers.PROVIDERS[system].apply_link for system in SYSTEMS]
     rows = [
