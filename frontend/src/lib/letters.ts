@@ -68,13 +68,13 @@ export const LETTER_FILTERS: { value: LetterFilter; label: string }[] = [
 export const SOURCE_LABEL: Record<LetterSource, string> = {
   upload: "Uploaded",
   ollama: "Local Model",
-  claude: "Your Claude",
+  claude: "Your AI",
   own: "Your Own",
 };
 
 /** The text a pending letter shows while the user's own Claude has not answered. */
 export const PENDING_NOTE =
-  "Waiting for your Claude. Open Claude and run 'Answer my HireLoop questions'.";
+  "Waiting for your Claude or ChatGPT. Open it and say 'Answer my HireLoop questions'.";
 
 export function filterLetters(letters: Letter[], filter: LetterFilter): Letter[] {
   switch (filter) {

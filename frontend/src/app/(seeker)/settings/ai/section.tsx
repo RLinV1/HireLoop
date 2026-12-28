@@ -20,8 +20,9 @@ export async function AISection() {
           AI Models
         </SectionHeading>
         <p className="text-note text-ink-meta mt-1">
-          Run AI on your own computer with Ollama, or let your own Claude write for you through
-          HireLoop&apos;s MCP server. No API keys.
+          {data?.hosted
+            ? "Your own Claude or ChatGPT writes your resumes, cover letters and answers. Connect it below, or add your own API key for answers."
+            : "Run AI on your own computer with Ollama, or let your own Claude write for you through HireLoop's MCP server. No API keys."}
         </p>
       </div>
       {data ? (

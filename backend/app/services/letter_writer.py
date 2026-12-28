@@ -22,7 +22,6 @@ from workit_scout.llm import LLM, ScoutUnavailable
 from app.auto_apply import truth
 from app.auto_apply.queries import fetch_profile_facts
 from app.auto_apply.written import bank_facts
-from app.models.ai_settings import AI_Preference
 from app.models.claude_requests import Claude_Request
 from app.models.cover_letters import Cover_Letter
 from app.models.jobs import Job_Post
@@ -36,9 +35,9 @@ from app.schemas.cover_letters import (
     LetterJob,
     LetterReading,
 )
+from app.services import ai_writer, postings
 from app.services import autofill as helper
 from app.services import cover_letters as letters
-from app.services import postings
 from app.services.ai_messages import AIMessages
 from app.services.bank import bank_response, load_bank
 from app.services.identity import load_applicant_identity, load_identity
@@ -160,11 +159,7 @@ async def generate(
     title = body.title or seen_title
     page_url = body.page_url or (job.apply_url if job else None)
 
-    writer = body.writer
-    if writer is None:
-        pref = await db.get(AI_Preference, applicant_id)
-        writer = pref.writer if pref else "local"
-    if writer == "claude":
+    if await ai_writer.writer(db, applicant_id, body.writer) == "claude":
         return await _ask_claude(db, applicant_id, job, posting, company, title, page_url)
     return await _write_local(
         db, account, llm, job, posting, company, title, page_url, base, body.notes, body.max_words)

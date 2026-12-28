@@ -61,6 +61,11 @@ stack can set it in `selfhost/.env`. With it on:
 - The default is MCP only: the user connects their own Claude or ChatGPT
   (`claude-mcp.md`) and asks it to answer, as with the extension's Claude path. The server
   can't make that model answer by itself, so nothing is drafted on its own.
+- Tailor My Resume and Write Cover Letter always wait for that Claude or
+  ChatGPT (`services/ai_writer.py`): the writer choice is hidden there and
+  its default, `local`, has no model. Tailor's keyword step reads the skill
+  catalog's names from the posting (`keywords.ensure`). The user's own API key
+  does not write these two yet.
 - `POST /autofill/draft` answers only with the user's own API key, and
   returns 409 without one. Settings > AI Models hides the Local AI parts and
   shows the two ways in.
