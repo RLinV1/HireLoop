@@ -30,7 +30,7 @@ the icon's menu or with Cmd+Q.
 
 There is no store listing yet, and the apps aren't signed with an Apple or
 Microsoft certificate, so each system asks once before it opens them. The
-website's **Desktop App** page (`/desktop`, from Home) has the newest release's
+website's **Download** page (`/download`) has the newest release's
 installers, as does each GitHub release from the first after 0.17.0. Each pull
 request and each push to `main` that changes `desktop/` builds them:
 

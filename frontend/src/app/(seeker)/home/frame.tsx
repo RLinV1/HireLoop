@@ -25,7 +25,6 @@ export function HomeFrame({
   topMatches,
   profile,
   activity,
-  desktop,
 }: {
   followUps?: ReactNode;
   /** The four numbers, each a cell of the grid. */
@@ -33,7 +32,6 @@ export function HomeFrame({
   topMatches: ReactNode;
   profile: ReactNode;
   activity: ReactNode;
-  desktop?: ReactNode;
 }) {
   return (
     <div
@@ -58,8 +56,6 @@ export function HomeFrame({
           {activity}
         </div>
       </div>
-
-      {desktop}
     </div>
   );
 }

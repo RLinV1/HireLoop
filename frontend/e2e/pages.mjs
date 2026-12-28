@@ -34,7 +34,6 @@ export const SIGNED_IN = [
   "/calendar?view=week",
   "/calendar?view=agenda",
   "/companies",
-  "/desktop",
   "/cover-letters",
   "/experiences",
   "/help",

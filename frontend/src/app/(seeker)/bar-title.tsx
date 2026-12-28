@@ -22,7 +22,6 @@ const TITLES = [
   ["/profile", "Profile"],
   ["/inbox", "Inbox"],
   ["/help", "Help"],
-  ["/desktop", "Desktop App"],
   ["/passwords", "Password Manager"],
   ["/admin", "Admin"],
 ] as const;

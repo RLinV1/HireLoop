@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { Suspense } from "react";
 
 import { getProfilePage } from "@/lib/profile-page-actions";
-import { inHireLoopApp } from "@/lib/theme";
 
 import { getTrackerUnscored } from "../applications/data";
 import { FollowUps } from "../applications/follow-ups";
 import { getAppliedApplications, getHeadline } from "./data";
-import { DesktopOffer } from "./desktop-offer";
-import { ExtensionTip } from "./extension-tip";
 import { HomeFrame } from "./frame";
 import { Headline, HeadlineSkeleton } from "./headline";
 import { ProfileCard, ProfileCardSkeleton } from "./profile-card";
@@ -118,8 +114,8 @@ export const metadata: Metadata = {
  * takes 256px of the window when open. Up Next moves its dates at
  * @md/upnext, keyed to its own tile.
  */
-export default async function HomePage() {
-  // Every read starts here, before the one await below, so none waits on
+export default function HomePage() {
+  // Every read starts here, before anything renders, so none waits on
   // another. None of these promises rejects (each answers null or "empty"
   // on a failure; ./top-matches.tsx, loadTopMatches, says why that
   // matters). getMatches caches the one scoring call Top Matches and the
@@ -129,17 +125,13 @@ export default async function HomePage() {
   const stats = getHeadline();
   const applied = getAppliedApplications();
   const profile = getProfilePage();
-  const inApp = inHireLoopApp((await headers()).get("user-agent") ?? "");
 
   return (
     <HomeFrame
       followUps={
-        <>
-          <ExtensionTip className="min-w-0 flex-1 basis-80 max-md:hidden" />
-          <Suspense fallback={null}>
-            <HomeFollowUps />
-          </Suspense>
-        </>
+        <Suspense fallback={null}>
+          <HomeFollowUps />
+        </Suspense>
       }
       tiles={
         <Suspense fallback={<HeadlineSkeleton />}>
@@ -161,7 +153,6 @@ export default async function HomePage() {
           <Activity applied={applied} />
         </Suspense>
       }
-      desktop={!inApp && <DesktopOffer />}
     />
   );
 }
