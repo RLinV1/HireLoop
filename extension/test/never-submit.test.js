@@ -24,7 +24,7 @@ function files(dir) {
 }
 const sources = files(path.join(root, "src")).filter((f) => f.endsWith(".js"));
 
-test("src/ never submits a form, and clicks only in safeClick and the two checked presses", () => {
+test("src/ never submits a form, and clicks only in safeClick and the three checked presses", () => {
   let clicks = 0;
   let saves = 0;
   let presses = 0;
@@ -46,14 +46,18 @@ test("src/ never submits a form, and clicks only in safeClick and the two checke
     else clicks += found;
   }
   assert.equal(clicks, 1);
-  assert.equal(presses, 2, "one press in pressSubmit, one in pressCreateAccount");
+  assert.equal(presses, 3, "one press each in pressSubmit, pressSignIn and pressCreateAccount");
   const own = fs.readFileSync(path.join(root, "src/content/submit.js"), "utf8");
   const press = own.slice(own.indexOf("function pressSubmit"), own.indexOf("return { termsBox"));
   assert.match(press, /if \(!canSubmit\(doc\)\) return false;\s*const el = finalSubmit\(doc\);[\s\S]*el\.click\(\)/);
   const create = own.slice(own.indexOf("function pressCreateAccount"), own.indexOf("return { termsBox"));
   assert.match(create, /if \(createBlocked\(doc, found, saved, results\)\) return false;\s*const el = createButton\(found\.scope\);[\s\S]*\.click\(\)/);
   assert.equal((create.match(/\.click\s*\(/g) || []).length, 1);
+  const signIn = own.slice(own.indexOf("function pressSignIn"), own.indexOf("function pressCreateAccount"));
+  assert.match(signIn, /if \(signInBlocked\(doc, found, saved\)\) return false;\s*const el = signInButton\(found\.scope\);[\s\S]*\.click\(\)/);
+  assert.equal((signIn.match(/\.click\s*\(/g) || []).length, 1);
   const main = fs.readFileSync(path.join(root, "src/content/main.js"), "utf8");
+  assert.equal((main.match(/pressSignIn\(/g) || []).length, 1);
   assert.equal((main.match(/pressCreateAccount\(/g) || []).length, 1);
   assert.match(main, /data\.auto_apply && data\.auto_apply\.create_account_for_me && !ctl\.stopped/);
   assert.match(main, /submitFor = Boolean\(data\.auto_apply && data\.auto_apply\.submit_for_me\) && !workday && !account && !ctl\.stopped;/);

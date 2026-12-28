@@ -94,7 +94,10 @@ Python tooling.
   press. A form holding an answer HireLoop AI wrote is never submitted for the
   user (`holdsWritten`). The buttons and tracking have no off setting
   (Raymond's call, 2026-12-27). It
-  never presses Next or Sign In. It presses Create Account only for Create
+  never presses Next. It presses Sign In only in a tab Auto Apply opened, once
+  for each site and saved account until that site lets it in, under the same
+  setting and guards as Create Account (Raymond's call, 2026-12-27;
+  `pressSignIn`). It presses Create Account only for Create
   Accounts for Me (on by default, Raymond's call, 2026-12-25): a form it
   filled from the account saved on the server, every required box filled, no
   CAPTCHA or code box, one button, once for each saved account, not while the person is typing there, the setting read fresh. It presses Submit only

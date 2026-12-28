@@ -85,8 +85,8 @@ export default function DemoPage() {
           </h2>
           <p className="text-ink-muted mt-3 text-base leading-relaxed">
             The Chrome extension fills job applications from your own HireLoop data. It never
-            presses Sign In, never touches a CAPTCHA, and leaves anything it has no saved answer
-            for, such as written questions, for you.
+            touches a CAPTCHA, and leaves anything it has no saved answer for, such as written
+            questions, for you.
           </p>
         </div>
         {/* A bar that scrolls sideways (the user's ask, 2026-12-12): each site a

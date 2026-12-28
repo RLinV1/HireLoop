@@ -165,6 +165,7 @@
       view.count = list.length;
       if (!list.length) return view;
       view.login = list[0].login;
+      if (list.length === 1) saved = list[0];
       view.results = ns.account.fill(found, list[0], ns.fill.setText);
     }
     for (const r of view.results) if (r.status !== "kept") ns.fill.mark(r.d, r.status);
@@ -172,6 +173,17 @@
   }
 
   const SAYS_AFTER_MS = 5000;
+
+  async function signInForThem(ctl, account) {
+    if (!saved || !ns.submit) return;
+    const found = () => ns.account.find(ns.scan.scan(document), document);
+    account.notPressed = ns.submit.signInBlocked(document, found(), saved);
+    if (account.notPressed) return;
+    const reply = await ask({ type: "signInPress", login: saved.login });
+    if (ctl !== ns.control || ctl.stopped) return;
+    account.notPressed = reply.ok ? reply.data : reply.error;
+    if (!account.notPressed) account.pressed = ns.submit.pressSignIn(document, found(), saved);
+  }
 
   async function createForThem(ctl, account, results) {
     if (!saved || !ns.submit) return;
@@ -439,6 +451,7 @@
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);
     if (account && account.mode === "signup" && data.auto_apply && data.auto_apply.create_account_for_me && !ctl.stopped) await createForThem(ctl, account, results);
+    if (account && account.mode === "signin" && data.auto_apply && data.auto_apply.create_account_for_me && !ctl.stopped) await signInForThem(ctl, account);
     if (workday && isTop && !ctl.stopped) followWorkday();
 
     const writer = {

@@ -44,8 +44,8 @@ You stay in charge of every application.
   check for a bot (CAPTCHA-like puzzles, "prove you are not a bot"): those
   are yours. "HireLoop AI" is the model your server uses: your own API key,
   Local AI, or your own Claude.
-- It **never presses** Next or Sign In. It presses Create Account only for
-  **Create Accounts for Me** (below), and Submit only for Auto Apply's
+- It **never presses** Next. It presses Create Account, and Sign In in Auto
+  Apply's tabs, only for **Create Accounts for Me** (below), and Submit only for Auto Apply's
   **Submit for me** (below). It never touches
   CAPTCHAs or emailed codes. With **Tick Agreement Boxes for Me** (Settings, on by default) it ticks required
   agreements and boxes that allow messages about your application, answers Yes to
@@ -527,7 +527,8 @@ press **Fill** on such a page:
   you typed when you press the site's Create Account button. It saves nothing
   before that press, or while the two password boxes differ.
 - **Sign In form** (one password box): it fills the saved email and
-  password for this site, if there is one.
+  password for this site, if there is one. In a tab Auto Apply opened it then
+  presses **Sign In** (below).
 - **Change password form** (current + new): left alone.
 
 **Create Accounts for Me** (Settings > Auto Apply on the web app, on by
@@ -543,8 +544,13 @@ refilled after a restart. The setting is read again before each press, so
 turning it off takes effect at once. If the site answers with
 an error, the panel repeats it. The panel says when it pressed, or why not.
 
-HireLoop ticks the terms box; untick it if you don't agree. You press Sign In
-yourself and do any CAPTCHA or emailed code or link yourself. Your saved accounts are in the
+HireLoop ticks the terms box; untick it if you don't agree.
+
+**Sign In** is pressed for you only in a tab Auto Apply opened, under the same
+setting and the same guards, when the site has one saved account and shows no
+error. It is one press for each site and account: a password the site refused
+is never pressed again until a form past the sign-in opens. Everywhere else you
+press Sign In yourself. You always do any CAPTCHA or emailed code or link yourself. Your saved accounts are in the
 web app's **Password Manager** (**Passwords** in the sidebar, `/passwords`):
 **Show**, **Copy**, **Edit** (after you change it on the site) or **Remove**
 each one, or **Add Password** to save one you made yourself (leave the password blank and
@@ -636,10 +642,10 @@ Routes (`backend/app/routers/site_accounts.py`):
   that one checked press (`pressSubmit` in `src/content/submit.js`, asked
   for by the queue only for a Ready tab, and only when the page has one
   final Submit and no CAPTCHA, password box or Workday steps), the helper
-  never clicks Submit, Apply, Next, Continue, Save, Sign In
+  never clicks Submit, Apply, Next, Continue, Save
   or any button that would send the form. Every other click it makes (opening a dropdown, picking an
   option, ticking a box) goes through `safeClick` in `src/content/fill.js`,
-  which refuses such a button (the one other exception is `pressCreateAccount`, for Create Accounts for Me) (a submit-type button or input, or a button
+  which refuses such a button (the other exceptions are `pressCreateAccount` and `pressSignIn`, for Create Accounts for Me) (a submit-type button or input, or a button
   whose words say it sends or moves on) and cancels any form submission that
   the page's own scripts start during the click. A dropdown opened by such a
   button is left for you. Nothing in `src/` calls `form.submit()` or

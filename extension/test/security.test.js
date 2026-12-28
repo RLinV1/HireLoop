@@ -625,6 +625,27 @@ test("a press that never happened is allowed again, for that site and account on
   assert.match((await press(w, "https://other.wd5.myworkdayjobs.com/apply")).data, /already pressed/);
 });
 
+const signIn = (w, tabId = 3, url = "https://acme.wd5.myworkdayjobs.com/login", login = "sam@example.com") => send(w, { type: "signInPress", login }, page(url, tabId));
+const QUEUED = { queueTabs: { 3: { jobId: "11111111-1111-4111-8111-111111111111", url: "https://acme.wd5.myworkdayjobs.com/job/1", state: "filling" }, 4: { refilled: true } } };
+
+test("Sign In is allowed once, only in Auto Apply's own tabs", async () => {
+  const w = worker({ answers: ME, session: { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, ...QUEUED } });
+  assert.match((await signIn(w, 1)).data, /only in Auto Apply/);
+  assert.match((await signIn(w, 4)).data, /restarted/);
+  assert.equal((await signIn(w)).data, "");
+  assert.match((await signIn(w)).data, /already pressed/);
+  assert.equal((await send(w, { type: "signInPress", login: "sam@example.com" }, POPUP)).ok, false);
+  await send(w, { type: "queueFill", counts: { total: 4, needs: 0, questions: 0, account: true }, page: "" }, page("https://acme.wd5.myworkdayjobs.com/login", 3));
+  assert.match((await signIn(w)).data, /already pressed/, "still on the account page");
+  await send(w, { type: "queueFill", counts: { total: 4, needs: 1, questions: 0, account: false }, page: "" }, page("https://acme.wd5.myworkdayjobs.com/apply", 3));
+  assert.equal((await signIn(w)).data, "", "it let the applicant in, so a later sign-in may be pressed");
+});
+
+test("Sign In is not pressed with Create Accounts for Me off", async () => {
+  const w = worker({ answers: { "/autofill/me": { auto_apply: { create_account_for_me: false } } }, session: { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, ...QUEUED } });
+  assert.match((await signIn(w)).data, /off/);
+});
+
 test("a queue tab refilled after a restart never gets Create Account pressed", async () => {
   const w = worker({ answers: ME });
   await w.chrome.storage.session.set({ queueTabs: { 3: { state: "needs_you", refilled: true } } });

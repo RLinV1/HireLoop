@@ -263,15 +263,42 @@
     return el.type === "checkbox" ? !el.checked : !String(el.value || "").trim();
   }
 
-  function createBlocked(doc, found, saved, results) {
-    if (!found || found.mode !== "signup" || !found.login || !saved || found.scope === doc) return "it isn't a Create Account form HireLoop filled";
+  const SIGN_IN = /^(sign|log) ?in$/i;
+
+  function signInButton(scope) {
+    const found = [...scope.querySelectorAll("button, input[type='submit'], input[type='button'], [role='button']")]
+      .filter((el) => el.getAttribute("data-automation-id") !== "click_filter")
+      .filter((el) => SIGN_IN.test(wordsOf(el)) && !disabled(el) && shown(el));
+    return found.length === 1 ? found[0] : null;
+  }
+
+  const boxesOf = (scope) => [...scope.querySelectorAll("input, select, textarea")].filter((el) => el.type !== "hidden" && shown(el));
+
+  function notSavedAccount(doc, found, saved, boxes) {
     if (botCheck(doc)) return "this page has a CAPTCHA or bot check";
-    const boxes = [...found.scope.querySelectorAll("input, select, textarea")].filter((el) => el.type !== "hidden" && shown(el));
     if (boxes.some((el) => el.autocomplete === "one-time-code" || [el.name, el.id, el.getAttribute("aria-label"), el.labels && el.labels[0] && el.labels[0].textContent]
       .some((words) => CODE.test(String(words || "").trim())))) return "it asks for a code";
     const login = saved.login.toLowerCase();
     if (![found.login, found.confirmLogin].filter(Boolean).every((d) => d.el.value.trim().toLowerCase() === login)
       || !found.passwords.every((d) => d.el.value === saved.password)) return "the email or password boxes don't hold your saved account";
+    return null;
+  }
+
+  function signInBlocked(doc, found, saved) {
+    if (!found || found.mode !== "signin" || !found.login || !found.passwords.length || !saved || found.scope === doc) return "it isn't a Sign In form HireLoop filled";
+    if (pageSays(doc)) return "the page shows an error";
+    const boxes = boxesOf(found.scope);
+    const wrong = notSavedAccount(doc, found, saved, boxes);
+    if (wrong) return wrong;
+    if (typing(doc, boxes)) return "you're typing in the form";
+    return signInButton(found.scope) ? null : "there isn't exactly one Sign In button";
+  }
+
+  function createBlocked(doc, found, saved, results) {
+    if (!found || found.mode !== "signup" || !found.login || !saved || found.scope === doc) return "it isn't a Create Account form HireLoop filled";
+    const boxes = boxesOf(found.scope);
+    const wrong = notSavedAccount(doc, found, saved, boxes);
+    if (wrong) return wrong;
     const mine = (results || []).filter((r) => r.d && r.d.el && found.scope.contains(r.d.el));
     if (mine.some((r) => r.key === "consent" && termsBox(labelOf(r.d), r.d.el) && !r.d.el.checked)) return "the terms box isn't ticked";
     if (boxes.some((el) => (el.required || el.getAttribute("aria-required") === "true") && empty(el, found.scope))
@@ -281,11 +308,19 @@
     return createButton(found.scope) ? null : "there isn't exactly one Create Account button";
   }
 
+  const filterOver = (el) => [...el.parentElement.children].find((c) => c.getAttribute("data-automation-id") === "click_filter" && wordsOf(c) === wordsOf(el));
+
+  function pressSignIn(doc, found, saved) {
+    if (signInBlocked(doc, found, saved)) return false;
+    const el = signInButton(found.scope);
+    (filterOver(el) || el).click();
+    return true;
+  }
+
   function pressCreateAccount(doc, found, saved, results) {
     if (createBlocked(doc, found, saved, results)) return false;
     const el = createButton(found.scope);
-    const filter = [...el.parentElement.children].find((c) => c.getAttribute("data-automation-id") === "click_filter" && wordsOf(c) === wordsOf(el));
-    (filter || el).click();
+    (filterOver(el) || el).click();
     return true;
   }
 
@@ -295,5 +330,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, watchTyping, MAX_LABEL };
+  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, MAX_LABEL };
 });
