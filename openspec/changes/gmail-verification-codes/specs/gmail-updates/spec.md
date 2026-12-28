@@ -28,6 +28,21 @@ HireLoop SHALL search Gmail for a verification code only when the extension asks
 - **WHEN** an applicant's 121st check comes within 10 minutes
 - **THEN** the server refuses it and does not read Gmail
 
+### Requirement: The server says whether codes are on
+The server SHALL tell the extension whether Fill Verification Codes From Gmail is on, off or not offered, without reading Gmail. It SHALL say on only when it would accept a check.
+
+#### Scenario: On
+- **WHEN** the applicant turned the switch on with Google sign-in
+- **THEN** the answer is on
+
+#### Scenario: Off
+- **WHEN** the switch is off, or Gmail is not connected or uses an app password
+- **THEN** the answer is off
+
+#### Scenario: Not offered
+- **WHEN** the server cannot read Gmail, as on the live site
+- **THEN** the answer says it is not offered
+
 ### Requirement: A code belongs to the site that sent it
 The server SHALL mark a code as the page's own only when its email's sender belongs to the page's domain or its hiring system's mail domains. The automatic check SHALL use no other email. A check from the envelope SHALL also accept a sender from a known hiring system or a tracked company. The newest email from one sender SHALL win. Codes from two senders, or two codes in one email, SHALL give no code.
 

@@ -135,7 +135,7 @@ the check.
 | `GET /autofill/config` | Public check that the address is a HireLoop API. |
 | `POST /autofill/session`, `POST /autofill/session/refresh` | Email and password sign-in, and token refresh, through the API to Supabase Auth. |
 | `POST /autofill/session/logout` | Sign out. Ends the session at Auth so the stored refresh token stops working. |
-| `GET /autofill/me` | Your profile, Application answers, experience bank and the resume to attach. |
+| `GET /autofill/me` | Your profile, Application answers, experience bank, the resume to attach, and whether Fill Verification Codes From Gmail is on. |
 | `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit, unless your own API key wrote it. |
 | `GET /autofill/ai` | Which model can write answers now (your own API key, your Settings > AI Models writer, the local model answering, your Claude connected, drafts left today), for the **Autofill with HireLoop AI** button. Asks no model. |
 | `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | The Claude path: hand one written question to your own Claude through the MCP server, poll for its answer, stop waiting. |
@@ -590,7 +590,8 @@ Some sites email you a code while you create an account. HireLoop can fill it
 if you turn on **Fill Verification Codes From Gmail** (the web app's Settings >
 Notifications, off by default). It needs your own server and Google sign-in
 with permission to read Gmail, never an app password. The live site does not
-offer it. With it off, you enter the code yourself. An emailed link is always
+offer it. With it off, the extension waits for no code
+and asks for none, and you enter it yourself. An emailed link is always
 yours to open.
 
 Your server reads Gmail for a code at two times only:
@@ -602,6 +603,11 @@ Your server reads Gmail for a code at two times only:
   again. It stops when you type in the box.
 - **When you press the envelope** in the panel's top bar: one check of the last
   15 minutes. Use it for a code the first way missed, such as a resent one.
+  With the switch off, a press only says which setting to turn on. Where the
+  server does not offer the switch, as on the live site, there is no envelope.
+
+The extension learns the switch from `gmail_codes` in `GET /autofill/me`: `on`,
+`off`, or null when the server does not offer it. That read never checks Gmail.
 
 A code is typed only when its email's sender matches the page: the site's own
 domain, or its hiring system's. The envelope also accepts a sender from any

@@ -127,11 +127,12 @@ Python tooling.
   the page; any other is shown in the panel. It presses Verify only in Auto
   Apply's own tabs, once for each tab and site, with Submit for me and Create
   Accounts for Me on, on a form that asks for nothing but the code
-  (`pressVerify`), never for the envelope. Never store or log a
-  code
-  (`docs/email_tracker.md`, "Verification codes"). It never touches a CAPTCHA,
-  and talks only to the server the user connected to: the live site by default,
-  or their own, set in the panel's Settings (Raymond's call, 2026-12-26).
+  (`pressVerify`), never for the envelope. With the switch off
+  the extension neither waits nor asks for a code; where the server does not
+  offer the switch, the envelope is hidden (`gmail_codes` in `/autofill/me`).
+  Never store or log a code (`docs/email_tracker.md`, "Verification codes"). It
+  never touches a CAPTCHA, and talks only to the server the user connected to:
+  the live site by default, or their own, set in the panel's Settings (Raymond's call, 2026-12-26).
   `extension/README.md`.
 - `android/`: the Android app (Kotlin, Jetpack Compose). Its HireLoop tab
   is the website itself in an in-app view, so every web page is on the

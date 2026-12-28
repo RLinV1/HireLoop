@@ -6,6 +6,7 @@
 - [x] 1.4 Extension: find and fill a code box, press Verify
 - [x] 1.5 Extension: wait for the code after a Create Account form is filled
 - [x] 1.6 Extension: the envelope in the top bar
+- [x] 1.7 Tell the extension whether the switch is on, off or not offered
 
 ## 2. Tests
 

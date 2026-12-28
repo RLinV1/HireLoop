@@ -9,6 +9,7 @@
 - **The server reads Gmail through Google sign-in**, as suggested stage changes do. Not an app password: it opens the whole account. Not an MCP connector: HireLoop would need the same Google permission, and it cannot wake the user's own Claude when a code box appears.
 - **One code for each sign-up, in one window of 2 minutes.** Otherwise a page that reloads after refusing a code would get the same code again, in a loop. A late or resent code is left to the envelope.
 - **Same hostname only**, with no list of related domains. A sign-up that moves to another host is left to the envelope.
+- **Off means no request.** `/autofill/me` says whether the switch is on, off or not offered. Off, the extension waits for no code and a press of the envelope names the setting. Not offered, as on the live site, there is no envelope.
 - **A wrong code typed is worse than none.** A code must be tied to words such as "verification code", or be alone on its line near them. Two senders or two codes give none.
 - **Verify needs a form that asks for nothing but the code**, since a form with more may be a step of the application.
 
@@ -19,7 +20,6 @@
 - Try it for real: on a self-hosted stack with a Google client, turn the switch on and create one account on a hiring site.
 - Check the sender of that email against `MAIL_OF` in `backend/app/services/gmail_codes.py`. Its domains come from HireLoop's older lists. Nobody has confirmed that hiring systems send codes from them.
 - Small gaps a user may notice: codes written "123 456" or with small letters are missed, and so are emails that say only "one-time password" or "OTP". A code box named like a phone or email check may be skipped. A form in an embedded frame is not watched again after a reload. The version number may wrap in the narrow panel.
-- With the switch off, the extension still asks the server when a code box shows. The server refuses without reading Gmail. The privacy policy says so.
 - The store listing now answers yes to "Personal communications". Raymond copies that into the Chrome dashboard.
 - Run `port-sync`, the reviews and `openspec archive gmail-verification-codes --yes`, then open the pull request. Tell Raymond about the migration first.
 

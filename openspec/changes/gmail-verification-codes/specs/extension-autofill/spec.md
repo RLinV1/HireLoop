@@ -16,11 +16,15 @@ With Fill Verification Codes From Gmail on, after HireLoop fills a Create Accoun
 - **THEN** HireLoop does not look by itself, and the envelope still works
 
 #### Scenario: The switch is off
-- **WHEN** the page shows a code box and the switch is off
-- **THEN** Gmail is not read and the code is left to the person
+- **WHEN** HireLoop fills a Create Account form and the switch is off, not offered or cannot be read
+- **THEN** the account is filled as usual, the extension waits for no code and asks for none, and the panel shows no waiting line
+
+#### Scenario: The switch was just turned on
+- **WHEN** the person turns the switch on and then fills a Create Account form
+- **THEN** the extension waits for the code at once
 
 ### Requirement: The envelope checks Gmail once for each press
-The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gmail once for each press. It SHALL fill only a code whose email matches the page. Otherwise, or when the page has no box to fill, the panel SHALL show the code, its sender and Copy. It SHALL NOT press Verify.
+The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gmail once for each press. It SHALL fill only a code whose email matches the page. Otherwise, or when the page has no box to fill, the panel SHALL show the code, its sender and Copy. It SHALL NOT press Verify. The envelope SHALL show only to a signed-in person whose server offers codes.
 
 #### Scenario: The code matches the page
 - **WHEN** the person presses the envelope on a page with an empty code box and the site's email holds a code
@@ -36,7 +40,11 @@ The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gm
 
 #### Scenario: The switch is off
 - **WHEN** the person presses the envelope with the switch off
-- **THEN** the panel says which setting to turn on
+- **THEN** the panel says which setting to turn on, and the page's address is not sent
+
+#### Scenario: The server does not offer codes
+- **WHEN** the server does not offer codes, is too old to say, or the setting cannot be read
+- **THEN** the envelope stays hidden
 
 ### Requirement: Verify is pressed only in Auto Apply's tabs
 After the automatic fill of a code, the extension SHALL press Verify only in a tab Auto Apply opened, once for each tab and site, with Submit for me and Create Accounts for Me both on, read fresh. The form SHALL ask for nothing but the code and have exactly one Verify button. It SHALL NOT press with a CAPTCHA or a password box, or while the person is typing.

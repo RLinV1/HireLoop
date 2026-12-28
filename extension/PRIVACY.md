@@ -27,7 +27,7 @@ receive nothing.
 | The resume file you press **View** on | Your server | Read with the extension's own sign-in and opened in a tab or downloaded, then dropped. |
 | Job-site account passwords | Your server, which makes and stores them encrypted | Filled only into that same site's sign-in or create-account form |
 | A verification code a site emailed you, and that email's sender | Your server, which finds them in your own Gmail, only while **Fill Verification Codes From Gmail** is on (see below) | The code goes into the page's code box or is shown in the panel. The extension never saves it. The sender is shown in the panel and kept in memory (session storage) with that tab. |
-| The address of a page that may need a code | The page showing a code box after HireLoop filled its Create Account form, or the page in front when you press the envelope button | Sent to your server with the time to look from, to ask for the code. This request is sent with the setting off too; your server then refuses it and does not read Gmail. After it fills a Create Account form, the extension keeps the site's host name and the times of the wait until the tab closes. |
+| The address of a page that may need a code | With **Fill Verification Codes From Gmail** on: the page showing a code box after HireLoop filled its Create Account form, or the page in front when you press the envelope button | Sent to your server with the time to look from, to ask for the code. With the setting off, nothing is sent. If you turn it off while the extension is waiting for a code, or up to 2 minutes before a sign-up, a request can still reach your server, which refuses it and does not read Gmail. With the setting on, after it fills a Create Account form, the extension keeps the site's host name and the times of the wait until the tab closes. |
 
 ## What it does not do
 
@@ -35,9 +35,10 @@ receive nothing.
   you connect to, and it contacts none until you press Connect.
 - It has no analytics, tracking, ads or crash reporting.
 - It reads a page's form only when you ask it to fill that page, or in the
-  tabs Auto Apply opens from your own queue. It also looks for a code box, for up
-  to 15 minutes, in a tab where it filled a Create Account form, and when you
-  press the envelope button and your server finds a matching code. With its panel open on a job page,
+  tabs Auto Apply opens from your own queue. With **Fill Verification Codes From
+  Gmail** on, it also looks for a code box, for up to 15 minutes, in a tab where it
+  filled a Create Account form, and when you press the envelope button and your
+  server finds a matching code. With its panel open on a job page,
   it also uses that page's address and title, as the table says.
 - It does not run code downloaded from the internet. All its code ships in
   the package.
@@ -88,7 +89,8 @@ only when you press **Autofill with HireLoop AI** in a question's box.
 The extension never connects to Gmail. Your server does, and only if you turn on
 **Fill Verification Codes From Gmail** (Settings > Notifications on your
 HireLoop, off by default) and sign in with Google. The live site,
-gethireloop.me, does not offer it. Google's permission is read-only and covers
+gethireloop.me, does not offer it, so the panel there has no envelope button. The
+extension asks your server whether the setting is on, which reads no email. Google's permission is read-only and covers
 your whole mailbox (`gmail.readonly`). For codes, your server uses it at two
 times only:
 
@@ -118,7 +120,7 @@ server and do not go through the extension.
 - **Site access:** installing the extension lets it read and change https
   sites, because it fills applications on many sites. It sends nothing about a
   page that is not a job or an application, unless you press the envelope button
-  there, which sends that page's address to your server. Limit it in Chrome:
+  there with the setting on, which sends that page's address to your server. Limit it in Chrome:
   `chrome://extensions` > HireLoop > Details > Site access.
 - **Forget server** removes the saved address and any permission the
   extension asked you for to reach a server on plain http.

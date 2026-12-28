@@ -154,9 +154,10 @@ export default function PrivacyPage() {
         each one so you can untick it. It also presses I Agree on a site&apos;s own privacy or terms
         notice and lists that too. Installing it lets it work on every https site, because job
         applications are on many sites; it sends nothing about a page that is not a job or an
-        application, unless you press the envelope there, which sends that page&apos;s address to
-        this server. You can limit its site access in Chrome. It has no analytics and loads no code
-        from the internet. When an application goes in, it marks the job as Applied in your tracker.
+        application, unless you turned on Fill Verification Codes From Gmail and press the envelope
+        there, which sends that page&apos;s address to this server. You can limit its site access in
+        Chrome. It has no analytics and loads no code from the internet. When an application goes
+        in, it marks the job as Applied in your tracker.
       </p>
       <p>
         While its panel is open on a job page, it sends that page&apos;s address and title to this

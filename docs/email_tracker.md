@@ -175,6 +175,10 @@ Gmail: neither switch turns the other on.
   Only a code whose sender matches it is typed (`for_page`). The envelope also
   takes a sender from any known hiring system or a tracked company, and the
   panel shows that code with its sender.
+- **Off or not offered.** `GET /autofill/me` answers `gmail_codes`: `on`, `off`,
+  or null when this server cannot read Gmail. It shares its check with the code
+  route (`gmail_codes.setting`). The extension waits for a code only when it is
+  `on`, and shows the envelope only when it is `on` or `off`.
 - **Limits.** 120 checks in 10 minutes for each applicant, then 429.
 - **Stored:** nothing. The code, the subject and the body are never stored or
   logged, and the answer has `Cache-Control: no-store`.
