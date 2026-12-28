@@ -198,7 +198,7 @@ async def queue_job(
 ) -> application_stage:
     """
     A job's Auto Apply button: queues this one job posting, and answers its
-    stage. A saved or in progress job is queued: the click is the student's own. A job that
+    stage. A saved, in progress or skipped job is queued: the click is the student's own. A job that
     already has an application at
     any other stage keeps it, and answers that
     stage: a second click changes nothing. Raises NotFound for a job posting
@@ -208,7 +208,7 @@ async def queue_job(
     system HireLoop turned off (KAN-467) says that.
     """
     disabled = await fetch_disabled_job_systems(db)
-    if await queue_applications(db, applicant_id, [job_id], disabled=disabled):
+    if await queue_applications(db, applicant_id, [job_id], disabled=disabled, skipped_too=True):
         await db.commit()
         return application_stage.queued
     stage = await fetch_stage(db, applicant_id, job_id)

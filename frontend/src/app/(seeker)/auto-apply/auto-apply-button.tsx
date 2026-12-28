@@ -40,7 +40,8 @@ const STAGE_LABEL: Record<RunStage, string> = {
  * queues it. With one, the button names its stage. Queued is a toggle: a second
  * click is Remove From Queue, the one name it has everywhere (KAN-818): it
  * takes the job out of the queue (dequeueJob) and the button reads Auto
- * Apply again. Any later stage is off: needs you, skipped and applied
+ * Apply again. A skipped job reads Auto Apply too, and a click queues it
+ * again (Raymond's call, 2026-12-27). Any other stage is off: needs you and applied
  * are what happened, not a plan, so the button never undoes them. A stale
  * `stage` is harmless: a click answers the real one.
  *
@@ -81,7 +82,7 @@ const STAGE_LABEL: Record<RunStage, string> = {
 /** What a job's Auto Apply knows and does, shared by AutoApplyButton and the
  *  Jobs page's combined Apply button (../jobs/apply-split-button.tsx), so
  *  the two queue, take out, toast and open the extension's tab the same way.
- *  `done` is a stage past queued (Needs You, Skipped, Applied): what
+ *  `done` is a stage past queued (Needs You, Applied): what
  *  happened, not a plan, so nothing undoes it. */
 export function useAutoApply({
   jobId,
@@ -100,7 +101,7 @@ export function useAutoApply({
   const [stage, setStage] = useState<RunStage | null>(
     hasApplied(initial)
       ? "applied"
-      : initial === "saved" || initial === "in_progress"
+      : initial === "saved" || initial === "in_progress" || initial === "skipped"
         ? null
         : initial,
   );

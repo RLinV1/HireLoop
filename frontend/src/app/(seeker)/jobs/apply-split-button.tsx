@@ -32,7 +32,7 @@ import { useStartApplying } from "./use-start-applying";
  * a student with no extension queues a job that fills once they install it.
  * It is the brand fill while it can act, and steps down to the secondary
  * look once Auto Apply has the job (Queued, Working in Browser) or is done
- * with it (Needs You, Skipped, Applied), the states AutoApplyButton shows,
+ * with it (Needs You, Applied), the states AutoApplyButton shows,
  * from the same hook (useAutoApply). Queued stays a toggle, and taking the
  * job out, from the main part or the menu, is Remove From Queue with the
  * hook's toast and Undo.

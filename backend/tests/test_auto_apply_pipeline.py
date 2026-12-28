@@ -124,7 +124,8 @@ def test_start_batch_queues_the_matches_in_one_commit_best_first(monkeypatch):
 # --- queue_job ---
 
 def test_queue_job_queues_and_commits(monkeypatch):
-    async def queue_applications(db, applicant_id, job_ids, disabled=()):
+    async def queue_applications(db, applicant_id, job_ids, disabled=(), skipped_too=False):
+        assert skipped_too
         return set(job_ids)
 
     monkeypatch.setattr(pipeline, "queue_applications", queue_applications)
@@ -136,10 +137,10 @@ def test_queue_job_queues_and_commits(monkeypatch):
 
 def test_queue_job_keeps_an_existing_application(monkeypatch):
     monkeypatch.setattr(pipeline, "queue_applications", AsyncMock(return_value=set()))
-    fake_stage(monkeypatch, application_stage.skipped)
+    fake_stage(monkeypatch, application_stage.applied)
     db = FakeDB()
 
-    assert asyncio.run(pipeline.queue_job(db, APPLICANT, JOB)) == application_stage.skipped
+    assert asyncio.run(pipeline.queue_job(db, APPLICANT, JOB)) == application_stage.applied
     db.commit.assert_not_awaited()
 
 
