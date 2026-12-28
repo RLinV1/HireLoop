@@ -39,6 +39,16 @@ def _coded(code: str, sender: str = WORKDAY, minutes: int = 1) -> gmail_reading.
     ("Your application", "Requisition 482913 was received.", None),
     ("Your address", "ZIP code: 02110", None),
     ("Verify", "Your security code expires soon. Read on. Order 482913 shipped.", None),
+    ("Verify", "Enter this verification code to finish applying to job 104322:\n\n482913", "482913"),
+    ("Verify", "Here is your verification code for requisition 104322.\n\n482913", "482913"),
+    ("Verify", "Your verification code for Acme (Job 104322) is 482913.", "482913"),
+    ("Verify", "Please enter the verification code on the page for requisition JR104322.", None),
+    ("Verify", "Do not share your security code. Job ID: 104322", None),
+    ("Verify", "Enter the verification code we sent in a separate email. Acme, Boston, MA 02110", None),
+    ("Verify", "Job code: 104322", None),
+    ("Verify", "Your verification code expires in 1440 minutes.", None),
+    ("Verify", "Your verification code is below. It expires soon.\n\n482913", "482913"),
+    ("Verify", "Verification code page for posting #104322 and No. 104323.", None),
 ])
 def test_the_code_in_an_email(subject, body, code):
     assert gmail_codes.code_in(_email(subject, body)) == code
@@ -62,6 +72,11 @@ def test_a_resent_code_wins():
     messages = [_coded("222222", minutes=5), _coded("111111", minutes=1), _email("Welcome", "Hello.", minutes=9)]
     assert gmail_codes.pick(messages, PAGE, SINCE) == gmail_codes.Found(
         "222222", WORKDAY, SINCE + datetime.timedelta(minutes=5), True)
+
+
+def test_a_newer_unclear_code_hides_the_older_one():
+    unclear = _email("Verify", "Your verification code is 222222 or 333333.", minutes=5)
+    assert gmail_codes.pick([_coded("111111"), unclear], PAGE, SINCE) == "none"
 
 
 def test_two_senders_give_none():

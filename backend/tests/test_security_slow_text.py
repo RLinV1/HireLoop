@@ -40,6 +40,14 @@ def test_a_hostile_email_is_searched_for_a_code_quickly(pump):
     assert time.perf_counter() - began < 3
 
 
+def test_a_long_list_of_numbers_is_searched_for_a_code_quickly():
+    numbers = ", ".join(str(100_000 + one) for one in range(6000))
+    message = replace(parse(_message("")), body=f"Your verification code is {numbers}")
+    began = time.perf_counter()
+    assert code_in(message) is None
+    assert time.perf_counter() - began < 3
+
+
 def test_an_email_still_reads_as_sentences():
     said = parse(_message(
         "<head><style>p{}</style></head><p>We regret to\ninform you, Sam.</p><p>Best,<br>Acme</p><script>x</script>"))
