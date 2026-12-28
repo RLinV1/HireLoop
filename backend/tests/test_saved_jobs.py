@@ -332,6 +332,7 @@ def test_bare_link_drops_only_a_hiring_systems_own_form_page():
     ("https://ACME.eightfold.ai/careers?domain=acme.com&pid=996478597866#top", "acme.eightfold.ai/996478597866"),
     ("https://acme.eightfold.ai/careers/job?domain=acme.com&pid=996478597866", "acme.eightfold.ai/996478597866"),
     ("https://explore.jobs.netflix.net/careers/apply?pid=790298014583", "explore.jobs.netflix.net/790298014583"),
+    ("http://www.acme.eightfold.ai/careers/job/996478597866/?src=apply", "acme.eightfold.ai/996478597866"),
     ("https://other.eightfold.ai/careers/apply?pid=996478597866", "other.eightfold.ai/996478597866"),
     ("https://acme.eightfold.ai/careers", None),
     ("https://acme.eightfold.ai/careers/apply?pid=abc", None),

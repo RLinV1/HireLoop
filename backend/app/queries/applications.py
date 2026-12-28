@@ -307,7 +307,7 @@ def eightfold_job(url: str | None) -> str | None:
         return None
     try:
         parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
+        host = (parts.hostname or "").lower().removeprefix("www.")
     except ValueError:
         return None
     if not any(host == known or host.endswith(f".{known}") for known in SYSTEM_HOSTS["eightfold"]):
