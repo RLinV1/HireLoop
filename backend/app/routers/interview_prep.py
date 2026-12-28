@@ -19,14 +19,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.llm import LLM, ScoutUnavailable
 
-from app.config import get_settings
 from app.db import get_session
 from app.deps import get_current_account, owned_applicant
-from app.models.ai_settings import AI_Key, AI_Preference
+from app.models.ai_settings import AI_Key
 from app.routers.autofill import pick_drafter
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.interview_prep import InterviewPrepState
-from app.services import ai_keys, interview_prep
+from app.services import ai_keys, ai_writer, interview_prep
 from app.services.ai_messages import AIMessages
 from app.services.identity import load_identity
 from app.services.models import get_large_llm
@@ -41,14 +40,13 @@ AI = AIMessages(
 )
 NO_APPLICATION = "You have no application for that job."
 NO_POSTING = "HireLoop doesn't have this job's description, so it can't suggest questions."
-ASK_CLAUDE = "Your Claude writes this. Ask it to prepare you for your HireLoop interviews."
+ASK_CLAUDE = "Your Claude or ChatGPT writes this. Ask it to prepare you for your HireLoop interviews."
 
 
 async def _writer(db: AsyncSession, applicant_id: uuid.UUID) -> str:
     if await db.get(AI_Key, applicant_id) is not None:
         return "here"
-    chosen = await db.get(AI_Preference, applicant_id)
-    return "claude" if get_settings().hireloop_hosted or (chosen and chosen.writer == "claude") else "here"
+    return "claude" if await ai_writer.writer(db, applicant_id) == "claude" else "here"
 
 
 @router.get("", response_model=InterviewPrepState)
