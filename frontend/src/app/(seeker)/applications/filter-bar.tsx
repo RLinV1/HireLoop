@@ -80,15 +80,18 @@ export function FilterBar({
   // Clear Filters leaves with the last pick, so its press hands focus here.
   const allButton = useRef<HTMLButtonElement>(null);
   const options = filterOptions(apps, picks.filters);
-  const filtered = picks.stages.length > 0 || query.q !== "" || filterCount(picks.filters) > 0;
+  const filtered =
+    picks.stages.length > 0 || query.q !== "" || query.noResume || filterCount(picks.filters) > 0;
 
   /** Moves the URL to these picks; the server filters again. It replaces
    *  the URL, as the Jobs page's facets do, so ten ticks are not ten steps
    *  of Back. */
-  function apply(next: Picks, q = query.q) {
+  function apply(next: Picks, q = query.q, noResume = query.noResume) {
     startTransition(() => {
       show(next);
-      router.replace(applicationsHref(query, { ...next, q, app: null }), { scroll: false });
+      router.replace(applicationsHref(query, { ...next, q, noResume, app: null }), {
+        scroll: false,
+      });
     });
   }
 
@@ -126,6 +129,7 @@ export function FilterBar({
               <input key={`${param}:${value}`} type="hidden" name={param} value={value} />
             )),
           )}
+          {query.noResume && <input type="hidden" name="resume" value="none" />}
           {query.sort !== DEFAULT_SORT && <input type="hidden" name="sort" value={query.sort} />}
           <SearchField
             key={query.q}
@@ -181,7 +185,7 @@ export function FilterBar({
             className="animate-fade ml-auto shrink-0"
             onClick={() => {
               allButton.current?.focus();
-              apply({ stages: [], filters: NO_FILTERS }, "");
+              apply({ stages: [], filters: NO_FILTERS }, "", false);
             }}
           />
         )}
@@ -221,6 +225,7 @@ export function ClearFiltersLink({ className }: { className: string }) {
         filters: NO_FILTERS,
         app: null,
         closed: false,
+        noResume: false,
       })}
       scroll={false}
       className={className}
