@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Reading Gmail is off until the user turns it on
-HireLoop SHALL read a user's Gmail only after the user turns on suggested stage changes or verification codes and grants Google's read-only permission. Each SHALL have its own switch, and neither SHALL turn the other on. HireLoop SHALL NOT read with an app password, and SHALL NOT offer reading on the live site. The user SHALL be able to turn each one off. Disconnecting Gmail SHALL delete the suggestions still waiting.
+HireLoop SHALL read a user's Gmail only after the user turns on suggested stage changes or verification codes and grants Google's permission to read mail. Each SHALL have its own switch, and neither SHALL turn the other on. HireLoop SHALL NOT read with an app password, and SHALL NOT offer reading on the live site. The user SHALL be able to turn each one off. Disconnecting Gmail SHALL delete the suggestions still waiting.
 
 #### Scenario: Gmail connected for notifications only
 - **WHEN** a user connected Gmail and turned on neither suggestions nor verification codes
@@ -44,7 +44,11 @@ The server SHALL tell the extension whether Fill Verification Codes From Gmail i
 - **THEN** the answer says it is not offered
 
 ### Requirement: A code belongs to the site that sent it
-The server SHALL mark a code as the page's own only when its email's sender belongs to the page's domain or its hiring system's mail domains. The automatic check SHALL use no other email. A check from the envelope SHALL also accept a sender from a known hiring system or a tracked company. The newest email from one sender SHALL win. Codes from two senders, or two codes in one email, SHALL give no code.
+The server SHALL mark a code as the page's own only when its email's sender belongs to the page's domain or its hiring system's mail domains. The automatic check SHALL use no other email. A domain ending that many companies share, such as `co.uk`, SHALL match no email. A check from the envelope SHALL also accept a sender from a known hiring system or a tracked company. The newest email from one sender SHALL win. Codes from two senders, or two codes in one email, SHALL give no code.
+
+#### Scenario: A shared domain ending
+- **WHEN** the page is on `jobs.acme.co.uk`
+- **THEN** the check searches `jobs.acme.co.uk` and `acme.co.uk`, never all of `co.uk`
 
 #### Scenario: A code sent again
 - **WHEN** one sender sent two codes

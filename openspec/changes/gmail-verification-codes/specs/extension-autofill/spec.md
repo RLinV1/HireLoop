@@ -1,11 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: An emailed code is filled while an account is created
-With Fill Verification Codes From Gmail on, after HireLoop fills a Create Account form with the saved account, the extension SHALL look for the emailed code in that tab, on the same hostname, within 15 minutes, while the page shows one empty code box. It SHALL ask every 5 seconds for at most 2 minutes and fill one code for each sign-up. It SHALL type only a code whose email matches the page, and SHALL stop when the person types in the box. It SHALL NOT save the code.
+With Fill Verification Codes From Gmail on, after HireLoop fills a Create Account form with the saved account, the extension SHALL look for the emailed code in that tab, on the same hostname, within 15 minutes, while the page shows one empty code box. It SHALL ask every 5 seconds for at most 2 minutes and fill one code for each sign-up. It SHALL type only a code whose email matches the page, and SHALL stop when the person types in the box. It SHALL NOT save the code, nor collect it as an answer to the form, whoever typed it.
 
 #### Scenario: The site emails a code
 - **WHEN** the page shows a code box after the form was filled and the site's email arrives
 - **THEN** the code is filled and the panel names the sender
+
+#### Scenario: The person types or pastes the code
+- **WHEN** a code box holds a code and the form's answers are saved
+- **THEN** the code is not among them, and an ordinary answer such as a code sample link still is
 
 #### Scenario: The page reloads
 - **WHEN** the page reloads after a code was filled, or after the 2 minutes

@@ -124,13 +124,15 @@ Python tooling.
   hostname, within 15 minutes, while the page shows a code box, every 5 seconds
   for at most 2 minutes, one code for each sign-up), and once for each press of
   the envelope in the panel's top bar. It types only a code whose email matches
-  the page; any other is shown in the panel. It presses Verify only in Auto
+  the page. For the envelope, the panel can also show a code from another hiring
+  system or a company on the tracker, to copy. It presses Verify only in Auto
   Apply's own tabs, once for each tab and site, with Submit for me and Create
   Accounts for Me on, on a form that asks for nothing but the code
   (`pressVerify`), never for the envelope. With the switch off
   the extension neither waits nor asks for a code; where the server does not
   offer the switch, the envelope is hidden (`gmail_codes` in `/autofill/me`).
-  Never store or log a code (`docs/email_tracker.md`, "Verification codes"). It
+  Never store or log a code, nor save one as an answer (`isCodeBox` in
+  `src/content/code.js`; `docs/email_tracker.md`, "Verification codes"). It
   never touches a CAPTCHA, and talks only to the server the user connected to:
   the live site by default, or their own, set in the panel's Settings (Raymond's call, 2026-12-26).
   `extension/README.md`.

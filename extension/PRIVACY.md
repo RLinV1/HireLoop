@@ -61,7 +61,8 @@ receive nothing.
   application, never marketing, and presses I Agree on a site's own privacy or
   terms notice. Turn it off to do both yourself. Your server keeps the list on
   that application.
-- It presses a site's Verify button on a verification code it filled only in a
+- It presses a site's Verify button (it may say Confirm, Continue or Submit
+  Code) on a verification code it filled only in a
   tab Auto Apply opened, once for each tab and site, with **Submit for me** and
   **Create Accounts for Me** on, on a form that asks for nothing but the code.
 - From the answers on a form, it never collects passwords, one-time or
@@ -90,9 +91,11 @@ The extension never connects to Gmail. Your server does, and only if you turn on
 **Fill Verification Codes From Gmail** (Settings > Notifications on your
 HireLoop, off by default) and sign in with Google. The live site,
 gethireloop.me, does not offer it, so the panel there has no envelope button. The
-extension asks your server whether the setting is on, which reads no email. Google's permission is read-only and covers
-your whole mailbox (`gmail.readonly`). For codes, your server uses it at two
-times only:
+extension asks your server whether the setting is on, which reads no email. Google
+asks you for two permissions: to read your mail (`gmail.readonly`, read-only,
+your whole mailbox) and to send mail (`gmail.send`), which HireLoop uses only for
+notification emails to you. For codes, your server reads your mail at two times
+only:
 
 1. After HireLoop fills a Create Account form: in that tab, on the same host
    name, within 15 minutes, while the page shows a code box. It checks every 5
@@ -104,8 +107,10 @@ times only:
    newest emails you received in that time, from any sender. It uses only one from
    that site, a known hiring system or a company on your tracker.
 
-The extension types a code only when its email matches the page. Otherwise it
-shows you the code, the sender and a **Copy** button. Your server sends the
+The extension types only a code whose email matches the page. When you press the envelope,
+it can also show you a code from another hiring system or a company on your
+tracker, for you to copy. It shows you a matching code the same way when it could
+not fill the box. Your server sends the
 extension the code, the sender and the time, never the email's subject or text. It
 does not store or log the code, the subject or the text, and sends none of it to an
 AI model.

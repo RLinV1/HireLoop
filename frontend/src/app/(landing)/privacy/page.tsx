@@ -117,14 +117,15 @@ export default function PrivacyPage() {
       <p>
         On a copy you run yourself, you can also let HireLoop read your Gmail. Both switches are in
         Settings &gt; Notifications, both are off until you turn them on, and the live site offers
-        neither. They need Google sign-in, and Google&apos;s permission is read-only and covers your
-        whole mailbox. HireLoop never reads with an app password.
+        neither. They need Google sign-in. Google asks you to let HireLoop read your mail, which
+        covers your whole mailbox, and send mail, which HireLoop uses only for your notification
+        emails. HireLoop never reads with an app password.
       </p>
       <ul>
         <li>
           <strong>Suggest Stage Changes From Gmail</strong> looks for emails about your applications
-          every 15 minutes. It keeps the sender, subject, date and one sentence of an email it
-          matches to an application.
+          every 15 minutes. It keeps the sender, subject, date, one sentence and Gmail&apos;s id of
+          an email it matches to an application.
         </li>
         <li>
           <strong>Fill Verification Codes From Gmail</strong> looks for a code at two times only:
@@ -143,9 +144,11 @@ export default function PrivacyPage() {
         yourself. With Create Accounts for Me on in Settings (on until you turn it off), it presses
         a job site&apos;s Create Account button on a form it filled from your saved account, once
         for each account, and presses Sign In once in the tabs Auto Apply opens. With Fill
-        Verification Codes From Gmail on, it fills an emailed code that matches the page and shows
-        you any other. It presses Verify only in the tabs Auto Apply opens, with Submit for Me and
-        Create Accounts for Me on. For jobs in your Auto Apply queue, with Submit for Me on in
+        Verification Codes From Gmail on, it types only a code whose email matches the page. When
+        you press the envelope, it can also show you a code from another hiring system or a company
+        on your tracker, for you to copy. It presses the Verify button (it may say Confirm, Continue
+        or Submit Code) on a code it filled only in the tabs Auto Apply opens, with Submit for Me
+        and Create Accounts for Me on. For jobs in your Auto Apply queue, with Submit for Me on in
         Settings (on until you turn it off), it presses Submit on a form it filled completely. With
         Submit Without Review on (off until you turn it on), it also sends forms with answers AI
         wrote and goes through Workday forms step by step, without you reading them first. With Tick
@@ -163,8 +166,8 @@ export default function PrivacyPage() {
         While its panel is open on a job page, it sends that page&apos;s address and title to this
         server, to find the job, pick a resume and work out its ATS score. After a fill it also
         sends the job&apos;s text and any written questions, and saves your answers as you type so
-        you can come back to them. It never saves passwords, codes, government IDs, birth dates,
-        payment fields or self-identification answers from a form.
+        you can come back to them. As answers, it never saves passwords, emailed codes, government
+        IDs, birth dates, payment fields or self-identification answers from a form.
       </p>
       <p>
         The extension&apos;s use of information follows the Chrome Web Store User Data Policy,
