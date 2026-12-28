@@ -38,7 +38,9 @@ const CODE_FILES = [
   "src/content/code-watch.js",
 ];
 const CODE_WAIT_MS = 15 * 60 * 1000;
-const CODE_FRAME_MS = 30 * 1000;
+const CODE_LOOK_FOR_MS = 2 * 60 * 1000;
+const CODE_LOOK_EVERY_MS = 5000;
+const CODE_LOOK_OPEN_MS = 1000;
 const CODE_STATES = new Set(["waiting", "filled", "verified", "none"]);
 const CODE_KEYS = ["codePending", "codeStatus", "codePressed"];
 const BUNDLE_TTL_MS = 2 * 60 * 1000;
@@ -48,7 +50,7 @@ const STALE_CHECK_MS = 60 * 1000;
 const BUSY_MS = 5 * 60 * 1000;
 const CARRIED = [
   "queueTabs", "queueClosed", "queueDown", "pendingSubmits", "resumeChoice", "trackedLinks",
-  "startedLinks", "startedJobs", "lettersGiven", "pagePanels", "drafts", "codePending",
+  "startedLinks", "startedJobs", "lettersGiven", "pagePanels", "drafts", "codePending", "codePressed",
 ];
 
 // Tokens: the short-lived access token in session storage (memory, cleared
@@ -539,7 +541,7 @@ async function inject(tabId) {
 
 async function watchForCode(tabId) {
   const { codePending = {}, queueTabs = {} } = await session.get(["codePending", "queueTabs"]);
-  if (!codePending[tabId] || Date.now() >= codePending[tabId].until || queueTabs[tabId] || (await stale())) return;
+  if (!codeWanted(codePending[tabId]) || queueTabs[tabId] || (await stale())) return;
   await chrome.scripting.executeScript({ target: { tabId }, files: CODE_FILES });
 }
 
@@ -905,24 +907,56 @@ async function codePendingFor(sender) {
   return entry && entry.site === site && Date.now() < entry.until ? entry : null;
 }
 
-const codeFrames = new Map();
+function codeWanted(entry) {
+  const now = Date.now();
+  return Boolean(entry) && !entry.closed && now < entry.until && !(now >= entry.lookUntil);
+}
 
-function otherFrameLooks(sender) {
-  const held = codeFrames.get(sender.tab.id);
-  return Boolean(held) && held.frame !== (sender.frameId || 0) && Date.now() - held.at < CODE_FRAME_MS;
+const openLooks = new Set();
+const NO_CODE = { code: null, sender: null, at: null, for_page: false, reason: "none" };
+
+function changeCodePending(sender, change) {
+  return locked("codePending", async () => {
+    const entry = await codePendingFor(sender);
+    const next = entry && (await change(entry));
+    if (!next) return false;
+    const { codePending } = await session.get("codePending");
+    await session.set({ codePending: { ...codePending, [sender.tab.id]: next } });
+    return true;
+  });
 }
 
 async function codeLook(sender) {
-  const entry = await codePendingFor(sender);
-  if (!entry) throw new ApiError("HireLoop made no account on this page.", 0);
-  if (otherFrameLooks(sender)) return { code: null, sender: null, at: null, for_page: false, reason: "none" };
-  codeFrames.set(sender.tab.id, { frame: sender.frameId || 0, at: Date.now() });
+  const tabId = sender.tab && sender.tab.id;
+  let since = null;
+  let wait = 0;
+  await changeCodePending(sender, (entry) => {
+    if (!codeWanted(entry)) return null;
+    const now = Date.now();
+    wait = Math.max(entry.lookedAt ? entry.lookedAt + CODE_LOOK_EVERY_MS - now : 0, openLooks.has(tabId) ? CODE_LOOK_OPEN_MS : 0);
+    if (wait > 0) return null;
+    since = entry.since;
+    openLooks.add(tabId);
+    return { ...entry, lookedAt: now, lookUntil: entry.lookUntil || now + CODE_LOOK_FOR_MS };
+  });
+  if (wait > 0) return { wait };
+  if (!since) throw new ApiError("HireLoop isn't waiting for a code on this page.", 0);
   try {
-    return await api(`/applicants/${await applicantId()}/gmail/code`, { method: "POST", body: { url: senderPage(sender), since: entry.since } });
+    const found = await api(`/applicants/${await applicantId()}/gmail/code`, { method: "POST", body: { url: senderPage(sender), since } });
+    if (!found || found.for_page !== true || !found.code) return found;
+    const given = await changeCodePending(sender, async (entry) =>
+      (entry.since === since && !entry.closed && (await stillOpen(sender)) ? { ...entry, closed: true, frame: sender.frameId || 0 } : null));
+    return given ? found : NO_CODE;
   } catch (err) {
     if (err && err.status === 409) return { off: true };
     throw err;
+  } finally {
+    openLooks.delete(tabId);
   }
+}
+
+function stillOpen(sender) {
+  return chrome.scripting.executeScript({ target: { tabId: sender.tab.id, documentIds: [sender.documentId] }, func: () => true }).then(() => true, () => false);
 }
 
 async function codePress(sender) {
@@ -944,8 +978,9 @@ async function codePress(sender) {
 }
 
 async function codeStatus(message, sender) {
-  if (!CODE_STATES.has(message.state) || !(await codePendingFor(sender))) throw new ApiError("Not allowed from here.", 0);
-  if (otherFrameLooks(sender)) return false;
+  const entry = await codePendingFor(sender);
+  if (!CODE_STATES.has(message.state) || !entry) throw new ApiError("Not allowed from here.", 0);
+  if (entry.frame !== undefined && entry.frame !== (sender.frameId || 0)) return false;
   const from = typeof message.sender === "string" ? message.sender.slice(0, 200) : "";
   await setForTab("codeStatus", sender.tab.id, { state: message.state, sender: from, at: Date.now() });
   return true;
@@ -1150,7 +1185,6 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   queue.removed(tabId).catch(() => {});
   noteBusy(tabId, false).catch(() => {});
   setPagePanel(tabId, null).catch(() => {});
-  codeFrames.delete(tabId);
   for (const key of CODE_KEYS) setForTab(key, tabId, null).catch(() => {});
 });
 
@@ -1518,10 +1552,12 @@ async function handle(message, sender) {
     }
     case "codePending": {
       const entry = await codePendingFor(sender);
-      return entry && { until: entry.until };
+      return codeWanted(entry) ? { until: entry.until } : null;
     }
     case "codeLook":
       return codeLook(sender);
+    case "codeClose":
+      return changeCodePending(sender, (entry) => ({ ...entry, closed: true }));
     case "codePress":
       return codePress(sender);
     case "codeStatus":

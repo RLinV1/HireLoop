@@ -1,16 +1,15 @@
 (function (root, factory) {
   const { submit, code, fill } = root.__jfh;
-  const state = (root.__jfhCodeWatch = root.__jfhCodeWatch || { run: null, ended: false, open: false });
+  const state = (root.__jfhCodeWatch = root.__jfhCodeWatch || { run: null });
   const api = factory({ submit, code, fill, state });
   root.__jfh.codeWatch = api;
-  if (!state.run && !state.ended) api.start();
+  if (!state.run) api.start();
 })(globalThis, function (deps) {
   "use strict";
 
   const { submit, code, fill, state } = deps;
 
   const LOOK_EVERY_MS = 5000;
-  const LOOK_FOR_MS = 2 * 60 * 1000;
   const SETTLE_MS = 250;
   const LAST_WORD_MS = 1000;
   const CHANGES = ["class", "style", "hidden", "disabled", "readonly", "open", "aria-disabled"];
@@ -24,22 +23,20 @@
   }
 
   function stop() {
-    state.ended = true;
+    ask({ type: "codeClose" });
     if (state.run) state.run.end();
   }
 
   async function start() {
-    stop();
-    state.ended = false;
+    if (state.run) state.run.end();
     let box = null;
     let waiting = false;
-    let nextLook = 0;
-    let lastLook = 0;
+    let looking = false;
     let lookTimer = null;
     let checkTimer = null;
     let endTimer = null;
     let observer = null;
-    const run = { end, schedule };
+    const run = { end };
     state.run = run;
     const live = () => state.run === run;
 
@@ -52,6 +49,7 @@
       clearTimeout(lookTimer);
       clearTimeout(checkTimer);
       if (observer) observer.disconnect();
+      document.removeEventListener("input", noteTyping, true);
     }
 
     function end() {
@@ -59,48 +57,45 @@
       quiet();
       clearTimeout(endTimer);
       state.run = null;
-      state.ended = true;
       if (waiting) say("none");
     }
 
-    function schedule() {
+    function schedule(wait) {
       clearTimeout(lookTimer);
-      if (box) lookTimer = setTimeout(look, Math.max(0, nextLook - Date.now()));
+      lookTimer = setTimeout(look, Math.max(0, wait));
+    }
+
+    function noteTyping() {
+      if (box && submit.typed(box.els)) stop();
     }
 
     function check() {
       const before = box;
       box = code.find(document);
-      if ([before, box].some((b) => b && submit.typed(b.els))) return end();
+      if ([before, box].some((b) => b && submit.typed(b.els))) return stop();
       if (!box) {
         clearTimeout(lookTimer);
         if (waiting) say("none");
       } else if (!before) {
-        lastLook = lastLook || Date.now() + LOOK_FOR_MS;
         say("waiting");
-        schedule();
+        schedule(0);
       }
     }
 
     async function look() {
       check();
-      if (!live() || !box) return;
-      if (Date.now() >= lastLook) return end();
-      if (state.open) return;
-      state.open = true;
-      nextLook = Date.now() + LOOK_EVERY_MS;
+      if (!live() || !box || looking) return;
+      looking = true;
+      const next = Date.now() + LOOK_EVERY_MS;
       const reply = await ask({ type: "codeLook" });
-      state.open = false;
-      if (!live()) {
-        if (state.run) state.run.schedule();
-        return;
-      }
+      looking = false;
+      if (!live()) return;
       const found = reply.ok && reply.data;
       if (!found || found.off) return end();
       check();
       if (!live() || !box) return;
       if (found.for_page === true && found.code) enter(found);
-      else schedule();
+      else schedule(found.wait || next - Date.now());
     }
 
     function enter({ code: value, sender }) {
@@ -133,6 +128,7 @@
       }, SETTLE_MS);
     });
     observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: CHANGES });
+    document.addEventListener("input", noteTyping, true);
     check();
   }
 

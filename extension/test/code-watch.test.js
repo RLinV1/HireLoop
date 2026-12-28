@@ -20,6 +20,8 @@ function watching(t, html = FORM, replies = {}) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: START });
   const dom = new JSDOM(`<!doctype html><body>${html}</body>`, { url: "https://jobs.acme.example/verify" }).window;
   const doc = dom.document;
+  let human = false;
+  submit.watchTyping(doc, () => human);
   const sent = [];
   const presses = [];
   doc.addEventListener("click", (e) => presses.push(e.target.textContent));
@@ -42,10 +44,11 @@ function watching(t, html = FORM, replies = {}) {
   };
   const count = (type) => sent.filter((m) => m.type === type).length;
   const type = (value) => {
-    submit.watchTyping(doc, () => true);
     const el = doc.getElementById("c");
     el.value = value;
+    human = true;
     el.dispatchEvent(new dom.Event("input", { bubbles: true }));
+    human = false;
   };
   return { doc, sent, presses, answers, inject, pass, count, type, ns: root.__jfh, looks: () => count("codeLook"),
     states: () => sent.filter((m) => m.type === "codeStatus").map((m) => m.state) };
@@ -97,70 +100,19 @@ test("a page that never stops changing still has its box found", async (t) => {
   assert.equal(p.looks(), 1);
 });
 
-test("a code box is looked up at once, then every 5 seconds for 2 minutes, then never", async (t) => {
-  const p = watching(t);
-  await p.inject();
-  assert.equal(p.looks(), 1);
-  assert.deepEqual(p.states(), ["waiting"]);
-  await p.pass(4999);
-  assert.equal(p.looks(), 1);
-  await p.pass(1);
-  assert.equal(p.looks(), 2);
-  for (let i = 0; i < 22; i++) await p.pass(5000);
-  assert.equal(p.looks(), 24);
-  assert.deepEqual(p.states(), ["waiting"]);
-  await p.pass(5000);
-  assert.equal(p.looks(), 24);
-  assert.deepEqual(p.states(), ["waiting", "none"]);
-  await p.inject();
-  p.doc.body.insertAdjacentHTML("beforeend", "<p>again</p>");
-  for (let i = 0; i < 10; i++) await p.pass(5000);
-  assert.equal(p.looks(), 24, "the same page never gets a second 2 minutes");
-});
-
-test("a redrawn box doesn't restart the 2 minutes or look sooner", async (t) => {
-  const p = watching(t);
-  await p.inject();
-  for (let i = 0; i < 40; i++) {
-    p.doc.querySelector("form").outerHTML = FORM;
-    await p.pass(1000);
-    await p.pass(4000);
-  }
-  assert.equal(p.looks(), 24);
-  assert.equal(p.states().at(-1), "none");
-});
-
-test("a box that goes and comes back has only what is left of the 2 minutes", async (t) => {
-  const p = watching(t);
-  await p.inject();
-  for (let i = 0; i < 20; i++) {
-    p.doc.querySelector("form").remove();
-    await p.pass(5000);
-    p.doc.body.insertAdjacentHTML("beforeend", FORM);
-    await p.pass(5000);
-    await p.pass(0);
-  }
-  assert.ok(p.looks() > 5 && p.looks() <= 24, String(p.looks()));
-  const looks = p.looks();
-  await p.pass(5000);
-  assert.equal(p.looks(), looks);
-  assert.equal(p.states().at(-1), "none");
-});
-
-test("a second look never starts while one is open", async (t) => {
+test("a page asks for one look at a time, even when its box is redrawn meanwhile", async (t) => {
   let answer;
   const p = watching(t, FORM, { codeLook: () => new Promise((r) => { answer = r; }) });
   await p.inject();
-  for (let i = 0; i < 4; i++) await p.pass(5000);
+  p.doc.querySelector("form").remove();
+  await p.pass(250);
+  p.doc.body.insertAdjacentHTML("beforeend", FORM);
+  await p.pass(250);
+  await p.pass(0);
   assert.equal(p.looks(), 1);
-  p.ns.codeWatch.start();
+  answer(FOUND);
   await p.pass(0);
-  await p.pass(5000);
-  assert.equal(p.looks(), 1, "a new start waits for the open one");
-  answer(NOTHING);
-  await p.pass(0);
-  await p.pass(0);
-  assert.equal(p.looks(), 2);
+  assert.equal(p.doc.getElementById("c").value, FOUND.code);
 });
 
 test("injecting again while it runs changes nothing", async (t) => {
@@ -243,18 +195,6 @@ for (const [name, act] of [
   });
 }
 
-test("stop before the worker answers keeps the page from ever looking", async (t) => {
-  let answer;
-  const p = watching(t, FORM, { codePending: () => new Promise((r) => { answer = r; }) });
-  await p.inject();
-  p.ns.codeWatch.stop();
-  answer({ until: START + 15 * MINUTE });
-  await p.pass(5000);
-  await p.inject();
-  await p.pass(5000);
-  assert.equal(p.looks(), 0);
-});
-
 test("nothing is watched past the sign-up's 15 minutes", async (t) => {
   const p = watching(t, "<p>Thanks</p>", { codePending: { until: START + MINUTE } });
   await p.inject();
@@ -304,17 +244,22 @@ const SITE = "https://jobs.acme.example/signup";
 const ME = { ...sampleData(), auto_apply: { submit_for_me: true, create_account_for_me: true } };
 const ROUTE = `/applicants/${ME.applicant_id}/gmail/code`;
 
-function signedUp({ answers = {}, statuses = {}, session = {}, local = {} } = {}) {
+function signedUp({ answers = {}, statuses = {}, session = {}, local = {}, open = () => true } = {}) {
   const calls = [];
   const injected = [];
   const listeners = { updated: [], removed: [] };
   const all = { "/autofill/me": ME, "/site-accounts/for-page": { account: { login: "sam@example.com" }, created: true }, [ROUTE]: FOUND, ...answers };
   const send = worker(async (url, init = {}) => {
     const { pathname } = new URL(url);
-    calls.push({ path: pathname, body: init.body && JSON.parse(init.body) });
-    return new Response(JSON.stringify(all[pathname] ?? {}), { status: statuses[pathname] || 200 });
+    calls.push({ path: pathname, body: init.body && JSON.parse(init.body), at: Date.now() });
+    const answer = all[pathname] ?? {};
+    return new Response(JSON.stringify(typeof answer === "function" ? await answer() : answer), { status: statuses[pathname] || 200 });
   }, { local, chromeExtra: {
-    scripting: { executeScript: async (options) => { injected.push(options); return []; } },
+    scripting: { executeScript: async (options) => {
+      injected.push(options);
+      if (options.target.documentIds && !options.target.documentIds.every(open)) throw new Error("No document with id");
+      return [];
+    } },
     tabs: { onUpdated: { addListener: (f) => listeners.updated.push(f) }, onRemoved: { addListener: (f) => listeners.removed.push(f) } },
   } });
   Object.assign(send.store.session, structuredClone(session));
@@ -368,7 +313,7 @@ test("the look names Chrome's page and the stored time, never what the message s
   const url = "https://jobs.acme.example/verify?step=2";
   const reply = await w.send({ type: "codeLook", url: "https://victim.example/", company: "Victim", wide: true, since: "2020-01-01T00:00:00Z" }, 1, url);
   assert.deepEqual(JSON.parse(JSON.stringify(reply.data)), FOUND);
-  assert.deepEqual(w.looks(), [{ path: ROUTE, body: { url, since: w.store.codePending[1].since } }]);
+  assert.deepEqual(w.looks().map(({ path, body }) => ({ path, body })), [{ path: ROUTE, body: { url, since: w.store.codePending[1].since } }]);
   assert.ok(!JSON.stringify(w.store).includes(FOUND.code), "the code is never stored");
 });
 
@@ -377,21 +322,10 @@ test("a look says when the switch is off, and passes other refusals on as errors
   await w.signUp();
   assert.deepEqual({ ...(await w.send({ type: "codeLook" }, 1, SITE)).data }, { off: true });
   for (const status of [429, 502]) {
+    await w.signUp();
     w.statuses[ROUTE] = status;
     assert.equal((await w.send({ type: "codeLook" }, 1, SITE)).ok, false);
   }
-});
-
-test("only one frame of a tab looks at a time", async () => {
-  const w = signedUp();
-  await w.signUp();
-  const from = (frameId, message) => w.send(message, 1, SITE, { frameId, tab: { id: 1, url: SITE } });
-  await from(0, { type: "codeLook" });
-  assert.deepEqual({ ...(await from(4, { type: "codeLook" })).data }, NOTHING);
-  assert.equal(w.looks().length, 1);
-  await from(0, { type: "codeStatus", state: "filled", sender: FOUND.sender });
-  await from(4, { type: "codeStatus", state: "none" });
-  assert.equal(w.store.codeStatus[1].state, "filled");
 });
 
 test("a finished page load gets the code files only in a signed-up tab that isn't Auto Apply's", async () => {
@@ -474,9 +408,10 @@ test("closing the tab or signing out forgets all of it", async () => {
   for (const key of ["codePending", "codeStatus", "codePressed"]) assert.equal(w.store[key], undefined, key);
 });
 
-for (const [name, ok, expected] of [
+for (const [name, ok, expected, early] of [
   ["starts the watch after a sign-up is filled, and Stop ends it", true, ["start", "stop"]],
   ["starts no watch when the sign-up failed", false, ["stop"]],
+  ["closes the sign-up when Stop came while it was made", true, ["stop", "stop"], true],
 ]) {
   test(`main.js ${name}`, async () => {
     const dom = load("workday-create-account.html", { url: SITE }).window;
@@ -494,13 +429,242 @@ for (const [name, ok, expected] of [
       codeWatch: { start: () => calls.push("start"), stop: () => calls.push("stop") },
     };
     const replies = { bundle: { ok: true, data: {} }, siteAccountForSignup: ok ? { ok, data: { account: { login: "a" }, created: true } } : { ok, error: "no" } };
-    const chrome = { runtime: { sendMessage: (m, reply) => reply && reply(replies[m.type] || { ok: true, data: null }) } };
+    const chrome = { runtime: { sendMessage: (m, reply) => {
+      if (early && m.type === "siteAccountForSignup") ns.stopFill();
+      if (reply) reply(replies[m.type] || { ok: true, data: null });
+    } } };
     compileFile("content/main.js", ["chrome", "globalThis", "window", "document", "location", "performance", "setTimeout", "MutationObserver"])(
       chrome, { __jfh: ns }, dom, dom.document, dom.location, { now: () => 1e9 }, (fn) => setTimeout(fn, 0), dom.MutationObserver);
     for (let i = 0; i < 200 && !filled.length; i++) await new Promise((r) => setTimeout(r, 5));
     assert.equal(filled.length, 1);
-    ns.stopFill();
+    if (!early) ns.stopFill();
     assert.deepEqual(calls, expected);
     dom.close();
   });
 }
+
+async function journey(t, { answer = NOTHING, ...options } = {}) {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: START });
+  let shown = null;
+  let documents = 0;
+  const w = signedUp({ ...options, answers: { [ROUTE]: answer }, open: (id) => id === "x" || (Boolean(shown) && shown.id === id) });
+  const pass = async (ms) => {
+    for (let i = 0; i < 12; i++) {
+      await settle();
+      t.mock.timers.tick(i ? 0 : ms);
+    }
+    await settle();
+  };
+  const run = async (work) => {
+    let out;
+    work.then((v) => { out = v; });
+    await pass(0);
+    return out;
+  };
+  const leave = () => {
+    if (shown) shown.ns.codeWatch.leave();
+    shown = null;
+  };
+  const load = async (html = FORM, frameId = 0, keep = false) => {
+    if (!keep) leave();
+    const id = `document-${++documents}`;
+    const dom = new JSDOM(`<!doctype html><body>${html}</body>`, { url: SITE }).window;
+    const doc = dom.document;
+    let gone = false;
+    let human = false;
+    submit.watchTyping(doc, () => human);
+    const sendMessage = (message) => (gone ? new Promise(() => {}) : w.send(message, 1, SITE, { frameId, documentId: id, tab: { id: 1, url: SITE } })
+      .then((reply) => (gone ? new Promise(() => {}) : reply)));
+    const root = { __jfh: { submit, code, fill: fillModule } };
+    const inject = async () => {
+      compileFile("content/code-watch.js", ["chrome", "globalThis", "document", "MutationObserver"])({ runtime: { sendMessage } }, root, doc, dom.MutationObserver);
+      await pass(0);
+    };
+    const page = { id, doc, inject, ns: { get codeWatch() { return { ...root.__jfh.codeWatch, leave: () => { gone = true; if (root.__jfhCodeWatch.run) root.__jfhCodeWatch.run.end(); } }; } },
+      value: () => doc.getElementById("c").value,
+      type: (value) => {
+        doc.getElementById("c").value = value;
+        human = true;
+        doc.getElementById("c").dispatchEvent(new dom.Event("input", { bubbles: true }));
+        human = false;
+      } };
+    if (!keep) shown = page;
+    await inject();
+    return page;
+  };
+  await run(w.signUp());
+  return { ...w, pass, load, leave, run, times: () => w.looks().map((c) => c.at - START), status: () => w.store.codeStatus?.[1]?.state };
+}
+
+test("a code box is looked up at once, then every 5 seconds for 2 minutes, then never", async (t) => {
+  const j = await journey(t);
+  const page = await j.load();
+  assert.equal(j.status(), "waiting");
+  for (let i = 0; i < 23; i++) await j.pass(5000);
+  assert.deepEqual(j.times(), Array.from({ length: 24 }, (_, i) => i * 5000));
+  assert.equal(j.status(), "waiting");
+  for (let i = 0; i < 5; i++) await j.pass(5000);
+  await page.inject();
+  await j.load();
+  await j.pass(5000);
+  assert.equal(j.times().length, 24);
+  assert.equal(j.status(), "none");
+});
+
+test("reloads during the wait share one 2 minutes and never look within 5 seconds of the last look", async (t) => {
+  const j = await journey(t);
+  for (let i = 0; i < 70; i++) {
+    await j.load();
+    await j.pass(1700);
+    await j.pass(400);
+  }
+  const times = j.times();
+  assert.ok(times.length > 15, String(times.length));
+  assert.ok(times.at(-1) < 2 * MINUTE);
+  times.slice(1).forEach((at, i) => assert.ok(at - times[i] >= 5000, String(times)));
+});
+
+test("a box that goes and comes back keeps the same 2 minutes and 5 seconds", async (t) => {
+  const j = await journey(t);
+  const page = await j.load();
+  for (let i = 0; i < 80; i++) {
+    page.doc.querySelector("form").remove();
+    await j.pass(300);
+    page.doc.body.insertAdjacentHTML("beforeend", FORM);
+    await j.pass(1400);
+  }
+  const times = j.times();
+  assert.ok(times.length > 15 && times.at(-1) < 2 * MINUTE, String(times));
+  times.slice(1).forEach((at, i) => assert.ok(at - times[i] >= 5000, String(times)));
+});
+
+test("a look that arrives a little early is late by that much, not lost", async (t) => {
+  const j = await journey(t);
+  const look = () => j.run(j.send({ type: "codeLook" }, 1, SITE, { frameId: 0, documentId: "x" }));
+  await look();
+  await j.pass(4990);
+  assert.deepEqual({ ...(await look()).data }, { wait: 10 });
+  assert.equal(j.looks().length, 1);
+  await j.pass(10);
+  await look();
+  assert.deepEqual(j.times(), [0, 5000]);
+});
+
+test("a reload never opens a second look, and gets the code the old page was too late for", async (t) => {
+  let found;
+  const j = await journey(t, { answer: () => new Promise((r) => { found = r; }) });
+  await j.load();
+  const page = await j.load();
+  for (let i = 0; i < 3; i++) await j.pass(5000);
+  assert.equal(j.looks().length, 1);
+  j.all[ROUTE] = FOUND;
+  found(FOUND);
+  await j.pass(0);
+  assert.equal(page.value(), "");
+  await j.pass(5000);
+  assert.equal(page.value(), FOUND.code);
+  assert.equal(j.looks().length, 2);
+});
+
+test("a filled code is never looked up or filled again after a reload", async (t) => {
+  const j = await journey(t, { answer: FOUND });
+  const first = await j.load();
+  assert.equal(first.value(), FOUND.code);
+  assert.equal(j.status(), "filled");
+  for (let i = 0; i < 4; i++) {
+    const again = await j.load();
+    await j.pass(5000);
+    assert.equal(again.value(), "");
+  }
+  assert.equal(j.looks().length, 1);
+  assert.equal(j.status(), "filled");
+  assert.ok(!JSON.stringify(j.store.codePending).includes(FOUND.code));
+  assert.ok(!JSON.stringify(j.store.codePending).includes(FOUND.sender));
+  j.injected.length = 0;
+  await j.run(j.loaded(1));
+  assert.deepEqual(j.files(), []);
+});
+
+test("Verify still works for the code that was just filled", async (t) => {
+  const j = await journey(t, { answer: FOUND, session: QUEUE });
+  const page = await j.load();
+  let presses = 0;
+  page.doc.addEventListener("click", () => { presses += 1; });
+  await j.pass(250);
+  assert.equal(presses, 1);
+  assert.equal(j.status(), "verified");
+});
+
+for (const [name, act] of [
+  ["the person typed in the box", (page) => page.type("4")],
+  ["the person typed and cleared the box", (page) => { page.type("4"); page.type(""); }],
+  ["Stop was pressed", (page) => page.ns.codeWatch.stop()],
+]) {
+  test(`a reload after ${name} looks nothing up, and a new sign-up does again`, async (t) => {
+    const j = await journey(t);
+    const page = await j.load();
+    act(page);
+    await settle();
+    await j.load();
+    for (let i = 0; i < 3; i++) await j.pass(5000);
+    assert.equal(j.looks().length, 1);
+    await j.run(j.signUp());
+    await j.load();
+    await j.pass(5000);
+    assert.equal(j.looks().length, 3);
+  });
+}
+
+test("starting again for a new sign-up doesn't close it", async (t) => {
+  const j = await journey(t);
+  const page = await j.load();
+  await j.run(j.signUp());
+  page.ns.codeWatch.start();
+  await j.pass(0);
+  await j.pass(5000);
+  assert.equal(j.looks().length, 3);
+});
+
+test("an old look's answer never closes the sign-up that replaced it", async (t) => {
+  let found;
+  const j = await journey(t, { answer: () => new Promise((r) => { found = r; }) });
+  const page = await j.load();
+  await j.pass(1000);
+  await j.run(j.signUp());
+  page.ns.codeWatch.start();
+  await j.pass(0);
+  assert.equal(j.looks().length, 1, "the old look is still open");
+  j.all[ROUTE] = { ...FOUND, code: "777777" };
+  found(FOUND);
+  await j.pass(0);
+  assert.equal(page.value(), "");
+  await j.pass(1000);
+  assert.equal(page.value(), "777777");
+  assert.equal(j.looks().length, 2);
+  assert.equal(j.looks()[1].body.since, new Date(START + 1000).toISOString());
+});
+
+test("a code found after Stop is not handed out", async (t) => {
+  let found;
+  const j = await journey(t, { answer: () => new Promise((r) => { found = r; }) });
+  const ask = (type) => j.send({ type }, 1, SITE, { frameId: 0, documentId: "x" });
+  const look = ask("codeLook");
+  await j.pass(0);
+  await j.run(ask("codeClose"));
+  found(FOUND);
+  assert.equal((await j.run(look)).data.code, null);
+});
+
+test("two frames of a tab share the looks, and only the one given the code says what became of it", async (t) => {
+  const j = await journey(t);
+  const top = await j.load();
+  const inner = await j.load(FORM, 4, true);
+  await j.pass(5000);
+  j.all[ROUTE] = FOUND;
+  for (let i = 0; i < 3; i++) await j.pass(5000);
+  const times = j.times();
+  times.slice(1).forEach((at, i) => assert.ok(at - times[i] >= 5000, String(times)));
+  assert.equal([top, inner].filter((p) => p.value() === FOUND.code).length, 1);
+  assert.equal(j.status(), "filled");
+  inner.ns.codeWatch.leave();
+});

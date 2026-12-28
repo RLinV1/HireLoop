@@ -118,7 +118,7 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
     } },
     fetch: fetchImpl,
     importScripts: (...files) => files.forEach((f) => runFile(ctx, f)),
-    URL, URLSearchParams, btoa, console, setTimeout: () => 0,
+    URL, URLSearchParams, btoa, console, Date, setTimeout: () => 0,
   };
   const ctx = vm.createContext(sandbox);
   ctx.globalThis = ctx;
