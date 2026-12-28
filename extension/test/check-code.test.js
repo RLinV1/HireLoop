@@ -14,7 +14,7 @@ const MINUTE = 60 * 1000;
 const PANEL = "chrome-extension://me/src/popup/popup.html";
 const SITE = "https://jobs.acme.example/verify?step=2";
 const FORM = '<form><label for="c">Verification code</label><input id="c"><button type="button">Verify</button></form>';
-const ME = sampleData();
+const ME = { ...sampleData(), gmail_codes: "on" };
 const ROUTE = `/applicants/${ME.applicant_id}/gmail/code`;
 const FOUND = { code: "482913", sender: "no-reply@acme.example", at: "2026-12-28T12:00:30Z", for_page: true, reason: null };
 const NOTHING = { code: null, sender: null, at: null, for_page: false, reason: "none" };
@@ -30,11 +30,11 @@ function frame(frameId, url, html = FORM) {
   return { frameId, documentId: `document-${frameId}`, document, location, clicks, root: {}, files: [], value: () => document.getElementById("c")?.value };
 }
 
-function tab({ url = SITE, frames = [frame(0, SITE)], answer = FOUND, status = 200, session = {}, onRun = () => {}, setTimeout } = {}) {
+function tab({ url = SITE, frames = [frame(0, SITE)], answer = FOUND, status = 200, session = {}, onRun = () => {}, setTimeout, me = ME, meStatus = 200 } = {}) {
   const calls = [];
   const send = worker(async (address, init = {}) => {
     const { pathname } = new URL(address);
-    if (pathname !== ROUTE) return new Response(JSON.stringify(pathname === "/autofill/me" ? ME : { account: { login: "a" }, created: true }));
+    if (pathname !== ROUTE) return pathname === "/autofill/me" ? new Response(JSON.stringify(me), { status: meStatus }) : new Response(JSON.stringify({ account: { login: "a" }, created: true }));
     calls.push(JSON.parse(init.body));
     return new Response(JSON.stringify(typeof answer === "function" ? await answer() : answer), { status });
   }, { setTimeout, chromeExtra: {
@@ -70,9 +70,28 @@ test("one press is one wide check of the last 15 minutes for the tab's own addre
   assert.ok(age >= 0 && age < 5000, since);
 });
 
-test("a page may neither check Gmail nor read the status", async () => {
+test("the panel learns the setting without checking Gmail, and only a known answer counts", async () => {
+  for (const [gmail_codes, said] of [["on", "on"], ["off", "off"], [null, null], [undefined, null], ["yes", null]]) {
+    const w = tab({ me: { ...ME, gmail_codes } });
+    assert.equal((await w.send({ type: "gmailCodes" }, 1, PANEL, { tab: undefined })).data, said);
+    assert.equal(w.calls.length, 0);
+  }
+  assert.equal((await tab({ meStatus: 500 }).send({ type: "gmailCodes" }, 1, PANEL, { tab: undefined })).ok, false);
+});
+
+test("a press with the setting off says so and sends no page address", async () => {
+  for (const gmail_codes of ["off", null]) {
+    const w = tab({ me: { ...ME, gmail_codes } });
+    const reply = await w.check();
+    assert.equal(reply.ok, false);
+    assert.equal(reply.status, 409);
+    assert.equal(w.calls.length, 0);
+  }
+});
+
+test("a page may neither check Gmail nor read the status or the setting", async () => {
   const w = tab();
-  for (const type of ["codeCheckNow", "codeStatusOf"]) {
+  for (const type of ["codeCheckNow", "codeStatusOf", "gmailCodes"]) {
     const reply = await w.send({ type, tabId: 1 }, 1, SITE);
     assert.equal(reply.ok, false);
     assert.match(reply.error, /Not allowed from a page/);
@@ -264,7 +283,7 @@ test("a press that found nothing leaves the automatic wait alone, and so does on
   assert.ok((await late.send({ type: "codePending" }, 1, SITE)).data);
 });
 
-async function panel(t, { signedIn = true, answer = () => ({ ok: true, data: { filled: false, code: null, sender: null, reason: "none" } }), statuses = {}, clipboard = async () => {} } = {}) {
+async function panel(t, { signedIn = true, codes = async () => ({ ok: true, data: "on" }), answer = () => ({ ok: true, data: { filled: false, code: null, sender: null, reason: "none" } }), statuses = {}, clipboard = async () => {} } = {}) {
   const dom = new JSDOM(src("popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { runScripts: "outside-only", url: "https://panel.example/" });
   t.after(() => dom.window.close());
   const { window } = dom;
@@ -274,6 +293,7 @@ async function panel(t, { signedIn = true, answer = () => ({ ok: true, data: { f
   let account = { apiUrl: "https://a.example", webUrl: "", email: "sam@example.com", connected: true, signedIn };
   const reply = async (message) => {
     if (message.type === "codeCheckNow") return answer(message);
+    if (message.type === "gmailCodes") return codes();
     if (message.type === "codeStatusOf") return { ok: true, data: statuses[message.tabId] || null };
     return { ok: true, data: message.type === "status" ? account : false };
   };
@@ -305,6 +325,29 @@ async function panel(t, { signedIn = true, answer = () => ({ ok: true, data: { f
     },
     signOut: async () => { account = { ...account, signedIn: false }; $("sign-out").click(); on.storage.forEach((f) => f({ email: {} }, "local")); await tick(); } };
 }
+
+test("the envelope shows only when this server offers codes, whether on or off", async (t) => {
+  for (const [reply, shown] of [
+    [{ ok: true, data: "on" }, true], [{ ok: true, data: "off" }, true], [{ ok: true, data: null }, false],
+    [{ ok: true }, false], [{ ok: false, error: "Couldn't reach your server." }, false],
+  ]) {
+    const p = await panel(t, { codes: async () => reply });
+    assert.equal(p.$("check-code").hidden, !shown, JSON.stringify(reply));
+    assert.equal(p.$("message").textContent, "", "a failed read says nothing");
+    assert.equal(p.checks().length, 0);
+  }
+});
+
+test("the envelope stays hidden until the setting is known, and a late answer after sign-out is dropped", async (t) => {
+  let known;
+  const p = await panel(t, { codes: () => new Promise((r) => { known = r; }) });
+  assert.equal(p.$("ready").hidden, false);
+  assert.equal(p.$("check-code").hidden, true);
+  await p.signOut();
+  known({ ok: true, data: "on" });
+  await tick();
+  assert.equal(p.$("check-code").hidden, true);
+});
 
 test("the envelope shows only when signed in", async (t) => {
   assert.equal((await panel(t)).$("check-code").hidden, false);

@@ -40,6 +40,7 @@ const CODE_FILES = [
 const CODE_WAIT_MS = 15 * 60 * 1000;
 const CODE_FILL_MS = 5000;
 const CODE_FILL_MARGIN_MS = 500;
+const CODE_SETTING_MS = 5000;
 const CODE_LOOK_FOR_MS = 2 * 60 * 1000;
 const CODE_LOOK_EVERY_MS = 5000;
 const CODE_LOOK_OPEN_MS = 1000;
@@ -642,7 +643,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeStatusOf",
+  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeStatusOf", "gmailCodes",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -902,6 +903,24 @@ function setForTab(key, tabId, value) {
   });
 }
 
+async function gmailCodes() {
+  const asked = sessionsEnded;
+  const { gmail_codes: said } = await api("/autofill/me");
+  return asked === sessionsEnded && ["on", "off"].includes(said) ? said : null;
+}
+
+async function startCodeWait(tabId, url, kept) {
+  const said = kept === "on" ? kept : await Promise.race([
+    gmailCodes().catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, CODE_SETTING_MS)),
+  ]);
+  if (said === undefined) return;
+  const now = Date.now();
+  const entry = { site: new URL(url).hostname, since: new Date(now).toISOString(), until: now + CODE_WAIT_MS };
+  await setForTab("codePending", tabId, said === "on" ? entry : null);
+  if (said !== "on") await setForTab("codeStatus", tabId, null);
+}
+
 async function codePendingFor(sender) {
   const site = new URL(senderPage(sender)).hostname;
   const { codePending = {} } = await session.get("codePending");
@@ -974,6 +993,7 @@ async function webAddress(tabId) {
 async function codeCheckNow(tabId) {
   const page = await webAddress(tabId);
   if (!page) throw new ApiError("Open the page that asks for the code, then try again. If it is open, click the HireLoop toolbar icon first.", 0);
+  if ((await gmailCodes()) !== "on") throw new ApiError("Fill Verification Codes From Gmail is off.", 409);
   const asked = Date.now();
   const found = await api(`/applicants/${await applicantId()}/gmail/code`, {
     method: "POST", body: { url: page.href, since: new Date(asked - CODE_WAIT_MS).toISOString(), wide: true },
@@ -1618,8 +1638,7 @@ async function handle(message, sender) {
         method: "POST",
         body: { url, label: String(message.label || "").slice(0, 200), login, max_length: max > 0 ? Math.min(max, 1000) : null },
       });
-      const now = Date.now();
-      await setForTab("codePending", sender.tab.id, { site: new URL(url).hostname, since: new Date(now).toISOString(), until: now + CODE_WAIT_MS });
+      await startCodeWait(sender.tab.id, url, data.gmail_codes);
       return made;
     }
     case "codePending": {
@@ -1636,6 +1655,8 @@ async function handle(message, sender) {
       return codeStatus(message, sender);
     case "codeStatusOf":
       return ((await session.get("codeStatus")).codeStatus || {})[tabOf(message, sender)] || null;
+    case "gmailCodes":
+      return gmailCodes();
     case "codeCheckNow":
       return codeCheckNow(tabOf(message, sender));
     case "siteAccountTyped":

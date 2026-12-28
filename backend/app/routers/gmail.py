@@ -266,7 +266,7 @@ async def find_code(
     session: AsyncSession = Depends(get_session),
 ) -> CodeAnswer:
     row = await session.get(GmailConnection, applicant_id)
-    if row is None or not row.read_codes or row.method != "oauth" or not gmail_reading.available():
+    if row is None or gmail_codes.setting(row) != "on":
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Turn on Fill Verification Codes From Gmail in Settings.")
     host = site_secrets.site_of(body.url)

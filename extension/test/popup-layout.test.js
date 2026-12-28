@@ -29,7 +29,7 @@ test("the envelope is a named 32px button in the top bar, just before Settings",
   const button = window.document.querySelector("header.brand > button#check-code");
   assert.equal(button.nextElementSibling.id, "settings");
   assert.equal(button.type, "button");
-  assert.equal(button.hidden, true, "until the panel knows the person is signed in");
+  assert.equal(button.hidden, true, "until the panel knows the person is signed in and the server offers codes");
   assert.equal(button.getAttribute("aria-label"), "Check Gmail for a verification code");
   assert.equal(button.title, "Check Gmail for a verification code");
   assert.equal(button.querySelector("svg").getAttribute("aria-hidden"), "true");

@@ -241,10 +241,10 @@ for (const [name, act] of [
 }
 
 const SITE = "https://jobs.acme.example/signup";
-const ME = { ...sampleData(), auto_apply: { submit_for_me: true, create_account_for_me: true } };
+const ME = { ...sampleData(), gmail_codes: "on", auto_apply: { submit_for_me: true, create_account_for_me: true } };
 const ROUTE = `/applicants/${ME.applicant_id}/gmail/code`;
 
-function signedUp({ answers = {}, statuses = {}, session = {}, local = {}, open = () => true } = {}) {
+function signedUp({ answers = {}, statuses = {}, session = {}, local = {}, open = () => true, later } = {}) {
   const calls = [];
   const injected = [];
   const listeners = { updated: [], removed: [] };
@@ -254,7 +254,7 @@ function signedUp({ answers = {}, statuses = {}, session = {}, local = {}, open 
     calls.push({ path: pathname, body: init.body && JSON.parse(init.body), at: Date.now() });
     const answer = all[pathname] ?? {};
     return new Response(JSON.stringify(typeof answer === "function" ? await answer() : answer), { status: statuses[pathname] || 200 });
-  }, { local, chromeExtra: {
+  }, { local, setTimeout: later, chromeExtra: {
     scripting: { executeScript: async (options) => {
       injected.push(options);
       for (const id of options.target.documentIds || []) if (!(await open(id))) throw new Error("No document with id");
@@ -285,6 +285,78 @@ test("a filled sign-up is remembered for 15 minutes, a new one replaces it and a
   w.statuses["/site-accounts/for-page"] = 500;
   assert.equal((await w.signUp(2)).ok, false);
   assert.equal(w.store.codePending[2], undefined);
+});
+
+const reads = (w) => w.calls.filter((c) => c.path === "/autofill/me").length;
+
+for (const gmail_codes of ["off", null, undefined, "yes", true]) {
+  test(`a sign-up waits for no code when the setting is ${gmail_codes}, and drops an older wait`, async () => {
+    const w = signedUp();
+    await w.signUp();
+    await w.send({ type: "codeStatus", state: "waiting" }, 1, SITE);
+    w.all["/autofill/me"] = { ...ME, gmail_codes };
+    delete w.store.bundle;
+    const before = reads(w);
+    const reply = await w.signUp();
+    assert.equal(reply.ok, true);
+    assert.equal(reply.data.created, true);
+    assert.equal(w.store.codePending[1], undefined);
+    assert.equal(w.store.codeStatus[1], undefined, "the panel stops saying it waits");
+    assert.equal(reads(w) - before, 2, "the setting is read fresh once");
+    assert.equal((await w.send({ type: "codePending" }, 1, SITE)).data, null);
+    assert.equal((await w.send({ type: "codeLook" }, 1, SITE)).ok, false);
+    await w.loaded(1);
+    assert.deepEqual(w.files(), []);
+    assert.equal(w.looks().length, 0);
+  });
+}
+
+test("turning the setting on works at once, though the kept answer says off", async () => {
+  const w = signedUp({ answers: { "/autofill/me": { ...ME, gmail_codes: "off" } } });
+  await w.signUp();
+  assert.equal(w.store.codePending?.[1], undefined);
+  w.all["/autofill/me"] = ME;
+  const before = reads(w);
+  await w.signUp();
+  assert.ok(w.store.codePending[1]);
+  assert.equal(reads(w) - before, 1);
+});
+
+test("a kept answer that says on is not read again", async () => {
+  const w = signedUp();
+  await w.signUp();
+  await w.signUp(2);
+  assert.equal(reads(w), 1);
+  assert.ok(w.store.codePending[2]);
+});
+
+for (const [name, change] of [
+  ["fails", (w) => { w.statuses["/autofill/me"] = 500; }],
+  ["never answers", (w) => { w.all["/autofill/me"] = () => new Promise(() => {}); }],
+]) {
+  test(`a sign-up still succeeds, with no wait, when reading the setting ${name}`, async () => {
+    const w = signedUp({ answers: { "/autofill/me": { ...ME, gmail_codes: "off" } }, later: (done, ms, ...args) => setTimeout(done, 1, ...args) });
+    await w.signUp();
+    change(w);
+    const reply = await w.signUp();
+    assert.equal(reply.ok, true);
+    assert.equal(reply.data.account.login, "sam@example.com");
+    assert.equal(w.store.codePending?.[1], undefined);
+  });
+}
+
+test("signing out while the setting is read leaves no wait behind", async () => {
+  let answer;
+  const w = signedUp({ answers: { "/autofill/me": { ...ME, gmail_codes: "off" } } });
+  await w.signUp();
+  w.all["/autofill/me"] = () => new Promise((r) => { answer = r; });
+  const signing = w.signUp();
+  for (let i = 0; i < 50 && !answer; i++) await settle();
+  assert.ok(answer, "the setting is read");
+  await w.send({ type: "signOut" }, 1, "chrome-extension://me/src/popup/popup.html");
+  answer(ME);
+  await signing;
+  assert.equal(w.store.codePending?.[1], undefined);
 });
 
 test("only the signed-up tab, on the same host and in time, may ask for the code", async () => {

@@ -42,7 +42,7 @@ function show(id) {
   for (const section of ["connect", "server", "sign-in", "ready"]) $(section).hidden = section !== id;
   $("server-settings").hidden = id !== "connect" && id !== "server";
   $("server-settings").textContent = id === "server" ? "Back" : "Settings";
-  $("check-code").hidden = id !== "ready";
+  drawEnvelope(id === "ready");
   if (id !== "ready") {
     resetCode(codeTab);
     $("claude").open = false;
@@ -50,6 +50,16 @@ function show(id) {
     $("claude-code").value = $("claude-desktop").value = "";
   }
   showReviews(id === "ready");
+}
+
+let envelopeView = 0;
+
+async function drawEnvelope(ready) {
+  const view = ++envelopeView;
+  $("check-code").hidden = true;
+  if (!ready) return;
+  const reply = await send({ type: "gmailCodes" });
+  if (view === envelopeView) $("check-code").hidden = !(reply.ok && reply.data);
 }
 
 async function busy(button, work) {

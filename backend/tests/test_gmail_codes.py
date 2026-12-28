@@ -11,8 +11,12 @@ from app.db import get_session
 from app.main import app
 from app.models.dto import application_stage
 from app.models.gmail_connection import GmailConnection
+from app.models.profiles import Applicant_Profile
+from app.routers import autofill as helper_routes
 from app.routers import gmail as routes
+from app.schemas.auto_apply_settings import AutoApplySettings
 from app.services import gmail, gmail_codes, gmail_reading
+from app.services.bank import Bank
 from tests.test_gmail import _clear_overrides, _client, _seed, key, oauth  # noqa: F401
 from tests.test_gmail_reading import inbox  # noqa: F401
 
@@ -273,6 +277,44 @@ async def test_no_row_switch_or_permission_reads_nothing(oauth, inbox, monkeypat
     assert not inbox.seen
 
 
+@pytest.mark.parametrize(("values", "hosted", "said"), [
+    ({}, False, "on"),
+    ({"read_replies": True}, False, "on"),
+    ({"read_codes": False, "read_replies": True}, False, "off"),
+    ({"method": "smtp"}, False, "off"),
+    (None, False, "off"),
+    ({}, True, None),
+    (None, True, None),
+])
+async def test_the_helper_says_whether_codes_are_on(oauth, inbox, monkeypatch, values, hosted, said):  # noqa: F811
+    me = uuid.uuid4()
+    row = None if values is None else _row(me, **values)
+    profile = Applicant_Profile(
+        id=me, email="sam@example.com", full_name="Sam Seeker", job_alerts_enabled=False, follow_up_days=0)
+
+    class Db(_Db):
+        async def get(self, model, ident):
+            assert ident == me
+            return {GmailConnection: row, Applicant_Profile: profile}[model]
+
+    async def answer(value):
+        return value
+
+    bank = Bank(entries=[], skills=[], sections=[])
+    monkeypatch.setattr(get_settings(), "hireloop_hosted", hosted)
+    monkeypatch.setattr(helper_routes.picked_resume, "pick", lambda *args: answer(None))
+    monkeypatch.setattr(helper_routes.picked_resume, "bank_for", lambda *args: answer((bank, bank)))
+    monkeypatch.setattr(helper_routes, "fetch_bank", lambda *args: answer({}))
+    monkeypatch.setattr(helper_routes.auto_apply_settings, "read", lambda *args: answer(AutoApplySettings()))
+    async with _client(me) as client:
+        app.dependency_overrides[get_session] = lambda: Db(row)
+        told = await client.get("/autofill/me")
+        assert told.status_code == 200, told.text
+        assert told.json()["gmail_codes"] == said
+        assert not inbox.seen
+        assert ((await _ask(client, me)).status_code != 409) == (said == "on")
+
+
 @pytest.mark.parametrize(("token", "line"), [
     (httpx.Response(400), "Google no longer accepts HireLoop's sign-in. Connect Gmail again."),
     (httpx.Response(200, json={"access_token": "at"}),
@@ -344,6 +386,20 @@ async def test_a_code_is_found_and_never_kept(database, oauth, inbox, caplog):  
     assert "482913" not in caplog.text
     async with database() as session:
         assert await session.scalar(text("SELECT count(*) FROM application_events")) == 0
+
+
+async def test_the_helper_follows_the_saved_switch(database, oauth, inbox):  # noqa: F811
+    me = await _seed(database)
+    async with _client(me) as client:
+        async def told():
+            return (await client.get("/autofill/me")).json()["gmail_codes"]
+
+        assert await told() == "off"
+        await _connect(client, me, codes=True)
+        assert await told() == "on"
+        await client.patch(f"/applicants/{me}/gmail", json={"read_codes": False})
+        assert await told() == "off"
+    assert not _searches(inbox)
 
 
 async def test_codes_off_reads_nothing(database, oauth, inbox):  # noqa: F811
