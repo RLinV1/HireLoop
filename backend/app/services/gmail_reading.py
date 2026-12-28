@@ -137,18 +137,21 @@ def fits(kind: application_event_kind, message: Email, job: Tracked) -> bool:
     return message.at >= job.since - EARLY
 
 
-def match(message: Email, tracked: list[Tracked]) -> Tracked | None:
+def _from_a_system(host: str) -> bool:
+    return any(host == one or host.endswith(f".{one}") for one in HIRING_SYSTEMS)
+
+
+def same_company(message: Email, job: Tracked) -> bool:
     name, address = parseaddr(message.sender)
     host = address.rpartition("@")[2].lower()
-    from_a_system = any(host == one or host.endswith(f".{one}") for one in HIRING_SYSTEMS)
+    company = _LEGAL.sub("", job.company).strip()
+    domain = (job.domain or "").lower().removeprefix("www.")
+    return (_names(company, name) or _names(company, message.subject)) or (
+        bool(domain) and not _from_a_system(host) and (host == domain or host.endswith(f".{domain}")))
 
-    def same_company(job: Tracked) -> bool:
-        company = _LEGAL.sub("", job.company).strip()
-        domain = (job.domain or "").lower().removeprefix("www.")
-        return (_names(company, name) or _names(company, message.subject)) or (
-            bool(domain) and not from_a_system and (host == domain or host.endswith(f".{domain}")))
 
-    found = [job for job in tracked if same_company(job)]
+def match(message: Email, tracked: list[Tracked]) -> Tracked | None:
+    found = [job for job in tracked if same_company(message, job)]
     if len(found) > 1:
         everything = _plain(f"{message.subject} | {message.body}")
         found = [job for job in found if job.title.strip() and _plain(job.title) in everything]
@@ -190,17 +193,19 @@ async def _get(client: httpx.AsyncClient, url: str, access: str, params: dict) -
     return answer.json()
 
 
-async def _new_messages(access: str, since: datetime.datetime, known: set[str]) -> AsyncIterator[Email]:
+async def _new_messages(
+    access: str, since: datetime.datetime, known: set[str], *, query: str = QUERY, most: int = MOST_MESSAGES,
+) -> AsyncIterator[Email]:
     async with gmail._http() as client:
         ids: list[str] = []
-        params = {"q": f"after:{int(since.timestamp())} {QUERY}", "maxResults": 100}
-        while len(ids) < MOST_MESSAGES:
+        params = {"q": f"after:{int(since.timestamp())} {query}", "maxResults": 100}
+        while len(ids) < most:
             page = await _get(client, MESSAGES_URL, access, params)
             ids += [one["id"] for one in page.get("messages") or []]
             if not page.get("nextPageToken"):
                 break
             params = params | {"pageToken": page["nextPageToken"]}
-        for one in reversed(ids[:MOST_MESSAGES]):
+        for one in reversed(ids[:most]):
             if one not in known:
                 message = await asyncio.to_thread(
                     parse, await _get(client, f"{MESSAGES_URL}/{one}", access, {"format": "full"}))

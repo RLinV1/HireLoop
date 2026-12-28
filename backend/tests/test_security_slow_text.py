@@ -1,10 +1,12 @@
 import base64
 import io
 import time
+from dataclasses import replace
 
 import pytest
 from docx import Document
 
+from app.services.gmail_codes import code_in
 from app.services.gmail_reading import classify, parse
 from app.services.resume_contact import read_contact
 from app.services.text_extraction import (
@@ -27,6 +29,14 @@ def test_a_hostile_email_is_read_quickly(pump):
     message = _message(pump * (300_000 // len(pump)))
     began = time.perf_counter()
     classify(parse(message))
+    assert time.perf_counter() - began < 3
+
+
+@pytest.mark.parametrize("pump", ["code: 1234 ", "1234, ", "1234.\n\n", "code is ", "verification ", "a.\n \n", " \n"])
+def test_a_hostile_email_is_searched_for_a_code_quickly(pump):
+    message = replace(parse(_message("")), body=pump * (50_000 // len(pump)))
+    began = time.perf_counter()
+    code_in(message)
     assert time.perf_counter() - began < 3
 
 
