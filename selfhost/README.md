@@ -55,7 +55,8 @@ stack runs. Nothing else schedules it.
 
 - A fresh stack's Jobs page fills within a minute from the job postings
   snapshot the HireLoop repo refreshes every 6 hours (downloaded from GitHub,
-  else the copy in the image; `JOBS_SNAPSHOT=0` turns it off). Your own
+  else the copy in the image; `JOBS_SNAPSHOT=0` turns it off). Each round also
+  adds that snapshot's Workday jobs your own scrape did not reach. Your own
   scrape then takes over: the first round takes a while (thousands of
   boards, read politely), and its jobs appear in batches. Follow it with
   `docker compose -f selfhost/docker-compose.yml logs -f jobs`.
