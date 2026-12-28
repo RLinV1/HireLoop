@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type Dispatch, type SetStateAction } from "react";
 
 import { Switch } from "@/components/shadcn/switch";
 import { setGmailCodes, startGmailOAuth, type GmailStatus } from "@/lib/gmail-actions";
@@ -12,7 +12,7 @@ export function GmailCodes({
   onChange,
 }: {
   status: GmailStatus;
-  onChange: (status: GmailStatus) => void;
+  onChange: Dispatch<SetStateAction<GmailStatus | null>>;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -31,11 +31,11 @@ export function GmailCodes({
       });
       return;
     }
-    onChange({ ...status, read_codes: on });
+    onChange((latest) => latest && { ...latest, read_codes: on });
     start(async () => {
       const { status: next, error } = await setGmailCodes(on);
       if (error || !next) {
-        onChange({ ...status, read_codes: !on });
+        onChange((latest) => latest && { ...latest, read_codes: !on });
         return failed(error);
       }
       onChange(next);

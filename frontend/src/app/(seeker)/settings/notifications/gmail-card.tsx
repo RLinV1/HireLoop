@@ -128,11 +128,11 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
 
   function toggle(key: keyof GmailNotifyFlags, value: boolean) {
     setError(null);
-    setStatus({ ...current, [key]: value });
+    setStatus((latest) => latest && { ...latest, [key]: value });
     startTransition(async () => {
       const { status: next, error } = await updateGmailNotify({ [key]: value });
       if (error || !next) {
-        setStatus({ ...current, [key]: !value }); // roll back
+        setStatus((latest) => latest && { ...latest, [key]: !value }); // roll back
         setError(error ?? "Something went wrong. Please try again.");
         return;
       }
