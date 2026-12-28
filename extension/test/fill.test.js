@@ -566,6 +566,45 @@ test("an upload box that empties itself counts as attached once the page shows t
   assert.equal(uploads(), 1);
 });
 
+function avaturePage() {
+  const { doc, run, uploads } = uploadPage(() => {});
+  doc.body.innerHTML = `<ul><li><a class="list__item__link" id="paste" data-registermethod="paste">Copy &amp; Paste</a></li>
+    <li><a class="list__item__link" id="pick" data-registermethod="file">From Device</a></li></ul>
+    <form id="manualRegisterMethodsForm"><fieldset id="pickFieldSetContainer" class="manualRegisterMethodExtra" style="display:none">
+      <label for="resumeFile">From Device</label><input type="file" id="resumeFile" name="resumeFile" style="display:none">
+      <span id="fileNameContainer">No file selected</span><button type="submit" id="go">Continue</button></fieldset></form>`;
+  const input = doc.getElementById("resumeFile");
+  const seen = { pickers: 0, continues: 0 };
+  let held = [];
+  Object.defineProperty(input, "files", { get: () => held, set: (f) => { held = f; } });
+  input.addEventListener("change", () => { doc.getElementById("fileNameContainer").textContent = held[0].name; });
+  input.addEventListener("click", (event) => { if (!event.defaultPrevented) seen.pickers++; });
+  doc.getElementById("go").addEventListener("click", () => seen.continues++);
+  doc.getElementById("pick").addEventListener("click", () => {
+    doc.getElementById("pickFieldSetContainer").style.display = "";
+    input.click();
+  });
+  const shown = () => doc.getElementById("pickFieldSetContainer").style.display !== "none";
+  return { doc, run, uploads, seen, shown, input, held: () => held };
+}
+
+test("Avature's From Device: the resume goes in, its hidden step opens, and no file window or Continue press", async () => {
+  const page = avaturePage();
+  const resume = (await page.run()).find((r) => r.key === "resume");
+  assert.equal(resume.status, "filled");
+  assert.equal(page.held()[0].name, "Sam_Seeker_Resume.pdf");
+  assert.equal(page.shown(), true);
+  assert.deepEqual(page.seen, { pickers: 0, continues: 0 });
+  assert.equal((await page.run()).find((r) => r.key === "resume").status, "kept");
+});
+
+test("Avature's From Device: a file already in the closed step opens it on Fill again", async () => {
+  const page = avaturePage();
+  page.input.files = [{ name: "Sam_Seeker_Resume.pdf" }];
+  assert.equal((await page.run()).find((r) => r.key === "resume").status, "filled");
+  assert.equal(page.shown(), true);
+});
+
 test("switching resumes sends the new file even when both have the same name", async () => {
   const { doc, run, uploads } = uploadPage((page, file) => page.getElementById("one").insertAdjacentHTML("beforeend", `<p>${file.name}</p>`));
   await run();

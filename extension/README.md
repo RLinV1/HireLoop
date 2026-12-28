@@ -711,6 +711,9 @@ Routes (`backend/app/routers/site_accounts.py`):
   open the tab with the plain path, as `clickedOnPage` does. To check that a message comes from the panel, compare with
   `chrome-extension://<id>/...`, as `review.js` does, or the panel is ignored.
 - Fields inside closed shadow roots cannot be reached.
+- Avature (IBM) keeps its resume upload in a closed step until **From Device**
+  is clicked. A file put in it shows nothing, so Fill opens the step after
+  attaching (`openStep`), cancelling the click that would open the file window.
 - An account without a password signs in with **Sign In on the Website**.
 - The sign-in brake is five failures per email in 15 minutes, kept in the
   API's memory. It resets when the API restarts.

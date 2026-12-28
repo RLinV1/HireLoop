@@ -40,7 +40,7 @@
 
   const LEGAL = /^(technologies|technology|tech|inc\.?|incorporated|llc|ltd\.?|corp\.?|corporation|co\.?|company|labs|group|holdings|systems|software|solutions|gmbh|plc)$/i;
 
-  const HEADING = "h1, h2.posting-headline, .posting-headline h2, .posting-header h2, [data-automation-id='jobPostingHeader']";
+  const HEADING = "h1, h2.posting-headline, .posting-headline h2, .posting-header h2, h2.banner__text__title, [data-automation-id='jobPostingHeader']";
 
   function titleFrom(pageTitle, company) {
     if (!pageTitle) return "";
@@ -119,14 +119,10 @@
 
   function pageJob(doc) {
     const meta = (name) => doc.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute("content") || "";
-    const h1 = doc.querySelector(HEADING);
-    return guessJob({
-      url: doc.location.href,
-      pageTitle: doc.title,
-      siteName: meta("og:site_name"),
-      ogTitle: meta("og:title"),
-      heading: h1 ? (h1.innerText || h1.textContent || "").trim() : "",
-    });
+    const page = { url: doc.location.href, pageTitle: doc.title, siteName: meta("og:site_name"), ogTitle: meta("og:title") };
+    const company = guessJob(page).company.toLowerCase();
+    const headings = Array.from(doc.querySelectorAll(HEADING), (h) => (h.innerText || h.textContent || "").trim());
+    return guessJob({ ...page, heading: headings.find((h) => h && h.toLowerCase() !== company) || "" });
   }
 
   function openJob(doc) {

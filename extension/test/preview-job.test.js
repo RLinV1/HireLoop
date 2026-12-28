@@ -25,3 +25,12 @@ test("with no title in the address, a step name gives no title at all", () => {
 test("an ordinary page keeps the title guessJob gives", () => {
   assert.equal(previewJob("https://boards.greenhouse.io/initech/jobs/1", "Backend Intern - Initech").title, "Backend Intern");
 });
+
+test("a page whose first heading is only the company's name is titled by its next one (IBM's Avature)", () => {
+  const { JSDOM } = require("jsdom");
+  const { pageJob } = require("../src/content/job.js");
+  const page = (body, title = "IBM") => new JSDOM(`<title>${title}</title><meta property="og:site_name" content="IBM">${body}`, { url: "https://careers.ibm.com/en_US/careers/ApplicationMethods?jobId=1" }).window.document;
+  const banner = '<h1>IBM</h1><h2 class="banner__text__title title">Entry Level Hardware Developer 2027 -Poughkeepsie</h2>';
+  assert.deepEqual(pageJob(page(banner)), { company: "IBM", title: "Entry Level Hardware Developer 2027 -Poughkeepsie", system: null });
+  assert.equal(pageJob(page("<h1>IBM</h1>", "Data Analyst - IBM")).title, "Data Analyst");
+});
