@@ -226,7 +226,7 @@ One table holds company-posted jobs (`company_id` set) and scraped jobs
 (`company_id` NULL). A scraped job's employer is `company_name`, and its
 `apply_url` is unique: the key the import upserts on. `source` is NULL for a
 job read from a company's own board and names the shared list a job came from
-otherwise (`simplify`, `speedyapply` or `jobright`, a CHECK; `../scraper/lists.py`). It does
+otherwise (`simplify`, `speedyapply`, `coawp`, `careerkernel` or `jobright`, a CHECK; `../scraper/lists.py`). It does
 not say company or scraped: that is `company_id IS NULL`.
 
 - **The nullable columns are nullable for scraped rows only.** The CHECKs

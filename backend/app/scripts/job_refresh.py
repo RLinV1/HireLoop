@@ -7,7 +7,7 @@ when the stack starts, then again on a timer while it runs.
 Each round is one scrape cycle (`app.scraper.worker.run_cycle`): it reads
 every due board in `scraper/boards.csv` over plain HTTP, honouring each
 host's robots.txt, and publishes what it keeps straight into Postgres through
-`import_feed`. Then it reads the postings Simplify's, SpeedyApply's and Jobright's
+`import_feed`. Then it reads the postings Simplify's, SpeedyApply's, coawp's, CareerKernel's and Jobright's
 public GitHub lists name (`app.scraper.lists`; JOBS_LISTS=0 turns it off).
 Then it reads the postings behind list jobs that have no description yet
 (`app.scraper.descriptions.describe_lists`). Then it tells the followers
@@ -42,7 +42,7 @@ Settings (environment): JOBS_REFRESH_HOURS (default 3, the quiet-board
 stagger's slot; 0 runs one round, then idles until stopped), JOBS_REFRESH_FULL_FIRST (default off:
 "1" makes the first round a --full read), JOBS_KEYWORDS_PER_ROUND (default
 100; 0 skips keywords), JOBS_OLLAMA_URL, JOBS_OLLAMA_MODEL. With
-JOBS_LISTS (default on; "0" skips the Simplify, SpeedyApply and Jobright lists). With
+JOBS_LISTS (default on; "0" skips the Simplify, SpeedyApply, coawp, CareerKernel and Jobright lists). With
 JOBS_OLLAMA_MODEL unset, the model picked in Settings > AI Models
 (`ai_settings`) is used, then qwen3.5:4b.
 Keywords run only while Local AI is turned on in Settings > AI Models

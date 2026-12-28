@@ -105,7 +105,7 @@ class Job_Post(BaseModel):
     # nor claims it, unless the feed lists its link: then it is a scraped job.
     added_by_student: Mapped[bool] = mapped_column(server_default=text("false"))
     # The public list a scraped job came from (a7c3e9f1b250): "simplify",
-    # "speedyapply" or "jobright" (app/scraper/lists.py). NULL for a job read from the
+    # "speedyapply", "coawp", "careerkernel" or "jobright" (app/scraper/lists.py). NULL for a job read from the
     # employer's own board and for a company's own job. Only the list step
     # writes or closes a job that has one.
     source: Mapped[str | None] = mapped_column(Text)
@@ -159,7 +159,7 @@ class Job_Post(BaseModel):
             name="job_postings_closed_reason"
         ),
         CheckConstraint(
-            "source IS NULL OR source IN ('simplify', 'speedyapply', 'jobright')",
+            "source IS NULL OR source IN ('simplify', 'speedyapply', 'coawp', 'careerkernel', 'jobright')",
             name="job_postings_source"
         ),
         CheckConstraint(

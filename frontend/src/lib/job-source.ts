@@ -4,6 +4,8 @@ export const SOURCE_OPTIONS: { value: string; label: string }[] = [
   { value: "boards", label: "Company Job Boards" },
   { value: "simplify", label: "Simplify" },
   { value: "speedyapply", label: "SpeedyApply" },
+  { value: "coawp", label: "coawp" },
+  { value: "careerkernel", label: "CareerKernel" },
   { value: "jobright", label: "Jobright" },
 ];
 
@@ -13,6 +15,15 @@ const LABELS = new Map([...SITE_OPTIONS, ...SOURCE_OPTIONS].map((o) => [o.value,
 
 export function listName(source: string): string {
   return LABELS.get(source) ?? source;
+}
+
+const CREDITED: Record<string, string> = {
+  coawp: "https://coawp.com",
+  careerkernel: "https://careerkernel.io",
+};
+
+export function creditLink(source: string): string | null {
+  return CREDITED[source] ?? null;
 }
 
 export function orderSources(sources: string[]): string[] {

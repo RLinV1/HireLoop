@@ -18,7 +18,8 @@ Fact columns, filled when the posting states them:
 
 - `job_type`: `full_time`, `part_time`, `contract`, `internship`.
 - `experience_level`: `student`, `new_grad`, `experienced`. An internship is
-  a job type, and its level is `student`.
+  a job type, and its level is `student`. Empty when neither the title nor the
+  description states one (CareerKernel's full-time jobs).
 - `work_style`: `remote`, `hybrid`, `onsite`.
 - `min_years_experience`, `start_term` (an internship's start, such as
   "Summer 2027") and `sponsorship` (what the posting says about visas; null

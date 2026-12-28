@@ -1046,6 +1046,28 @@ def classify_with_description(title: str, description: str | None) -> tuple[Tag,
     return (Tag.NEW_GRAD, *found)
 
 
+LATER_STAGE = rx(
+    r"\b(?:senior|sr|principal|director|supervisor|experienced|vp)\b",
+    r"\b(?:vice president|head of)\b",
+    r"\bmid[- ]level\b",
+    r"\bstaff (?:\w+ ){0,3}(?:engineer|scientist|developer|designer|architect|researcher)s?\b",
+    r"(?<=[a-z]) (?:[2-5]|ii|iii|iv)(?=\s*(?:$|[-\u2013,(/|]))",
+)
+
+
+def level(title: str, description: str | None = None, *, years: int | None = None) -> str | None:
+    at = stage(title)
+    if at:
+        return "student" if at.tag is Tag.INTERN else "new_grad"
+    if LATER_STAGE.search(title) or LEADS.search(title):
+        return "experienced"
+    if years is None:
+        years = min_years(description)
+    if years is not None:
+        return "new_grad" if years <= 1 else "experienced"
+    return "new_grad" if description and EARLY_EXPERIENCE.search(description) else None
+
+
 def _fallback_fields(title: str) -> tuple[Tag, ...]:
     """The fields of a title the description fallback may keep, or () for one it
     never keeps whatever the description says."""

@@ -155,6 +155,60 @@ async def test_a_board_job_wins_over_speedyapplys(database) -> None:
     assert list(await _rows()) == [ASHBY]
 
 
+def _full_time(url: str, title: str = "Data Analyst", **changes) -> Listed:
+    return replace(Listed(source="careerkernel", title=title, company="Acme", apply_url=url, student=False,
+                          locations=("Austin, TX",), posted_at="2026-12-01T00:00:00+00:00", level=None), **changes)
+
+
+async def _levels() -> dict:
+    async with get_engine().connect() as conn:
+        found = await conn.execute(text("SELECT title, experience_level::text, job_type::text FROM job_postings"))
+        return {title: (level, kind) for title, level, kind in found}
+
+
+async def test_a_job_keeps_the_level_its_list_states(database) -> None:
+    site = "https://acme.com/jobs/"
+    await refresh_lists(get_engine(), read=_reader(
+        _full_time(site + "11111", "Data Analyst"),
+        _full_time(site + "22222", "Senior Data Analyst", level="experienced"),
+        _full_time(site + "33333", "Graduate Data Engineer", level="new_grad"),
+        _full_time(site + "44444", "Data Intern", student=True, level="student"),
+        _full_time(site + "55555", "Cashier - Part-Time"),
+        complete=("careerkernel",),
+    ))
+    assert await _levels() == {
+        "Data Analyst": (None, "full_time"),
+        "Senior Data Analyst": ("experienced", "full_time"),
+        "Graduate Data Engineer": ("new_grad", "full_time"),
+        "Data Intern": ("student", "internship"),
+        "Cashier - Part-Time": (None, "part_time"),
+    }
+
+
+async def test_a_job_stating_no_level_is_not_the_new_grad_one(database) -> None:
+    graduate = _full_time("https://acme.com/jobs/11111", "Data Analyst, New Grad", source="simplify",
+                          level="new_grad")
+    plain = _full_time("https://acme.wd5.myworkdayjobs.com/c/job/x/Data-Analyst_R22222")
+    again = replace(plain, apply_url="https://careers.acme.com/33333")
+    summary = await refresh_lists(get_engine(), read=_reader(
+        graduate, plain, again, complete=("simplify", "careerkernel")))
+    assert set(await _rows()) == {graduate.apply_url, plain.apply_url}
+    assert summary["duplicates"] == 1
+
+
+async def test_careerkernel_dropping_an_old_job_does_not_close_it(database) -> None:
+    now = dt.datetime.now(dt.UTC)
+    old = _full_time("https://acme.com/jobs/11111", posted_at=(now - dt.timedelta(days=14)).isoformat())
+    new = _full_time("https://acme.com/jobs/22222", "Engineer", posted_at=(now - dt.timedelta(days=3)).isoformat())
+    stale = _full_time("https://acme.com/jobs/33333", "Nurse", posted_at=(now - dt.timedelta(days=130)).isoformat())
+    kept = _full_time("https://acme.com/jobs/44444", "Welder")
+    await refresh_lists(get_engine(), read=_reader(old, new, stale, kept, complete=("careerkernel",)))
+    await refresh_lists(get_engine(), read=_reader(kept, complete=("careerkernel",)))
+    status = {url: row[1] for url, row in (await _rows()).items()}
+    assert status == {old.apply_url: "published", new.apply_url: "closed", stale.apply_url: "closed",
+                      kept.apply_url: "published"}
+
+
 async def test_only_a_list_read_whole_closes_its_jobs(database) -> None:
     one, two = "https://acme.com/jobs/11111", "https://jobright.ai/jobs/info/bbb"
     await refresh_lists(get_engine(), read=_reader(_simplify(one), _jobright(two)))

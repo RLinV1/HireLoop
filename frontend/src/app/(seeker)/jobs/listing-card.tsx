@@ -61,9 +61,8 @@ import { siteLabel } from "@/lib/job-source";
  *                          Part-Time, Contract)
  *   salary_*               `salary_*`, when the posting states pay
  *   work_style             `work_style`, when the board states it
- *   experience_level       `experience_level`, always: the scraper keeps
- *                          internship and new-grad roles only. Not listed
- *                          for a job a student added from its form
+ *   experience_level       `experience_level`. Not listed for a list's job
+ *                          that states no level (CareerKernel), nor for a job a student added from its form
  *                          (KAN-515), whose page names none
  *   min_years_experience   `min_years_experience`, when the posting asks
  *                          for some; an internship shows `start_term` as
