@@ -8,9 +8,19 @@ const { runFile } = require("./helpers.js");
 
 const PANEL = "chrome-extension://me/src/popup/popup.html";
 
+const windows = [];
+test.after(() => windows.forEach((w) => w.close()));
+
 function setup() {
   const dom = new JSDOM("<!doctype html><body><form><input></form></body>", { url: "https://jobs.example.test/apply", runScripts: "outside-only" });
   const { window } = dom;
+  windows.push(window);
+  const ticks = new Set();
+  window.setInterval = (fn) => {
+    ticks.add(fn);
+    return fn;
+  };
+  window.clearInterval = (fn) => ticks.delete(fn);
   const attach = window.Element.prototype.attachShadow;
   const modes = [];
   window.Element.prototype.attachShadow = function open(init) {
@@ -30,7 +40,13 @@ function setup() {
   runFile(dom.getInternalVMContext(), "content/page-panel.js");
   const shadow = () => window.document.getElementById("jfh-page-panel-host")?.shadowRoot;
   return {
-    window, sent, modes, shadow,
+    window, sent, modes, shadow, ticks,
+    reload: () => {
+      delete window.chrome.runtime.id;
+      window.chrome.runtime.sendMessage = () => {
+        throw new Error("Extension context invalidated.");
+      };
+    },
     again: () => runFile(dom.getInternalVMContext(), "content/page-panel.js"),
     panel: window.__jfh.pagePanel,
     hear: (message, sender = { id: "me" }) => hear(message, sender),
@@ -127,4 +143,23 @@ test("the X hides with the icon while the panel is open", () => {
   assert.equal(t.close().hidden, true);
   t.hear({ type: "pagePanel", open: false });
   assert.equal(t.close().hidden, false);
+});
+
+test("a panel whose extension was reloaded takes itself off the page", () => {
+  const t = setup();
+  t.panel.show(true);
+  for (const tick of t.ticks) tick();
+  assert.ok(t.shadow(), "a working panel stays");
+  t.reload();
+  for (const tick of t.ticks) tick();
+  assert.equal(t.shadow(), undefined);
+  assert.equal(t.ticks.size, 0);
+});
+
+test("a press on a reloaded extension's panel removes it and never throws", () => {
+  const t = setup();
+  t.panel.show(false);
+  t.reload();
+  assert.doesNotThrow(() => t.panel.toggle());
+  assert.equal(t.shadow(), undefined);
 });
