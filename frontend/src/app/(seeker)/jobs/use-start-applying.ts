@@ -1,11 +1,14 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { useToast } from "@/components/ui/toast";
+import { askIfApplied } from "@/lib/ask-if-applied";
+import { extensionState } from "@/lib/autofill-extension";
+import { watchApplied } from "@/lib/watch-applied";
 
-import { startJob } from "./actions";
+import { isApplied, startJob } from "./actions";
 import { rememberStage } from "./shown-list";
 
 export function useStartApplying(jobId: string, title: string) {
@@ -13,6 +16,8 @@ export function useStartApplying(jobId: string, title: string) {
   const pathname = usePathname();
   const toast = useToast();
   const started = useRef<ReturnType<typeof startJob> | null>(null);
+  const stopWatching = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopWatching.current?.(), []);
 
   function begin() {
     started.current = startJob(jobId);
@@ -43,5 +48,24 @@ export function useStartApplying(jobId: string, title: string) {
     });
   }
 
-  return { begin, settle };
+  function applied() {
+    toast.show({ message: `${title} is marked applied. HireLoop saw you submit it.` });
+    rememberStage(jobId, "applied");
+  }
+
+  async function start(ask: () => void, onApplied: () => void) {
+    begin();
+    if (askIfApplied(await extensionState())) return ask();
+    stopWatching.current?.();
+    stopWatching.current = watchApplied(
+      () => isApplied(jobId),
+      () => {
+        applied();
+        onApplied();
+      },
+    );
+    await settle();
+  }
+
+  return { start, settle };
 }
