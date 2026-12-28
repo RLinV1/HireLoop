@@ -12,6 +12,6 @@ test("a stored appearance that isn't one of the three is System", () => {
 });
 
 test("the window starts in each theme's canvas color", () => {
-  assert.equal(backgroundFor(true), "#0f1117");
+  assert.equal(backgroundFor(true), "#090a0f");
   assert.equal(backgroundFor(false), "#fcfcfc");
 });

@@ -403,10 +403,11 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 - **Reading text is 12px or more.** Contrast is measured on white and on the
   `well` grey.
 - **A colour for words is not a colour for fills in dark mode.** `text-brand`,
-  `text-danger` and `text-positive-ink` read `--text-color-*`; `bg-*` reads
+  `text-danger`, `text-advanced` and `text-positive-ink` read `--text-color-*`; `bg-*` reads
   `--color-*`. One shared value cannot hold 4.5:1 both under white words and on
   a dark panel, and every dark page failed until 2026-12-24.
-  `lib/theme-contrast.test.ts` measures both themes: add a new pair there.
+  `lib/theme-contrast.test.ts` measures both themes: add a new pair there. It also keeps dark surfaces and
+  edges apart (`docs/design.md`, Light and dark).
 - **A `role="combobox"` button needs an `aria-label`.** Screen readers do not
   read its inner text as its name.
 - **A resume looks and acts the same on every page that shows it.** Keep the

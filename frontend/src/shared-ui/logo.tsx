@@ -22,7 +22,7 @@ import { cn } from "./cn.ts";
  * public/hireloop-logo.svg is the lockup as a file, for the README. Change
  * them together.
  *
- * The tile's colour is currentColor, set with text-* classes, so the tokens
+ * The tile's colour is the brand fill, set with a fill-* class, so the tokens
  * drive it; the h is always white. The word is ink, so the logo reads the same wherever it shows.
  *
  * Classes go through cn() because the size map sets a height: a caller passing
@@ -52,15 +52,15 @@ export const MARK = {
 const SIZES = {
   /** Company bar's corner cell: the lockup, the tile in indigo. 28px tall
    *  renders ~136px wide, the word's ascenders ~20px tall. */
-  bar: { part: "lockup", figure: "text-brand", classes: "h-7" },
+  bar: { part: "lockup", figure: "fill-brand", classes: "h-7" },
   /** The mark alone, an indigo tile, in the bar's 28px box: 28px wide. */
-  mark: { part: "mark", figure: "text-brand", classes: "h-7" },
+  mark: { part: "mark", figure: "fill-brand", classes: "h-7" },
   /** The word alone, in the same 28px box, so beside the mark it sits on the
    *  lockup's baseline: ~101px wide. */
   wordmark: { part: "word", figure: "text-ink", classes: "h-7" },
   /** Auth card: the lockup with the tile in indigo. 35px tall renders
    *  ~169px wide. */
-  card: { part: "lockup", figure: "text-brand", classes: "h-[35px]" },
+  card: { part: "lockup", figure: "fill-brand", classes: "h-[35px]" },
 } as const;
 
 const WIDTHS = { lockup: LOCKUP_WIDTH, mark: MARK_WIDTH, word: WORD_WIDTH };
@@ -86,7 +86,7 @@ export function Logo({ size = "bar", decorative = false, className }: LogoProps)
     >
       {part !== "word" && (
         <g className={figure}>
-          <rect width={MARK_WIDTH} height={HEIGHT} rx={MARK.tileRadius} fill="currentColor" />
+          <rect width={MARK_WIDTH} height={HEIGHT} rx={MARK.tileRadius} />
           <path
             d={MARK.line}
             fill="none"

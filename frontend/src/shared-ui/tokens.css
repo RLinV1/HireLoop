@@ -463,6 +463,7 @@
    * being 11px tall, and this blue stays on the blue side of cyan. The tint
    * is the same sky, so the two pale fills separate even before the label
    * colour does. #0369a1 is 5.93:1 on white and 5.17:1 on its tint. */
+  --text-color-advanced: var(--color-advanced);
   --color-advanced: #0369a1;
   --color-advanced-tint: #e0f2fe;
 
