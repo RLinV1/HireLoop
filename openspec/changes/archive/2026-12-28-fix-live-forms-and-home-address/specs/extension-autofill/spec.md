@@ -2,7 +2,7 @@
 
 ### Requirement: A Workday skill option matches by name
 
-The extension SHALL pick an option whose name is the skill, or the skill followed by bracketed notes ("Python (Programming Language)"), else the same product's other spelling: with "Apache" before it, with ".js" after it, by its bracketed short name, or with other spaces and punctuation. When none is offered, it SHALL pick the shortest option that starts or ends with the skill as whole words, for a skill of three letters or more, and mark the box to check, naming both. It SHALL NOT pick a name that only contains the skill's letters, such as "JavaScript" for "Java" or "C++" for "C".
+The extension SHALL pick an option whose name is the skill, or the skill followed by bracketed notes ("Python (Programming Language)"), else the same product's other spelling: with "Apache" before it, with ".js" after it, by its bracketed short name, or with other spaces and punctuation. It SHALL NOT pick a name that only contains the skill's letters, such as "JavaScript" for "Java" or "C++" for "C".
 
 #### Scenario: Bracketed note
 
@@ -18,6 +18,13 @@ The extension SHALL pick an option whose name is the skill, or the skill followe
 
 - **WHEN** the list offers only "Redis Labs" for "Redis"
 - **THEN** "Redis Labs" is picked and the review says it is the closest match, to check
+
+### Requirement: A skill Workday does not list takes the closest option
+When no Workday option is the skill, the extension SHALL pick the shortest option that starts or ends with the skill as whole words, for a skill of three letters or more, and mark the box to check, naming both.
+
+#### Scenario: Only a longer name is offered
+- **WHEN** the saved skill is "Tableau" and Workday offers "Tableau Software"
+- **THEN** "Tableau Software" is picked and marked to check
 
 ### Requirement: Fill accepts agreements for the applicant
 With "Tick Agreement Boxes for Me" on (the default), a fill SHALL tick a box, or answer Yes or I Agree in a list, that only accepts terms, a privacy policy or data processing, is a required agreement, or allows contact about this application. It SHALL cover application and sign-up forms, and SHALL show each one to check. It SHALL NOT accept a statement of fact, a refusal, marketing, a job alert, a background check or an arbitration agreement.
@@ -131,7 +138,7 @@ On an Oracle form, a fill SHALL remove each license the site read from the resum
 - **THEN** the unnamed ones are removed, the named one stays, and the panel says "Removed 2"
 
 ### Requirement: Saved answers replace a site's guesses
-When a box, list or choice already holds something other than the saved answer, the extension SHALL write the saved answer over it, mark it to check and name what the site had put there. It SHALL NOT replace what the applicant typed or picked since the extension started on the page, a job or school entry, or anything it has no saved answer for. When the site changes a box after the fill, the extension SHALL put the saved answer back. Settings SHALL have a "Replace What the Site Filled In" switch, on by default; off, the site's answers stay.
+When a box, list or choice already holds something other than the saved answer, the extension SHALL write the saved answer over it, mark it to check and name what the site had put there. It SHALL NOT replace what the applicant typed or picked since the extension started on the page, a job or school entry, or anything it has no saved answer for.
 
 #### Scenario: A site reads the resume wrongly
 - **WHEN** a site's resume importer writes the wrong first name
@@ -145,6 +152,16 @@ When a box, list or choice already holds something other than the saved answer, 
 - **WHEN** a job entry the site made holds another company
 - **THEN** it stays as it is
 
+### Requirement: Replacing a site's guesses has a switch
+Settings SHALL have a "Replace What the Site Filled In" switch, on by default. Off, the site's answers stay.
+
 #### Scenario: Replacing is turned off
 - **WHEN** the applicant turns off "Replace What the Site Filled In" and presses Fill
 - **THEN** every box that already holds an answer keeps it
+
+### Requirement: A guess that comes after the fill is put right
+When a site changes a filled box just after the fill, the extension SHALL put the saved answer back, unless the applicant typed there.
+
+#### Scenario: A slow importer
+- **WHEN** a site writes its own first name a second after the fill
+- **THEN** the saved first name is put back

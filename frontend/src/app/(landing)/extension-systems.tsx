@@ -26,7 +26,7 @@ export function ExtensionSystems() {
                 ) : (
                   <span
                     aria-hidden="true"
-                    className="text-ink grid size-9 shrink-0 place-items-center rounded-[10px] bg-white font-semibold shadow-[inset_0_0_0_1px_rgb(15_23_42/0.08)]"
+                    className="text-ink bg-panel grid size-9 shrink-0 place-items-center rounded-[10px] font-semibold shadow-[inset_0_0_0_1px_rgb(15_23_42/0.08)]"
                   >
                     {name[0]}
                   </span>
