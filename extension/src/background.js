@@ -39,6 +39,7 @@ const CODE_FILES = [
 ];
 const CODE_WAIT_MS = 15 * 60 * 1000;
 const CODE_FILL_MS = 5000;
+const CODE_FILL_MARGIN_MS = 500;
 const CODE_LOOK_FOR_MS = 2 * 60 * 1000;
 const CODE_LOOK_EVERY_MS = 5000;
 const CODE_LOOK_OPEN_MS = 1000;
@@ -978,11 +979,15 @@ async function codeCheckNow(tabId) {
     method: "POST", body: { url: page.href, since: new Date(asked - CODE_WAIT_MS).toISOString(), wide: true },
   });
   if (!found || !found.code) return { filled: false, code: null, sender: null, reason: (found && found.reason) || "none" };
-  await endCodeWait(tabId, asked);
-  const filled = found.for_page === true && (await Promise.race([
-    fillCode(tabId, page.hostname, found.code).catch(() => false),
-    new Promise((resolve) => setTimeout(resolve, CODE_FILL_MS, false)),
-  ]));
+  let filled = false;
+  if (found.for_page === true) {
+    await endCodeWait(tabId, asked);
+    const deadline = Date.now() + CODE_FILL_MS - CODE_FILL_MARGIN_MS;
+    filled = await Promise.race([
+      fillCode(tabId, page.hostname, found.code, deadline).catch(() => false),
+      new Promise((resolve) => setTimeout(resolve, CODE_FILL_MS, false)),
+    ]);
+  }
   return { filled, code: filled ? null : found.code, sender: found.sender, reason: null };
 }
 
@@ -997,26 +1002,31 @@ async function endCodeWait(tabId, asked) {
   if (ended) await setForTab("codeStatus", tabId, null);
 }
 
-async function fillCode(tabId, site, value) {
+async function fillCode(tabId, site, value, deadline) {
   if (await stale()) return false;
+  const late = () => Date.now() >= deadline;
   const func = () => location.hostname;
+  if (late()) return false;
   const frames = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func })
-    .catch(() => chrome.scripting.executeScript({ target: { tabId }, func }));
+    .catch(() => (late() ? [] : chrome.scripting.executeScript({ target: { tabId }, func })));
   const same = frames.filter((f) => f.result === site).sort((a, b) => a.frameId - b.frameId);
   if (!same.length || same[0].frameId !== 0) return false;
   for (const { documentId } of same) {
     const target = { tabId, documentIds: [documentId] };
+    if (late()) return false;
     await chrome.scripting.executeScript({ target, files: CODE_FILES.filter((f) => !f.endsWith("/code-watch.js")) });
+    if (late()) return false;
     const [done] = await chrome.scripting.executeScript({
       target,
-      func: (text) => {
+      func: (text, until) => {
         const { submit, code, fill } = globalThis.__jfh;
         const box = code.find(document);
-        return Boolean(box) && !submit.typed(box.els) && code.fill(box, text, fill.setText);
+        if (!box || submit.typed(box.els) || Date.now() >= until) return null;
+        return code.fill(box, text, fill.setText);
       },
-      args: [value],
+      args: [value, deadline],
     });
-    if (done && done.result) return true;
+    if (done && typeof done.result === "boolean") return done.result;
   }
   return false;
 }

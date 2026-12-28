@@ -153,15 +153,86 @@ const wait = (since = Date.now() - 1000) => ({
   codeStatus: { 1: { state: "waiting", sender: "", at: since } },
 });
 
-for (const for_page of [true, false]) {
-  test(`a press that ${for_page ? "filled" : "handed out"} a code ends the tab's automatic wait`, async () => {
-    const w = tab({ answer: { ...FOUND, for_page }, session: wait() });
-    assert.equal((await w.check()).data.filled, for_page);
+for (const filled of [true, false]) {
+  test(`a press that ${filled ? "filled" : "handed out"} the page's code ends the tab's automatic wait`, async () => {
+    const w = tab({ frames: [frame(0, SITE, filled ? FORM : "")], session: wait() });
+    assert.equal((await w.check()).data.filled, filled);
     assert.equal((await w.send({ type: "codePending" }, 1, SITE)).data, null);
     assert.equal((await w.send({ type: "codeLook" }, 1, SITE)).ok, false);
     assert.equal((await w.send({ type: "codeStatus", state: "waiting" }, 1, SITE, { frameId: 0 })).data, false);
     assert.equal((await w.send({ type: "codeStatusOf", tabId: 1 }, 1, PANEL, { tab: undefined })).data, null);
     assert.equal(w.calls.length, 1);
+  });
+}
+
+test("another company's code leaves the automatic wait for the right one alone", async () => {
+  const w = tab({ answer: { ...FOUND, for_page: false }, session: wait() });
+  assert.equal((await w.check()).data.code, FOUND.code);
+  assert.ok((await w.send({ type: "codePending" }, 1, SITE)).data);
+  assert.equal((await w.send({ type: "codeStatusOf", tabId: 1 }, 1, PANEL, { tab: undefined })).data.state, "waiting");
+});
+
+const STEPS = { "look at the frames": ({ target }) => target.allFrames, "load the files": ({ files }) => files, "type the code": ({ func, target }) => func && target.documentIds };
+
+async function slow(t, isStep, ms) {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  let reached = false;
+  let resume;
+  let giveUp;
+  let runs = 0;
+  const gate = new Promise((r) => { resume = r; });
+  const w = tab({
+    onRun: async (run) => {
+      runs += 1;
+      if (!isStep(run)) return;
+      reached = true;
+      await gate;
+    },
+    setTimeout: (done, after, ...args) => { giveUp = { after, now: () => done(...args) }; },
+  });
+  const press = w.check();
+  await until(() => reached);
+  t.mock.timers.tick(ms);
+  const before = runs;
+  if (ms >= giveUp.after) giveUp.now();
+  else resume();
+  const reply = await press;
+  resume();
+  await tick(30);
+  return { data: reply.data, value: w.frames[0].value(), more: runs - before };
+}
+
+for (const [name, isStep] of Object.entries(STEPS)) {
+  test(`a page too slow to ${name} is never filled once the panel has the code`, async (t) => {
+    const { data, value, more } = await slow(t, isStep, 5000);
+    assert.deepEqual(data, { filled: false, code: FOUND.code, sender: FOUND.sender, reason: null });
+    assert.equal(value, "");
+    assert.equal(more, 0, "nothing more is injected");
+  });
+
+  test(`a page slow to ${name}, but in time, is filled and said to be`, async (t) => {
+    const { data, value } = await slow(t, isStep, 4000);
+    assert.deepEqual(data, { filled: true, code: null, sender: FOUND.sender, reason: null });
+    assert.equal(value, FOUND.code);
+  });
+}
+
+test("the page stops typing a little before the panel stops waiting", async (t) => {
+  const { data, value } = await slow(t, STEPS["type the code"], 4900);
+  assert.equal(data.code, FOUND.code);
+  assert.equal(value, "");
+});
+
+for (const [name, change] of [
+  ["rewrites the code", (doc) => { doc.getElementById("c").value = "482-913"; }],
+  ["replaces the box", (doc) => { doc.querySelector("form").outerHTML = FORM; }],
+]) {
+  test(`a page that ${name} gets no second try in another frame`, async () => {
+    const top = frame(0, SITE);
+    top.document.addEventListener("input", () => change(top.document), { once: true });
+    const w = tab({ frames: [top, frame(2, "https://jobs.acme.example/widget")] });
+    assert.deepEqual((await w.check()).data, { filled: false, code: FOUND.code, sender: FOUND.sender, reason: null });
+    assert.equal(w.frames[1].value(), "");
   });
 }
 
