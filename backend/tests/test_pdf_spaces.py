@@ -190,3 +190,12 @@ def test_no_split_at_an_attached_hyphen_or_inside_a_number():
     assert pdf_spaces._HYPHEN_EDGE_RE.search("-athletes") and pdf_spaces._HYPHEN_END_RE.search("aero-")
     assert not pdf_spaces._HYPHEN_EDGE_RE.search("-") and not pdf_spaces._HYPHEN_END_RE.search("-")
     assert all(pdf_spaces._NUMBER_RE.fullmatch(w) for w in ("20", "21"))
+
+
+def test_a_gap_inside_a_gpa_is_no_space():
+    for shows in ("[(GPA: 3.) -100 (45/4.00)] TJ", "[(GPA: 3.45/) -100 (4.00)] TJ", "[(GPA: 3.45) -100 (/4.00)] TJ"):
+        assert "GPA: 3.45/4.00" in _words(_text(_line(shows)))
+
+
+def test_a_gap_after_a_sentence_ending_in_a_year_is_a_space():
+    assert "in 2024. 15 members" in _words(_text(_line("[(in 2024.) -100 (15) -100 (members)] TJ")))
