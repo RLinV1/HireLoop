@@ -29,6 +29,7 @@
   const MARKERS = "[data-automation-id='applyFlowPage'], [data-automation-id='pageFooterNextButton'], [data-automation-id='bottom-navigation-next-button']";
   const MAX_PANELS = 8;
   const MAX_SKILLS = 15;
+  const PICK_MS = 4000;
 
   /** A Workday tenant's page, or a page built the way Workday builds its application. */
   function isWorkday(doc) {
@@ -147,7 +148,9 @@
    * a category when that's what matched). Answers the picked label or null.
    */
   async function pickInPrompt(input, key, value, facts, ctx, search = value, names = null, near = false) {
-    const before = pills(input).length;
+    const landed = () => { const now = pills(input); return now.length ? pillText(now[now.length - 1]) : null; };
+    if (landed()) return landed();
+    let clicked = false;
     const choose = (list) => {
       const labels = list.map(promptOptionText);
       if (names) return list.length ? names.map((n) => labels.findIndex((l) => words(l) === n)).find((i) => i >= 0) ?? -1 : -1;
@@ -172,24 +175,35 @@
     for (let depth = 0; depth < 3 && index >= 0; depth++) {
       const chosen = found[index];
       const label = promptOptionText(chosen);
+      const opened = fill.changedSince(found, promptOptionText);
       if (!fill.pointerClick(chosen.querySelector("[data-automation-id='promptOption']") || chosen)) break;
-      const done = await until(ctx, () => pills(input).length > before, 800);
-      if (done) {
+      clicked = true;
+      await until(ctx, () => landed() || opened(promptOptions(input)), PICK_MS);
+      if (landed()) {
         closePrompt(input);
         return label;
       }
       // A category: its own list opened in place of the first.
-      found = real(await until(ctx, () => { const f = promptOptions(input).filter((o) => o !== chosen); return f.length ? f : null; }, 800) || []);
+      found = real(promptOptions(input).filter((o) => o !== chosen));
       index = choose(found);
     }
+    if (clicked) await until(ctx, landed, 800);
     if (input.value) fill.typeInto(input, "");
     closePrompt(input);
-    return null;
+    return landed();
   }
 
   const skillName = (s) => String(s).toLowerCase().replace(/\s+/g, " ").trim();
   const sameSkill = (option, skill) => option === skill || (option.startsWith(`${skill} (`) && option.endsWith(")") && !/[()]/.test(option.slice(skill.length + 2, -1)));
-  const hasSkill = (input, skill) => pills(input).some((p) => sameSkill(skillName(pillText(p)), skillName(skill)));
+  const looseSkill = (s) => skillName(s).replace(/^apache /, "").replace(/(.{2})[. ]?js$/, "$1").replace(/[\s./_-]+/g, "");
+  function closeSkill(option, skill) {
+    const short = /^(.+) \(([^()]+)\)$/.exec(option);
+    return [option, ...(short ? [short[2]] : [])].some((o) => looseSkill(o) === looseSkill(skill));
+  }
+  const hasSkill = (input, skill) => pills(input).some((p) => {
+    const have = skillName(pillText(p));
+    return sameSkill(have, skillName(skill)) || closeSkill(have, skill);
+  });
 
   /** Searches one skill and picks the option that is that skill, with or without a bracketed note. Answers whether it is on the page now. */
   async function addSkill(input, skill, ctx) {
@@ -201,7 +215,7 @@
     const rows = (fresh) => promptOptions(input)
       .filter((o) => o.getAttribute("data-automation-id") !== "promptNoItems" && !(fresh && staleOptions.has(o)))
       .map((o) => ({ o, name: skillName(promptOptionText(o)) }));
-    const best = (fresh) => { const r = rows(fresh); return r.find((x) => x.name === want) || r.find((x) => sameSkill(x.name, want)); };
+    const best = (fresh) => { const r = rows(fresh); return r.find((x) => x.name === want) || r.find((x) => sameSkill(x.name, want)) || r.find((x) => closeSkill(x.name, want)); };
     if (input.value) fill.typeInto(input, "");
     closePrompt(input);
     fill.pointerClick(input);
@@ -216,7 +230,7 @@
     const mark = row.o.getAttribute("aria-label") || "";
     if (/checked$/i.test(mark) && !/not checked$/i.test(mark)) return true;
     fill.pointerClick(row.o.querySelector("[data-automation-id='promptOption']") || row.o);
-    await until(ctx, () => hasSkill(input, skill), 2000);
+    await until(ctx, () => hasSkill(input, skill), PICK_MS);
     return hasSkill(input, skill);
   }
 

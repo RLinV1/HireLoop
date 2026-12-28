@@ -225,6 +225,18 @@ test("a hiring system's own 'Autofill from resume' upload is left alone (Ashby)"
   assert.equal(match(d("Resume")).key, "resume");
 });
 
+test("Workday's Autofill with Resume step gets the resume; another step's lone upload is left alone", () => {
+  const { JSDOM } = require("jsdom");
+  const step = (title) => scan(new JSDOM(`<!doctype html><body>
+    <li data-automation-id="progressBarActiveStep"><span>current step 1 of 7</span><label>${title}</label></li>
+    <div data-automation-id="pageHeader">${title}</div><p>By uploading your file here, we will automatically parse your information.</p>
+    <div><div>Upload either DOC, DOCX, HTML, PDF, or TXT file types (5MB max)</div>
+      <div data-automation-id="file-upload-drop-zone"><div><div>Drop file here</div><div>or</div><div><button type="button">Select file</button><input type="file" data-automation-id="file-upload-input-ref"></div></div></div></div>
+  </body>`).window.document).find((d) => d.kind === "file");
+  assert.equal(match(step("Autofill with Resume")).key, "resume");
+  assert.equal(match(step("Upload Transcript")).key, null);
+});
+
 test("Ashby's unlabelled 'Autofill from resume' upload is skipped; its Resume field still gets the file", () => {
   const keys = keysOf("ashby-autofill.html");
   const dom = load("ashby-autofill.html");

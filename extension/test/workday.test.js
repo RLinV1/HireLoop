@@ -517,6 +517,32 @@ describe("Workday", { concurrency: 8 }, () => {
     assert.equal(open(), null);
   });
 
+  test("a school and a major Workday is slow to show are picked once, and count as filled", async () => {
+    const { doc, W, run, next, pills } = await flow((data) => { data.answers.how_heard = "LinkedIn"; });
+    await run();
+    W.values.candidateIsPreviousWorker = "No";
+    await next(1);
+    W.search.pick = 1500;
+    const results = await run();
+    const [first] = workday.panelsOf(doc, "education");
+    for (const [field, want] of [["school", "Stony Brook University"], ["fieldOfStudy", "Computer Science"]]) {
+      const id = `${first.prefix}${field}`;
+      assert.deepEqual(pills(id), [want]);
+      assert.equal(results.find((r) => r.d.el.id === id).status, "filled", id);
+    }
+    assert.equal(W.searches.filter((s) => s.id === `${first.prefix}school`).length, 1);
+  });
+
+  test("skills: the same skill under its longer or shorter name is taken", async () => {
+    const { pills, result } = await skillsPage({
+      saved: ["Cassandra", "AWS", "React", "NodeJS", "CI/CD", "Spark", "Redis"],
+      listed: ["Cassandra DataStax", "Apache Cassandra", "Amazon Web Services (AWS)", "React.js", "React Native", "Node.js", "CI CD", "SparkPost", "Redis Labs"],
+      search: { all: true },
+    });
+    assert.deepEqual(pills("skills--skills").sort(), ["Amazon Web Services (AWS)", "Apache Cassandra", "CI CD", "Node.js", "React.js"]);
+    assert.match(result.reason, /Spark, Redis/);
+  });
+
   function dateStep(html) {
     const { JSDOM } = require("jsdom");
     const doc = new JSDOM(`<!doctype html><body>${html}</body>`, { url: "https://acme.wd1.myworkdayjobs.com/en-US/x/apply" }).window.document;
