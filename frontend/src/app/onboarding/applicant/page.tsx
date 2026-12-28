@@ -39,7 +39,7 @@ export const metadata: Metadata = {
  * decide whether ?step=extension is honoured. ?step=<slug> opens that page
  * (./steps' PAGE_SLUGS; a setup page for anyone). ?step=extension opens the
  * extension track (Extension, Add Claude, Practice), which
- * `/extension-setup`'s "I Already Have One" button links to (KAN-495),
+ * `/extension-setup`'s former "I Already Have One" button links to (KAN-495),
  * signed out by way of sign-in; it is honoured with saved answers (./steps'
  * startStep). A seeker who already finished onboarding never sees that
  * track from there: this page redirects them to Home (?installed=1) first
@@ -55,7 +55,7 @@ export default async function ApplicantOnboardingPage({
   await connection();
   const user = await getSessionUser();
   if (!user) {
-    // /extension-setup's "I Already Have One" button (KAN-495) comes back to this step after a password sign-in.
+    // /extension-setup's former "I Already Have One" button (KAN-495) comes back to this step after a password sign-in.
     const { step } = await searchParams;
     redirect(
       step === "extension" ? `/login?next=${encodeURIComponent(EXTENSION_STEP_PATH)}` : "/login",
@@ -69,7 +69,7 @@ export default async function ApplicantOnboardingPage({
 
   const { step } = await searchParams;
   if (step === "extension" && account?.onboarding_completed === true) {
-    // /extension-setup's "I Already Have One" (KAN-495) comes back here
+    // /extension-setup's former "I Already Have One" (KAN-495) comes back here
     // after sign-in; a seeker who already finished onboarding has nothing
     // new to see on the extension track, so send them to Home instead
     // (KAN-864) with a success message. Connecting Claude is a card on

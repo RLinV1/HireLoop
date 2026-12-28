@@ -18,7 +18,7 @@ import type { FeedFilters } from "@/app/(seeker)/jobs/filter-query";
  * EXTENSION is the extension's own track: its install, the optional Add
  * Claude page (KAN-507) and a practice batch (KAN-378). Setup no longer
  * leads into it. Only `EXTENSION_STEP_PATH` opens it, from
- * `/extension-setup`'s "I Already Have One" (KAN-495), and Auto Apply's
+ * `/extension-setup`'s former "I Already Have One" (KAN-495), and Auto Apply's
  * notice asks for the extension where it is needed. It was setup's last
  * three pages until 2026-11-16, so a student reached the Jobs page only
  * after a Chrome install and a practice run.
@@ -186,7 +186,7 @@ export function pageOfSlug(slug: string): number {
   return WIZARD_PAGES.findIndex((page) => PAGE_SLUGS[page] === slug);
 }
 
-/** The extension track's link: `/extension-setup`'s "I Already Have One"
+/** The extension track's link: `/extension-setup`'s former "I Already Have One"
  *  (KAN-495), and sign-in's `next` (lib/sign-in-next.ts). */
 export const EXTENSION_STEP_PATH = "/onboarding/applicant?step=extension";
 

@@ -243,7 +243,7 @@ The consent page for HireLoop's MCP server. The user's own Claude app signs in t
 
 ## Extension setup (`/extension-setup`)
 
-A short numbered guide to load and pin HireLoop's Chrome extension (`extension/`) from the user's own checkout, turn off other autofillers, sign in and fill in the bank. Change it when the extension's steps change.
+Where **Add to Chrome** goes until `NEXT_PUBLIC_EXTENSION_INSTALL_URL` names a Chrome Web Store listing. A short numbered guide: unzip it, turn on Developer mode, load the folder, pin it, connect and fill. The card at the bottom downloads the newest release's `hireloop-extension-<version>.zip` from GitHub (`latestExtension` in `lib/update-check.ts`; with `UPDATE_CHECK=off`, this build's own version). It says the extension is connected only when the extension itself answers. The page has no account buttons or Claude card (Raymond, 2026-12-28). `/onboarding/applicant?step=extension` leads a finished seeker to Home, whose toast also asks the extension first (`homeNote` in `lib/extension-setup.ts`): never say it is installed because of an address. The extension answers only after Connect, so an added one that is not connected reads as not seen. Change the steps when the extension's change.
 
 ## Settings (`/settings`)
 
