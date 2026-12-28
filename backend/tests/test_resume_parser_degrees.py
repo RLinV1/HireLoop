@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from app.services.bank_import import read
 from app.utils.resume_parser import parse_resume
 
 FIXTURES = Path(__file__).parent / "fixtures" / "varied_degrees"
@@ -146,3 +147,36 @@ def test_a_pdf_with_two_spaces_between_all_words_keeps_its_wider_column_gaps():
     role = parse_resume(DOUBLE_SPACED).experience[0]
     assert role.start_date is not None
     assert "May" not in role.title
+
+
+UNEVEN_GAPS = """Sam Rivera
+sam@example.com
+
+EDUCATION
+Lakeside State University  Albany, NY
+B.S. in Communication, Concentration in  Media &  Digital Culture Studies  May 2027
+GPA: 3.45/4.00  | Relevant Coursework  : Film History, Media Law | Dean's List
+"""
+
+
+def test_a_gap_beside_a_joining_word_does_not_end_the_major():
+    school = parse_resume(UNEVEN_GAPS).education[0]
+    assert school.field_of_study == "Communication, concentration in Media & Digital Culture Studies"
+    assert school.end_date is not None
+
+
+@pytest.mark.parametrize("line", [
+    "GPA: 3.45/4.00  | Relevant Coursework  : Film History, Media Law | Dean's List",
+    "GPA: 3.45/4.00; Coursework: Film History, Media Law",
+    "GPA: 3.45/4.00  Courses: Film History, Media Law",
+])
+def test_coursework_after_the_gpa_on_its_line_is_read(line):
+    text = UNEVEN_GAPS.replace(UNEVEN_GAPS.splitlines()[-1], line)
+    school = next(e for e in read(text)[0] if e.section.value == "education")
+    assert school.coursework == ["Film History", "Media Law"]
+    assert (float(school.gpa), float(school.gpa_scale)) == (3.45, 4.0)
+
+
+def test_a_place_code_before_the_date_gap_stays_out_of_the_major():
+    text = "EDUCATION\nLakeside State University  Bloomington, IN  May 2027\nB.S. in Economics  Honors College\n"
+    assert parse_resume(text).education[0].field_of_study == "Economics"

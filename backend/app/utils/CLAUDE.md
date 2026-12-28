@@ -282,7 +282,10 @@ text ("... | GPA  Sep 2022 – Expected Apr" / "3.8/4.0  2027") is joined back
   "B.S. in X", "B.S., X", "B.S. Computer Science"). A date after a degree is no
   field. A specialization (`SPECIALIZATION_RE`), a minor (`MINOR_RE`) and honors
   after the major (`DEGREE_HONOR_RE`) stay in the field of study. The field ends
-  at a PDF gap or "GPA".
+  at a PDF gap or "GPA". A gap beside "&", "and", "of" or "in" is no column
+  break (`_JOINING_GAP_RE`): a Word PDF left one in a major, which lost its end.
+- **Coursework can follow the GPA on its line** (`_COURSEWORK_AFTER_RE`): a
+  label with a colon after a "|", a ";" or a gap, up to the next "|".
 - **The GPA is the cumulative one** (`gpa_matches`). A major's GPA stays a line of
   its own. `GPA_RE` reads the scale too.
 - **A school's name a narrow column wrapped** ("University of New South" /

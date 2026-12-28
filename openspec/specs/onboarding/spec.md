@@ -53,6 +53,17 @@ When more than half of the gaps between a resume's words are two spaces or more,
 - **WHEN** the same PDF has three spaces between a job title and its dates
 - **THEN** the dates are read as dates and are not part of the title
 
+### Requirement: A school's major and coursework are read in full
+The resume reader SHALL read a major past a wide gap beside "&", "and", "of" or "in". It SHALL read labelled coursework that follows a GPA on the same line.
+
+#### Scenario: A gap inside the major
+- **WHEN** a resume's text reads "Concentration in  Media &  Digital Culture Studies  May 2027" with two-space gaps
+- **THEN** the major includes "Media & Digital Culture Studies" and not the date
+
+#### Scenario: Coursework beside the GPA
+- **WHEN** a school's line reads "GPA: 3.45/4.00 | Relevant Coursework: Film History, Media Law"
+- **THEN** the reading shows the GPA and the two courses
+
 ### Requirement: An uploaded resume fills empty contact details
 After onboarding saves a resume, HireLoop SHALL save its contact email, phone, location and links on the profile where the profile holds none, and show them in the steps that ask. It SHALL NOT replace a value already there. A link behind a word or an icon in the header SHALL be read as if its address were printed.
 

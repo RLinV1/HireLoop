@@ -1171,6 +1171,9 @@ def _bullets(lines: list[str]) -> str | None:
 # "..., Artificial Intelligence Honors: Dean's List"
 _EDUCATION_LABEL_RE = re.compile(r'\s+(?=(?:Honors|Awards|Activities|Achievements|Distinctions)\s*:)')
 
+_JOINING_GAP_RE = re.compile(r'(?:(?<=\s&)|(?<=\sand)|(?<=\s(?:of|in)))\s{2,}(?=\S)|\s{2,}(?=(?:&|and|of|in)\s)')
+_COURSEWORK_AFTER_RE = re.compile(rf'(?:\s*[|;]\s*|\s{{2,}})((?:{COURSEWORK_RE.pattern})\s*:[^|]*)', re.IGNORECASE)
+
 
 def _school_on_date_line(lines: list[str]) -> bool:
     """An entry whose date line names its school ("Lakeside Global
@@ -1278,6 +1281,7 @@ def _parse_education(text: str) -> list[Education]:
     for lines in entries:
         if not lines:
             continue
+        lines = [_JOINING_GAP_RE.sub(" ", ln) for ln in lines]
         first = lines[0]
         all_text = "\n".join(lines)
 
@@ -1379,6 +1383,8 @@ def _parse_education(text: str) -> list[Education]:
                 desc_parts.append(stripped)
             elif BULLET_RE.match(stripped):
                 desc_parts.append(BULLET_RE.sub("", stripped).strip())
+            elif beside := _COURSEWORK_AFTER_RE.search(stripped):
+                desc_parts.append(beside.group(1).strip())
             elif desc_parts and (desc_parts[-1].endswith((",", ":")) or stripped[0].islower()
                                  or (COURSEWORK_RE.match(desc_parts[-1]) and len(desc_parts[-1]) >= 60
                                      and not desc_parts[-1].endswith("."))
