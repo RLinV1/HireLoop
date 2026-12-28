@@ -9,7 +9,7 @@ where they stand on Home.
 
 ### Requirement: The sidebar has one row per section
 
-The signed-in web app's sidebar SHALL show Home, Jobs, Auto Apply, Tracker, Documents, Experiences and Passwords. Jobs and Companies SHALL be tabs of one section, and Resumes, Cover Letters and Application Info SHALL be tabs of Documents. Each page SHALL keep its own address.
+The signed-in web app's sidebar SHALL show Home, Jobs, Auto Apply, Tracker, Documents, Experiences, Passwords and Profile. Jobs and Companies SHALL be tabs of one section, and Resumes, Cover Letters and Application Info SHALL be tabs of Documents. Each page SHALL keep its own address.
 
 #### Scenario: Opening Companies
 
@@ -25,6 +25,11 @@ The signed-in web app's sidebar SHALL show Home, Jobs, Auto Apply, Tracker, Docu
 
 - **WHEN** the user opens Documents and presses the Application Info tab
 - **THEN** it opens at `/auto-apply/info` and the sidebar lights Documents, not Auto Apply
+
+#### Scenario: Opening Profile
+
+- **WHEN** the user presses Profile in the sidebar
+- **THEN** the profile opens at `/profile` and the sidebar's Profile row is lit
 
 ### Requirement: Home shows the profile
 
