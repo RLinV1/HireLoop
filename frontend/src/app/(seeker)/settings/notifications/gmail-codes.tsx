@@ -64,7 +64,7 @@ export function GmailCodes({
       </div>
       {status.read_codes && !status.read_replies && (
         <p className="text-note text-ink-meta">
-          Turn Off stops the reading. To take back Google&apos;s permission too, press Disconnect.
+          To take back Google&apos;s permission, press Disconnect.
         </p>
       )}
       {error && (
