@@ -364,12 +364,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && (changes.email || changes.apiUrl)) refresh();
   if (area === "session" && changes.accessToken?.newValue && !$("sign-in").hidden) refresh();
 });
-$("fold").addEventListener("click", (event) => {
-  chrome.tabs.sendMessage(pageTab, { type: "pagePanel", open: false, keyboard: event.detail === 0 }, { frameId: 0 }).catch(() => {});
-});
-$("close-panel").addEventListener("click", () => {
-  chrome.tabs.sendMessage(pageTab, { type: "pagePanel", close: true }, { frameId: 0 }).catch(() => {});
-});
+async function tellPage(message) {
+  try {
+    await chrome.tabs.sendMessage(pageTab, { type: "pagePanel", ...message }, { frameId: 0 });
+  } catch {
+    return;
+  }
+}
+$("fold").addEventListener("click", (event) => tellPage({ open: false, keyboard: event.detail === 0 }));
+$("close-panel").addEventListener("click", () => tellPage({ close: true }));
 
 chrome.storage.local.get("panelPlace").then(({ panelPlace }) => {
   $(panelPlace === "page" ? "place-page" : "place-side").checked = true;

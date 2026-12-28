@@ -158,6 +158,12 @@ def test_the_feed_hides_saved_and_applied_jobs_and_keeps_auto_apply_s():
         assert later not in sql
 
 
+def test_a_jobs_own_button_queues_a_skipped_one_too():
+    db = Recorder()
+    asyncio.run(queries.queue_applications(db, APPLICANT, [JOB], skipped_too=True))
+    assert application_stage.skipped in db.sent[-1].compile().params["stage_1"]
+
+
 def test_matches_hide_every_job_with_an_application_saved_ones_too():
     # A batch never picks a saved job: only the student's own click queues it.
     (clause,) = matching(JobFilters(no_application_by=APPLICANT))

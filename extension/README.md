@@ -140,8 +140,10 @@ the check.
 | `POST /site-accounts/for-page`, `POST /site-accounts/sign-in` | A job site's account for the page's Create Account or Sign In form (below). |
 
 **Add to Tracker** in the panel saves the open job without filling anything
-(`POST /jobs/added-by-link` with `track_only` and `description`), whether or
-not HireLoop lists it. `trackPage` in `src/background.js` injects only
+(`POST /jobs/added-by-link` with `track_only` and `description`). It shows
+only on a page whose address looks like a job (`JOB_ADDRESS` in
+`src/popup/sidebar.js`) and that HireLoop neither lists nor tracks
+(`job_posting_id` from `GET /autofill/resumes`). `trackPage` in `src/background.js` injects only
 `src/content/job.js` to read the link, company, title and job text. `jobText`
 takes the page's own `JobPosting` data when there is exactly one and it names
 the open job, else the page's text without menus, footers, forms and cookie
@@ -181,12 +183,15 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    or leave the page. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
-   The panel is dark when your computer is set to dark, and light otherwise.
+   The panel uses the **Appearance** you picked on the HireLoop website
+   (System, Light or Dark), and changes when you change it there. With no pick
+   it follows your computer.
    To have it on top of the page instead, open **Settings** and pick **On top
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on
    that edge; press the icon to open it again. The × on the icon, or beside the
-   arrow, closes HireLoop on that tab until you press the toolbar icon. The
+   arrow, closes HireLoop on that tab until you press the toolbar icon. When
+   the extension is reloaded or updated, its old panel leaves the page by itself. The
    toolbar icon opens and folds it too. The icon shows on a page once you clicked the toolbar icon there, and
    on hiring systems' pages by itself when **Work on every job site** is on. On
    Chrome's own pages, where no extension may draw, the toolbar icon opens

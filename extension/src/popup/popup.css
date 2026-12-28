@@ -1,10 +1,8 @@
 /* The Orbit look (2026-12-13, frontend/src/shared-ui/tokens.css): indigo brand and main
    action, mint only for what HireLoop finished, a white panel on a pale well. */
-:root { color-scheme: light dark; --panel: #fff; --well: #f6f7f9; --ink: #0e1320; --muted: #4a5163; --line: #e7e9ee; --edge: #d5d9e1; --off: #e7e9ee; --tint: #efedff; --brand: #4b3df5; --brand-dark: #3a2de0; --link: #4b3df5; --link-hover: #3a2de0; --danger: #b91c1c; --mint: #14c08a; }
-/* The website's dark palette (frontend/src/app/theme-dark.css), when the computer is set to dark. */
-@media (prefers-color-scheme: dark) {
-  :root { --panel: #191c26; --well: #090a0f; --ink: #f8f9fc; --muted: #c0c7d4; --line: #3a4152; --edge: #868da0; --off: #303646; --tint: #26224f; --brand: #6256f2; --brand-dark: #5347e0; --link: #b0a9ff; --link-hover: #c8c3ff; --danger: #ff8d98; }
-}
+:root { color-scheme: light; --panel: #fff; --well: #f6f7f9; --ink: #0e1320; --muted: #4a5163; --line: #e7e9ee; --edge: #d5d9e1; --off: #e7e9ee; --tint: #efedff; --brand: #4b3df5; --brand-dark: #3a2de0; --link: #4b3df5; --link-hover: #3a2de0; --danger: #b91c1c; --mint: #14c08a; }
+/* The website's dark palette (frontend/src/app/theme-dark.css), when theme.js says dark. */
+:root.dark { color-scheme: dark; --panel: #191c26; --well: #090a0f; --ink: #f8f9fc; --muted: #c0c7d4; --line: #3a4152; --edge: #868da0; --off: #303646; --tint: #26224f; --brand: #6256f2; --brand-dark: #5347e0; --link: #b0a9ff; --link-hover: #c8c3ff; --danger: #ff8d98; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; font: 13px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--well); overflow-wrap: anywhere; }

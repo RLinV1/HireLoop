@@ -1999,11 +1999,15 @@ submit without its optional written questions SHALL get no new drafts.
 - **WHEN** Submit for me is on and a queued form holds a drafted answer
 - **THEN** the form is not submitted and waits for the applicant
 
-### Requirement: The extension follows the computer's theme
-The panel, its Settings and its sign-in form SHALL draw dark when the computer is set to dark and light otherwise. Words SHALL hold 4.5:1 against what they sit on in both.
+### Requirement: The extension follows the website's theme
+The panel, its Settings and its sign-in form SHALL draw in the Appearance the person picked on the HireLoop website the extension is connected to. With System picked, or no pick, they SHALL draw dark when the computer is set to dark and light otherwise. Words SHALL hold 4.5:1 against what they sit on in both.
+
+#### Scenario: Dark picked on the website
+- **WHEN** the person picks Dark on the website on a computer set to light
+- **THEN** an open panel turns dark at once, and later panels open dark
 
 #### Scenario: A dark computer
-- **WHEN** the panel opens on a computer set to dark
+- **WHEN** the panel opens on a computer set to dark and the person never picked a theme
 - **THEN** it draws dark, in the side panel and on top of the page
 
 ### Requirement: The panel's fold and close buttons are easy to press
@@ -2014,7 +2018,7 @@ The fold and close buttons SHALL be at least 44 by 44 pixels.
 - **THEN** its fold and close buttons are each 44 pixels wide and tall
 
 ### Requirement: Add to Tracker saves the open job without filling it
-The panel SHALL offer Add to Tracker on any page it can read, before and after a fill. A press SHALL send the page's link, company, title and job text to the user's server, and SHALL NOT fill, tick or press anything on the page. It SHALL work for a job HireLoop does not list. The job text SHALL leave out the page's menus, footers, forms and cookie notices, and SHALL be the page as it was before HireLoop filled it, when HireLoop filled it at that address.
+The panel SHALL offer Add to Tracker, before and after a fill, only on a page that looks like a job posting and is not a job HireLoop lists or the applicant tracks. When the server can't say whether it has the job, the panel SHALL offer it. A press SHALL send the page's link, company, title and job text to the user's server, and SHALL NOT fill, tick or press anything on the page.
 
 #### Scenario: A job on a company's own careers page
 - **WHEN** the user presses Add to Tracker on a job page HireLoop does not list
@@ -2028,9 +2032,23 @@ The panel SHALL offer Add to Tracker on any page it can read, before and after a
 - **WHEN** Chrome does not let HireLoop read the page
 - **THEN** nothing is sent and the panel says to click the toolbar icon
 
+#### Scenario: A job HireLoop has
+- **WHEN** the open page is a job on the Jobs page or on the user's Tracker
+- **THEN** the panel shows no Add to Tracker
+
+### Requirement: Add to Tracker saves only the job's own text
+The job text Add to Tracker saves SHALL leave out the page's menus, footers, forms and cookie notices, and SHALL be the page as it was before HireLoop filled it, when HireLoop filled it at that address.
+
 #### Scenario: A page with menus and a footer
 - **WHEN** the user presses Add to Tracker on a job page with a menu, a footer and an application form
 - **THEN** the saved description holds the job's text and none of those
+
+### Requirement: Add to Tracker never sends the address of an ordinary page
+To decide whether to offer Add to Tracker, the panel SHALL NOT send the server the address of a page that doesn't look like a job.
+
+#### Scenario: A page that is no job
+- **WHEN** the user opens a blog post or a web search
+- **THEN** the panel shows no Add to Tracker and sends no address
 
 ### Requirement: A resume in a closed upload step is shown
 When a hiring system keeps its resume upload in a closed step (Avature's From Device), the extension SHALL open that step once the resume is in it, SHALL NOT open the computer's file window, and SHALL leave Continue to the applicant.
@@ -2049,3 +2067,10 @@ The panel SHALL NOT title a job with a heading that is only the company's name w
 #### Scenario: A hidden heading that says IBM
 - **WHEN** the page's first heading is "IBM" and the next names the job
 - **THEN** the panel shows the job's name
+
+### Requirement: A reloaded extension leaves no dead panel on the page
+When the extension is reloaded or updated, a panel or icon its old copy drew on a page SHALL leave that page within about a second. The toolbar icon SHALL open a working one.
+
+#### Scenario: The extension is reloaded
+- **WHEN** the panel is on top of a page and the extension is reloaded
+- **THEN** the panel and its icon leave the page, and no error is logged

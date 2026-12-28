@@ -101,6 +101,13 @@ export const PasswordsGlyph = glyph(
   </>,
 );
 
+export const ProfileGlyph = glyph(
+  "Profile",
+  <>
+    <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6.5 18.2c1.2-2.2 3.2-3.4 5.5-3.4s4.3 1.2 5.5 3.4M12 12.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+  </>,
+);
+
 export const MatchGlyph = glyph(
   "Match",
   <>
