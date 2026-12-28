@@ -135,6 +135,10 @@ function pointer(parent) {
     ring.style.transformOrigin = "75px 75px";
   };
 }
+function jobCard(i) {
+  const [x, y, w, h] = shots.jobs.rects.card1;
+  return [x, y + (shots.jobs.rects.card2[1] - y) * i, w, h];
+}
 const SIGNATURE = "M17 68C36 58 55 37 52 21C49.5 9 37 14 36.5 34L35 83C36 62 46 49 56 49C67 49 65 61 64 70C63.3 80 73 83 84 72";
 function mark(parent, size) {
   const node = el(parent, "", { width: `${size}px`, height: `${size}px` }, `<svg width="${size}" height="${size}" viewBox="0 0 100 100" style="display:block;overflow:visible">
@@ -169,7 +173,7 @@ const build = {
     const cards = [];
     for (let ring = 0; ring < 16; ring += 1) {
       for (let k = 0; k < 7; k += 1) {
-        const node = pic(space, "jobs", [288, 196 + 260 * ((ring * 3 + k) % 7), 944, 248], { round: 14 });
+        const node = pic(space, "jobs", jobCard((ring * 3 + k) % 7), { round: 14 });
         cards.push({ node, ring, angle: (k / 7) * 360 + ring * 17 });
       }
     }
@@ -202,7 +206,7 @@ const build = {
     const back = ghost(root, "FIND&nbsp;FIND&nbsp;FIND", "#5b4ef8", 250, 7.5);
     const space = world(root, 1440, 2200);
     pic(space, "jobs", null, { round: 14, lift: true });
-    const cards = Array.from({ length: 7 }, (_, i) => pic(space, "jobs", [288, 196 + 260 * i, 944, 248], { round: 14, lift: true }));
+    const cards = Array.from({ length: 7 }, (_, i) => pic(space, "jobs", jobCard(i), { round: 14, lift: true }));
     const one = slab(root, ["Job postings from the last two weeks,", "all on one page"]);
     const two = slab(root, ["Ranked by how well", "they match your resume"]);
     const three = slab(root, ["And it says why"], { bg: MINT, color: INK });
@@ -228,7 +232,7 @@ const build = {
       one(t, 8.9, 11.6);
       two(t, 12.4, 14.6);
       three(t, 15.4, 17.5);
-      const [tx, ty] = where(space, 735, 412);
+      const [tx, ty] = where(space, 735, y + 216);
       hand(t, [[17.9, [2050, 1150]], [18.75, [tx, ty], "soft"], [20.5, [tx, ty]]], [18.9], [17.9, 20.4], WHITE);
     };
   },

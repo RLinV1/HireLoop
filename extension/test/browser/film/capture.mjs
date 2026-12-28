@@ -151,8 +151,8 @@ if (!PART) {
 
   await page.setViewportSize({ width: 1440, height: 1900 });
   for (const [name, id] of [["ats-before", stage.base_resume], ["ats-after", stage.resume]]) {
-    await go(page, `/jobs/${stage.target}`);
-    const select = page.locator("select").first();
+    await go(page, `/jobs/${stage.target}?tab=ats`);
+    const select = page.locator("select:visible").first();
     await select.selectOption({ value: `built:${id}` }).catch(async () => select.selectOption({ index: name === "ats-before" ? 0 : 1 }));
     await page.getByRole("button", { name: "Check ATS Score" }).click();
     await page.waitForSelector("text=/Keyword Match/");

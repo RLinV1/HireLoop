@@ -36,7 +36,16 @@ The film moves the pictures: it zooms, tilts, lifts a line off the page and
 shows fields filling one by one. It never changes what a screen says. The end
 card says the data is made up. Keep that line.
 
-## Render it again
+## Render it on GitHub
+
+Push a branch that changes `extension/test/browser/film/`, or start the **Demo film**
+workflow by hand (`.github/workflows/demo-film.yml`). It films the screens, saves stills of
+every scene, renders the scenes side by side and leaves `hireloop-film.mp4` (the web copy)
+and `hireloop-film-poster.jpg` as the run's `film-web` artifact. Look at them, then copy both
+to `frontend/public/demo/`. Film again when the logo or a filmed screen changes. It needs
+nothing from your computer.
+
+## Render it on your computer
 
 You need Chromium (`CHROME_PATH`), `ffmpeg` and `ffprobe` on PATH, Node, `uv`,
 and about 3 GB of free memory. It needs no Docker, no database and no key.
@@ -74,7 +83,8 @@ and about 3 GB of free memory. It needs no Docker, no database and no key.
    npm run film:finish -- film-out
    ```
 
-   Capture takes about 3 minutes and render about 12. The render saves every
+   Capture turns off **Answer Written Questions Automatically**, so the film can show the
+   button being pressed. It takes about 3 minutes and render about 12. The render saves every
    two seconds of film as a part, so `--resume` carries on after a stop. Run
    one render at a time: it uses about 3 GB of memory. You can stop both
    servers after the capture. Output: `hireloop-film.mp4`, the web copy

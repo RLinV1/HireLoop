@@ -13,6 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -76,3 +77,72 @@ jobs:
           name: film-shots
           path: extension/film-out/
           retention-days: 3
+
+  render:
+    name: Render ${{ matrix.scene }}
+    needs: capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        scene: [hook, find, tailor, apply, track, yours, end]
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - name: Install Chromium and ffmpeg
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright-core install --with-deps chromium
+          echo "CHROME_PATH=$(node -e 'console.log(require("playwright-core").chromium.executablePath())')" >> "$GITHUB_ENV"
+          command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+      - name: Fetch the pictures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download ${{ github.run_id }} --repo ${{ github.repository }} --name film-shots --dir film-out
+      - run: npm run film:render -- --shots=film-out/shots --out=film-out --scenes=${{ matrix.scene }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: film-part-${{ matrix.scene }}
+          path: extension/film-out/part-*.mkv
+          retention-days: 3
+
+  finish:
+    name: Join the film
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Join
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+          gh run download ${{ github.run_id }} --repo ${{ github.repository }} --pattern 'film-part-*' --dir parts
+          mkdir -p film-out && mv parts/*/part-*.mkv film-out/
+          npm run film:finish -- film-out
+          mkdir web
+          cp film-out/hireloop-film-web.mp4 web/hireloop-film.mp4
+          cp film-out/hireloop-film-poster.jpg web/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: film-web
+          path: extension/web/
+          retention-days: 7
