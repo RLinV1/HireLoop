@@ -275,6 +275,25 @@ class TestListedPage:
         assert classify_with_description(analyst.title, analyst.description)
         assert intern.facts.min_years == 5
 
+    def test_a_posting_asked_for_by_title_is_parsed_whatever_the_shortlist_says(
+        self, monkeypatch
+    ) -> None:
+        high = "<p>5+ years of experience.</p>"
+        serve(
+            monkeypatch,
+            {
+                "offers": [
+                    offer(1, "Data Analyst", "Tampa", [], requirements=high),
+                    offer(2, "Senior Software Engineer", "Tampa", [], requirements=high),
+                ]
+            },
+        )
+        with providers.parsing_titles({"Data Analyst"}):
+            asked = providers.recruitee("hardrockdigital", "Hard Rock Digital")
+        after = providers.recruitee("hardrockdigital", "Hard Rock Digital")
+        assert [job.page is not None for job in asked] == [True, False]
+        assert [job.page is not None for job in after] == [False, False]
+
     def test_a_posting_that_now_asks_for_more_is_not_kept_on_its_old_page(
         self, monkeypatch
     ) -> None:

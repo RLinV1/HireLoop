@@ -102,6 +102,73 @@ async def test_description_batches_include_partial_tail(monkeypatch):
     assert summary["descriptions_failed"] == 5
 
 
+def _listed_row(external_id: str, title: str, token: str = "acme"):
+    return SimpleNamespace(
+        ats="ashby", token=token, company="Acme", external_id=external_id, title=title,
+        apply_url=f"https://jobs.ashbyhq.com/{token}/{external_id}/application", work_style=None,
+        schedule_id=token,
+    )
+
+
+async def _read_from_lists(monkeypatch, rows, payload):
+    asked: list[str] = []
+
+    def answer(url):
+        asked.append(url)
+        if isinstance(payload, Exception):
+            raise payload
+        return payload
+
+    monkeypatch.setattr(providers.fetch, "_get_json", answer)
+    conn = AsyncMock()
+    conn.execute.return_value = SimpleNamespace(all=lambda: rows)
+    saved: list[tuple] = []
+
+    async def commit(connection, batch, resolver, role_resolver):
+        saved.extend(batch)
+        return len(batch), 0
+
+    monkeypatch.setattr(descriptions, "commit_description_batch", commit)
+    robots = Mock()
+    robots.allows.return_value = True
+    await descriptions.fetch_descriptions(
+        conn, {"descriptions_fetched": 0, "descriptions_failed": 0}, robots=robots
+    )
+    return asked, {row.external_id: (job, error) for row, job, error in saved}
+
+
+async def test_a_board_whose_list_has_the_descriptions_is_read_once_for_all_its_jobs(monkeypatch):
+    payload = {"jobs": [
+        {"id": "1", "title": "Brand Ambassador", "descriptionPlain": "Greet customers. 5+ years."},
+        {"id": "2", "title": "Account Manager", "descriptionPlain": "Keep accounts."},
+        {"id": "3", "title": "Store Lead", "descriptionPlain": "Not asked for."},
+    ]}
+    rows = [_listed_row("1", "Brand Ambassador"), _listed_row("2", "Account Manager"), _listed_row("9", "Gone")]
+
+    asked, saved = await _read_from_lists(monkeypatch, rows, payload)
+
+    assert len(asked) == 1
+    assert "Greet customers." in saved["1"][0].description
+    assert "Keep accounts." in saved["2"][0].description
+    assert saved["9"] == (None, None)
+
+
+async def test_a_board_that_cannot_be_read_fails_its_jobs(monkeypatch):
+    _, saved = await _read_from_lists(
+        monkeypatch, [_listed_row("1", "Brand Ambassador")], RuntimeError("down")
+    )
+    job, error = saved["1"]
+    assert job is None and error
+
+
+async def test_pages_read_without_a_description_are_reported(caplog):
+    row = SimpleNamespace(apply_url=URL_A, schedule_id="board", title="Intern", ats="jazzhr")
+    job = Job(ats="jazzhr", token="acme", company="Acme", external_id="1", title="Intern",
+              apply_url=URL_A, page=Page(version=providers.PAGE_VERSION, description=None, facts=Facts()))
+    await descriptions.commit_description_batch(AsyncMock(), [(row, job, None)])
+    assert "no description on 1 jazzhr page" in caplog.text
+
+
 async def test_no_page_is_a_failure_not_a_successful_fetch():
     conn = AsyncMock()
     row = SimpleNamespace(apply_url=URL_A, schedule_id="board")

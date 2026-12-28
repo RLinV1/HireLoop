@@ -9,12 +9,14 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import logging
+from collections import Counter, defaultdict
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 from workit_scraper import providers
+from workit_scraper.board_read import ReadStatus, read_board
 from workit_scraper.polite import Robots
-from workit_scraper.providers import PROVIDERS, Job, Refused, fetch
+from workit_scraper.providers import PROVIDERS, Board, Job, Refused, fetch
 from workit_scraper.shortlist import Tag, stage
 
 from app.scripts.import_jobs import (
@@ -208,6 +210,27 @@ def _describe_one(row, robots: Robots) -> tuple[object, Job | None, str | None]:
         return row, None, str(exc)[:200]
 
 
+def _from_list(row) -> bool:
+    provider = PROVIDERS.get(getattr(row, "ats", None))
+    return provider is not None and not provider.job_url
+
+
+def _describe_listed(rows: list, robots: Robots) -> list[tuple[object, Job | None, str | None]]:
+    """The postings of one board whose list carries the descriptions, from one
+    read of that list. Blocking, runs in a thread. The board read leaves them
+    without one when it drops the title and a public list then keeps the job
+    (`app/scraper/lists.py`, "direct")."""
+    first = rows[0]
+    if fetch.given_up(first.ats, first.token):
+        return [(row, None, "refused") for row in rows]
+    with providers.parsing_titles(row.title for row in rows):
+        result = read_board(Board(first.ats, first.token, first.company), robots)
+    if result.status is not ReadStatus.OK:
+        return [(row, None, result.reason) for row in rows]
+    found = {job.external_id: job for job in result.jobs}
+    return [(row, found.get(row.external_id), None) for row in rows]
+
+
 async def fetch_descriptions(
     conn: AsyncConnection,
     summary: dict,
@@ -240,9 +263,17 @@ async def fetch_descriptions(
         robots = Robots()
     loop = asyncio.get_running_loop()
     with concurrent.futures.ThreadPoolExecutor(max_workers=DESCRIPTION_WORKERS) as pool:
-        results = await asyncio.gather(
-            *(loop.run_in_executor(pool, _describe_one, row, robots) for row in rows)
+        boards = defaultdict(list)
+        for row in rows:
+            if _from_list(row):
+                boards[row.ats, row.token].append(row)
+        listed = asyncio.gather(
+            *(loop.run_in_executor(pool, _describe_listed, board, robots) for board in boards.values())
         )
+        results = await asyncio.gather(
+            *(loop.run_in_executor(pool, _describe_one, row, robots) for row in rows if not _from_list(row))
+        )
+        results += [result for board in await listed for result in board]
     for offset in range(0, len(results), DESCRIPTION_BATCH_SIZE):
         fetched, failed = await commit_description_batch(
             conn, results[offset : offset + DESCRIPTION_BATCH_SIZE], resolver, role_resolver
@@ -307,6 +338,7 @@ async def commit_description_batch(
 
     fetched = 0
     failed = 0
+    empty: Counter[str] = Counter()
     for row, described, error in batch:
         if error == "refused":
             continue
@@ -315,6 +347,7 @@ async def commit_description_batch(
             and not described.page.description and described.title == row.title
         )
         if described and described.page and not untold:
+            empty[described.ats] += not described.page.description
             facts = described.page.facts
             pay = facts.pay if facts else None
             urls.append(row.apply_url)
@@ -346,6 +379,10 @@ async def commit_description_batch(
                 row.apply_url,
                 error or "provider returned no description page",
             )
+
+    for ats, count in empty.items():
+        if count:
+            logger.warning("Read no description on %d %s pages", count, ats)
 
     if urls:
         written = await conn.execute(_BULK_UPDATE_POSTINGS, {

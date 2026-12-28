@@ -82,7 +82,13 @@ from workit_scraper.providers.systems.talentbrew import describe_talentbrew, tal
 from workit_scraper.providers.systems.tiktok import tiktok
 from workit_scraper.providers.systems.workable import describe_workable, workable
 from workit_scraper.providers.systems.workday import describe_workday, workday
-from workit_scraper.providers.text import DESCRIPTION_CHARS, cap, plain_lines, plain_text
+from workit_scraper.providers.text import (
+    DESCRIPTION_CHARS,
+    cap,
+    parsing_titles,
+    plain_lines,
+    plain_text,
+)
 
 # The registry, in the order the records were written in one module: lanes,
 # apply-link matching and metrics follow it. `systems.greenhouse` is the module;
@@ -159,6 +165,7 @@ __all__ = [
     "listing_url",
     "name_url",
     "oracle",
+    "parsing_titles",
     "phenom",
     "pinpoint",
     "plain_lines",

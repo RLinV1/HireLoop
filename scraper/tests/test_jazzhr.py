@@ -134,6 +134,28 @@ class TestDescribeJazzHR:
         assert result.page is not None
         assert result.description is None
 
+    def test_the_page_itself_is_read_when_it_has_no_job_data(self, monkeypatch) -> None:
+        html = (
+            '<script type="application/ld+json">{"@type": "Organization", "name": "Acme"}</script>'
+            '<a href="#job-description">Skip</a>'
+            "<div class='col description' id=\"job-description\"><div>Build test rigs.</div>"
+            "<b>Requirements</b><ul><li>Python</li></ul></div><footer>Powered by JazzHR</footer>"
+        )
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: html)
+        result = providers.describe_jazzhr(
+            providers.Job(
+                ats="jazzhr",
+                token="acme",
+                company="Acme",
+                external_id="1",
+                title="Engineering Intern",
+                apply_url="https://acme.applytojob.com/apply/1/x",
+            )
+        )
+        assert "Build test rigs." in (result.description or "")
+        assert "Python" in (result.description or "")
+        assert "Powered by" not in (result.description or "")
+
     def test_place_from_json_ld(self, monkeypatch, swap_provider) -> None:
         html = fixture_text("jazzhr-detail.html")
         monkeypatch.setattr(providers.fetch, "_get_text", lambda url: html)

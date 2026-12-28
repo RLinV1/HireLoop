@@ -13,7 +13,7 @@ from workit_scraper.providers import fetch
 from workit_scraper.providers.fetch import _iso
 from workit_scraper.providers.model import BoardNotFound, Incomplete, Job, Provider
 from workit_scraper.providers.registry import job_url, listing_url
-from workit_scraper.providers.text import _described, _page
+from workit_scraper.providers.text import _described, _element, _page
 
 
 def successfactors(
@@ -113,26 +113,12 @@ def describe_successfactors(job: Job) -> Job:
         stamp = posted and datetime.strptime(posted[1], "%a %b %d %H:%M:%S UTC %Y")
     except ValueError:
         stamp = None
-    full, roles = _described(_element(text, '<span itemprop="description"'))
+    full, roles = _described(_element(text, r'<span\b[^>]*\bitemprop="description"'))
     return replace(
         job,
         posted_at=_iso(stamp.replace(tzinfo=UTC).isoformat()) if stamp else job.posted_at,
         page=_page(job.title, full, roles=roles),
     )
-
-
-def _element(text: str, opening: str) -> str | None:
-    """The element starting at `opening`, up to its own closing tag."""
-    start = text.find(opening)
-    if start < 0:
-        return None
-    tag = re.match(r"<(\w+)", opening)[1]
-    depth = 0
-    for match in re.finditer(rf"<(/?){tag}\b[^>]*>", text[start:]):
-        depth += -1 if match[1] else 1
-        if depth == 0:
-            return text[start : start + match.end()]
-    return text[start:]
 
 
 PROVIDER = Provider(
