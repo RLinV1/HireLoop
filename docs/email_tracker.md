@@ -165,7 +165,8 @@ Gmail: neither switch turns the other on.
      last 15 minutes (`wide`).
 - **What it asks Gmail for.** The first way: mail from the page's own domain or
   its hiring system's mail domains (`MAIL_OF`), since a minute before the form was
-  filled. The envelope: all received mail of the last 15 minutes. Each check
+  filled. A shared ending such as `co.uk` is never searched: it would open other
+  companies' emails. The envelope: all received mail of the last 15 minutes. Each check
   reads at most the 20 newest messages.
 - **Which code counts.** One tied to words such as "verification code", or alone
   on its line near them. The newest email from one sender wins. Codes from two

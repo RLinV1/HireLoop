@@ -102,6 +102,14 @@ def test_the_code_in_an_email(subject, body, code):
     ("careers.acme.com", "myworkday.com <x@evil.com>", False),
     ("careers.acme.com", "x@com", False),
     ("careers.acme.com", "Acme", False),
+    ("jobs.acme.co.uk", "Acme <no-reply@acme.co.uk>", True),
+    ("acme.co.uk", "Acme <no-reply@mail.acme.co.uk>", True),
+    ("jobs.acme.co.uk", "x@other.co.uk", False),
+    ("jobs.acme.co.uk", "x@co.uk", False),
+    ("jobs.acme.com.au", "x@com.au", False),
+    ("co.uk", "x@other.co.uk", False),
+    ("x.ai", "x.ai <no-reply@x.ai>", True),
+    ("careers.hp.io", "HP <no-reply@hp.io>", True),
 ])
 def test_only_the_sites_own_mail(host, sender, yes):
     assert gmail_codes.site_sends(host, sender) is yes
@@ -203,6 +211,14 @@ async def _ask(client, me, **body):
     ("boards.greenhouse.io", ("greenhouse.io", "greenhouse-mail.io")),
     ("careers.acme.com", ("careers.acme.com", "acme.com")),
     ("localhost", ()),
+    ("acme.com", ("acme.com",)),
+    ("x.ai", ("x.ai",)),
+    ("careers.hp.io", ("careers.hp.io", "hp.io")),
+    ("acme.co.uk", ("acme.co.uk",)),
+    ("jobs.acme.co.uk", ("jobs.acme.co.uk", "acme.co.uk")),
+    ("jobs.acme.com.au", ("jobs.acme.com.au", "acme.com.au")),
+    ("jobs.uni.ac.uk", ("jobs.uni.ac.uk", "uni.ac.uk")),
+    ("co.uk", ()),
 ])
 def test_the_mail_domains_of_a_page(host, domains):
     assert gmail_codes.mail_domains(host) == domains

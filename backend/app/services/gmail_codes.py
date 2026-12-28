@@ -38,6 +38,7 @@ MAIL_OF = {one: (one,) for one in (*HIRING_SYSTEMS, "taleo.net")} | {
     "greenhouse.io": ("greenhouse.io", "greenhouse-mail.io"),
     "workable.com": ("workable.com", "workablemail.com"),
 }
+_SHARED_ENDING = re.compile(r"(?:com?|org|net|ac|gov|edu)\.[a-z]{2}")
 _SYSTEM_MAIL = tuple({mail for mails in MAIL_OF.values() for mail in mails})
 
 
@@ -109,12 +110,16 @@ def _under(host: str, domain: str) -> bool:
     return host == domain or host.endswith(f".{domain}")
 
 
+def _own(domain: str) -> bool:
+    return "." in domain and _SHARED_ENDING.fullmatch(domain) is None
+
+
 def mail_domains(host: str) -> tuple[str, ...]:
     for site, mails in MAIL_OF.items():
         if _under(host, site):
             return mails
     labels = host.split(".")
-    return tuple(".".join(labels[start:]) for start in range(len(labels) - 1))
+    return tuple(filter(_own, (".".join(labels[start:]) for start in range(len(labels)))))
 
 
 def site_sends(host: str, sender: str) -> bool:
@@ -122,7 +127,7 @@ def site_sends(host: str, sender: str) -> bool:
     for site, mails in MAIL_OF.items():
         if _under(page, site):
             return any(_under(mail, one) for one in mails)
-    return ("." in mail and _under(page, mail)) or ("." in page and _under(mail, page))
+    return (_own(mail) and _under(page, mail)) or (_own(page) and _under(mail, page))
 
 
 def pick(
