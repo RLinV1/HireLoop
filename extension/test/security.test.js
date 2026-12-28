@@ -325,8 +325,8 @@ test("the manifest exposes only the panel, under a changing address, and updates
   assert.equal(m.content_scripts, undefined);
   assert.equal(m.update_url, undefined);
   assert.equal(m.sandbox, undefined);
-  assert.equal(m.host_permissions, undefined);
-  for (const p of [...m.permissions, ...m.optional_host_permissions]) {
+  assert.deepEqual(m.host_permissions, ["https://*/*"]);
+  for (const p of [...m.permissions, ...m.host_permissions, ...m.optional_host_permissions]) {
     assert.doesNotMatch(p, /^(<all_urls>|tabs|cookies|webRequest|webRequestBlocking|debugger|nativeMessaging|history|downloads|management|proxy|declarativeNetRequest.*)$/, p);
   }
 });
@@ -395,11 +395,11 @@ test("a new server or account ends the reviews in every tab, from the worker", a
   assert.deepEqual(JSON.parse(JSON.stringify(w.tabMessages)), [{ tabId: 3, message: { type: "reviewReset" } }, { tabId: 4, message: { type: "reviewReset" } }]);
 });
 
-test("Forget server takes back the server's, the web app's and Auto Apply's host access", async () => {
+test("Forget server takes back the host access asked for the server and the web app", async () => {
   const w = worker({ local: { webUrl: "https://app.hire.example" } });
   const answer = await send(w, { type: "disconnect" }, POPUP);
   assert.equal(answer.ok, true, answer.error);
-  assert.deepEqual([...w.removed].sort(), ["https://*/*", "https://app.hire.example/*", "https://hire.example/*"]);
+  assert.deepEqual([...w.removed].sort(), ["https://app.hire.example/*", "https://hire.example/*"]);
   assert.equal(answer.data.apiUrl, "");
   const { apiUrl, webUrl } = await w.chrome.storage.local.get(["apiUrl", "webUrl"]);
   assert.equal(apiUrl, undefined);

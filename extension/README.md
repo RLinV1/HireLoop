@@ -200,7 +200,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    the extension is reloaded or updated, its old panel leaves the page by itself;
    a press in one that is still there only says to reload the page. The
    toolbar icon opens and folds it too. The icon shows on a page once you clicked the toolbar icon there, and
-   on hiring systems' pages by itself when **Work on every job site** is on. On
+   on hiring systems' pages by itself. On
    Chrome's own pages, where no extension may draw, the toolbar icon opens
    HireLoop in a tab.
 3. The side panel shows the review. Each tab keeps its own review, so
@@ -481,13 +481,13 @@ lead there on purpose. Signing out forgets the queue's tabs and the Tab Closed l
 Auto Apply needs two things the rest of the extension doesn't:
 
 - **Permission to fill job sites you didn't click on.** The queue opens
-  sites for you, so the **Work on every job site** checkbox in the side panel's Settings
-  asks once, in its click, for `https://*/*` (plus your web app's address). Until then the
-  queue opens nothing and the Auto Apply page says so. Remove it in
-  Chrome's extension settings, by unticking that checkbox (your server's
-  own permission stays), or with **Forget server**, which removes it
-  and the web app's address too; filling a tab you opened yourself still
-  works through the toolbar button.
+  sites for you, so `https://*/*` is a required permission (`host_permissions`),
+  given when you install the extension, with no setting for it (Raymond's call,
+  2026-12-27). To limit it, use Chrome's own **Site access** under
+  `chrome://extensions` > HireLoop > Details. The queue then opens nothing on
+  the sites you left out and the Auto Apply page says so; Fill asks in its click.
+  Your server's or web app's address on plain `http` is asked for when you
+  connect and sign in.
 - **A link to the web app.** Once you connect to your server, the extension
   registers one small script, `src/web/bridge.js`, on your web app's
   address only (the `web_url` your server names). It passes the page's
@@ -593,8 +593,8 @@ Routes (`backend/app/routers/site_accounts.py`):
   saved or sent a password, and an account that isn't an applicant's is
   signed straight back out. **Sign out** ends the
   session on your server and removes both tokens. **Forget server** also
-  removes every host permission the extension holds: your server's, your
-  web app's and Auto Apply's `https://*/*`. A request for your data that
+  removes the host permissions it asked you for (a server or web app on plain
+  `http`); `https://*/*` came with the install and stays. A request for your data that
   was still on its way when you signed out is refused when it answers: it
   is never cached or handed to a page, so the next person on a shared
   browser profile never gets your profile. `test/security.test.js` and
@@ -714,8 +714,8 @@ Routes (`backend/app/routers/site_accounts.py`):
   Don't move filling to a button-only flow in the side panel: it fails on
   every new tab.
 - The panel on top of the page stays when the tab loads another page of the
-  same site. On another site it needs a new click on the toolbar icon, unless
-  **Work on every job site** is on. A page's own full-screen dialog can cover it.
+  same site. On another site it needs a new click on the toolbar icon when you
+  limited **Site access** in Chrome. A page's own full-screen dialog can cover it.
 - `sidePanel.open` works only inside the click, so the worker can't read the
   setting first. With **On top of the page** Chrome's side panel is turned off,
   the open fails, and only then is the setting read (`clickedOnPage`). Don't
@@ -786,11 +786,10 @@ GitHub Release attaches the zip (`docs/releases.md`). The package script stops
 if `manifest.json` and `package.json` disagree.
 
 Keep the permissions as they are: `activeTab`, `scripting`, `sidePanel`,
-`storage` and `tabGroups` (it names Auto Apply's tab group), plus optional `http`/`https` host permissions, asked at run time
-for your server's address and, when you allow Auto Apply, for the job sites
-it opens.
+`storage` and `tabGroups` (it names Auto Apply's tab group), plus `https://*/*`, needed for the job sites Auto Apply opens, and the
+optional `http://*/*`, asked at run time for a server on plain `http`.
 A new permission, a content script declared in the manifest or a host
-permission that is not optional makes the Store review slower and needs a
+permission added to the required ones makes the Store review slower and needs a
 new line in `store/LISTING.md`.
 
 ## Test

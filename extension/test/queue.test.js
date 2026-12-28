@@ -208,7 +208,7 @@ test("an empty queue, or a signed-out extension, opens nothing and says why", as
 
 test("without permission for job sites it opens nothing and says how to allow it", async () => {
   const w = world({ permitted: () => false });
-  await assert.rejects(w.q.open({}), /Settings in the HireLoop side panel and tick Work on every job site/);
+  await assert.rejects(w.q.open({}), /chrome:\/\/extensions, press Details on HireLoop and set Site access to On all sites/);
   assert.equal(w.tabs.size, 0);
 });
 
@@ -218,7 +218,7 @@ test("a long queue on sites not allowed yet asks for Allow, never sending more t
     const id = `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
     w.queue.push({ job: { id, title: "Role", company: "Co", apply_url: `https://boards.example.test/jobs/${i}` }, stage: "queued" });
   }
-  await assert.rejects(w.q.open({}), /Settings in the HireLoop side panel and tick Work on every job site/);
+  await assert.rejects(w.q.open({}), /chrome:\/\/extensions, press Details on HireLoop and set Site access to On all sites/);
   const nexts = w.calls.filter((c) => c.path.includes("/applications/next"));
   assert.ok(nexts.length > 0);
   for (const c of nexts) assert.ok(new URL(c.path, "http://api.test").searchParams.getAll("skip").length <= 100);
@@ -528,7 +528,7 @@ test("the service worker answers the web app's own origin, and refuses every oth
   const other = await send({ type: "webApp", message: { type: "practice/open", urls: ["https://x.test"] } }, 4, "http://localhost:3000/", { origin: "http://localhost:3000" });
   assert.deepEqual(JSON.parse(JSON.stringify(other.data)), { ok: false, error: "This version of the HireLoop extension can't do that." });
   // The side panel's own Auto Apply requests are refused from a page.
-  const status = await send({ type: "autoApply" }, 4, "http://localhost:3000/");
+  const status = await send({ type: "autoApplyAllowed" }, 4, "http://localhost:3000/");
   assert.equal(status.ok, false);
 });
 

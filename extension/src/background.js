@@ -614,7 +614,7 @@ async function status() {
 }
 
 const POPUP_ONLY = new Set([
-  "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApply", "autoApplyAllowed",
+  "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
   "resumeFile", "stale", "restart", "trackPage",
@@ -1077,8 +1077,6 @@ const queue = jfhQueue.create({
   badge,
 });
 
-/** Every job site the queue opens: Auto Apply's one broad permission. */
-const JOB_SITES = ["https://*/*"];
 const BRIDGE_ID = "hireloop-web-bridge";
 
 /** The web app's address, as the server named it, and its host permission. */
@@ -1091,7 +1089,7 @@ async function webApp() {
 /**
  * Lets the web app's own pages reach the extension: src/web/bridge.js runs
  * on the web app's host, and the worker answers only its exact origin
- * (`fromWebApp`). Registered again after Connect and Auto Apply's Allow.
+ * (`fromWebApp`). Registered again after Connect and a granted permission.
  */
 async function ensureBridge() {
   if (!chrome.scripting.registerContentScripts) return false;
@@ -1126,16 +1124,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
     for (const tab of tabs) if (tab.id != null) chrome.tabs.sendMessage(tab.id, { type: "reviewReset" }).catch(() => {});
   }).catch(() => {});
 });
-
-async function autoApplyStatus() {
-  const web = await webApp();
-  return {
-    jobSites: await chrome.permissions.contains({ origins: JOB_SITES }),
-    webApp: Boolean(web) && (await chrome.permissions.contains({ origins: [web.pattern] })),
-    webPattern: web ? web.pattern : null,
-    autoApplyUrl: web ? new URL("/auto-apply", web.base).href : null,
-  };
-}
 
 async function pinned() {
   try {
@@ -1332,15 +1320,15 @@ async function handle(message, sender) {
       return status();
     case "disconnect": {
       // Forget server: sign out, forget both addresses, drop the web app's
-      // bridge, and take back every host access the extension was given
-      // (the server's, the web app's and Auto Apply's job sites).
+      // bridge, and take back the host access asked for at run time (a
+      // server or web app on plain http; https comes with the install).
       const { apiUrl } = await settings();
       const web = await webApp();
       await signOut();
       await local.remove(["apiUrl", "webUrl"]);
       await ensureBridge().catch(() => false);
       const server = jfhServer.normalizeServer(apiUrl || "");
-      await removeHostAccess([...(server.ok ? [server.pattern] : []), ...(web ? [web.pattern] : []), ...JOB_SITES]);
+      await removeHostAccess([...(server.ok ? [server.pattern] : []), ...(web ? [web.pattern] : [])]);
       return status();
     }
     case "fillTab":
@@ -1350,11 +1338,8 @@ async function handle(message, sender) {
       return trackPage(message.tabId, Number.isInteger(message.frameId) ? message.frameId : 0);
     case "hiringHost":
       return isHiringUrl(message.url);
-    case "autoApply":
-      return autoApplyStatus();
     case "autoApplyAllowed":
-      await ensureBridge();
-      return autoApplyStatus();
+      return ensureBridge();
     case "pagePanelState":
       if (!sender.tab || sender.frameId) throw new ApiError("Not allowed from here.", 0);
       await setPagePanel(sender.tab.id, message.closed ? "closed" : Boolean(message.open), true);

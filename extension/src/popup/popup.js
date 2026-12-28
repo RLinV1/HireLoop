@@ -59,7 +59,6 @@ async function busy(button, work) {
   }
 }
 
-let serverPattern = "";
 let webPattern = "";
 
 function draw(status) {
@@ -87,57 +86,23 @@ function draw(status) {
       web = null;
     }
     const ai = $("ai-link");
+    const autoApply = $("auto-apply-link");
     if (web && (web.protocol === "https:" || web.protocol === "http:")) {
       link.href = new URL("/profile", web).href;
       link.hidden = false;
       // Settings > AI Models: the local model and the Claude setup.
       ai.href = new URL("/settings/ai", web).href;
       ai.hidden = false;
+      autoApply.href = new URL("/auto-apply", web).href;
+      autoApply.hidden = false;
     } else {
       link.hidden = true;
       ai.hidden = true;
+      autoApply.hidden = true;
     }
-    serverPattern = jfhServer.normalizeServer(status.apiUrl || "").pattern;
     show("ready");
-    drawAutoApply();
   }
 }
-
-// Auto Apply: the queue's tabs open job sites the applicant never clicked
-// on, so it needs Chrome's permission for every https site, asked in this
-// checkbox's click, together with the web app's address (src/queue.js).
-async function drawAutoApply() {
-  const reply = await send({ type: "autoApply" });
-  if (!reply.ok) return;
-  const s = reply.data;
-  const on = s.jobSites && s.webApp;
-  $("auto-apply-row").hidden = !s.webPattern && !s.jobSites;
-  $("auto-apply-on").checked = s.webPattern ? on : s.jobSites;
-  $("auto-apply-on").dataset.web = s.webPattern || "";
-  const link = $("auto-apply-link");
-  link.hidden = !on || !s.autoApplyUrl;
-  if (s.autoApplyUrl) link.href = s.autoApplyUrl;
-}
-
-$("auto-apply-on").addEventListener("change", async (event) => {
-  const box = event.currentTarget;
-  const web = box.dataset.web;
-  if (box.checked) {
-    const granted = await chrome.permissions.request({ origins: ["https://*/*", web].filter(Boolean) });
-    if (!granted) {
-      box.checked = false;
-      return say("Auto Apply needs to fill the job sites in your queue.", true);
-    }
-  } else {
-    for (const origin of new Set(["https://*/*", web])) {
-      if (origin && origin !== serverPattern) await chrome.permissions.remove({ origins: [origin] }).catch(() => false);
-    }
-  }
-  const reply = await send({ type: "autoApplyAllowed" });
-  if (!reply.ok) return say(reply.error, true);
-  say(box.checked ? "Auto Apply is on. Reload the Auto Apply page if it is open." : "Auto Apply is off.");
-  drawAutoApply();
-});
 
 async function refresh() {
   const reply = await send({ type: "status" });
@@ -178,6 +143,7 @@ $("sign-in-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const button = event.submitter || $("sign-in-form").querySelector("button");
   busy(button, async () => {
+    if (webPattern && (await chrome.permissions.request({ origins: [webPattern] }))) await send({ type: "autoApplyAllowed" });
     say("Signing in...");
     const password = $("password").value;
     $("password").value = "";
@@ -225,14 +191,10 @@ async function fillTab(tabId) {
 }
 
 // Asked in the Fill press itself, before any await: Chrome only shows the
-// prompt for a user gesture. It is the same permission as the Auto Apply row.
+// prompt for a user gesture. It is needed only when the person limited HireLoop's site access in Chrome.
 function requestAccess() {
-  const web = $("auto-apply-on").dataset.web;
-  return chrome.permissions.request({ origins: ["https://*/*", web].filter(Boolean) }).then(async (granted) => {
-    if (granted) {
-      await send({ type: "autoApplyAllowed" });
-      drawAutoApply();
-    }
+  return chrome.permissions.request({ origins: ["https://*/*", webPattern].filter(Boolean) }).then(async (granted) => {
+    if (granted) await send({ type: "autoApplyAllowed" });
     return granted;
   });
 }
