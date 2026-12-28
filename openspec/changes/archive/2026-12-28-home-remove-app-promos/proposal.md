@@ -5,7 +5,7 @@ The landing page already offers the desktop app and the extension, so Home repea
 ## What Changes
 
 - Home no longer shows Try the Desktop App or the extension suggestion.
-- The Desktop App page stays at `/desktop`, and old addresses still lead to it.
+- The Desktop App page is gone. `/desktop` and its older addresses redirect to `/download`, which has the same installers.
 
 ## Impact
 

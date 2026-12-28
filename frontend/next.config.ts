@@ -62,9 +62,10 @@ const nextConfig: NextConfig = {
     return [
       { source: "/bank", destination: "/experiences", permanent: true },
       // The desktop app's page was a rail row (KAN-835), then an Auto Apply
-      // tab, until Home recommended it (2026-12-26).
-      { source: "/auto-apply-desktop", destination: "/desktop", permanent: true },
-      { source: "/auto-apply/desktop", destination: "/desktop", permanent: true },
+      // tab, then /desktop, until /download was enough (2026-12-28).
+      { source: "/desktop", destination: "/download", permanent: true },
+      { source: "/auto-apply-desktop", destination: "/download", permanent: true },
+      { source: "/auto-apply/desktop", destination: "/download", permanent: true },
       // The redesigned home page was at /new beside the old one until it
       // became the home page (KAN-933, 2026-12-02); links to it were shared.
       { source: "/new", destination: "/", permanent: true },

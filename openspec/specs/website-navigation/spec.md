@@ -96,9 +96,9 @@ Home SHALL NOT show a card or suggestion for the desktop app or the Chrome exten
 - **WHEN** a signed-in person without the extension or the desktop app opens Home
 - **THEN** Home shows no suggestion for either
 
-### Requirement: The Desktop App page offers the installers
-The Desktop App page at `/desktop` SHALL offer the newest release's installers for Mac, Windows and Linux and say what each system asks the first time.
+### Requirement: Old desktop app addresses open the Download page
+The website SHALL have no separate Desktop App page. `/desktop` and the older addresses for it SHALL redirect to `/download`, which offers the newest release's installers for Mac, Windows and Linux.
 
 #### Scenario: An old address
-- **WHEN** a person opens `/auto-apply/desktop`
-- **THEN** the Desktop App page opens
+- **WHEN** a person opens `/desktop` or `/auto-apply/desktop`
+- **THEN** the Download page opens
