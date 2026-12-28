@@ -43,9 +43,9 @@ export const metadata: Metadata = {
  * The page at / (redrawn 2026-12-26), on the drafting grid, paper white and
  * colour blends: the hero says what HireLoop is over its figure, the loop
  * (the-loop.tsx), where one application goes round five steps; then the Chrome
- * extension (extension-showcase.tsx), the hiring systems it was tested on
- * (extension-systems.tsx), the four products
- * in panels (feature-section.tsx), what people say (reviews.tsx),
+ * extension (extension-showcase.tsx), the four products
+ * in panels (feature-section.tsx), the hiring systems the extension was
+ * tested on (extension-systems.tsx), what people say (reviews.tsx),
  * self-hosting (loop-sections.tsx), and get started (closing-cta.tsx), which
  * runs into the footer. Every call
  * to action leads into the app's own sign-up, log-in or OAuth flow.
@@ -149,8 +149,8 @@ export default function LandingPage() {
       </section>
 
       <ExtensionSection />
-      <ExtensionSystems />
       <FeatureSection />
+      <ExtensionSystems />
       <Reviews />
       <SelfHostSection />
 
