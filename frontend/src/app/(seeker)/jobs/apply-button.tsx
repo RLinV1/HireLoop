@@ -116,7 +116,7 @@ export function ApplyButton({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const { begin, settle } = useStartApplying(jobId, title);
+  const { start, settle } = useStartApplying(jobId, title);
 
   function marked() {
     setOpen(false);
@@ -142,8 +142,7 @@ export function ApplyButton({
         className={buttonClasses({ size: "sm", variant, className })}
         onClick={() => {
           if (!canMarkApplied || applied) return;
-          begin();
-          setOpen(true);
+          void start(() => setOpen(true), marked);
         }}
       >
         Apply Now
