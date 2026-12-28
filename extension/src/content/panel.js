@@ -289,6 +289,10 @@
         track.disabled = false;
       },
     }, "Add to Tracker");
+    if (track && view.onListed) {
+      track.hidden = true;
+      view.onListed().then((listed) => { track.hidden = listed; }, () => { track.hidden = false; });
+    }
     let later = null;
     if (view.onBusy) {
       view.onBusy((busy) => {

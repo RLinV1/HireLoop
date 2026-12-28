@@ -11,7 +11,7 @@ const { compileFile } = require("./helpers.js");
 const src = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 
-async function setup({ tabs, hiring = () => false, own, framed = false, storage }) {
+async function setup({ tabs, hiring = () => false, own, framed = false, storage, listed = () => false }) {
   const dom = new JSDOM(src("src/popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { pretendToBeVisual: true });
   const attach = dom.window.Element.prototype.attachShadow;
   dom.window.Element.prototype.attachShadow = function open(init) { return attach.call(this, { ...init, mode: "open" }); };
@@ -27,7 +27,8 @@ async function setup({ tabs, hiring = () => false, own, framed = false, storage 
       query: async () => [{ id: active, windowId: 1 }],
       get: async (id) => tabs[id],
       getCurrent: async () => own,
-      sendMessage: async () => ({}),
+      sendMessage: async (id, message, options) => message.action === "resumes"
+        ? { ok: true, data: { resumes: [], chosen: null, job_posting_id: listed(`frame ${options.documentId}`) ? "job" : null } } : {},
       connect: () => ({ onDisconnect: { addListener() {} }, disconnect() {} }),
       onActivated: { addListener(fn) { activated = fn; } },
       onUpdated: { addListener() {} },
@@ -50,7 +51,7 @@ async function setup({ tabs, hiring = () => false, own, framed = false, storage 
     send: async (message) => {
       calls.sent.push(message.type);
       if (message.type === "hiringHost") return { ok: true, data: hiring(message.url) };
-      if (message.type === "resumes") return { ok: true, data: { resumes: [], chosen: null, job_posting_id: null } };
+      if (message.type === "resumes") return { ok: true, data: { resumes: [], chosen: null, job_posting_id: listed(message.pageUrl) ? "job" : null } };
       return { ok: true, data: {} };
     },
     fill: async (id) => { calls.fill.push(id); return true; },
@@ -183,9 +184,34 @@ test("only the application shows, with no menu of the page's other forms", async
   assert.equal(document.querySelector("#reviews select"), null);
 });
 
-const trackButton = (shadow) => [...shadow.querySelectorAll(".act button")].find((b) => b.textContent === "Add to Tracker");
+const trackButton = (shadow) => [...shadow.querySelectorAll(".act button")].find((b) => b.textContent === "Add to Tracker" && !b.hidden);
 
-test("Add to Tracker saves the open page without filling it, on a job page or any other page", async () => {
+test("Add to Tracker hides for a job HireLoop has, before and after a fill", async () => {
+  const url = "https://boards.greenhouse.io/initech/jobs/1";
+  const t = await setup({ tabs: { 1: { id: 1, windowId: 1, url, title: "Backend Intern - Initech" } }, listed: (at) => at === url || at === "frame d0" });
+  assert.equal(trackButton(t.shadow()), undefined);
+  await t.review(0, [{ d: { kind: "text", label: "Email", index: 0 }, key: "email", status: "filled", value: "Sam" }]);
+  const shown = [...document.querySelectorAll(".review")].find((n) => !n.hidden);
+  assert.equal(trackButton(shown.lastElementChild.shadowRoot), undefined);
+});
+
+test("Add to Tracker hides for a form in a frame when HireLoop has the page around it", async () => {
+  const url = "https://initech.com/careers/7";
+  const t = await setup({ tabs: { 1: { id: 1, windowId: 1, url } }, listed: (at) => at === url });
+  await t.review(4, [{ d: { kind: "text", label: "Email", index: 0 }, key: "email", status: "filled", value: "Sam" }]);
+  const shown = [...document.querySelectorAll(".review")].find((n) => !n.hidden);
+  assert.equal(trackButton(shown.lastElementChild.shadowRoot), undefined);
+});
+
+test("Add to Tracker hides on a page that is no job posting, and that page's address is never sent", async () => {
+  for (const url of ["https://example.com/blog/post", "https://www.google.com/search?q=backend+jobs"]) {
+    const t = await setup({ tabs: { 1: { id: 1, url, title: "Backend jobs" } } });
+    assert.equal(trackButton(t.shadow()), undefined, url);
+    assert.ok(!t.calls.sent.includes("resumes"), url);
+  }
+});
+
+test("Add to Tracker saves a job HireLoop does not have without filling it, on a known hiring site or a company's own", async () => {
   for (const url of ["https://boards.greenhouse.io/initech/jobs/1", "https://initech.example/careers/backend-intern"]) {
     const t = await setup({ tabs: { 1: { id: 1, url, title: "Backend Intern - Initech" } } });
     trackButton(t.shadow()).click();
