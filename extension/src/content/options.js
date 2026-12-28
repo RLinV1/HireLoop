@@ -348,6 +348,30 @@
     return name.split(/[^A-Za-z]+/).filter((w) => w && !/^(of|the|and|at|for|in)$/i.test(w)).map((w) => w[0].toUpperCase()).join("");
   }
 
+  function chooseAddressPart(key, value, options, facts) {
+    const plainCounty = (w) => w.replace(/ (county|parish|borough|census area)$/, "");
+    const bare = (w) => (key === "county" ? plainCounty(w) : w).replace(/^saint /, "st ");
+    const want = bare(words(key === "postal_code" ? String(value).replace(/^(\d{5})-\d{4}$/, "$1") : String(value).split(",")[0]));
+    const stateWords = words(facts.state || "");
+    const full = STATES[stateWords] || stateWords;
+    const abbr = Object.keys(STATES).find((k) => STATES[k] === full);
+    const states = abbr ? [full, abbr] : [];
+    let hits = [];
+    options.forEach((o, index) => {
+      const [first, ...rest] = String(o.label || "").split(",").map(words);
+      if (bare(first) !== want || (rest.length && states.length && !rest.some((w) => states.includes(w)))) return;
+      hits.push({ index, rest });
+    });
+    const narrow = (named) => {
+      const kept = named ? hits.filter((h) => h.rest.some((w) => plainCounty(w) === named)) : [];
+      if (kept.length) hits = kept;
+    };
+    if (key === "postal_code") narrow(words(facts.city || ""));
+    if (key !== "county") narrow(plainCounty(words(facts.county || "")));
+    if (!abbr) narrow(stateWords);
+    return hits.length === 1 ? hits[0].index : -1;
+  }
+
   function optionWords(key, label) {
     if (key !== "school") return words(label);
     return words(label.replace(/\s*\(([A-Z]{2,6})\)/, (all, short) => (initials(label.replace(all, "")) === short ? "" : all)));
@@ -394,10 +418,15 @@
       const country = chooseCountry(real, value);
       if (country >= 0) return country;
     }
+    if (key === "city" || key === "county" || key === "postal_code") {
+      const part = chooseAddressPart(key, value, options, facts);
+      if (part >= 0) return part;
+    }
     if (key === "location" || key === "city") {
       const place = choosePlace(real, value, facts);
       if (place >= 0) return place;
       if (key === "location" && facts.country) return chooseCountry(real, facts.country);
+      if (key === "city" && options.some((o) => String(o.label || "").includes(","))) return -1;
     }
     if (key === "degree" || key === "degree_completed") return chooseDegree(real, value);
     if (key === "graduation" || /_year$/.test(key)) {

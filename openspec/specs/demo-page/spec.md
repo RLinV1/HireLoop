@@ -2,9 +2,8 @@
 
 ## Purpose
 
-The "See HireLoop work" page at `/demo`: the animated demo film and an
-honest list of which job sites the extension fills. Rendering steps:
-`frontend/docs/demo-film.md`.
+The "See HireLoop work" page at `/demo`: the animated demo film. Rendering
+steps: `frontend/docs/demo-film.md`.
 
 ## Requirements
 

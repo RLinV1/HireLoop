@@ -132,6 +132,21 @@ export const hiringSystems = [
   { name: "Recruitee", logo: "/hiring-systems/recruitee.png" },
 ] as const;
 
+export const extensionSystems = {
+  works: [
+    "Workday",
+    "Greenhouse",
+    "Lever",
+    "Ashby",
+    "Workable",
+    "BambooHR",
+    "Recruitee",
+    "Jobvite",
+    "JazzHR",
+  ],
+  testing: ["Oracle", "Rippling", "SmartRecruiters", "iCIMS", "Taleo"],
+} as const;
+
 export const reviews = [
   {
     name: "John",

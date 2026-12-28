@@ -228,9 +228,11 @@
     // Save and Continue, and would then mark the next step's fields.
     const stop = ns.workday.followSteps(document, (step) => {
       if (step !== ns.filledStep) run();
-    }, { busy: () => Boolean(ns.running) });
+    }, { busy: () => Boolean(ns.running), ...(ns.filledStep ? { from: ns.filledStep } : {}) });
+    ask({ type: "followTab", on: true });
     ns.stopFollowing = () => {
       stop();
+      ask({ type: "followTab", on: false });
       ns.stopFollowing = null;
     };
   }
@@ -446,7 +448,7 @@
     const own = (d) => ownForm && !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel));
     const results = [
       ...(workday ? workday.results : []),
-      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickAgreements: choices.tickAgreements })),
+      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickAgreements: choices.tickAgreements, overwrite: choices.overwriteSite })),
     ];
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);

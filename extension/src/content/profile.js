@@ -217,7 +217,16 @@
     return out;
   }
 
+  const BOROUGH_COUNTIES = { brooklyn: "Kings", queens: "Queens", bronx: "Bronx", "the bronx": "Bronx", manhattan: "New York", "staten island": "Richmond" };
+  function boroughCounty(place) {
+    return /^(ny|new york)$/i.test(place.state || "") ? BOROUGH_COUNTIES[(place.city || "").toLowerCase()] : undefined;
+  }
+
   /** The flat fact map for one GET /autofill/me answer. */
+  function fullLink(link) {
+    return /^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(link || "") ? `https://${link}` : link;
+  }
+
   function buildFacts(data) {
     const p = data.profile || {};
     const a = data.answers || {};
@@ -239,6 +248,7 @@
     const noNeed = a.disability_status === "no";
     if (noNeed) toCheck.needs_accommodation = toCheck.accommodation_details = "Answered from your saved disability answer (no): change it if you need an accommodation";
 
+    const home = { ...place, city: String(a.address_city || "").split(",")[0].trim() || place.city };
     return compact({
       first_name: p.first_name,
       middle_name: middle || p.middle_name,
@@ -252,21 +262,22 @@
       // The phone without the code a separate country code box holds.
       phone_national: dial && nationalNumber(p.phone_number, dial.code),
       phone_type: p.phone_number ? "Mobile" : null,
-      linkedin_url: p.linkedin_url,
-      github_url: p.github_url,
-      portfolio_url: p.portfolio_url || p.other_url,
-      other_url: p.other_url,
-      x_url: a.x_url,
+      linkedin_url: fullLink(p.linkedin_url),
+      github_url: fullLink(p.github_url),
+      portfolio_url: fullLink(p.portfolio_url || p.other_url),
+      other_url: fullLink(p.other_url),
+      x_url: fullLink(a.x_url),
       location: p.location,
       work_location: p.work_location,
-      city: place.city,
+      city: home.city,
       state: place.state,
       country: place.country,
       // Only when the country is known: "Toronto, ON" says nothing either way.
       located_in_us: place.country ? (place.country === "United States" ? "yes" : "no") : null,
       address_line1: a.address_line1,
       postal_code: a.postal_code,
-      full_address: fullAddress(a.address_line1, place, a.postal_code),
+      county: a.county || boroughCounty(home),
+      full_address: fullAddress(a.address_line1, home, a.postal_code),
       current_company: current && current.organization,
       current_title: (current && current.title) || p.headline,
       school: school && (school.organization || school.title),
@@ -340,7 +351,7 @@
     preferred_name: "Preferred name", email: "Email", phone: "Phone", phone_country: "Phone country code",
     phone_type: "Phone type", linkedin_url: "LinkedIn", github_url: "GitHub", portfolio_url: "Website",
     other_url: "Other link", x_url: "X / Twitter", address_line1: "Street address", address_line2: "Address line 2",
-    city: "City", state: "State", postal_code: "Postal code", full_address: "Address", country: "Country", location: "Location", work_location: "Work location",
+    city: "City", state: "State", postal_code: "Postal code", county: "County", full_address: "Address", country: "Country", location: "Location", work_location: "Work location",
     current_company: "Current company", current_title: "Current title", school: "School", degree: "Degree", degree_completed: "Completed degree", is_student: "Student now",
     field_of_study: "Field of study", gpa: "GPA", graduation: "Graduation", graduation_year: "Graduation year", graduation_month: "Graduation month", school_start_year: "School start year", school_start_month: "School start month", job_start_year: "Job start year", job_start_month: "Job start month", earliest_start: "Start date", earliest_start_month: "Start month", earliest_start_day: "Start day", earliest_start_year: "Start year", today: "Today's date",
     work_authorized_us: "Work authorization", needs_sponsorship: "Sponsorship",
