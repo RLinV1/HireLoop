@@ -7,9 +7,10 @@ when the stack starts, then again on a timer while it runs.
 Each round is one scrape cycle (`app.scraper.worker.run_cycle`): it reads
 every due board in `scraper/boards.csv` over plain HTTP, honouring each
 host's robots.txt, and publishes what it keeps straight into Postgres through
-`import_feed`. Then it reads the software postings Simplify's and Jobright's
+`import_feed`. Then it reads the postings Simplify's, SpeedyApply's and Jobright's
 public GitHub lists name (`app.scraper.lists`; JOBS_LISTS=0 turns it off).
-Then it tells the followers
+Then it reads the postings behind list jobs that have no description yet
+(`app.scraper.descriptions.describe_lists`). Then it tells the followers
 of a company about its new jobs (`app.services.company_follows`). Then it fills in the logos of jobs that have none (`app.scraper.logo_backfill`;
 COMPANY_LOGOS=0 turns it off). Then it reads Tailor's keywords for up to
 JOBS_KEYWORDS_PER_ROUND postings that have none.
@@ -41,7 +42,7 @@ Settings (environment): JOBS_REFRESH_HOURS (default 3, the quiet-board
 stagger's slot; 0 runs one round, then idles until stopped), JOBS_REFRESH_FULL_FIRST (default off:
 "1" makes the first round a --full read), JOBS_KEYWORDS_PER_ROUND (default
 100; 0 skips keywords), JOBS_OLLAMA_URL, JOBS_OLLAMA_MODEL. With
-JOBS_LISTS (default on; "0" skips the Simplify and Jobright lists). With
+JOBS_LISTS (default on; "0" skips the Simplify, SpeedyApply and Jobright lists). With
 JOBS_OLLAMA_MODEL unset, the model picked in Settings > AI Models
 (`ai_settings`) is used, then qwen3.5:4b.
 Keywords run only while Local AI is turned on in Settings > AI Models
@@ -61,6 +62,7 @@ from workit_scout.llm import LLM
 from workit_scout.settings import Endpoint
 
 from app.db import get_engine
+from app.scraper.descriptions import describe_lists
 from app.scraper.lists import refresh_lists
 from app.scraper.logo_backfill import backfill_logos
 from app.scraper.snapshot import add_missing, seed, snapshot_on, sweep
@@ -164,7 +166,11 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
             try:
                 summary["lists"] = await refresh_lists(engine, seen=seen)
             except Exception:
-                logger.exception("Reading the Simplify and Jobright lists failed")
+                logger.exception("Reading the public lists failed")
+            try:
+                summary["list_details"] = await describe_lists(engine)
+            except Exception:
+                logger.exception("Reading the public lists' job pages failed")
         if not summary.get("lease_held"):
             # Seeded snapshot jobs no board read has found again close here.
             try:
@@ -209,14 +215,14 @@ async def seed_once() -> None:
 
 
 async def read_lists_once() -> None:
-    """The Simplify and Jobright lists before the first scrape, which takes
+    """The public lists before the first scrape, which takes
     many minutes, so their jobs show at once. Each round reads them again
     after its boards. A failure is logged: the round tries again."""
     engine = get_engine()
     try:
         logger.info("Read the public lists: %s", await refresh_lists(engine))
     except Exception:
-        logger.exception("Reading the Simplify and Jobright lists failed")
+        logger.exception("Reading the public lists failed")
     finally:
         await engine.dispose()
 

@@ -122,6 +122,10 @@ let bundledContract = #"""
           "label": "Simplify"
         },
         {
+          "value": "speedyapply",
+          "label": "SpeedyApply"
+        },
+        {
           "value": "jobright",
           "label": "Jobright"
         },

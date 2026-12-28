@@ -31,5 +31,5 @@ import after the two-week window came in closes most older postings, so run
 it with `--allow-mass-close`.
 
 Board slugs live in `boards.csv`. Postings are read from the employer's own
-board, except the ones the backend's `jobs` service takes from Simplify's and
-Jobright's lists (`lists.py`). Design and rules: [`CLAUDE.md`](CLAUDE.md).
+board, except the ones the backend's `jobs` service takes from Simplify's,
+SpeedyApply's and Jobright's lists (`lists.py`). Design and rules: [`CLAUDE.md`](CLAUDE.md).
