@@ -1,0 +1,54 @@
+## ADDED Requirements
+
+### Requirement: An emailed code is filled while an account is created
+With Fill Verification Codes From Gmail on, after HireLoop fills a Create Account form with the saved account, the extension SHALL look for the emailed code in that tab, on the same hostname, within 15 minutes, while the page shows one empty code box. It SHALL ask every 5 seconds for at most 2 minutes and fill one code for each sign-up. It SHALL type only a code whose email matches the page, and SHALL stop when the person types in the box. It SHALL NOT save the code.
+
+#### Scenario: The site emails a code
+- **WHEN** the page shows a code box after the form was filled and the site's email arrives
+- **THEN** the code is filled and the panel names the sender
+
+#### Scenario: The page reloads
+- **WHEN** the page reloads after a code was filled, or after the 2 minutes
+- **THEN** HireLoop does not look again by itself
+
+#### Scenario: The page moves to another hostname
+- **WHEN** the code box is on another hostname than the Create Account form
+- **THEN** HireLoop does not look by itself, and the envelope still works
+
+#### Scenario: The switch is off
+- **WHEN** the page shows a code box and the switch is off
+- **THEN** Gmail is not read and the code is left to the person
+
+### Requirement: The envelope checks Gmail once for each press
+The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gmail once for each press. It SHALL fill only a code whose email matches the page. Otherwise, or when the page has no box to fill, the panel SHALL show the code, its sender and Copy. It SHALL NOT press Verify.
+
+#### Scenario: The code matches the page
+- **WHEN** the person presses the envelope on a page with an empty code box and the site's email holds a code
+- **THEN** the code is filled and the panel names the sender
+
+#### Scenario: The code is from another sender
+- **WHEN** the code's email does not match the page
+- **THEN** nothing is typed, and the panel shows the code, its sender and Copy
+
+#### Scenario: No code
+- **WHEN** no email of the last 15 minutes holds a code
+- **THEN** the panel says so
+
+#### Scenario: The switch is off
+- **WHEN** the person presses the envelope with the switch off
+- **THEN** the panel says which setting to turn on
+
+### Requirement: Verify is pressed only in Auto Apply's tabs
+After the automatic fill of a code, the extension SHALL press Verify only in a tab Auto Apply opened, once for each tab and site, with Submit for me and Create Accounts for Me both on, read fresh. The form SHALL ask for nothing but the code and have exactly one Verify button. It SHALL NOT press with a CAPTCHA or a password box, or while the person is typing.
+
+#### Scenario: A queued job's code form
+- **WHEN** Auto Apply's tab holds a form with only the filled code and one Verify button, and both settings are on
+- **THEN** Verify is pressed once
+
+#### Scenario: A tab the person opened
+- **WHEN** the code is filled in a tab Auto Apply did not open
+- **THEN** Verify is left to the person
+
+#### Scenario: The form asks for more
+- **WHEN** the form also has another box to fill in, a password box or a CAPTCHA
+- **THEN** nothing is pressed
