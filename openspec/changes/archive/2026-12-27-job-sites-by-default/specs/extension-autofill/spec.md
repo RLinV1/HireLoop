@@ -66,7 +66,7 @@ and remove the host permissions asked for at run time for the server and the web
 
 ### Requirement: Fill asks for job-site access on a press, never before
 
-Installing the extension SHALL give it access to https sites, with no setting for it. When the person limited Site access in Chrome, pressing Fill on a tab the panel cannot read SHALL ask Chrome for `https://*/*` in the click, then show that job and fill that same tab. If declined, the toolbar-icon message stays and nothing is asked again until the next press. With that access the panel SHALL send nothing to the server for a page that is not a job or hiring page, and SHALL say "Open a job to fill it."
+When Site access is limited in Chrome, pressing Fill on a tab the panel cannot read SHALL ask Chrome for `https://*/*` in the click, then show that job and fill that same tab. If declined, the toolbar-icon message stays and nothing is asked again until the next press. With that access the panel SHALL send nothing to the server for a page that is not a job or hiring page, and SHALL say "Open a job to fill it."
 
 #### Scenario: Allowed
 - **WHEN** the user presses Fill on a tab the panel cannot read and allows
