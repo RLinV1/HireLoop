@@ -305,31 +305,25 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   });
 }
 
+const WORKDAY = /(^|\.)(myworkdayjobs|myworkdaysite|myworkday)\.com$/;
+function drawWorkday(address) {
+  $("workday-settings").hidden = !address || !WORKDAY.test(new URL(address).hostname);
+}
+
 const framed = window.top !== window;
-const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage() { say(""); } });
+const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage() { say(""); }, page: drawWorkday });
 
-// Auto-track (openspec/specs/extension-autofill): on unless turned off here.
-chrome.storage.local.get("autoTrack").then(({ autoTrack }) => {
-  $("auto-track").checked = autoTrack !== false;
+const CHOICES = {
+  "answer-on-fill": "answerOnFill", "tick-agreements": "tickAgreements", "never-worked-here": "neverWorkedHere", "workday-skills": "workdaySkills",
+};
+chrome.storage.local.get([...Object.values(CHOICES), "appearance"]).then((kept) => {
+  for (const [id, name] of Object.entries(CHOICES)) $(id).checked = kept[name] !== false;
+  $("appearance").value = ["light", "dark"].includes(kept.appearance) ? kept.appearance : "system";
 });
-$("auto-track").addEventListener("change", (event) => {
-  chrome.storage.local.set({ autoTrack: event.currentTarget.checked });
-});
-
-// Autofill with HireLoop AI buttons on written questions: on unless turned off here.
-// Off, no button is drawn.
-chrome.storage.local.get(["autoDraft", "answerOnFill"]).then(({ autoDraft, answerOnFill }) => {
-  $("auto-draft").checked = autoDraft !== false;
-  $("answer-on-fill").checked = answerOnFill !== false;
-  $("answer-on-fill").disabled = autoDraft === false;
-});
-$("auto-draft").addEventListener("change", (event) => {
-  chrome.storage.local.set({ autoDraft: event.currentTarget.checked });
-  $("answer-on-fill").disabled = !event.currentTarget.checked;
-});
-$("answer-on-fill").addEventListener("change", (event) => {
-  chrome.storage.local.set({ answerOnFill: event.currentTarget.checked });
-});
+for (const [id, name] of Object.entries(CHOICES)) {
+  $(id).addEventListener("change", (event) => chrome.storage.local.set({ [name]: event.currentTarget.checked }));
+}
+$("appearance").addEventListener("change", (event) => chrome.storage.local.set({ appearance: event.currentTarget.value }));
 
 let pageTab = null;
 if (framed) {

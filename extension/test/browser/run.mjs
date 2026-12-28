@@ -145,7 +145,7 @@ await new Promise((r) => pages.listen(PAGE_PORT, "127.0.0.1", r));
 // a test can't answer) and enters pages through activeTab (a toolbar click a
 // test can't make).
 const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*"], { openPanel: true });
-const { context, worker, extensionId } = await launch(copy, work, { autoDraft: true, args: ["--enable-unsafe-extension-debugging"] });
+const { context, worker, extensionId } = await launch(copy, work, { args: ["--enable-unsafe-extension-debugging"] });
 
 let failures = 0;
 async function check(name, fn) {
@@ -294,7 +294,7 @@ try {
   await check("the sidebar lists the questions and a real press of the page button answers one", async () => {
     await popup.screenshot({ path: path.join(work, "ready.png") });
     if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
-    assert.equal((await popup.locator("#auto-track").boundingBox()).width, 16);
+    assert.equal((await popup.locator("#tick-agreements").boundingBox()).width, 16);
     await popup.click("#settings");
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${PAGE_PORT}/greenhouse-like.html?sidebar`);
@@ -723,38 +723,6 @@ try {
     assert.equal(trackedLinks().at(-1).url, `http://127.0.0.1:${PAGE_PORT}/submit-full-page.html`);
     assert.equal(trackedLinks().at(-1).title, "Data Intern");
     await page.close();
-  });
-
-  await check("auto-track: turned off in the popup, a submit tracks nothing", async () => {
-    await popup.bringToFront();
-    await popup.reload();
-    await popup.waitForSelector("#ready:not([hidden])");
-    if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
-    assert.equal(await popup.isChecked("#auto-track"), true, "on by default");
-    await popup.uncheck("#auto-track");
-    await popup.waitForTimeout(200);
-    const before = appliedCalls().length;
-    const sentBefore = sentCalls().length;
-    const startedBefore = startedLinks().length;
-    const filled = await fill("submit-answers.html?off");
-    await filled.fill("#why", "Not kept.");
-    await filled.click("button[type=submit]");
-    await filled.waitForSelector("text=Thank you for applying");
-    await filled.waitForTimeout(1500);
-    assert.equal(startedLinks().length, startedBefore);
-    assert.equal(sentCalls().length, sentBefore);
-    await filled.close();
-    await popup.bringToFront();
-    const page = await fill("submit-in-page.html");
-    await page.click("button[type=submit]");
-    await page.waitForSelector("text=Thank you for applying");
-    await page.waitForTimeout(2000);
-    assert.equal(appliedCalls().length, before);
-    await page.close();
-    await popup.bringToFront();
-    if ((await popup.textContent("#settings")).trim() === "Settings") await popup.click("#settings");
-    await popup.check("#auto-track");
-    await popup.click("#settings");
   });
 
   await check("Chrome opens a native side panel that can fill and review an active tab", async () => {

@@ -107,7 +107,7 @@ test("the phone country code is a fact to check, and absent when nothing says it
   data.profile.location = "Remote";
   const none = buildFacts(data);
   assert.equal(none.phone_country, undefined);
-  assert.equal(none.to_check, undefined);
+  assert.equal(none.to_check.phone_country, undefined);
 });
 
 test("a country code list picks the option showing the code, the saved country's when several share it", () => {
@@ -145,4 +145,101 @@ test("with no code to work out, the country code box still waits for the applica
   });
   assert.equal(value("dial"), "");
   assert.equal(by("dial").status, "needs");
+});
+
+const list = (id, label, options) => `<label for="${id}">${label}*</label><select id="${id}" required><option value="">Select</option>${options.map((o) => `<option>${o}</option>`).join("")}</select>`;
+const GROUPS = ["American Indian or Alaska Native (Not Hispanic/Latino)", "Asian (Not Hispanic/Latino)", "Hispanic or Latino", "I do not wish to self-identify", "White (Not Hispanic/Latino)"];
+const ETHNIC = "Please indicate the ethnic group with which you identify. This information is voluntary";
+
+test("an ethnic group question gets the saved race, or the saved refusal", async () => {
+  const named = await fill(list("e", ETHNIC, GROUPS));
+  assert.equal(named.value("e"), "Asian (Not Hispanic/Latino)");
+  const refused = await fill(list("e", ETHNIC, GROUPS), (data) => { data.answers.race = "declined"; });
+  assert.equal(refused.value("e"), "I do not wish to self-identify");
+});
+
+const NEEDS = "I request a reasonable accommodation during the hiring process for this application.";
+const DETAILS = "Please list the details of your request. If no disability or religious accommodation is required, please type N/A.";
+
+test("someone with no disability asks for no accommodation, marked to check", async () => {
+  const html = `${list("a", NEEDS, ["Yes", "No"])}<label for="d">${DETAILS}*</label><textarea id="d" required></textarea>`;
+  const none = await fill(html);
+  assert.equal(none.value("a"), "No");
+  assert.equal(none.value("d"), "N/A");
+  assert.deepEqual([none.by("a").status, none.by("d").status], ["review", "review"]);
+  for (const answer of ["yes", "declined", null]) {
+    const some = await fill(html, (data) => { data.answers.disability_status = answer; });
+    assert.deepEqual([some.value("a"), some.value("d")], ["", ""], String(answer));
+  }
+  const able = await fill(list("a", "Can you perform the essential functions of this job with or without reasonable accommodation?", ["Yes", "No"]));
+  assert.equal(able.value("a"), "");
+});
+
+const AREAS = ["New York City metropolitan area", "Atlanta metropolitan area", "Other US city (specify below)", "Outside of the US"];
+test("New York picks the New York City metropolitan area", async () => {
+  const at = async (location) => {
+    const r = await fill(list("w", "Where are you based?", AREAS), (data) => { data.profile.location = location; });
+    return [r.value("w"), r.by("w").status];
+  };
+  assert.deepEqual(await at("New York, NY"), [AREAS[0], "filled"]);
+  assert.deepEqual(await at("Brooklyn, NY"), [AREAS[0], "filled"]);
+  assert.deepEqual(await at("Stony Brook, NY"), [AREAS[0], "review"]);
+  assert.deepEqual(await at("Atlanta, GA"), [AREAS[1], "filled"]);
+  assert.equal((await at("Buffalo, NY"))[0], "");
+  assert.equal((await at("Chicago, IL"))[0], "");
+});
+
+const WORKED = "Have you ever worked for Cerity Partners or any of the merged firms?";
+const radios = (label) => `<fieldset><legend>${label}*</legend><label><input type="radio" name="p" id="y" required> Yes</label><label><input type="radio" name="p" id="n"> No</label></fieldset>`;
+async function worked(label, never = true, edit = () => {}) {
+  const { document } = new JSDOM(`<form>${radios(label)}</form>`, { pretendToBeVisual: true }).window;
+  const data = sampleData();
+  edit(data);
+  const [r] = await fillAll(scan(document), { ...buildFacts(data), never_worked_here: never }, { wait: () => Promise.resolve() });
+  return [document.getElementById("y").checked, document.getElementById("n").checked, r.status];
+}
+
+test("worked here before is No only when the setting says so and no saved job is there", async () => {
+  assert.deepEqual(await worked(WORKED), [false, true, "review"]);
+  assert.deepEqual(await worked("Have you previously worked for Initech?"), [false, true, "review"]);
+  assert.deepEqual(await worked("Are you a current or former employee of Initech?"), [false, true, "review"]);
+  assert.deepEqual(await worked(WORKED, false), [false, false, "needs"]);
+  assert.deepEqual(await worked("Have you ever worked for Acme or its subsidiaries?"), [false, false, "needs"]);
+  assert.deepEqual(await worked("Have you ever worked with Java?"), [false, false, "needs"]);
+  assert.deepEqual(await worked("Have you ever worked for a government agency?"), [false, false, "needs"]);
+  assert.deepEqual(await worked("Do you have a relative who has worked for Initech?"), [false, false, "needs"]);
+});
+
+test("a field the person answered turns green, at once and on the next Fill", async () => {
+  const fills = require("../src/content/fill.js");
+  const { window } = new JSDOM(`<form>${list("q", "Which office is closest to you?", ["Reno", "Provo"])}<label for="b">Badge number*</label><input id="b" required></form>`, { pretendToBeVisual: true });
+  const { document } = window;
+  const mark = (id) => document.getElementById(id).getAttribute("data-jfh");
+  const run = () => fillAll(scan(document), {}, { wait: () => Promise.resolve() });
+  const results = await run();
+  assert.deepEqual([mark("q"), mark("b")], ["needs", "needs"]);
+  document.getElementById("q").value = "Reno";
+  const turned = fills.answered(results);
+  assert.deepEqual(turned.map((r) => r.d.el.id), ["q"]);
+  assert.deepEqual([mark("q"), mark("b")], ["filled", "needs"]);
+  assert.equal(results[0].status, "kept");
+  document.getElementById("b").value = "77";
+  await run();
+  assert.equal(mark("b"), "filled");
+});
+
+test("an answer turns its field green while the person is still on the page", async () => {
+  const { fillAll: all, watchAnswers } = require("../src/content/fill.js");
+  const { window } = new JSDOM(`<form><label for="b">Badge number*</label><input id="b" required></form>`, { pretendToBeVisual: true });
+  const box = window.document.getElementById("b");
+  const results = await all(scan(window.document), {}, { wait: () => Promise.resolve() });
+  let told = 0;
+  const stop = watchAnswers(window.document, results, () => told++, { delay: 0, trusted: () => true });
+  const leave = async () => { box.dispatchEvent(new window.Event("focusout", { bubbles: true })); await new Promise((r) => setTimeout(r, 5)); };
+  await leave();
+  assert.deepEqual([box.getAttribute("data-jfh"), told], ["needs", 0]);
+  box.value = "77";
+  await leave();
+  assert.deepEqual([box.getAttribute("data-jfh"), told], ["filled", 1]);
+  stop();
 });

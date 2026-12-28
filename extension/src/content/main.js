@@ -403,7 +403,8 @@
     };
     const page = ns.applyLink && isTop && !base.embedded.length ? ns.applyLink.look(document, fields, ns.scan.visible) : null;
 
-    const bundle = await ask({ type: "bundle" });
+    const [bundle, chosen] = await Promise.all([ask({ type: "bundle" }), ask({ type: "fillChoices" })]);
+    const choices = (chosen.ok && chosen.data) || {};
     if (ctl !== ns.control) return;
     if (!bundle.ok) {
       ns.review.show({ ...base, error: bundle.error || "Couldn't read your saved data." });
@@ -412,6 +413,7 @@
     }
     const data = bundle.data;
     const facts = ns.profile.buildFacts(data);
+    if (choices.neverWorkedHere && ns.workday && ns.workday.isWorkday(document)) facts.never_worked_here = true;
     let profileUrl = null;
     try {
       profileUrl = data.web_url ? new URL("/profile", data.web_url).href : null;
@@ -426,13 +428,13 @@
     const skip = new Set(account ? account.results.map((r) => r.d.el) : []);
     // Workday's own parts first (repeatable panels, prompts, split dates);
     // the general fill leaves every element they dealt with alone.
-    const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped }) : null;
+    const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped, tickAgreements: choices.tickAgreements, skipSkills: choices.workdaySkills === false }) : null;
     if (workday) workday.handled.forEach((el) => skip.add(el));
     const ownForm = !ns.applyLink || ns.applyLink.ownForm(fields, isTop ? ns.scan.embeddedForms(document, true) : []);
     const own = (d) => ownForm && !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel));
     const results = [
       ...(workday ? workday.results : []),
-      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped })),
+      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickAgreements: choices.tickAgreements })),
     ];
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);
@@ -538,6 +540,8 @@
     ns.review.show(view);
     if (account && account.pressed) sayAfterPress(ctl, view);
     ns.results = results;
+    if (ns.stopWatchingAnswers) ns.stopWatchingAnswers();
+    ns.stopWatchingAnswers = ns.fill.watchAnswers(document, results, () => ns.review.show(view));
     ns.questionButton.show(document, results, writer);
     // Auto Apply's queue (src/queue.js) marks the tab Ready or Needs you from
     // this count. Outside a queue tab the service worker ignores it.
