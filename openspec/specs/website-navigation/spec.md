@@ -79,21 +79,6 @@ On a phone the landing page's menu SHALL open straight under the top bar, which 
 - **WHEN** an invite-only site's landing page opens in a window 320 pixels wide
 - **THEN** the logo and Menu are both whole, and Join the Waitlist is in the page below
 
-### Requirement: Home recommends the desktop app
-On a computer-wide window Home SHALL show a card that recommends the desktop app and opens the Desktop App page at `/desktop`. The page SHALL offer the newest release's installers for Mac, Windows and Linux and say what each system asks the first time. Home SHALL NOT show the card inside HireLoop's own apps.
-
-#### Scenario: Opening the page from Home
-- **WHEN** a person presses Try the Desktop App on Home
-- **THEN** the Desktop App page opens with installers for Mac, Windows and Linux
-
-#### Scenario: Inside the desktop app
-- **WHEN** Home opens in HireLoop's desktop or phone app
-- **THEN** the card is not there
-
-#### Scenario: An old address
-- **WHEN** a person opens `/auto-apply/desktop`
-- **THEN** the Desktop App page opens
-
 ### Requirement: Help opens from the top bar
 The signed-in web app's top bar SHALL show a Help icon beside the bell on
 screens at least 640 pixels wide, and the account menu SHALL have a Help row at
@@ -104,15 +89,16 @@ Chrome extension, and how to fill an application.
 - **WHEN** the user presses the ? on Home
 - **THEN** `/help` opens with the guides
 
-### Requirement: Home suggests the Chrome extension
-On a computer, Home SHALL suggest the extension while the page cannot see it,
-and SHALL NOT suggest it in HireLoop's own apps. Dismiss SHALL hide it for good
-in that browser.
+### Requirement: Home does not promote the apps
+Home SHALL NOT show a card or suggestion for the desktop app or the Chrome extension. The landing page offers both.
 
-#### Scenario: No extension
-- **WHEN** a user without the extension opens Home in Chrome
-- **THEN** Home suggests it, with a button to the Chrome Web Store, or to Help's steps while there is no listing
+#### Scenario: Opening Home without the extension
+- **WHEN** a signed-in person without the extension or the desktop app opens Home
+- **THEN** Home shows no suggestion for either
 
-#### Scenario: Extension connected
-- **WHEN** the extension is connected to this site
-- **THEN** Home shows no suggestion
+### Requirement: The Desktop App page offers the installers
+The Desktop App page at `/desktop` SHALL offer the newest release's installers for Mac, Windows and Linux and say what each system asks the first time.
+
+#### Scenario: An old address
+- **WHEN** a person opens `/auto-apply/desktop`
+- **THEN** the Desktop App page opens

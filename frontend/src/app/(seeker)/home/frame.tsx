@@ -26,7 +26,6 @@ export function HomeFrame({
   topMatches,
   profile,
   activity,
-  desktop,
 }: {
   /** The extension's one-time "installed" toast (./installed-toast.tsx,
    *  KAN-864); draws nothing itself, so ./loading.tsx passes none. */
@@ -37,7 +36,6 @@ export function HomeFrame({
   topMatches: ReactNode;
   profile: ReactNode;
   activity: ReactNode;
-  desktop?: ReactNode;
 }) {
   return (
     <div
@@ -64,8 +62,6 @@ export function HomeFrame({
           {activity}
         </div>
       </div>
-
-      {desktop}
     </div>
   );
 }

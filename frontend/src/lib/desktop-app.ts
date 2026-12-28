@@ -1,5 +1,3 @@
-export const DESKTOP_PAGE = "/desktop";
-
 const LATEST = "https://github.com/RLinV1/HireLoop/releases/latest/download";
 
 export type DesktopSystem = {

@@ -35,7 +35,7 @@ const under = (pathname: string, path: string) =>
  * looked for them there. Its address stays under /auto-apply, which the
  * extension opens, so this row gives way to Documents' tabs on it.
  *
- * THE DESKTOP APP IS NOT A TAB (2026-12-26): Home recommends it and its page
+ * THE DESKTOP APP IS NOT A TAB (2026-12-26): its page
  * is /desktop. With Swipe off Queue is alone, so no row is drawn.
  *
  * SWIPE IS AN EXPERIMENTAL TAB (2026-12-23): the phone apps' deck, after
