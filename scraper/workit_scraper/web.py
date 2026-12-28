@@ -10,7 +10,10 @@ too, under the same rules.
 from __future__ import annotations
 
 import json
+import ssl
+import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -35,7 +38,23 @@ class _SameOriginRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_OPENER = urllib.request.build_opener(_SameOriginRedirects)
+def _context() -> ssl.SSLContext:
+    """Python's default certificate checks, without the expired roots Windows
+    keeps: OpenSSL picks one of those over a good root of the same name, and then
+    refuses a site whose own certificate is fine (every Workday board, 2026-12-27)."""
+    context = ssl.create_default_context()
+    if sys.platform != "win32":
+        return context
+    roots = zip(context.get_ca_certs(), context.get_ca_certs(binary_form=True), strict=True)
+    now = time.time()
+    good = [der for root, der in roots if ssl.cert_time_to_seconds(root["notAfter"]) > now]
+    return ssl.create_default_context(cadata=b"".join(good))
+
+
+_TLS = _context()
+_OPENER = urllib.request.build_opener(
+    _SameOriginRedirects, urllib.request.HTTPSHandler(context=_TLS)
+)
 
 _lock = threading.Lock()
 _requests = 0
@@ -53,7 +72,11 @@ def stats() -> dict[str, int]:
 def cookie_opener() -> urllib.request.OpenerDirector:
     """An opener that keeps one board read's cookies, for a list that answers only
     within the session its search page started (BrassRing). Same redirect rule."""
-    return urllib.request.build_opener(_SameOriginRedirects, urllib.request.HTTPCookieProcessor())
+    return urllib.request.build_opener(
+        _SameOriginRedirects,
+        urllib.request.HTTPSHandler(context=_TLS),
+        urllib.request.HTTPCookieProcessor(),
+    )
 
 
 def _send(

@@ -930,6 +930,8 @@ test("on a shared hiring host the link stays with the same company", async () =>
   for (const [from, link, followed] of [
     ["https://acme.bamboohr.com/careers/1", "https://evil.bamboohr.com/careers/9", false],
     ["https://acme.bamboohr.com/careers/1", "https://acme.bamboohr.com/careers/1/apply", true],
+    ["https://acme.eightfold.ai/careers/job/996478597866", "https://acme.eightfold.ai/careers/apply?pid=996478597866", true],
+    ["https://acme.eightfold.ai/careers/job/996478597866", "https://evil.eightfold.ai/careers/apply?pid=996478597866", false],
     [lever, `${lever}/apply`, true],
     [lever, "https://jobs.lever.co/evil/apply", false],
     [lever, "https://jobs.eu.lever.co/acme/apply", false],
@@ -938,7 +940,7 @@ test("on a shared hiring host the link stays with the same company", async () =>
     ["https://jobs.dayforcehcm.com/en-US/acme/x/jobs/1", "https://jobs.dayforcehcm.com/en-US/evil/x/apply", false],
   ]) {
     const w = await onPosting();
-    w.deps.hiringHost = (host) => /(bamboohr\.com|lever\.co|greenhouse\.io)$/.test(host);
+    w.deps.hiringHost = (host) => /(bamboohr\.com|eightfold\.ai|lever\.co|greenhouse\.io)$/.test(host);
     const all = await w.deps.store.get("queueTabs");
     const site = new URL(from).hostname.split(".").slice(-2).join(".");
     Object.assign(all[w.tab], { url: from, sites: [site], postings: { [site]: null } });

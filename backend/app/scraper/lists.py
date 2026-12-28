@@ -84,6 +84,7 @@ ORDER = ("simplify", "jobright")
 WINDOW_SLACK_DAYS = 3
 CLOSE_FLOOR = 50
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
+_ICIMS_NUMBER = re.compile(r"/jobs/(\d+)/")
 _NUMBER = re.compile(r"(?<![0-9a-z])(?:[a-z]{0,3}[-_]?)?(\d{5,})(?![0-9])", re.IGNORECASE)
 # Hosts where a posting number is only unique within one company's site.
 _PER_SITE = ("myworkdayjobs.com", "oraclecloud.com", "icims.com", "ultipro.com")
@@ -98,6 +99,8 @@ def posting_key(url: str) -> tuple[str, str] | None:
         return None
     host, rest = match.group(1).lower().removeprefix("www."), match.group(2)
     site = host if host.endswith(_PER_SITE) else ".".join(host.split(".")[-2:])
+    if host.endswith("icims.com") and (number := _ICIMS_NUMBER.match(rest)):
+        return (site, number[1])
     found = _UUID.findall(rest)
     if found:
         return (site, found[-1].lower())

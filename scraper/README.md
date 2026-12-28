@@ -14,6 +14,14 @@ python3 -m workit_scraper --offline    # no network; re-render from the last liv
 uvx pytest                             # tests
 ```
 
+Workday refuses most cloud servers, so you can read it from home. This reads only the
+Workday and iCIMS boards, then pushes their jobs to the `home-postings` branch, which the
+next Scrape jobs run adds to the snapshot. It needs push access to the repo.
+
+```sh
+python publish_from_home.py            # --no-push reads without sending
+```
+
 In the self-hosted stack the backend's `jobs` service runs the same readers
 (`python -m app.scripts.job_refresh`; `python -m app.scripts.scrape_worker`
 runs one round by hand) and writes to the database. A fresh stack fills its
