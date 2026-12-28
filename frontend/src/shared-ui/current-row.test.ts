@@ -4,14 +4,15 @@ import { test } from "node:test";
 import { currentRow } from "./current-row.ts";
 
 const rows = [
-  { href: "/home", also: ["/profile"] },
+  { href: "/home" },
   { href: "/auto-apply" },
   { href: "/resumes", also: ["/cover-letters", "/auto-apply/info"] },
+  { href: "/profile" },
 ];
 
 test("a row owns its path and the pages under it", () => {
   assert.equal(currentRow(rows, "/home"), 0);
-  assert.equal(currentRow(rows, "/profile"), 0);
+  assert.equal(currentRow(rows, "/profile"), 3);
   assert.equal(currentRow(rows, "/auto-apply/swipe"), 1);
   assert.equal(currentRow(rows, "/resumes/abc"), 2);
 });

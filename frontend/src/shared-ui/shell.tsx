@@ -11,6 +11,7 @@ import {
   HomeGlyph,
   JobsGlyph,
   PasswordsGlyph,
+  ProfileGlyph,
   TrackerGlyph,
 } from "./glyphs.tsx";
 import { UserIcon } from "./icons.tsx";
@@ -118,8 +119,8 @@ export function AccountChip({
 /**
  * The rail's sections, in the order the work goes (the reasons for each are
  * in (seeker)/seeker-sidebar.tsx): Home, Jobs, Auto Apply, Tracker,
- * Documents, Experiences, Passwords (the Password Manager), then Inbox and Calendar while they are live.
- * Profile opens from Home's card and the account menu (2026-12-25). One list, so the website's rail and the window's never differ.
+ * Documents, Experiences, Passwords (the Password Manager), then Inbox and Calendar while they are live, and
+ * Profile (back since 2026-12-27, Raymond's call). One list, so the website's rail and the window's never differ.
  * Each row draws HireLoop's own glyph (./glyphs.tsx, the Orbit revamp);
  * Inbox keeps Phosphor's tray until it has one.
  */
@@ -133,7 +134,7 @@ export function seekerRail({
   return [
     {
       items: [
-        { href: "/home", also: ["/profile"], label: "Home", Icon: HomeGlyph },
+        { href: "/home", label: "Home", Icon: HomeGlyph },
         { href: "/jobs", also: ["/search", "/companies"], label: "Jobs", Icon: JobsGlyph },
         { href: "/auto-apply", label: "Auto Apply", Icon: AutoApplyGlyph },
         { href: "/applications", label: "Tracker", Icon: TrackerGlyph },
@@ -147,6 +148,7 @@ export function seekerRail({
         { href: "/passwords", label: "Passwords", Icon: PasswordsGlyph },
         ...(inbox ? [{ href: "/inbox", label: "Inbox", Icon: TrayIcon }] : []),
         ...(calendar ? [{ href: "/calendar", label: "Calendar", Icon: CalendarGlyph }] : []),
+        { href: "/profile", label: "Profile", Icon: ProfileGlyph },
       ],
     },
   ];
