@@ -2,7 +2,7 @@
 How Auto Apply works for one applicant (Settings > Auto Apply, and the
 experimental swipe deck). No row means the defaults: submit_for_me and
 tick_terms on, swipe_deck off (alembic c8e2f4a7b915), create_account_for_me
-on (alembic b3d7a1c95e42).
+on (alembic b3d7a1c95e42), submit_without_review off (alembic a7d2c9e4b610).
 
 ex: applicant 7 turned off Submit for Me, so the extension fills their
 queued jobs and leaves Submit to them
@@ -27,5 +27,6 @@ class Auto_Apply_Settings(BaseModel):
     # true whatever is stored.
     tick_terms: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     create_account_for_me: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    submit_without_review: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # The website's Swipe page (Settings > Experimental features).
     swipe_deck: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

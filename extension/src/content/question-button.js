@@ -149,6 +149,9 @@
     function done(q) {
       q.busy = false;
       paint(q);
+      setTimeout(() => {
+        if (!state.dead && hooks.onSettled && !state.items.some((i) => i.busy || i.batch)) hooks.onSettled();
+      }, 0);
     }
 
     function deliver(q, res) {
@@ -392,5 +395,9 @@
     return (results || []).some((r) => r.d && r.d.el && written.has(r.d.el) && Boolean(boxText(r.d.el)));
   }
 
-  return { show, remove, answerAll, holdsWritten, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
+  function holdsGaps(results) {
+    return (results || []).some((r) => r.d && r.d.el && written.has(r.d.el) && /\[[^\]\n]{1,80}\]/.test(boxText(r.d.el)));
+  }
+
+  return { show, remove, answerAll, holdsWritten, holdsGaps, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
 });

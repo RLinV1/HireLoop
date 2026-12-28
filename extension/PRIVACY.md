@@ -40,7 +40,9 @@ receive nothing.
 - It presses Submit for you only on a queued Auto Apply job, with **Submit
   for me** on (Settings > Auto Apply on your HireLoop, on by default), when
   the form was filled with nothing left for you and has no CAPTCHA or
-  account form. Turn it off there to press every Submit yourself.
+  account form. Turn it off there to press every Submit yourself. **Submit
+  Without Review** (off by default) also lets it send answers HireLoop AI
+  wrote, and go through a Workday form step by step, without you reading them.
 - With **Create Accounts for Me** on (Settings > Auto Apply, on by default),
   it presses a job site's Create Account button on a form it filled from the
   account saved on your server, once for each saved account, and presses Sign In

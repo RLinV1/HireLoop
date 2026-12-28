@@ -118,6 +118,7 @@ export class Account {
       tick_terms: true,
       swipe_deck: true,
       create_account_for_me: true,
+      submit_without_review: false,
     });
     const matches = await this.mine("GET", "/auto-apply/matches?size=50");
     this.company = (await this.call("GET", "/companies?q=Acmeworks")).companies[0].key;

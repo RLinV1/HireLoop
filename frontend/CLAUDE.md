@@ -438,7 +438,8 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   self-identification card stays closed while reading (`concealed`).
 - **Auto Apply's settings are the student's own** (`lib/auto-apply-settings*.ts`,
   Settings > Auto Apply and Experimental Features): Submit for Me and Tick
-  Terms Boxes are on until turned off, the Swipe tab off until ticked on.
+  Terms Boxes are on until turned off; Submit Without Review and the Swipe
+  tab are off until ticked on.
   The API takes the whole object, so a switch saves through
   `saveAutoApplySetting`, which changes one value over what the API has now.
   A new experimental feature gets a row in Experimental Features, off by

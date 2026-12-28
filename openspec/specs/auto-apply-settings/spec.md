@@ -10,12 +10,12 @@ such as the Swipe tab, and show what Auto Apply accepted for each application.
 
 ### Requirement: Settings shows the Auto Apply choices
 
-The website SHALL show Submit for Me in Settings > Auto Apply, on until the user turns it off, SHALL save a change at once, and SHALL NOT show a choice about terms boxes. A setting the server cannot read SHALL show an error, never a guessed state.
+The website SHALL show Submit for Me in Settings > Auto Apply, on until the user turns it off, and Submit Without Review, off until the user turns it on. It SHALL save a change at once, and SHALL NOT show a choice about terms boxes. A setting the server cannot read SHALL show an error, never a guessed state.
 
 #### Scenario: A new user opens Auto Apply settings
 
 - **WHEN** a user who never changed them opens Settings > Auto Apply
-- **THEN** Submit for Me is on and there is no terms box switch
+- **THEN** Submit for Me is on, Submit Without Review is off and there is no terms box switch
 
 #### Scenario: Turning one off keeps the other
 

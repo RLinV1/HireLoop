@@ -46,10 +46,12 @@ test("src/ never submits a form, and clicks only in safeClick and the three chec
     else clicks += found;
   }
   assert.equal(clicks, 1);
-  assert.equal(presses, 3, "one press each in pressSubmit, pressSignIn and pressCreateAccount");
+  assert.equal(presses, 4, "one press each in pressSubmit, pressNext, pressSignIn and pressCreateAccount");
   const own = fs.readFileSync(path.join(root, "src/content/submit.js"), "utf8");
   const press = own.slice(own.indexOf("function pressSubmit"), own.indexOf("return { termsBox"));
-  assert.match(press, /if \(!canSubmit\(doc\)\) return false;\s*const el = finalSubmit\(doc\);[\s\S]*el\.click\(\)/);
+  assert.match(press, /if \(!canSubmit\(doc, handsOff\)\) return false;\s*const el = finalSubmit\(doc\);[\s\S]*el\.click\(\)/);
+  const onward = own.slice(own.indexOf("function pressNext"), own.indexOf("const CREATE ="));
+  assert.match(onward, /if \(!canContinue\(doc\)\) return false;[\s\S]*nextButton\(doc\)\.click\(\)/);
   const create = own.slice(own.indexOf("function pressCreateAccount"), own.indexOf("return { termsBox"));
   assert.match(create, /if \(createBlocked\(doc, found, saved, results\)\) return false;\s*const el = createButton\(found\.scope\);[\s\S]*\.click\(\)/);
   assert.equal((create.match(/\.click\s*\(/g) || []).length, 1);
@@ -60,9 +62,14 @@ test("src/ never submits a form, and clicks only in safeClick and the three chec
   assert.equal((main.match(/pressSignIn\(/g) || []).length, 1);
   assert.equal((main.match(/pressCreateAccount\(/g) || []).length, 1);
   assert.match(main, /data\.auto_apply && data\.auto_apply\.create_account_for_me && !ctl\.stopped/);
-  assert.match(main, /submitFor = Boolean\(data\.auto_apply && data\.auto_apply\.submit_for_me\) && !workday && !account && !ctl\.stopped;/);
-  assert.match(main, /counts\.submit = submitFor && [^;]*!ns\.questionButton\.holdsWritten\(results\) && [^;]*canSubmit\(document\);/);
-  assert.match(main, /if \(!submitFor [^)]*ns\.questionButton\.holdsWritten\(ns\.results\)\) return false;/, "an answer HireLoop AI wrote is never submitted for the applicant");
+  assert.match(main, /const maySubmit = Boolean\(data\.auto_apply && data\.auto_apply\.submit_for_me\) && !account && !ctl\.stopped;/);
+  assert.match(main, /handsOff = maySubmit && choice\.submit_for_me === true && choice\.submit_without_review === true;/, "off unless the server says the person turned it on");
+  assert.match(main, /submitFor = maySubmit && \(handsOff \|\| !workday\);/);
+  assert.equal((main.match(/pressNext\(/g) || []).length, 1);
+  assert.match(main, /if \(!handsOff \|\| !workday \|\| state !== "ready"[^;]*!complete\(counts\)[^;]*\) return false;[\s\S]{0,200}pressNext\(document\)/, "only in a Ready queue tab, with nothing left on the step");
+  assert.match(main, /counts\.submit = submitFor && [^;]*!unread\(results\) && [^;]*canSubmit\(document, handsOff\);/);
+  assert.match(main, /if \(!submitFor [^;]*unread\(ns\.results\)\) return false;/, "an answer HireLoop AI wrote is submitted only with Submit Without Review");
+  assert.match(main, /const unread = \(results\) => \(handsOff \? ns\.questionButton\.holdsGaps\(results\) : ns\.questionButton\.holdsWritten\(results\)\);/);
   assert.match(main, /const submits = counts\.submit && \(await queued\) === "ready";\s*if \([^)]*&& !submits\) ns\.questionButton\.answerAll\(\);/, "a form about to be submitted gets no new answers");
   assert.match(main, /pressSubmit\(/);
   assert.equal((main.match(/pressSubmit\(/g) || []).length, 1, "pressed only from the queue's ask");

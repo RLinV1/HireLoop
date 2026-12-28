@@ -16,7 +16,8 @@ student = test_built_resumes.student
 pytestmark = pytest.mark.anyio
 
 GREENHOUSE = "https://job-boards.greenhouse.io/acme/jobs/1"
-DEFAULTS = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False, "create_account_for_me": True}
+DEFAULTS = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False, "create_account_for_me": True,
+            "submit_without_review": False}
 
 
 async def test_nothing_saved_answers_the_defaults(student):
@@ -27,7 +28,8 @@ async def test_nothing_saved_answers_the_defaults(student):
 
 async def test_a_saved_choice_is_kept_and_reaches_the_extension(student):
     client, me = student
-    choice = {"submit_for_me": False, "tick_terms": True, "swipe_deck": True, "create_account_for_me": False}
+    choice = {"submit_for_me": False, "tick_terms": True, "swipe_deck": True, "create_account_for_me": False,
+              "submit_without_review": True}
     res = await client.put(f"{me}/auto-apply/settings", json=choice)
     assert (res.status_code, res.json()) == (200, choice)
     assert (await client.get(f"{me}/auto-apply/settings")).json() == choice
@@ -99,8 +101,8 @@ async def test_terms_boxes_are_always_ticked_whatever_was_saved(student):
 
 async def test_an_older_app_that_omits_a_setting_keeps_it(student):
     client, me = student
-    await client.put(f"{me}/auto-apply/settings", json={**DEFAULTS, "create_account_for_me": False})
+    await client.put(f"{me}/auto-apply/settings", json={**DEFAULTS, "create_account_for_me": False, "submit_without_review": True})
     older = {"submit_for_me": False, "tick_terms": True, "swipe_deck": False}
     res = await client.put(f"{me}/auto-apply/settings", json=older)
-    assert res.json() == {**older, "create_account_for_me": False}
+    assert res.json() == {**older, "create_account_for_me": False, "submit_without_review": True}
     assert (await client.get("/autofill/me")).json()["auto_apply"] == res.json()
