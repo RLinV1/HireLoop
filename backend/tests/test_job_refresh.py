@@ -26,6 +26,7 @@ def _no_snapshot(monkeypatch):
 
     monkeypatch.setattr(job_refresh, "seed_once", no_seed)
     monkeypatch.setattr(job_refresh, "sweep", no_sweep)
+    monkeypatch.setattr(job_refresh, "add_workday", no_sweep)
 
 
 @pytest.fixture(autouse=True)
