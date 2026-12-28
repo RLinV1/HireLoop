@@ -307,8 +307,9 @@ and a posting older than the window SHALL NOT be closed as gone from its board.
 ### Requirement: Workday refusals are waited out briefly
 
 The scraper SHALL ask a refused Workday request at most five more times, and SHALL
-stop asking Workday for the run after 25 refusals with no answer between them. A board
-it does not read for either reason SHALL record no failure.
+stop asking a Workday data center after 25 refusals with no answer between them, until
+its next look at the refused boards. A board it does not read for either reason SHALL
+record no failure.
 
 #### Scenario: A random refusal
 
@@ -318,7 +319,7 @@ it does not read for either reason SHALL record no failure.
 #### Scenario: A site that blocks us
 
 - **WHEN** 25 requests in a row are refused
-- **THEN** the boards not yet read are left for a later run and record no failure
+- **THEN** that data center's boards not yet read are left for a later look or run and record no failure
 
 ### Requirement: A board posting keeps its own page's date and places
 
