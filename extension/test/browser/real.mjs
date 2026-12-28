@@ -187,7 +187,14 @@ await check("sign-in: a wrong password is refused, the right one signs in", asyn
   assert.equal(await popup.textContent("#who"), PERSON.email);
   assert.equal(await popup.inputValue("#password"), "", "the password box is emptied");
   const local = await worker.evaluate(() => chrome.storage.local.get(null));
-  const session = await worker.evaluate(() => chrome.storage.session.get(null));
+  const session = await worker.evaluate(async () => {
+    for (let tries = 0; tries < 100; tries += 1) {
+      const now = await chrome.storage.session.get(null);
+      if (now.bundle) return now;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return chrome.storage.session.get(null);
+  });
   assert.equal(local.refreshToken, undefined, "the refresh token isn't in storage content scripts can read");
   assert.ok(await worker.evaluate(() => readSecret("refreshToken")), "it is in the extension's own IndexedDB");
   assert.equal(local.accessToken, undefined, "the access token is never in local storage");
@@ -287,7 +294,8 @@ await check("workday-like step: listbox state picked, country kept, device type 
   assert.equal(await page.textContent("#country-btn"), "United States of America");
   assert.equal(await page.textContent("#dev-btn"), "Select One");
   assert.equal(await mark(page, "#dev-btn"), "needs");
-  assert.equal(await page.$eval("[name=candidateIsPreviousWorker]:checked", () => true).catch(() => false), false);
+  assert.equal(await checked(page, "#prev-no"), true);
+  assert.equal(await mark(page, "#prev-no"), "review");
 });
 
 await check("React + react-select: React state updated, follow-up question answered, unknowns flagged", async () => {
@@ -384,7 +392,8 @@ await check("workday multi-step: each step filled after the applicant moves on; 
   assert.equal(await page.textContent("#addressSection_countryRegion"), "New York");
   assert.equal(await page.textContent("#country"), "United States of America");
   assert.equal(await mark(page, "#source"), "filled");
-  assert.equal(await mark(page, "#prevWorker0"), "needs");
+  assert.equal(await checked(page, "#prevWorker1"), true);
+  assert.equal(await mark(page, "#prevWorker0"), "review");
   assert.equal(await page.textContent("#phone-device-type"), "Mobile");
   assert.equal(await mark(page, "#phone-device-type"), "review");
   // The applicant answers the rest and moves on.
