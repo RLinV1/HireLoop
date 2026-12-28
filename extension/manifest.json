@@ -33,9 +33,11 @@
     "storage",
     "tabGroups"
   ],
-  "optional_host_permissions": [
-    "http://*/*",
+  "host_permissions": [
     "https://*/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*"
   ],
   "web_accessible_resources": [
     {

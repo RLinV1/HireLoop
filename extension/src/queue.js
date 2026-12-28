@@ -329,7 +329,7 @@
           if (loadedTab && loadedTab.status === "complete" && !(await heard.get(tab.id))) loaded(tab.id).catch(() => {});
         }
         if (!started.length && blocked) {
-          throw new Error("HireLoop isn't allowed to fill job sites yet. Open Settings in the HireLoop side panel and tick Work on every job site.");
+          throw new Error("Chrome is keeping HireLoop off job sites. Open chrome://extensions, press Details on HireLoop and set Site access to On all sites.");
         }
         if (started.length) {
           await saveClosed((await closed()).filter((id) => !started.includes(id)));

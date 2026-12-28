@@ -47,8 +47,8 @@ receive nothing.
   to press every Create Account yourself.
 
 - On every form it fills, it ticks the terms,
-  privacy-policy and data-processing boxes, and your server keeps the list
-  of boxes it ticked on that application.
+  privacy-policy and data-processing boxes, and presses I Agree on a site's own
+  privacy or terms notice. Your server keeps the list on that application.
 - It never collects passwords, one-time or verification codes, government or
   tax ids, birth dates, bank, card or other payment fields, CAPTCHA or hidden
   fields, the contents of files you attach (only the file name), or the
@@ -73,9 +73,12 @@ off "Show Autofill with HireLoop AI on job questions" and it drafts nothing.
 ## Your control
 
 - **Sign out** in the side panel ends the session and deletes the saved token.
-- **Forget server** removes the saved address and every site permission
-  the extension holds: your server's, your web app's and Auto Apply's
-  permission for job sites.
+- **Site access:** installing the extension lets it read and change https
+  sites, because it fills applications on many sites. It sends nothing about a
+  page that is not a job or an application. Limit it in Chrome:
+  `chrome://extensions` > HireLoop > Details > Site access.
+- **Forget server** removes the saved address and any permission the
+  extension asked you for to reach a server on plain http.
 - Removing the extension deletes everything it stored in the browser.
 - Data on your server is yours. Delete it there, or on the live site by
   deleting your account.

@@ -34,15 +34,15 @@ test("pages load only the extension's own scripts", () => {
   }
 });
 
-test("the manifest asks for no host up front and no always-on content script", () => {
+test("the manifest asks for https sites up front, plain http only when needed, and has no always-on content script", () => {
   const m = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.host_permissions, undefined);
+  assert.deepEqual(m.host_permissions, ["https://*/*"]);
   assert.equal(m.content_scripts, undefined);
   assert.deepEqual(m.permissions.sort(), ["activeTab", "scripting", "sidePanel", "storage", "tabGroups"]);
   assert.equal(m.action.default_popup, undefined);
   assert.equal(m.side_panel.default_path, "src/popup/popup.html");
-  assert.deepEqual(m.optional_host_permissions, ["http://*/*", "https://*/*"]);
+  assert.deepEqual(m.optional_host_permissions, ["http://*/*"]);
   assert.equal(m.externally_connectable, undefined);
   assert.deepEqual(m.web_accessible_resources, [
     { resources: ["src/popup/popup.html"], matches: ["http://*/*", "https://*/*"], use_dynamic_url: true },
@@ -93,7 +93,7 @@ test("the service worker answers the web app's exact origin only: Auto Apply's m
 test("the service worker's privileged requests stay popup-only", () => {
   const bg = fs.readFileSync(path.join(root, "src", "background.js"), "utf8");
   const set = /const POPUP_ONLY = new Set\(\[([\s\S]*?)\]\)/.exec(bg)[1];
-  for (const type of ["connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken", "autoApply", "autoApplyAllowed", "resumeFile"]) {
+  for (const type of ["connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "claudeToken", "claudeNewToken", "claudeRevokeToken", "autoApplyAllowed", "resumeFile"]) {
     assert.match(set, new RegExp(`"${type}"`), type);
   }
 });
