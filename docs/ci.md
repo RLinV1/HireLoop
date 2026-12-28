@@ -30,6 +30,7 @@ each one yourself.
 | Android app on an emulator (`android-emulator.yml`) | when `android/**`, the auth, session or auto apply backend files, or the Compose file change | the app's instrumented tests on an Android 14 emulator against the Compose stack with seeded postings and throwaway accounts (`android/CLAUDE.md`, Emulator tests) |
 | iOS app (`ios.yml`) | when `ios/**` changes | HireLoopCore's unit tests, the app's UI tests on an iPhone simulator against a stand-in API, and an unsigned `.ipa` kept as the run's artifact, on a macOS runner (`ios/CLAUDE.md`) |
 | Website tour (`website-tour.yml`) | Mondays at 09:00 UTC, before the weekly release, and by hand | every page of the built website in a real Chromium against the Compose stack, and the 80% floor below ("The website tour") |
+| Demo film (`demo-film.yml`) | a branch that changes `extension/test/browser/film/`, and by hand | films the real website and extension on made-up data, renders the demo page video and keeps it as the `film-web` artifact (`frontend/docs/demo-film.md`) |
 | Gmail notices in Mailpit (`gmail-mailpit.yml`) | when the Gmail, Auto Apply or config backend files change | sends Auto Apply's emails to a local Mailpit and reads them back |
 | Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
 | Auto-merge (`auto-merge.yml`) | when Raymond opens a pull request to `main`, or marks a draft ready | turns on squash auto-merge ("Auto-merge" below) |
