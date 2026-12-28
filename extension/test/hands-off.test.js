@@ -37,7 +37,7 @@ async function queueTab(press) {
   return q;
 }
 
-async function apply({ settings, answer = "I like careful billing work.", extra = "", refuse = false, until = (_, states) => states.includes("ready") }) {
+async function apply({ settings, cached = settings, answer = "I like careful billing work.", extra = "", refuse = false, until = (_, states) => states.includes("ready") }) {
   const dom = load("workday-short.html", { url: URL_AT }).window;
   Object.defineProperty(dom.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
   if (refuse) dom.__workday.refuse = true;
@@ -48,7 +48,7 @@ async function apply({ settings, answer = "I like careful billing work.", extra 
   ns.review = { show() {} };
   const q = await queueTab(async () => ns.autoSubmit());
   const replies = {
-    bundle: async () => data,
+    bundle: async (m) => (m.fresh ? data : { ...data, auto_apply: { ...data.auto_apply, ...cached } }),
     fillChoices: async () => ({ tickAgreements: true, neverWorkedHere: true, workdaySkills: true }),
     aiStatus: async () => ({ writer: "local", local: true, claude: false, drafts_left: 20, auto: true }),
     draft: async () => ({ answer, missing: [], placeholders: [] }),
@@ -72,7 +72,7 @@ async function apply({ settings, answer = "I like careful billing work.", extra 
   while (Date.now() < end && !W.submitted && !until(W, states)) await tick(50);
   await tick(1500);
   ns.stopFill();
-  const out = { submitted: W.submitted && { ...W.submitted }, states, presses: [...W.presses] };
+  const out = { jobs: (await q.status()).jobs, submitted: W.submitted && { ...W.submitted }, states, presses: [...W.presses] };
   if (ns.stopWatchingSubmit) ns.stopWatchingSubmit();
   dom.close();
   return out;
@@ -100,9 +100,21 @@ describe("Submit Without Review", { concurrency: 6 }, () => {
     assert.ok(r.states.includes("ready"), "the step itself was filled");
   });
 
+  test("a setting turned on a moment ago counts, though the saved copy is older", async () => {
+    const r = await apply({ settings: ON, cached: { submit_for_me: false, submit_without_review: false }, until: () => false });
+    assert.deepEqual(r.presses, ["My Information", "Application Questions", "Review"]);
+  });
+
+  test("a setting turned off a moment ago counts, though the saved copy is older", async () => {
+    const r = await apply({ settings: { submit_for_me: false }, cached: ON });
+    assert.deepEqual(r.presses, []);
+    assert.ok(r.states.includes("ready"), "the step itself was filled");
+  });
+
   test("a CAPTCHA leaves the job to the person", async () => {
     const r = await apply({ settings: ON, extra: '<div class="g-recaptcha"></div>' });
     assert.deepEqual(r.presses, []);
+    assert.equal(r.jobs[0].reason, "submit_captcha");
     assert.ok(r.states.includes("ready"), "the step itself was filled");
   });
 
@@ -117,4 +129,20 @@ describe("Submit Without Review", { concurrency: 6 }, () => {
     assert.deepEqual(r.presses, ["My Information"]);
     assert.equal(r.states.at(-1), "needs_you");
   });
+});
+
+test("a second injection still knows which answers HireLoop AI wrote and which boxes were blank", async () => {
+  const dom = load("workday-short.html", { url: URL_AT }).window;
+  const box = dom.document.createElement("textarea");
+  dom.document.body.append(box);
+  const first = modules();
+  first.questionButton.written.add(box);
+  box.value = "I led [project name] there.";
+  const again = modules();
+  assert.equal(again.questionButton.holdsGaps([{ d: { el: box } }]), true);
+  assert.equal(again.questionButton.holdsWritten([{ d: { el: box } }]), true);
+  const d = { el: dom.document.createElement("input"), kind: "text", label: "Favorite color", required: true, filled: false };
+  await first.fill.fillOne(d, { key: null }, {}, {});
+  assert.equal((await again.fill.fillOne({ ...d, filled: true }, { key: null }, {}, {})).preset, undefined);
+  dom.close();
 });

@@ -563,16 +563,17 @@
     // Submit for me (Settings > Auto Apply): the queue presses Submit only on
     // a form this frame filled completely, with one final Submit and no bot
     // check, account form or further steps (src/content/submit.js).
-    const maySubmit = Boolean(data.auto_apply && data.auto_apply.submit_for_me) && !account && !ctl.stopped;
-    const fresh = maySubmit && data.auto_apply.submit_without_review === true ? await ask({ type: "bundle", fresh: true }) : null;
+    const fresh = !account && !ctl.stopped ? await ask({ type: "bundle", fresh: true }) : null;
     if (ctl !== ns.control) return;
     const choice = (fresh && fresh.ok && fresh.data && fresh.data.auto_apply) || {};
+    const maySubmit = choice.submit_for_me === true && !account && !ctl.stopped;
     handsOff = maySubmit && choice.submit_for_me === true && choice.submit_without_review === true;
     submitFor = maySubmit && (handsOff || !workday);
     const tally = () => {
       const counts = ns.fill.countLeft(results, account);
       if (ctl.stopped) counts.needs = Math.max(counts.needs, 1);
       counts.submit = submitFor && !results.some((r) => r.preset) && !unread(results) && ns.submit.canSubmit(document, handsOff);
+      counts.waits = submitFor && !counts.submit ? whyWaits(results) : null;
       if (handsOff && workday) {
         counts.account = false;
         if (!counts.total && (counts.submit || ns.submit.canContinue(document))) counts.total = 1;
@@ -584,6 +585,11 @@
       if (page && reply.ok && reply.data && !ctl.stopped) awaitForm();
       return reply.ok ? reply.data : null;
     });
+    recount = () => {
+      if (ctl !== ns.control || ctl.stopped) return;
+      counts = tally();
+      if (!counts.submit) report();
+    };
     const complete = (c) => c.total > 0 && !c.needs && !c.questions && !results.some((r) => r.preset) && !unread(results);
     const moveOn = (state) => {
       if (!handsOff || !workday || state !== "ready" || ctl !== ns.control || ctl.stopped || !complete(counts)) return false;
@@ -620,7 +626,14 @@
   const SUBMIT_WAIT_MS = 20000;
   let submitFor = false;
   let handsOff = false;
+  let recount = null;
   const unread = (results) => (handsOff ? ns.questionButton.holdsGaps(results) : ns.questionButton.holdsWritten(results));
+
+  function whyWaits(results) {
+    if (ns.submit.blocked(document, handsOff) === "bot_check") return "submit_captcha";
+    if (unread(results)) return "submit_answers";
+    return results.some((r) => r.preset) ? "submit_prefilled" : null;
+  }
 
   /**
    * The queue's ask to press this frame's Submit (src/queue.js, Submit for
@@ -634,7 +647,10 @@
     const arm = ns.stopWatchingSubmit && ns.stopWatchingSubmit.arm;
     if (!arm) return false;
     const pressed = ns.submit.pressSubmit(document, arm, handsOff);
-    if (!pressed) return false;
+    if (!pressed) {
+      if (recount) recount();
+      return false;
+    }
     submitFor = false;
     setTimeout(() => {
       if (ns.stopWatchingSubmit && ns.stopWatchingSubmit.confirmed && ns.stopWatchingSubmit.confirmed()) return;

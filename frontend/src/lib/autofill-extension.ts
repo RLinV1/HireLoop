@@ -77,7 +77,8 @@ function sendToExtension(message: {
  * an error, which their callers show. */
 
 /** Whether `run/open` opened new tabs (started) or found the batch's
- *  window already full (kept: nothing reloaded or filled again). */
+ *  window already full (kept: no new tab; an open one is filled again only
+ *  when it was picked or the Submit for Me settings changed). */
 export type FillStart = { fill: "started" | "kept" };
 
 /** What the extension's batch did with `run/open`: `jobIds` are the jobs
@@ -93,7 +94,7 @@ export type OpenApplicationResult =
  * five at once, fills each and marks it Ready or Needs you
  * (extension/src/queue.js). The message carries no URL: the extension
  * reads the queue from the API itself. Tabs already
- * open are left as they are. Resolves once the tabs have opened, or with
+ * open are left as they are, unless picked or the Submit for Me settings changed. Resolves once the tabs have opened, or with
  * why nothing opened; never throws. No answer means no extension, or one
  * turned off. Updates `useBrowserJobs`.
  *
