@@ -13,7 +13,7 @@ _PHRASE = re.compile(
     r"|(?<!zip )(?<!postal )\b(?:pass)?code(?: is\b:?|:))", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n\s*\n")
 _LISTED = {",", "/", "or", "and", ", or", ", and"}
-_YEAR_MARKS = ("\u00a9", "(c)", "copyright")
+_YEAR = re.compile(r"19[0-9]{2}|20[0-9]{2}")
 
 _WORKDAY = ("myworkday.com", "workday.com")
 _SUCCESSFACTORS = ("successfactors.com", "successfactors.eu")
@@ -44,10 +44,11 @@ def code_in(message: Email) -> str | None:
     groups: list[tuple[set[str], float]] = []
     previous = None
     for found in _CODE.finditer(text):
-        if text[max(0, found.start() - 12):found.start()].rstrip().lower().endswith(_YEAR_MARKS):
+        following = bisect_right(starts, found.start())
+        if _YEAR.fullmatch(found[0]) and (
+                not following or text[phrases[following - 1][1]:found.start()].strip(": \t\r\n\xa0")):
             continue
         sentence = bisect_right(breaks, found.start())
-        following = bisect_right(starts, found.start())
         gap = min((
             max(found.start() - end, start - found.end())
             for start, end in phrases[max(0, following - 1):following + 1]
