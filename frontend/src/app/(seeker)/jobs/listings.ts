@@ -434,13 +434,19 @@ export async function getJobMatch(
  *  for the Applied button on its page: `appliedAt` is when, or null when they
  *  haven't. `null` overall when there is no button to show: signed out, a
  *  company account, or the API unreachable. */
-export async function getApplied(id: string): Promise<{ appliedAt: string | null } | null> {
+export async function getApplied(
+  id: string,
+): Promise<{ appliedAt: string | null; sentResumeId?: string | null } | null> {
   const token = await viewerToken();
   if (!token) return null;
   try {
     const res = await apiGet(`/jobs/${encodeURIComponent(id)}/applied`, token);
     if (!res.ok) return null;
-    return { appliedAt: ((await res.json()) as { applied_at: string | null }).applied_at };
+    const body = (await res.json()) as {
+      applied_at: string | null;
+      sent_resume_id: string | null;
+    };
+    return { appliedAt: body.applied_at, sentResumeId: body.sent_resume_id };
   } catch {
     return null;
   }

@@ -121,11 +121,11 @@ the check.
    Chrome asks to let the extension reach that one address. Allow it. Plain
    `http://` works only for this computer and private networks. Use `https://`
    for anything else.
-3. Press **Continue with Google** (shown when your server has Google sign-in
-   on), sign in with your HireLoop email and password, or press **Sign In on
-   the Website** to use LinkedIn or GitHub. Google and the website button open
-   HireLoop in a tab: sign in there and press **Connect**.
-   Chrome asks to let the extension reach the website's address the first time.
+3. On the live site, **Connect** also opens HireLoop in a tab: sign in there if
+   you need to (Google, LinkedIn, GitHub or email) and press **Connect**. The
+   panel signs in by itself. **Sign In on the Website** opens that tab again.
+   Your own server asks for its email and password in the panel, with no Google
+   button and no trip to the live site (Raymond's call, 2026-12-28).
 
 | Route | Use |
 | --- | --- |
@@ -692,7 +692,7 @@ Routes (`backend/app/routers/site_accounts.py`):
   2 (2026-12-17); later steps, and the pick of LinkedIn and Mobile by HireLoop
   itself, are not checked live yet. A date the helper can't place is left too. A box labelled
   "Today's date", "Date signed" or "Signature date" gets today's date,
-  marked to check. Skills are searched one by one (at most 15), each waiting up to about 6 seconds for its own results; only the same name, or the same name with a bracketed note such as "Python (Programming Language)", is picked. Skills already in the box stay, the missing ones are added, and the review names any not added. Workday hides its required star from screen readers; the
+  marked to check. Skills are searched one by one (at most 15), each waiting up to about 6 seconds for its own results; only the same name, or the same name with a bracketed note such as "Python (Programming Language)", is picked, else the same product's other spelling (`closeSkill`: "Apache Cassandra" for Cassandra, "React.js" for React). A pick has 4 seconds to show in its box (`PICK_MS`): with 0.8 seconds a slow Workday had its school searched again and marked red. Skills already in the box stay, the missing ones are added, and the review names any not added. Workday hides its required star from screen readers; the
   helper still reads it, so a required field it can't answer is flagged
   "needs you" (checked live on eBay's Workday, 2026-12-12).
 - Dates split into month, day and year boxes outside Workday are left for
@@ -724,6 +724,11 @@ Routes (`backend/app/routers/site_accounts.py`):
   open the tab with the plain path, as `clickedOnPage` does. To check that a message comes from the panel, compare with
   `chrome-extension://<id>/...`, as `review.js` does, or the panel is ignored.
 - Fields inside closed shadow roots cannot be reached.
+- On your own server an account without a password can't sign in to the
+  extension: set one on the website first.
+- The panel learns of a website sign-in from `chrome.storage.session`'s
+  `accessToken`, not from `email`: signing in again with the email already
+  saved changes no `email`, and the panel stayed on Sign In.
 - Avature (IBM) keeps its resume upload in a closed step until **From Device**
   is clicked. A file put in it shows nothing, so Fill opens the step after
   attaching (`openStep`), cancelling the click that would open the file window.

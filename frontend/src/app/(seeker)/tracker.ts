@@ -85,6 +85,7 @@ export type Application = {
   /** Its posting's apply link while the posting is open, when it is an http
    *  or https address: where a job with no description sends the reader. */
   postingHref?: string | null;
+  applyHref?: string | null;
   /** False once its job posting has closed. Scraped postings state no
    *  closing date, so this is all the tracker knows about closing. */
   open?: boolean;
@@ -111,7 +112,7 @@ export type Application = {
   resume?: string | null;
   /** That sent resume, for View Resume (KAN-267): its id, its name and its
    *  file's kind ("pdf", or "docx" for an uploaded Word file). */
-  sentResume?: { id: string; name: string; format: string } | null;
+  sentResume?: { id: string; name: string; format: string; choice?: string | null } | null;
   stage: StageKey;
   /** The stage the API keeps, where In Progress folds several: a saved job,
    *  a form started, a job in Auto Apply's queue. */

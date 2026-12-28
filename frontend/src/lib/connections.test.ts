@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -77,4 +78,15 @@ test("a person's LinkedIn is their own profile, or a search for them", () => {
   assert.deepEqual(linkedInFor("Dana Park", "A&B", "https://ab.com/team"), search);
   assert.deepEqual(linkedInFor("Dana Park", "A&B", "https://notlinkedin.com/in/dana"), search);
   assert.deepEqual(linkedInFor("Dana Park", "A&B", null), search);
+});
+
+test("a contact named in the posting shows the email address as text", () => {
+  const folder = "../app/(seeker)/jobs/[jobId]";
+  const read = (name: string) =>
+    readFileSync(new URL(`${folder}/${name}`, import.meta.url), "utf8");
+  assert.match(read("connections.tsx"), /<PersonCard[^/]*?email=\{contact\.email\}/);
+  assert.match(
+    read("person-card.tsx"),
+    /\{email && <p className="[^"]*break-words[^"]*">\{email\}<\/p>\}/,
+  );
 });

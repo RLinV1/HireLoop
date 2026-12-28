@@ -47,6 +47,7 @@ export const COLUMNS = [
   { id: "workModel", label: "Workplace", width: 120 },
   { id: "pay", label: "Salary", width: 152 },
   { id: "resume", label: "Resume", width: 104 },
+  { id: "link", label: "Application", width: 120 },
 ] as const;
 
 export type ColumnId = (typeof COLUMNS)[number]["id"];

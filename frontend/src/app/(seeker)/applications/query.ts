@@ -115,6 +115,7 @@ export type ApplicationsQuery = {
   /** Only the saved jobs whose postings closed (?closed=1, 2026-11-10), from
    *  the closed postings' notice (./closed-saved.tsx, `ClosedNotice`). */
   closed: boolean;
+  noResume: boolean;
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -152,6 +153,7 @@ export function parseQuery(params: SearchParams): ApplicationsQuery {
     ) as Filters,
     app: first(params.app) || null,
     closed: first(params.closed) === "1",
+    noResume: first(params.resume) === "none",
   };
 }
 
@@ -173,6 +175,7 @@ export function applicationsHref(query: ApplicationsQuery, patch: Partial<Applic
   if (next.sort !== DEFAULT_SORT) params.set("sort", next.sort);
   if (next.app) params.set("app", next.app);
   if (next.closed) params.set("closed", "1");
+  if (next.noResume) params.set("resume", "none");
 
   const search = params.toString().replaceAll("%2C", ",");
   return search ? `/applications?${search}` : "/applications";

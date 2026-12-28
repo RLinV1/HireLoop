@@ -117,6 +117,10 @@ sending: `v` (format version), `template`, `identity`, `view`.
    (else 404). It sets the stage and `sent_resume_id` in one upsert. A second
    call keeps the first `applied_at`. With no `sent_resume_id` key, the
    existing link stays. `null` clears it.
+   The Tracker's **Select Resume** and **Change Resume** use the same two calls
+   as "Did You Apply?" (`recordApplied`), so the copy kept is the resume as it
+   is on that day. The page then shows the day of the application, not of the
+   pick, and hides a pick that was replaced (`sentFiles`).
 4. **Auto apply.** The extension's resume route
    (`POST /applicants/{id}/applications/{job_id}/resume`) calls
    `send_built` or `send_uploaded` and sets `sent_resume_id` in the same

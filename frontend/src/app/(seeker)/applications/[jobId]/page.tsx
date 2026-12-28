@@ -35,6 +35,7 @@ import {
 import { getCompany, getConnections } from "../../jobs/[jobId]/company-tab";
 import { getJobListing } from "../../jobs/listings";
 import type { Application } from "../../tracker";
+import { ApplicationLink } from "../application-link";
 import { getEmailsOnce, getNow, getTracker } from "../data";
 import { EmailsTab } from "./emails-tab";
 import { InterviewPrepTab } from "./interview-prep";
@@ -118,8 +119,9 @@ async function getSentAnswers(jobId: string): Promise<SentAnswers> {
  *
  * THE TABS SIT BESIDE BACK, AS THE JOB PAGE'S DO (KAN-824), for every
  * stage. A saved job with an open posting keeps the job page's actions at
- * the bar's right end; an applied job, or a closed posting, has no use for
- * Apply, Tailor, Save or Ask Scout, so that end is empty. The tabs moved
+ * the bar's right end; an applied job has no use for
+ * Apply, Tailor, Save or Ask Scout, so that end holds Open Application, the
+ * link back to the employer's form. The tabs moved
  * by stage until then: into the bar's right end for an applied job, under
  * the header for a saved one.
  *
@@ -203,6 +205,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
         {added && !hasApplied(app.storedStage) && (
           <TailorLink jobId={jobId} tailored={view.tailored} />
         )}
+        {hasApplied(app.storedStage) && <ApplicationLink app={app} label="Open Application" />}
         {continueHref && (
           <a
             href={continueHref}
