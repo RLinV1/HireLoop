@@ -5,7 +5,7 @@
 ## What Changes
 
 - `/extension-setup` explains how to load the zip in Developer mode, with the newest GitHub release's zip at the bottom.
-- Home asks the extension before it says it is connected, and offers the setup page when it does not answer.
+- Home no longer shows the "installed" message.
 - Onboarding's Extension step links to the setup page in place of "Ask the HireLoop team".
 
 ## Impact

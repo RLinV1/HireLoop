@@ -42,7 +42,7 @@ export const metadata: Metadata = {
  * `/extension-setup`'s former "I Already Have One" button links to (KAN-495),
  * signed out by way of sign-in; it is honoured with saved answers (./steps'
  * startStep). A seeker who already finished onboarding never sees that
- * track from there: this page redirects them to Home (?installed=1) first
+ * track from there: this page redirects them to Home first
  * (KAN-864), so loading the extension never sends them back to the first
  * page.
  *
@@ -72,9 +72,9 @@ export default async function ApplicantOnboardingPage({
     // /extension-setup's former "I Already Have One" (KAN-495) comes back here
     // after sign-in; a seeker who already finished onboarding has nothing
     // new to see on the extension track, so send them to Home instead
-    // (KAN-864) with a success message. Connecting Claude is a card on
+    // (KAN-864), with no message. Connecting Claude is a card on
     // /extension-setup now.
-    redirect("/home?installed=1");
+    redirect("/home");
   }
 
   const [options, saved, savedAnswers, { profile }, uploads, built, params] = await Promise.all([

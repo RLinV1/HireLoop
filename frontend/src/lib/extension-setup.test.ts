@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { extensionZip, homeNote } from "./extension-setup.ts";
+import { extensionZip } from "./extension-setup.ts";
 
 test("the download is the extension zip the release attaches", () => {
   assert.equal(
@@ -14,14 +14,4 @@ test("the download is the extension zip the release attaches", () => {
     "utf8",
   );
   assert.match(script, /hireloop-extension-\$\{[^}]*version\}\.zip/);
-});
-
-test("Home says the extension is ready only when it answers and is signed in", () => {
-  assert.match(homeNote({ installed: true, signedIn: true, pinned: null }).message, /ready/);
-  const signedOut = homeNote({ installed: true, signedIn: false, pinned: null });
-  assert.match(signedOut.message, /press Connect/);
-  assert.equal(signedOut.setup, false);
-  const missing = homeNote({ installed: false });
-  assert.match(missing.message, /can't see/);
-  assert.equal(missing.setup, true);
 });

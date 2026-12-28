@@ -217,9 +217,9 @@ With no Chrome Web Store address set, the extension setup page SHALL explain how
 - **WHEN** a visitor presses Add to Chrome
 - **THEN** the setup page opens with the Developer mode steps and Download From GitHub at the bottom
 
-### Requirement: The extension is called connected only when it answers
-Home SHALL ask the extension before it says that it is connected, and SHALL offer the setup page when it does not answer.
+### Requirement: Home makes no claim about the extension
+Home SHALL NOT show a message that the extension is installed. The extension setup page SHALL say the extension is connected only when the extension itself answers.
 
-#### Scenario: The extension is not in this browser
+#### Scenario: A finished seeker opens the Extension step
 - **WHEN** a seeker who finished onboarding opens the link to onboarding's Extension step
-- **THEN** Home says HireLoop can't see the extension and offers Set It Up
+- **THEN** Home opens with no message about the extension
