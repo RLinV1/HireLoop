@@ -17,6 +17,19 @@ const REASONS = {
     label: "Site Not Answering",
     title: "This site isn't answering. Try again later.",
   },
+  submit_captcha: {
+    label: "CAPTCHA: Press Submit",
+    title:
+      "This site has a CAPTCHA, so HireLoop can't press Submit for you. Check the form and press Submit yourself.",
+  },
+  submit_answers: {
+    label: "Read Answers, Then Submit",
+    title: "HireLoop AI wrote answers on this form. Read them, then press Submit yourself.",
+  },
+  submit_prefilled: {
+    label: "Check Boxes, Then Submit",
+    title: "This page filled in some answers by itself. Check them, then press Submit yourself.",
+  },
 };
 
 export type TabReason = keyof typeof REASONS;

@@ -46,7 +46,7 @@
 
   // A fact about the applicant, an answer only they can give.
   const FACT = new RegExp([
-    "\\bcertif", "\\battest", "\\baccurate\\b", "\\btrue\\b", "\\btruthful", "\\bcorrect and complete\\b", "\\bcomplete and correct\\b",
+    "\\bcertif", "\\battest", "\\baccura(te|cy)\\b", "\\btrue\\b", "\\btruthful", "\\bcorrect and complete\\b", "\\bcomplete and correct\\b",
     "\\bfalsif", "\\bmisrepresent", "\\bomission",
     "\\bauthori[sz]ed to work\\b", "\\bright to work\\b", "\\b(meet|satisfy|fulfil+)\\b.{0,40}\\b(requirement|qualification|criteria)", "\\bconsumer report", "\\bauthori[sz]e\\b(?! ((\\S+ ){1,6}?to (process|collect|store|use|retain|keep)|(the )?(processing|collection|storage|use) of)\\b)", "\\bauthori[sz]ation to\\b", "\\b(previous|former|past|prior) employers?\\b", "\\bauthori[sz]e\\b.*\\b(releas|verif|obtain|contact|investigat)", "\\beligib", "\\bsponsor", "\\bvisa\\b", "\\bcitizen",
     "\\b(18|eighteen|21)\\b", "\\bage\\b", "\\bover the age\\b",
@@ -94,9 +94,11 @@
     return "";
   }
 
+  const READ_AND_ACCEPT = /\bi (hereby )?(certify|attest|declare|confirm) (that )?i have (carefully |fully )?(read|reviewed)\b,?( and)?( (fully |completely )?(understand|understood)\b,?)?( and)? (accept|agree)\b/i;
+
   /** Whether a consent box only accepts the site's terms, privacy policy or data processing. */
   function termsBox(label, el) {
-    const said = String(label || "").replace(/\s+/g, " ").trim();
+    const said = String(label || "").replace(/\s+/g, " ").trim().replace(READ_AND_ACCEPT, "I accept");
     const words = BARE.test(said) ? around(el) : said;
     return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, HISTORY].some((no) => no.test(words)) && !REFUSAL.test(words.replace(RIGHTS, " "));
   }
@@ -283,7 +285,7 @@
     watchTyping(globalThis.document);
   }
 
-  const typed = (els) => els.some((el) => typedAt.has(el));
+  const typed = (el) => typedAt.has(el);
 
   function typing(doc, boxes) {
     const at = doc.activeElement;

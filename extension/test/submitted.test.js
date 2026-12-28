@@ -259,6 +259,6 @@ test("a resume sent with no answers to keep is still recorded with the applicati
 
 test("the fill is told the panel's choices, on unless turned off", async () => {
   const { fetchImpl } = recording();
-  assert.deepEqual({ ...(await worker(fetchImpl)({ type: "fillChoices" })).data }, { tickAgreements: true, neverWorkedHere: true, workdaySkills: true });
-  assert.deepEqual({ ...(await worker(fetchImpl, { local: { tickAgreements: false, workdaySkills: false } })({ type: "fillChoices" })).data }, { tickAgreements: false, neverWorkedHere: true, workdaySkills: false });
+  assert.deepEqual({ ...(await worker(fetchImpl)({ type: "fillChoices" })).data }, { overwriteSite: true, tickAgreements: true, neverWorkedHere: true, workdaySkills: true });
+  assert.deepEqual({ ...(await worker(fetchImpl, { local: { overwriteSite: false, tickAgreements: false, workdaySkills: false } })({ type: "fillChoices" })).data }, { overwriteSite: false, tickAgreements: false, neverWorkedHere: true, workdaySkills: false });
 });

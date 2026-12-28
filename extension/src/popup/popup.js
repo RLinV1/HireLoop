@@ -384,7 +384,7 @@ const framed = window.top !== window;
 const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage(tabId) { say(""); resetCode(tabId); }, page: drawWorkday });
 
 const CHOICES = {
-  "answer-on-fill": "answerOnFill", "tick-agreements": "tickAgreements", "never-worked-here": "neverWorkedHere", "workday-skills": "workdaySkills",
+  "answer-on-fill": "answerOnFill", "overwrite-site": "overwriteSite", "tick-agreements": "tickAgreements", "never-worked-here": "neverWorkedHere", "workday-skills": "workdaySkills",
 };
 chrome.storage.local.get([...Object.values(CHOICES), "appearance"]).then((kept) => {
   for (const [id, name] of Object.entries(CHOICES)) $(id).checked = kept[name] !== false;

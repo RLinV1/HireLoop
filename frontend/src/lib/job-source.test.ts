@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { hiddenSourcesError, SITE_OPTIONS, siteLabel, toggleSource } from "./job-source.ts";
+import {
+  creditLink,
+  hiddenSourcesError,
+  SITE_OPTIONS,
+  siteLabel,
+  toggleSource,
+} from "./job-source.ts";
 
 const link = "https://recruiting.paylocity.com/1";
 
@@ -18,6 +24,12 @@ test("names the job's site, and the list it was found through", () => {
   );
   assert.equal(siteLabel({ apply_url: link, site: "jobright", source: "jobright" }), "Jobright");
   assert.equal(siteLabel({ apply_url: link, site: "company" }), "Company Job Board · Company Site");
+});
+
+test("credits the lists whose license asks for it", () => {
+  assert.equal(creditLink("coawp"), "https://coawp.com");
+  assert.equal(creditLink("careerkernel"), "https://careerkernel.io");
+  assert.equal(creditLink("simplify"), null);
 });
 
 test("no usable link, or an API that names no site, shows none", () => {
@@ -44,7 +56,7 @@ test("refuses to turn every source off", () => {
   assert.equal(hiddenSourcesError([]), null);
   assert.equal(hiddenSourcesError(["boards", "simplify"]), null);
   assert.equal(
-    hiddenSourcesError(["boards", "simplify", "speedyapply", "jobright"]),
+    hiddenSourcesError(["boards", "simplify", "speedyapply", "coawp", "careerkernel", "jobright"]),
     "Keep at least one job source on.",
   );
 });

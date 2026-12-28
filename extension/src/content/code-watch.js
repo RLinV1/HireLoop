@@ -66,13 +66,13 @@
     }
 
     function noteTyping() {
-      if (box && submit.typed(box.els)) stop();
+      if (box && box.els.some(submit.typed)) stop();
     }
 
     function check() {
       const before = box;
       box = code.find(document);
-      if ([before, box].some((b) => b && submit.typed(b.els))) return stop();
+      if ([before, box].some((b) => b && b.els.some(submit.typed))) return stop();
       if (!box) {
         clearTimeout(lookTimer);
         if (waiting) say("none");

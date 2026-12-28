@@ -68,7 +68,9 @@ test("src/ never submits a form, and clicks only in safeClick and the checked pr
   assert.equal(sources.reduce((n, f) => n + (fs.readFileSync(f, "utf8").match(/submit\.pressVerify\(/g) || []).length, 0), 1, "Verify is pressed only from the code watch");
   assert.match(watch, /if \(submit\.verifyBlocked\(document, box\)\) return;\s*const reply = await ask\(\{ type: "codePress" \}\);\s*if \(!live\(\) \|\| !reply\.ok \|\| reply\.data !== ""[^;]*\) return;\s*if \(submit\.pressVerify\(document, box\)\)/);
   assert.match(main, /data\.auto_apply && data\.auto_apply\.create_account_for_me && !ctl\.stopped/);
-  assert.match(main, /const maySubmit = Boolean\(data\.auto_apply && data\.auto_apply\.submit_for_me\) && !account && !ctl\.stopped;/);
+  assert.match(main, /const fresh = [^;]*ask\(\{ type: "bundle", fresh: true \}\)[^;]*;/, "the settings are read from the server for each form");
+  assert.match(main, /const choice = \(fresh && fresh\.ok && fresh\.data && fresh\.data\.auto_apply\) \|\| \{\};/);
+  assert.match(main, /const maySubmit = choice\.submit_for_me === true && !account && !ctl\.stopped;/);
   assert.match(main, /handsOff = maySubmit && choice\.submit_for_me === true && choice\.submit_without_review === true;/, "off unless the server says the person turned it on");
   assert.match(main, /submitFor = maySubmit && \(handsOff \|\| !workday\);/);
   assert.equal((main.match(/pressNext\(/g) || []).length, 1);

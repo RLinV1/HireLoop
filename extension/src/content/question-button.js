@@ -38,7 +38,7 @@
   `;
 
   let active = null;
-  const written = new WeakSet();
+  const written = (globalThis.__jfhWritten = globalThis.__jfhWritten || new WeakSet());
 
   function pickWriter(ai) {
     if (!ai) return null;

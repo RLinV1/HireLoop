@@ -184,6 +184,70 @@ test("run/open again with every tab busy keeps them and opens nothing", async ()
   assert.equal(w.tabs.size, 5);
 });
 
+test("pressing Auto Apply after changing Submit for me fills the open tabs again, once", async () => {
+  const filled = [];
+  const w = world({ queued: 3, status: "complete", inject: async (id) => { filled.push(id); } });
+  let mode = "complete";
+  w.deps.submitMode = async () => mode;
+  await w.q.open({});
+  const settle = () => new Promise((r) => setTimeout(r, 5));
+  await settle();
+  const [a, b, c] = [...w.tabs.keys()];
+  const at = (id) => w.tabs.get(id).url;
+  await w.q.filled(a, { total: 9, needs: 0, questions: 0, waits: "submit_answers" }, 0, at(a));
+  await w.q.filled(b, { total: 9, needs: 1, questions: 0 }, 0, at(b));
+  const all = await w.deps.store.get("queueTabs");
+  all[c].pressed = true;
+  await w.deps.store.set({ queueTabs: all });
+  filled.length = 0;
+  await w.q.open({});
+  await settle();
+  assert.deepEqual(filled, [], "nothing changed");
+  mode = "all";
+  await w.q.open({});
+  await settle();
+  assert.deepEqual(filled, [a, b], "a tab already submitted is left alone");
+  await w.q.open({});
+  await settle();
+  assert.equal(filled.length, 2);
+  mode = null;
+  await w.q.open({});
+  await settle();
+  assert.equal(filled.length, 2, "a setting that can't be read fills nothing again");
+});
+
+test("picking an open job fills that tab again, and no other", async () => {
+  const filled = [];
+  const w = world({ queued: 2, status: "complete", inject: async (id) => { filled.push(id); } });
+  await w.q.open({});
+  await new Promise((r) => setTimeout(r, 5));
+  filled.length = 0;
+  assert.equal((await w.q.open({ jobIds: [job(2)] })).opened, true);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(filled, [[...w.tabs.keys()][1]]);
+});
+
+test("a Ready tab says why its Submit is left to the person, and a later empty page keeps it Ready", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  assert.equal(await w.q.filled(tab, { total: 9, needs: 0, questions: 0, waits: "submit_captcha" }), "ready");
+  assert.deepEqual((await w.q.status()).jobs, [{ jobId: job(1), state: "ready", reason: "submit_captcha" }]);
+  assert.match(w.badges.at(-1).title, /CAPTCHA.*press Submit yourself/);
+  assert.equal(await w.q.filled(tab, { total: 0, needs: 0, questions: 0 }), "ready");
+  assert.equal(await w.q.filled(tab, { total: 9, needs: 0, questions: 0 }), "ready");
+  assert.equal((await w.q.status()).jobs[0].reason, undefined);
+});
+
+test("the worker passes on only the reasons it knows", async () => {
+  const send = worker(serverFake([]));
+  for (const [waits, reason] of [["submit_captcha", "submit_captcha"], ["<b>x</b>", undefined]]) {
+    send.store.session.queueTabs = { 7: { jobId: job(1), url: "https://jobs.example.test/apply", state: "filling" } };
+    await send({ type: "queueFill", counts: { total: 3, needs: 0, questions: 0, waits } }, 7);
+    assert.equal(send.store.session.queueTabs[7].reason, reason);
+  }
+});
+
 test("two quick run/open calls never open one job twice", async () => {
   const w = world({ queued: 2 });
   await Promise.all([w.q.open({}), w.q.open({})]);

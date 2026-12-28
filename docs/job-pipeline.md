@@ -79,11 +79,13 @@ from the local Ollama only. No outside service schedules it, and embeddings
 stay off (`EMBEDDING_PROVIDER=none`) unless you set a provider. You can still
 run `scrape_worker` or `import_jobs` yourself (`selfhost/README.md`).
 
-**Simplify, SpeedyApply and Jobright.** At start-up, and after the boards in each round, HireLoop reads
+**Simplify, SpeedyApply, coawp, CareerKernel and Jobright.** At start-up, and after the boards in each round, HireLoop reads
 Simplify's public GitHub lists (`SimplifyJobs/New-Grad-Positions`,
 `SimplifyJobs/Summer2027-Internships`, every category, active), SpeedyApply's four US lists
 (`speedyapply/2027-SWE-College-Jobs` and `2027-AI-College-Jobs`, software and AI only, with
-the pay it states) and Jobright's 34
+the pay it states), coawp's one file (`coawp-com/US-Internships-2027`, US internships and
+co-ops in every field), CareerKernel's (`Careerkernel-io/2027-New-Grad-Jobs`, full-time, and
+`Summer-2027-Internships`, one file per field) and Jobright's 34
 (`jobright-ai/2026-<field>-New-Grad` and `-Internship`: software, engineering,
 accounting, marketing, sales, support, HR, legal, education and the rest,
 `JOBRIGHT` in `lists.py`). Only jobs from the last two weeks are added: about 18,000
@@ -91,10 +93,23 @@ of 56,000 rows on 2026-12-27. They are also how jobs on Workday reach a server W
 refuses (`scraper/docs/workday.md`). They name
 postings on company sites (Amazon, Apple, Microsoft) and boards HireLoop does not
 read yet. Each becomes a posting with `job_postings.source` set to `simplify`,
-`speedyapply` or `jobright` and the list's facts.
+`speedyapply`, `coawp`, `careerkernel` or `jobright` and the list's facts.
+
+**Early career or experienced.** Every list but CareerKernel's full-time one holds only
+early-career jobs. That one also names nurses, store staff and some later-career jobs, and
+Raymond chose to add all of it (2026-12-28), with the two kept apart. So its jobs get a
+level only from words that state one: the title first ("Graduate", "Trainee"; "Senior",
+"Manager", "II"), then the description's years of experience (one or less is new grad, two
+or more is experienced). A job that states neither has no level: it shows with no filter
+picked and in neither Experience Level option. On 2026-12-28 about 1,500 of its 1,950
+full-time jobs had no level from the title, most of them on Workday, whose pages the live
+site can rarely read.
+
+**Credit.** coawp's and CareerKernel's lists are CC BY 4.0. A job's page links to the list's
+site and the license (`creditLink` in `frontend/src/lib/job-source.ts`). Keep both.
 
 **Their descriptions.** After the lists, each round reads the posting behind up to 300 list
-jobs from the last two weeks that have no description (`describe_lists` in
+jobs, and up to 300 more on Workday, from the last two weeks that have no description (`describe_lists` in
 `backend/app/scraper/descriptions.py`), which fills in the description, work style, visa
 wording and any pay range. It works where the link names one posting on a hiring system
 the scraper reads and the site allows it. It honours robots.txt and the scraper's own
@@ -116,7 +131,7 @@ Jobright's links are never opened.
   by company, title and place (`backend/app/scraper/same_job.py`). Titles are compared
   as words, without season, year, work style and "new grad" synonyms; any other word
   that differs makes two jobs. Between lists, Simplify's wins, then SpeedyApply's,
-  then Jobright's. Jobright is last because the others' link is the employer's form and Jobright's is jobright.ai's page for the job (its bot check
+  coawp's, CareerKernel's, then Jobright's. Jobright is last because the others' link is the employer's form and Jobright's is jobright.ai's page for the job (its bot check
   hides the employer's link).
 - A Jobright job the company's own board lists gets the employer's link and the board's
   date, and becomes that board's job (`source` empty). The round's board cycle hands over
@@ -131,6 +146,10 @@ Jobright's links are never opened.
 - Jobright's own copies of one job in one place become one. A listed job a user
   saved, applied to or made a document for never closes for another copy, a board's too:
   it closes once neither its list nor a board has it.
+- "Engineer" and "Engineer, New Grad" are one job only when both are known to be early
+  career. A job with no level, or an experienced one, needs the same title.
+- CareerKernel drops every job after 14 days, open or not, so a job it stops naming closes
+  only if it was posted under 11 days ago, or over 120.
 - Two posting numbers on one site are two jobs, whatever their titles.
 - A company the sources name differently is joined by a short list in `same_job.py`.
 - A list posting closes when a list read whole no longer names it
@@ -277,7 +296,7 @@ Scraped postings and ones a user added by link share this table.
 | `description` | The kept sections under fixed headings, for the posting's page, search and Scout |
 | `location_raw`, `location_label` | The location as written, and the card's "San Francisco, CA" (written by the import) |
 | `work_style` | `remote`, `hybrid`, `onsite`, or empty |
-| `experience_level` | `student` (every internship) or `new_grad`; `experienced` for roles the scraper may keep later |
+| `experience_level` | `student` (every internship) or `new_grad`; `experienced` or empty only for CareerKernel's jobs |
 | `job_type` | `full_time`, `part_time`, `contract`, `internship`, or empty |
 | `salary_min`, `salary_max`, `salary_currency`, `salary_period` | A range with its period (hour, week, month, year) |
 | `start_term`, `min_years_experience`, `sponsorship` | "Summer 2027"; a number; the visa value |

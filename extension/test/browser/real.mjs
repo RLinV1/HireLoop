@@ -276,7 +276,7 @@ await check("generic: autocomplete, address, education, dates, groups; others' d
     "[aria-labelledby=addr-l]": ANSWERS.address_line1, "[name=zip]": ANSWERS.postal_code, "#st": "NY",
     "#school": "Stony Brook University", "#degree": "Bachelor's Degree", "#major": "Computer Science",
     "#grad": "2027-05", "#start": "2027-06-07", "#gpa": "3.7", "#salary": "", "#rate": "42",
-    "#em-name": "", "#em-phone": "", "#already": "Brooklyn", "#pw": "",
+    "#em-name": "", "#em-phone": "", "#already": "Stony Brook", "#pw": "",
   });
   assert.equal(await checked(page, "[name=adult][value=y]"), true);
   assert.equal(await checked(page, "[name=dis][value='3']"), true, "disability: declined");

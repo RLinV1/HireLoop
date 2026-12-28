@@ -92,3 +92,27 @@ async def test_a_refused_page_and_a_link_that_names_no_posting_change_nothing(da
     summary = await describe_lists(get_engine(), robots=_Robots())
     assert summary == {"descriptions_fetched": 0, "descriptions_failed": 0}
     assert (await _row()).description is None and (await _row(other)).description is None
+
+
+@pytest.mark.parametrize(("stored", "years", "expected"), [
+    (None, 5, "experienced"), (None, 1, "new_grad"), (None, None, None), ("new_grad", 5, "new_grad"),
+])
+async def test_the_page_states_a_level_the_list_does_not(database, monkeypatch, stored, years, expected) -> None:
+    _page(monkeypatch, Facts(min_years=years))
+    job = _listed(source="careerkernel", title="Data Analyst", student=False, level=stored, pay=None)
+    await _list(job)
+    await describe_lists(get_engine(), robots=_Robots())
+    assert (await _row())[2:4] == (expected, "full_time")
+    await _list(job)
+    assert (await _row())[2:4] == (expected, "full_time")
+
+
+async def test_refused_workday_jobs_leave_room_for_the_rest(database, monkeypatch) -> None:
+    asked: list = []
+    _page(monkeypatch, Facts(), asked)
+    monkeypatch.setattr("app.scraper.descriptions.MAX_LIST_DESCRIPTIONS", 1)
+    site = "https://acme.wd5.myworkdayjobs.com/campus/job/x/"
+    await _list(*(_listed(f"{site}Job_JR{n}", title=f"Job {n}") for n in range(100001, 100009)),
+                _listed("https://boards.greenhouse.io/acme/jobs/1234567", title="Welder"))
+    await describe_lists(get_engine(), robots=_Robots())
+    assert sorted(ats for ats, _, _ in asked) == ["greenhouse", "workday"]

@@ -484,8 +484,7 @@ export function JobFilters({
           Job Type took Experience's place (KAN-284):
           it is where Internship is picked, and a pick out of sight emptied
           the feed (Student with Full-Time). Experience Level is in the panel
-          only; until the scraper keeps experienced roles, its Entry Level
-          matches every job.
+          only.
           Role sits second, beside Location (KAN-171): with every field in
           one feed (KAN-172), which kind of role is the first thing a
           seeker narrows by, and software and engineering are half of it

@@ -324,7 +324,11 @@
   }
 
   function optionLabel(input) {
-    if (input.labels && input.labels.length) return cleanLabel(Array.from(input.labels).map(labelText).join(" "));
+    if (input.labels && input.labels.length) {
+      const labels = Array.from(input.labels);
+      const shown = cleanLabel(labels.map(labelText).join(" ")) || cleanLabel(labels.map((l) => l.textContent || "").join(" "));
+      if (shown) return shown;
+    }
     const aria = input.getAttribute("aria-label") || byIds(input, "aria-labelledby");
     if (aria) return cleanLabel(aria);
     const next = input.nextSibling;
@@ -416,7 +420,7 @@
     const opt = sel.options[sel.selectedIndex];
     if (!opt) return false;
     if (!opt.value && sel.selectedIndex === 0) return false;
-    if (text.isPlaceholder(opt.textContent || "")) return false;
+    if (text.isPlaceholder(opt.textContent || "") || text.isNoAnswer(opt.textContent || "")) return false;
     return !/^(select|choose|please|--)/i.test((opt.textContent || "").trim()) || Boolean(opt.value && sel.selectedIndex > 0);
   }
 
@@ -555,6 +559,11 @@
         if (!visible(el) && !el.closest("[class*='select']")) continue;
         const d = base(el, "select", labelFor(el));
         d.options = Array.from(el.options).map((o) => ({ label: cleanLabel(o.textContent || ""), value: o.value, el: o }));
+        const drawn = out[out.length - 1];
+        if (drawn && drawn.kind === "listbox" && !d.options.some((o) => o.label) && drawn.label.startsWith(d.label.replace(/\W+$/, ""))) {
+          drawn.required = drawn.required || d.required;
+          continue;
+        }
         d.multiple = el.multiple;
         d.filled = selectFilled(el);
         out.push(d);

@@ -170,8 +170,8 @@ test("generic form: selects, dates, groups; unknowns, others' contacts and fille
   assert.equal(doc.querySelectorAll("[name=pro]:checked").length, 1);
   assert.equal(q("#em-name").value, "");
   assert.equal(q("#em-phone").value, "", "an emergency contact's phone is not the applicant's");
-  assert.equal(q("#already").value, "Brooklyn", "a value already there is kept");
-  assert.equal(status["City"], "kept");
+  assert.equal(q("#already").value, "Stony Brook", "the saved city replaces the one the site put there");
+  assert.equal(status["City"], "review");
   assert.equal(q("#pw").value, "");
   assert.equal(q(".editor").textContent, "");
   assert.equal(status["Describe a time you solved a hard technical problem."], "question");
@@ -182,9 +182,11 @@ test("a second run changes nothing already filled", async () => {
   const doc = dom.window.document;
   const facts = buildFacts(sampleData());
   await fillAll(scan(doc), facts, quick);
-  const again = await fillAll(scan(doc), { ...facts, first_name: "Other" }, quick);
+  const again = await fillAll(scan(doc), { ...facts, first_name: "Other" }, { ...quick, overwrite: false });
   assert.equal(doc.querySelector("[autocomplete=given-name]").value, "Sam");
   assert.equal(again.filter((r) => r.status === "filled").length, 0);
+  const same = await fillAll(scan(doc), facts, quick);
+  assert.equal(same.filter((r) => /^The site had put/.test(r.reason || "")).length, 0, "its own answers are never replaced");
 });
 
 test("with nothing saved, nothing is filled and required fields are flagged", async () => {

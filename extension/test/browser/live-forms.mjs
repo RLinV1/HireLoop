@@ -97,6 +97,10 @@ async function run(target, n) {
   try {
     await page.goto(formUrl({ job: { apply_url: target } }), { waitUntil: "domcontentloaded", timeout: 30000 });
     await page.waitForTimeout(Number(process.env.WAIT || 6000));
+    if (process.env.OPEN) {
+      await page.getByRole("button", { name: process.env.OPEN }).or(page.getByRole("link", { name: process.env.OPEN })).first().click({ timeout: 10000 });
+      await page.waitForTimeout(4000);
+    }
     row.landed = page.url();
     const tabId = await worker.evaluate(async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)?.id, page.url());
     const started = Date.now();

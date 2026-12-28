@@ -1,7 +1,7 @@
 """gmail read codes
 
 Revision ID: c38b462b2e0d
-Revises: c5f1a8d3e726
+Revises: d7b3f0c8a915
 Create Date: 2026-12-28 12:00:00.000000
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'c38b462b2e0d'
-down_revision: str | Sequence[str] | None = 'c5f1a8d3e726'
+down_revision: str | Sequence[str] | None = 'd7b3f0c8a915'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -77,8 +77,8 @@ export const NO_FILTERS: FeedFilters = {
 /* Each facet's options, in the words ./format prints on the cards, so a
  * filter never names a value no card can carry. Job type and experience offer
  * the API's own values: an internship is a job type, for a student (KAN-233).
- * The scraper keeps no experienced roles yet, so that option counts none for
- * now. Date posted and salary are thresholds,
+ * Experienced holds the CareerKernel jobs whose title or description says so;
+ * a job stating no level is in neither option. Date posted and salary are thresholds,
  * so those facets take one pick (`multiple` in ./filters); no pick is "any",
  * which is why neither list spells it out. Industry has no data behind it
  * and is not offered. */
@@ -101,9 +101,8 @@ const MAX_ROLES = contractFilter("role").max;
  *  is, so the two never overlap (KAN-284): Student, the old first option,
  *  meant exactly the internships, and Student with Full-Time matched no job.
  *  Internships count as entry level (the API's filter_levels), so
- *  Internship with Entry Level / New Grad shows them. Experienced holds no
- *  job until the scraper keeps such roles; it splits into Junior, Mid and
- *  Senior then. */
+ *  Internship with Entry Level / New Grad shows them. A job whose title and
+ *  description state no level matches neither option. */
 export const EXPERIENCE_OPTIONS = filterOptions<Level>("experience");
 
 /** How a job is set up. An internship is one of them (KAN-233), whatever
