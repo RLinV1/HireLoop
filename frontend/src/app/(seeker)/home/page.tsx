@@ -12,7 +12,6 @@ import { DesktopOffer } from "./desktop-offer";
 import { ExtensionTip } from "./extension-tip";
 import { HomeFrame } from "./frame";
 import { Headline, HeadlineSkeleton } from "./headline";
-import { InstalledToast } from "./installed-toast";
 import { ProfileCard, ProfileCardSkeleton } from "./profile-card";
 import { Streak, StreakFailed, StreakSkeleton } from "./streak";
 import { loadTopMatches, TopMatches, TopMatchesSkeleton } from "./top-matches";
@@ -134,11 +133,6 @@ export default async function HomePage() {
 
   return (
     <HomeFrame
-      installedToast={
-        <Suspense fallback={null}>
-          <InstalledToast />
-        </Suspense>
-      }
       followUps={
         <>
           <ExtensionTip className="min-w-0 flex-1 basis-80 max-md:hidden" />

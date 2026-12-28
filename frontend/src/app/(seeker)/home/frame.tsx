@@ -20,7 +20,6 @@ import { RangeSwitch } from "./range-switch";
  * between cards, so the page jumped against the others in the sidebar.
  */
 export function HomeFrame({
-  installedToast,
   followUps,
   tiles,
   topMatches,
@@ -28,9 +27,6 @@ export function HomeFrame({
   activity,
   desktop,
 }: {
-  /** The extension's one-time "installed" toast (./installed-toast.tsx,
-   *  KAN-864); draws nothing itself, so ./loading.tsx passes none. */
-  installedToast?: ReactNode;
   followUps?: ReactNode;
   /** The four numbers, each a cell of the grid. */
   tiles: ReactNode;
@@ -46,8 +42,6 @@ export function HomeFrame({
         SEEKER_GUTTER,
       )}
     >
-      {installedToast}
-
       <header className="flex flex-wrap items-center justify-end gap-3">
         {followUps}
         {/* Find Jobs sat beside it until KAN-261: the sidebar's Jobs row and

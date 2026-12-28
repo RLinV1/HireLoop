@@ -1,6 +1,7 @@
 import "server-only";
 
 import packageJson from "../../package.json";
+import { extensionZip } from "./extension-setup.ts";
 import { isNewer } from "./version-compare.ts";
 
 /** This build's HireLoop version. Release Please writes it into package.json (docs/releases.md). */
@@ -41,4 +42,9 @@ export async function availableUpdate(): Promise<Update | null> {
   } catch {
     return null;
   }
+}
+
+export async function latestExtension(): Promise<{ version: string; href: string }> {
+  const tag = (await availableUpdate())?.tag ?? `v${APP_VERSION}`;
+  return { version: tag.replace(/^v/, ""), href: extensionZip(releaseUrl(), tag) };
 }

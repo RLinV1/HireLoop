@@ -9,8 +9,8 @@ import { extensionState, type ExtensionState } from "@/lib/autofill-extension";
 
 /**
  * Where the student adds the HireLoop extension (KAN-378). Unset until the
- * extension has a Chrome Web Store listing; the step then says where to get
- * it instead of offering a button.
+ * extension has a Chrome Web Store listing; the step then links to
+ * /extension-setup, which has the download.
  */
 const INSTALL_URL = process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL;
 
@@ -85,9 +85,16 @@ export function ExtensionStep({ state }: { state: ExtensionState | null }) {
                 <ExternalLinkIcon className="size-4" />
               </ButtonLink>
             ) : (
-              <p className="text-body text-ink-meta mt-2">
-                The extension isn&apos;t in the Chrome Web Store yet. Ask the HireLoop team for it.
-              </p>
+              <ButtonLink
+                href="/extension-setup"
+                target="_blank"
+                variant="secondary"
+                size="sm"
+                className="mt-3 self-start"
+              >
+                Download It
+                <ExternalLinkIcon className="size-4" />
+              </ButtonLink>
             )}
             <p className="text-body text-ink-meta mt-2">
               This page sees it as soon as it is added.
