@@ -187,7 +187,7 @@ async def _get(client: httpx.AsyncClient, url: str, access: str, params: dict) -
     except httpx.HTTPError:
         raise gmail.GmailRefused("Gmail could not be reached.") from None
     if answer.status_code in (401, 403):
-        raise gmail.GmailRefused("Gmail no longer lets HireLoop read. Turn suggestions on again.")
+        raise gmail.GmailRefused("Gmail no longer lets HireLoop read. Turn it on again in Settings > Notifications.")
     if answer.status_code != 200:
         raise gmail.GmailRefused(f"Gmail refused the read ({answer.status_code}).")
     return answer.json()

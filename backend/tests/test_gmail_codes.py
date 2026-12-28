@@ -273,14 +273,18 @@ async def test_no_row_switch_or_permission_reads_nothing(oauth, inbox, monkeypat
     assert not inbox.seen
 
 
-async def test_a_refusal_from_google_is_502(oauth, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize(("token", "line"), [
+    (httpx.Response(400), "Google no longer accepts HireLoop's sign-in. Connect Gmail again."),
+    (httpx.Response(200, json={"access_token": "at"}),
+     "Gmail no longer lets HireLoop read. Turn it on again in Settings > Notifications."),
+])
+async def test_a_refusal_from_google_is_502(oauth, monkeypatch, token, line):  # noqa: F811
     me = uuid.uuid4()
-    monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(
-        transport=httpx.MockTransport(lambda request: httpx.Response(400))))
+    monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: token if str(request.url) == gmail.GOOGLE_TOKEN_URL else httpx.Response(403))))
     async with _fake(me, _row(me)) as client:
         answer = await _ask(client, me)
-    assert (answer.status_code, answer.json()["detail"]) == (
-        502, "Google no longer accepts HireLoop's sign-in. Connect Gmail again.")
+    assert (answer.status_code, answer.json()["detail"]) == (502, line)
 
 
 @pytest.mark.parametrize(("before", "read", "codes", "address", "after"), [
