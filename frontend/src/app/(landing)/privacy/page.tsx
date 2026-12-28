@@ -108,7 +108,7 @@ export default function PrivacyPage() {
         <Link href="/docs/mcp">HireLoop Connector for Claude</Link> for the full list.
       </p>
 
-      <h2>Gmail Notifications</h2>
+      <h2 id="gmail">Gmail Notifications</h2>
       <p>
         If you connect your own Gmail, HireLoop sends your notification emails from it, to you.
         Nothing is sent until you connect, and you can disconnect at any time, which deletes the

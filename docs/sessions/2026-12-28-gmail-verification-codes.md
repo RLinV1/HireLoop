@@ -24,3 +24,5 @@
 - Run `port-sync`, the reviews and `openspec archive gmail-verification-codes --yes`, then open the pull request. Tell Raymond about the migration first.
 
 **Pick up:** the design is `docs/superpowers/specs/2026-12-28-gmail-verification-codes-design.md`. Where it differs from the code, the code is right. How it works today: `docs/email_tracker.md`, "Verification codes".
+
+The Gmail card in Settings > Notifications was rebuilt as one list of rows after Raymond found it wordy and unlike the app. Suggest Stage Changes From Gmail is a switch now, and the details of what is read moved to the privacy page (`/privacy#gmail`).

@@ -19,7 +19,7 @@ const ROWS = [
   {
     name: "create_account_for_me",
     title: "Create Accounts for Me",
-    line: "Press Create Account on a job site once HireLoop has filled the form with the account saved in your Password Manager, and Sign In once in the tabs Auto Apply opens. CAPTCHAs are left to you. So are emailed codes, unless HireLoop fills them with Fill Verification Codes From Gmail (off by default, only on your own server). With Submit for Me on too, it also presses Verify on a code it filled, in the tabs Auto Apply opens.",
+    line: "Press Create Account and Sign In on job sites with the account saved in your Password Manager. CAPTCHAs are left to you. Emailed codes are filled and verified only with Fill Verification Codes From Gmail on.",
   },
 ] as const;
 
