@@ -1049,12 +1049,47 @@ async function checkTab(tabId) {
   if (seen.some((f) => __jfh.submitted.frameConfirms(f, attempt))) await confirmSubmit(tabId, null);
 }
 
+function workdayApplication(url) {
+  const at = /^(https:\/\/[^/?#]+\.(?:myworkdayjobs|myworkdaysite|myworkday)\.com\/[^?#]*?)\/apply(?:[/?#]|$)/.exec(String(url || ""));
+  return at && at[1];
+}
+
+function setFollowed(tabId, value) {
+  return locked("followed", async () => {
+    const { followed = {} } = await session.get("followed");
+    if (value) followed[tabId] = value;
+    else delete followed[tabId];
+    await session.set({ followed });
+  });
+}
+
+async function followTab(sender, on) {
+  const job = workdayApplication(sender.url || sender.tab.url);
+  if (on) {
+    if (job) await setFollowed(sender.tab.id, { job, documentId: sender.documentId || null });
+    return true;
+  }
+  const { followed = {} } = await session.get("followed");
+  const kept = followed[sender.tab.id];
+  if (kept && kept.documentId === (sender.documentId || null)) await setFollowed(sender.tab.id, null);
+  return true;
+}
+
+async function fillReloaded(tabId) {
+  const { followed = {}, queueTabs = {} } = await session.get(["followed", "queueTabs"]);
+  if (!followed[tabId] || queueTabs[tabId]) return;
+  const tab = await chrome.tabs.get(tabId);
+  if (workdayApplication(tab.url) === followed[tabId].job) await inject(tabId);
+  else await setFollowed(tabId, null);
+}
+
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.status !== "complete") return;
   restored.then(() => {
     checkTab(tabId).catch(() => {});
     queue.loaded(tabId).catch(() => {});
     restorePagePanel(tabId).catch(() => {});
+    fillReloaded(tabId).catch(() => {});
     quietRestart().catch(() => {});
   });
 });
@@ -1064,6 +1099,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   queue.removed(tabId).catch(() => {});
   noteBusy(tabId, false).catch(() => {});
   setPagePanel(tabId, null).catch(() => {});
+  setFollowed(tabId, null).catch(() => {});
 });
 
 // --- Auto Apply's queue (src/queue.js) and the web app's bridge to it ---
@@ -1364,6 +1400,9 @@ async function handle(message, sender) {
       if (!sender.tab || sender.frameId) throw new ApiError("Not allowed from here.", 0);
       await setPagePanel(sender.tab.id, message.closed ? "closed" : Boolean(message.open), true);
       return true;
+    case "followTab":
+      if (!sender.tab || sender.frameId) throw new ApiError("Not allowed from here.", 0);
+      return followTab(sender, Boolean(message.on));
     case "fillFrames":
       if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
       return injectLateFrames(sender.tab.id);
@@ -1379,7 +1418,7 @@ async function handle(message, sender) {
     case "bundle":
       return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
     case "fillChoices": {
-      const names = ["tickAgreements", "neverWorkedHere", "workdaySkills"];
+      const names = ["overwriteSite", "tickAgreements", "neverWorkedHere", "workdaySkills"];
       const kept = await local.get(names);
       return Object.fromEntries(names.map((name) => [name, kept[name] !== false]));
     }

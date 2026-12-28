@@ -509,6 +509,7 @@ _ROLE_RE = re.compile(
     r"Clerk|Nurse|Pastor|Worker|Aide|Laborer|Cashier)$",
     re.IGNORECASE,
 )
+_GROUP_MARKS = (", ", " - ", " \u2013 ", " \u2014 ", " | ")
 # A note in brackets after a role ("Student Teacher (Third Grade)")
 _BRACKET_TAIL_RE = re.compile(r"\s*\([^()]*\)\s*$")
 # ", College Park, MD", ", Spain" or ", Valencia, Spain" ending a name
@@ -544,6 +545,19 @@ def _repeats(group: str, organization: str) -> bool:
     return bool(words) and words <= set(_words(group))
 
 
+def role_and_group(title: str) -> tuple[str, str] | None:
+    for mark in _GROUP_MARKS:
+        parts = [p.strip() for p in title.split(mark)]
+        if len(parts) < 2 or not all(parts):
+            continue
+        roles = [bool(_ROLE_RE.search(_BRACKET_TAIL_RE.sub("", p))) for p in parts]
+        if roles[0] and not any(roles[1:]):
+            return parts[0], mark.join(parts[1:])
+        if roles == [False, True]:
+            return parts[1], parts[0]
+    return None
+
+
 def _split_fields(draft: DraftEntry) -> None:
     """Each field back where it belongs, in place:
 
@@ -554,8 +568,8 @@ def _split_fields(draft: DraftEntry) -> None:
       ("Academy for Ideation & Entrepreneurship, College Park, MD"); with a
       location already there it only comes off;
     - a role and its group on one title, with no organization ("Member,
-      SIUE Accounting Club", "Beta Alpha Psi, Member"), split as the
-      resume's comma does: the side naming a role is the title;
+      SIUE Accounting Club", "IntelHawk - Software Developer"), split at the
+      resume's comma, dash or bar: the side naming a role is the title;
     - a project's "Name | phrase", with no organization, is its name and its
       Context ("workitjobs.ai | AI Job Search Platform"): the PDF prints a
       project's organization after its name the same way;
@@ -576,15 +590,8 @@ def _split_fields(draft: DraftEntry) -> None:
     if section == "education" or (role and not draft.organization):
         draft.title, place = _place_off(draft.title)
         draft.location = draft.location or place
-    if role and ", " in draft.title:
-        parts = [p.strip() for p in draft.title.split(", ")]
-        # A role's word ends it: "SIUE Student Chapter" is a group
-        roles = [bool(_ROLE_RE.search(_BRACKET_TAIL_RE.sub("", p))) for p in parts]
-        split = None
-        if roles[0] and not any(roles[1:]):
-            split = parts[0], ", ".join(parts[1:])
-        elif len(parts) == 2 and roles == [False, True]:
-            split = parts[1], parts[0]
+    if role:
+        split = role_and_group(draft.title)
         # With an organization already there, only where the title's group
         # repeats it ("Member, SIUE Accounting Club" at "SIUE"): "Software
         # Engineer, Backend" at Google stays

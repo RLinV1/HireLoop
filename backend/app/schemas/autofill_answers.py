@@ -121,9 +121,11 @@ class AutofillAnswers(BaseModel):
     willing_to_relocate: YesNo | None = None
     location_preferences: list[Short] | None = None
     internship_location: Short | None = None
-    # address (the city and state are the profile's location)
+    # address (the state is the profile's location, and so is an unset city)
     address_line1: Short | None = None
+    address_city: Short | None = None
     postal_code: Short | None = None
+    county: Short | None = None
     # the languages they speak and write fluently, English among them
     languages: list[Short] | None = None
     # screener facts: the companies where a relative works or an employee

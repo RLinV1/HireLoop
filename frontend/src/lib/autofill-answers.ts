@@ -68,11 +68,13 @@ export type AutofillAnswers = {
   location_preferences: string[] | null;
   /** Where they will live during the internship, city and state. */
   internship_location: string | null;
-  /** The city and state are the profile's location. */
+  /** The state is the profile's location, and so is an unset city. */
   address_line1: string | null;
+  address_city: string | null;
   /** What to answer "How did you hear about us?" ("LinkedIn"). */
   how_heard: string | null;
   postal_code: string | null;
+  county: string | null;
   /** The languages they speak and write fluently. */
   languages: string[] | null;
   relatives_at: string[] | null;
@@ -154,8 +156,10 @@ export const NO_ANSWERS: AutofillAnswers = {
   location_preferences: null,
   internship_location: null,
   address_line1: null,
+  address_city: null,
   how_heard: null,
   postal_code: null,
+  county: null,
   languages: null,
   relatives_at: null,
   relative_public_official: null,

@@ -703,12 +703,30 @@ Routes (`backend/app/routers/site_accounts.py`):
   saved answer, or left blank when your saved facts do not settle it. A menu
   in the page's header is not a field. The first real Workday application was
   filled through My Information, My Experience and Application Questions 1 of
-  2 (2026-12-17); later steps, and the pick of LinkedIn and Mobile by HireLoop
-  itself, are not checked live yet. A date the helper can't place is left too. A box labelled
+  2 (2026-12-17), and Raymond tested it again by hand up to Terms and
+  Conditions (2026-12-28). Workday may load the page again between steps:
+  `background.js` (`fillReloaded`) then starts the fill on the new step. A date the helper can't place is left too. A box labelled
   "Today's date", "Date signed" or "Signature date" gets today's date,
-  marked to check. Skills are searched one by one (at most 15), each waiting up to about 6 seconds for its own results; only the same name, or the same name with a bracketed note such as "Python (Programming Language)", is picked, else the same product's other spelling (`closeSkill`: "Apache Cassandra" for Cassandra, "React.js" for React). A pick has 4 seconds to show in its box (`PICK_MS`): with 0.8 seconds a slow Workday had its school searched again and marked red. Skills already in the box stay, the missing ones are added, and the review names any not added. Workday hides its required star from screen readers; the
+  marked to check. Skills are searched one by one (at most 30), each waiting up to about 6 seconds for its own results; the same name, also with bracketed notes such as "Python (Programming Language)", is picked first, then the same product's other spelling (`closeSkill`: "Apache Cassandra" for Cassandra, "React.js" for React), then the shortest name that starts or ends with the skill (`nearestSkill`), marked to check. A pick has 4 seconds to show in its box (`PICK_MS`): with 0.8 seconds a slow Workday had its school searched again and marked red. Skills already in the box stay, the missing ones are added, and the review names any not added. Workday hides its required star from screen readers; the
   helper still reads it, so a required field it can't answer is flagged
   "needs you" (checked live on eBay's Workday, 2026-12-12).
+- Oracle: Escape on a **closed** list clears the picked answer, so
+  `closeList` sends it only to an open one. Before that, Country and City
+  were picked, wiped and still shown as filled (Raymond, 2026-12-28). Its address
+  boxes appear after the country, and picking a city or postal code also
+  sets the county and state, so those are left as the site set them unless
+  the county is not the saved one. A saved answer
+  replaces what a site put in a box by itself, such as a resume importer's
+  guess (`siteAnswer`), never what the applicant typed or a job or school
+  entry. **Replace What the Site Filled In** in Settings turns it off. Oracle's unnamed licenses are removed. `test/oracle-address.test.js` fills whole
+  addresses in 20 places on a copy of these lists; the real site is not
+  checked with this fix yet.
+- Tested on real postings with a made-up applicant, nothing submitted
+  (2026-12-28): Greenhouse, Lever, Ashby, Workable, Jobvite, JazzHR,
+  BambooHR and Recruitee. Rippling and SmartRecruiters showed the test
+  browser a bot check, iCIMS could not be reached, and Taleo had no posting
+  to try. The home page's list (`extensionSystems`, `frontend/src/app/(landing)/data.ts`)
+  says the same: update both together.
 - Dates split into month, day and year boxes outside Workday are left for
   you, except an education end date: "End date month" and "End date year"
   under an Education heading (Greenhouse) get your graduation month and year.

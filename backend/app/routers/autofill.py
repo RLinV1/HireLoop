@@ -334,7 +334,7 @@ async def get_me(
         applicant_id=applicant_id,
         profile=view,
         answers=answers_from_bank(await fetch_bank(session, applicant_id)),
-        bank=bank_response(bank),
+        bank=helper.with_companies(bank_response(bank)),
         resume=resume,
         web_url=get_settings().web_url,
         from_resume=taken,

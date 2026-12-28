@@ -47,6 +47,7 @@ function sampleData() {
       willing_to_relocate: null,
       address_line1: "1 Main St",
       postal_code: "11790",
+      county: "Suffolk",
       earliest_start: "2027-06-01",
       expected_hourly_pay: 30,
       pronouns: "they_them",

@@ -46,5 +46,9 @@
     return /^(please )?(select|choose|pick)( one| an option| an answer| a value| your [a-z ]+)?$/.test(w);
   }
 
-  return { norm, cleanLabel, display, words, isPlaceholder };
+  function isNoAnswer(label) {
+    return words(label) === "no answer";
+  }
+
+  return { norm, cleanLabel, display, words, isPlaceholder, isNoAnswer };
 });

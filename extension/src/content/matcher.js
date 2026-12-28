@@ -35,7 +35,7 @@
   // beecatcher); the helper filled it with the portfolio link on a live
   // eBay posting (2026-12-11), which can get an account flagged.
   const BOT_TRAP =
-    /\b(for (robots|bots)( only)?|(robots|bots) only|if you'?re (a )?human|if you are (a )?human|humans? (should|must) (not|leave)|leave (this )?(field |box )?(blank|empty)|do not (fill|enter|type)( (this|anything|in))?|honey ?pot|bee ?catcher|bot ?trap)\b/;
+    /\b(for (robots|bots)( only)?|(robots|bots) only|if you'?re (a )?human|if you are (a )?human|humans? (should|must) (not|leave)|leave (this )?(field |box )?(blank|empty)|do not (fill|enter|type)( (this|anything|in))?|honey ?pot|bee ?catcher|bot ?(trap|deterrent))\b/;
 
   // The date a form is filled in: the date beside a signature, "Today's date".
   const TODAY = /^(today'?s )?date( signed| of signature)?( mm.*)?$|\btoday'?s date\b|\bdate signed\b|\bsignature date\b|\bdate of signature\b/;
@@ -83,6 +83,8 @@
   const ANY_EMPLOYER = /\bpermanently (legally |lawfully )?authori[sz]ed to (legally |lawfully )?work\b|\b(authori[sz]ed|eligible|entitled|permitted|able|right) to (legally |lawfully )?work\b[^?]*\b(for any (\w+ ){0,2}employers?|without (any )?restrictions?)\b|\bunrestricted (right|authori[sz]ation|eligibility) to work\b|\bunrestricted work authori[sz]ation\b/;
   const NEEDS_PERMIT = /\b(do|will|would) you\b[^?.]*\b(require|need) authori[sz]ation to (legally |lawfully )?work\b/;
   const TWO_QUESTIONS = /\b(authori[sz]ed|eligible|entitled|right|permitted) to work\b[^?]*\?.*\bsponsor/;
+  const NO_SPONSOR_NOTICE = /\b(authori[sz]ed|eligible|entitled|right|permitted) to (legally |lawfully )?work\b[^?]*\? (?!(do|does|will|would|are|is|have|can|could|if)\b)[^?]*\b(no|not|unable|cannot)\b[^?]*\bsponsor[^?]*$/;
+  const ABOUT_JOB = /\b(reasons?|why|leav(e|ing)|left|duties|responsibilities|contact|supervisor|manager|salary)\b/;
   const YES_NO_KEYS = new Set([
     "located_in_us", "work_authorized_us", "needs_sponsorship", "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person",
     "willing_to_relocate", "near_or_relocate", "onsite_ok", "age_18_or_over", "age_16_or_over", "is_student",
@@ -127,7 +129,7 @@
     { key: "x_url", any: /\btwitter\b|\bx (profile|handle|url|account)\b/, kinds: TEXTUAL },
     // "Other website" beside "Portfolio" (Lever) is the other link, not the portfolio again.
     { key: "other_url", any: /\bother (web ?site|url|link|profile)\b/, kinds: TEXTUAL },
-    { key: "portfolio_url", any: /\b(portfolio|personal (web ?site|site|url|page)|web ?site|blog|home ?page)\b/, not: /\b(company|employer)\b/, kinds: TEXTUAL },
+    { key: "portfolio_url", any: /\b(portfolio|personal (web ?site|site|url|page)|web ?site|blog|home ?page)\b/, not: /\b(company|employer|our (web ?site|page|blog))\b/, kinds: TEXTUAL },
 
     { key: "full_address", any: /\baddress\b.*\bcity\b.*\b(zip|postal)\b/, kinds: ["text", "textarea"] },
     { key: "full_address", any: /^(current |permanent |home |mailing |full |physical |residential )address$/, kinds: ["textarea"] },
@@ -159,6 +161,7 @@
     { key: "country", strict: true, any: /\bcountry\b/, not: /\bcitizen|\bnational|\bcity\b|\bprefer|\balternative\b/ },
     { key: "state", any: /\b(what|which) (u ?s |united states )?state\b.*\b(residence|reside|live|living|located|based)\b/, kinds: TEXTUAL },
     { key: "state", strict: true, any: /\b(state|province|region)\b/, not: /\b(united states|statement|city|hometown)\b|\b(please|you|to) state\b/ },
+    { key: "county", strict: true, any: /\bcounty\b/, not: /\b(court|criminal|convict\w*|employees?|government|sheriff|city)\b/, kinds: TEXTUAL },
     {
       key: "location",
       strict: true,
@@ -167,6 +170,7 @@
     },
     { key: "city", strict: true, any: /\bcity\b|\btown\b/, not: /\b(state|country|prefer|preferred|desired|applying|work|office)\b/, kinds: TEXTUAL },
 
+    { key: "us_work_unsponsored", any: NO_SPONSOR_NOTICE, not: either(ELSEWHERE, PLACES_ELSEWHERE), kinds: ANSWER_BOX },
     {
       key: "us_work_unsponsored",
       any: /\b(without|no|not|never)\b[^?]*\bsponsor/,
@@ -189,7 +193,7 @@
     {
       key: "onsite_ok",
       any: /\b(on ?site|in (the |our )?office|in person|hybrid|commut)|\bwork (from|at|out of) (the|our|your|a)( [a-z]+){0,3} office/,
-      not: either(ELSEWHERE, PLACES_ELSEWHERE, /\b(are|do) you (currently )?(live|living|local|located|based|reside|residing)\b|\bcommut\w+ distance\b|\btravel|\bever\b|\bemployed by\b|\bas an accommodation\b|\bcurrent job\b|\bworked\b|\blocation requirement|\btransportation\b|\bhow (long|far)\b|\bcurrently\b[^?]*\bcommut/),
+      not: either(ELSEWHERE, PLACES_ELSEWHERE, /\b(are|do) you (currently )?(live|living|local|located|based|reside|residing)\b|\bcommut\w+ distance\b|\btravel|\bever\b|\bemployed by\b|\bas an accommodation\b|\bcurrent job\b|\bworked\b|\blocation requirement|\btransportation\b|\bhow (long|far)\b|\bcurrently\b[^?]*\bcommut|\byears of age\b|\bminimum age\b/),
       kinds: ANSWER_BOX,
     },
     { key: "age_18_or_over", any: /\b(18|eighteen)\b(?! (months?|weeks?|days?|hours?|minutes?)\b)( years)?( of age)?( or older| or over)?\b|\bat least 18\b|\bover 18\b|\blegal age\b/, not: /\b(under|younger|below|less than|experience|credits?)\b|\b18\W*(or more |plus )?(months?|weeks?|days?|hours?)\b/, kinds: CHOICE },
@@ -201,7 +205,7 @@
     },
     { key: "pronouns", any: /\bpronoun/, kinds: ["select", "radio", "checkboxes", "buttons", "combobox", "listbox", "text"] },
     { key: "transgender", any: /\btransgender\b|\btrans\b/, kinds: EEO },
-    { key: "sexual_orientation", any: /\bsexual orientation\b|\borientation\b/, kinds: EEO },
+    { key: "sexual_orientation", any: /\bsexual orientation\b|\borientation\b/, not: /\b(training|orientations|attend\w*|schedules?|onboarding|new hires?)\b/, kinds: EEO },
     { key: "gender", any: /\bgender\b|\bsex\b/, not: /\btransgender\b|\borientation\b/, kinds: EEO },
     { key: "hispanic_latino", any: /\bhispanic\b|\blatin[oax]\b/, not: /\brace\b/, kinds: EEO },
     { key: "race", any: /\brace\b|\bethnicit(y|ies)\b|\bracial\b|\bethnic (group|background|origin|category|identity)\b/, kinds: EEO },
@@ -210,8 +214,8 @@
     { key: "needs_accommodation", any: /\b(request|requesting|need|require|requiring)( for)?( an?| any)?( (reasonable|special|workplace|disability|religious|medical|ada|or))* accommodations?\b/, not: /\b(perform|essential|functions?|with or without|contact|describe|list|details)\b/, kinds: ["select", "radio", "buttons", "combobox", "listbox"] },
     { key: "disability_status", any: /\bdisabilit(y|ies)\b|\bdisabled\b/, kinds: EEO },
 
-    { key: "current_company", strict: true, any: /\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b|^(company|employer|organi[sz]ation)( name)?$|^org$/, kinds: TEXTUAL },
-    { key: "current_title", strict: true, any: /\b(current|present|most recent|latest) (job )?(title|role|position)\b|^(job )?title$|^job function$|^position( title)?$|\bheadline\b/, kinds: TEXTUAL },
+    { key: "current_company", strict: true, any: /\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b|^(company|employer|organi[sz]ation)( name)?$|^org$/, not: ABOUT_JOB, kinds: TEXTUAL },
+    { key: "current_title", strict: true, any: /\b(current|present|most recent|latest) (job )?(title|role|position)\b|^(job )?title$|^job function$|^position( title)?$|\bheadline\b/, not: ABOUT_JOB, kinds: TEXTUAL },
     // A long question naming the school ("Which university are you currently attending or did you last attend?", Lever, Palantir 2026-12-13).
     { key: "school", any: /\b(which|what) (university|college|school)\b.*\battend/, not: /\bmasters?\b|\bph ?d\b|\bhigh ?school\b/, kinds: ["select", "combobox", "listbox", "text"] },
     { key: "school", strict: true, any: /\b(school|university|college|institution)( name)?\b/, not: /\b(major|minor)\b|\bhigh ?school\b|\bsecondary school\b|\bgraduate school\b|\bgpa\b|\bgrade point\b|\bdegree\b.*\bgraduat|\bcity\b|\bmasters?\b|\bph ?d\b|^(are|is|do|does|did|currently) /, kinds: TEXTUAL },
@@ -349,6 +353,14 @@
       for (let j = start; j <= last; j++) if (j !== i) theirs(j);
     });
 
+    fields.forEach((d, i) => {
+      if (keyAt(i) === "current_title" && label[i] === "title" && ["select", "combobox", "listbox"].includes(d.kind) && found.some((m) => m.key === "last_name")) found[i] = { key: null, via: "salutation" };
+    });
+
+    const files = fields.map((d, i) => i).filter((i) => fields[i].kind === "file" && found[i].key === "resume");
+    const resumeBox = files.find((i) => found[i].via !== "guess") ?? files.find((i) => fields[i].required) ?? files[0];
+    for (const i of files) if (i !== resumeBox && found[i].via === "guess") found[i] = { key: null, via: "other-file" };
+
     const asked = new Set();
     found.forEach((m, i) => {
       if (!BACKGROUND_KEYS.has(m.key)) return;
@@ -433,6 +445,7 @@
     // How the applicant says their name: only they know it, so the AI
     // doesn't draft it (live Lever, 2026-12-13).
     if (/\bpron(ou|u)nc/.test(h.all)) return { key: null, via: "personal" };
+    if (d.kind === "text" && /^(your )?full name$/.test(h.primary) && SIGNED_FORM.test(norm(d.section || "")) && !/signature/.test(h.all)) return { key: "full_name", via: "signed-name" };
     if (!EEO.includes(d.kind) && (SIGNED_FORM.test(norm(d.section || "")) || /\bsignature\b/.test(h.all))) return { key: null, via: "signature" };
 
     const tokens = String(d.autocomplete || "").toLowerCase().split(/\s+/).filter(Boolean);

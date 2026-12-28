@@ -88,7 +88,7 @@ export function ApplicationAnswers({
     answers.willing_to_relocate != null ||
       !!answers.location_preferences?.length ||
       !!answers.internship_location,
-    !!(answers.address_line1 || answers.postal_code),
+    !!(answers.address_line1 || answers.address_city || answers.postal_code || answers.county),
     answers.languages != null,
     answers.age_18_or_over != null ||
       answers.expected_hourly_pay != null ||
@@ -111,7 +111,9 @@ export function ApplicationAnswers({
   for (const key of [
     "internship_location",
     "address_line1",
+    "address_city",
     "postal_code",
+    "county",
     "x_url",
     "how_heard",
   ] as const) {
@@ -250,14 +252,28 @@ export function ApplicationAnswers({
               onChange={(e) => set({ address_line1: e.target.value || null })}
             />
             <TextField
+              id="answers-address_city"
+              label="City"
+              autoComplete="address-level2"
+              value={draft.address_city ?? ""}
+              onChange={(e) => set({ address_city: e.target.value || null })}
+            />
+            <TextField
               id="answers-postal_code"
-              label="ZIP Code"
+              label="ZIP or Postal Code"
               autoComplete="postal-code"
               value={draft.postal_code ?? ""}
               onChange={(e) => set({ postal_code: e.target.value || null })}
             />
+            <TextField
+              id="answers-county"
+              label="County"
+              value={draft.county ?? ""}
+              onChange={(e) => set({ county: e.target.value || null })}
+            />
             <Note>
-              Your city and state come from your location in Contact & Links, on your Profile.
+              Your state comes from your location in Contact & Links, on your Profile. So does your
+              city if you leave it empty here.
             </Note>
           </Group>
 

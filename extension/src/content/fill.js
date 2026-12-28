@@ -99,7 +99,7 @@
   }
 
   /** Clicks `el` unless it would send the form; answers whether it clicked. */
-  function safeClick(el) {
+  function safeClick(el, pressed = false) {
     if (isSubmitControl(el)) return false;
     const W = win(el);
     const stop = (event) => {
@@ -108,14 +108,15 @@
     };
     W.addEventListener("submit", stop, true);
     try {
-      el.click();
+      if (pressed) fire(el, "click", "MouseEvent", { button: 0, detail: 1, view: W });
+      else el.click();
     } finally {
       W.removeEventListener("submit", stop, true);
     }
     return true;
   }
 
-  function pointerClick(el) {
+  function pointerClick(el, pressed = false) {
     if (isSubmitControl(el)) return false;
     // A whole press: Greenhouse's react-select (job-boards.greenhouse.io,
     // 2026-12-10) opens only on the full sequence with the button held and a
@@ -125,7 +126,7 @@
       const down = type.endsWith("down");
       fire(el, type, type.startsWith("pointer") ? "PointerEvent" : "MouseEvent", { button: 0, buttons: down ? 1 : 0, view, isPrimary: true, pointerType: "mouse" });
     }
-    return safeClick(el);
+    return safeClick(el, pressed);
   }
 
   function selectOption(select, option) {
@@ -242,7 +243,10 @@
 
   function holdsAnswer(d) {
     if (d.kind === "file") return Boolean(d.el.files && d.el.files.length);
-    if (d.kind === "select") return !text.isPlaceholder(d.el.selectedOptions[0] ? d.el.selectedOptions[0].textContent : "") && Boolean(d.el.value);
+    if (d.kind === "select") {
+      const shown = d.el.selectedOptions[0] ? d.el.selectedOptions[0].textContent : "";
+      return !text.isPlaceholder(shown) && !text.isNoAnswer(shown) && Boolean(d.el.value);
+    }
     if (d.kind === "checkbox") return d.el.checked;
     if (d.kind === "radio" || d.kind === "checkboxes") return d.options.some((o) => o.el.checked);
     if (d.kind === "buttons" || LIST_KINDS.has(d.kind)) return scan.filledNow(d);
@@ -429,7 +433,7 @@
     // A searchable country code list matches the country's name, often not
     // "+44" (#304): the name first, then the code.
     if (key === "phone_country" && facts.phone_country_name) return [facts.phone_country_name, value];
-    const out = [value];
+    const out = [key === "postal_code" ? value.replace(/^(\d{5})-\d{4}$/, "$1") : key === "county" ? value.replace(/ county$/i, "") : value];
     if ((key === "location" || key === "city") && value.includes(",")) {
       const city = value.split(",")[0].trim();
       if (city.length >= 3) out.push(city);
@@ -445,12 +449,16 @@
 
   const nearReason = (key, value) => `Closest option to your saved answer (${display(key, value)}); check it`;
 
+  function closeList(el) {
+    if (el.getAttribute("aria-expanded") !== "false") fire(el, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
+  }
+
   async function pickFromList(d, key, value, ctx) {
     const el = d.el;
     const facts = ctx.facts || {};
     const searchable = d.kind === "combobox" && el.tagName === "INPUT";
     const typed = searchable && !profile.CHOICE_KEYS.has(key) && key !== "degree" && !/^graduation|_(year|month)$/.test(key) && typeof value === "string" ? value : "";
-    const close = () => fire(el, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
+    const close = () => closeList(el);
     const pick = async (found, near = false) => {
       const index = options[near ? "closest" : "choose"](key, value, found.map((o) => ({ label: optionText(o) })), facts);
       if (index < 0) return null;
@@ -472,7 +480,7 @@
       const doc = el.ownerDocument;
       const before = prior;
       if (before && before !== el && before !== doc.body && before.blur) {
-        fire(before, "keydown", "KeyboardEvent", { key: "Escape", code: "Escape" });
+        closeList(before);
         before.blur();
         fire(before, "focusout", "FocusEvent");
         await (ctx.wait || wait)(100);
@@ -493,6 +501,7 @@
         const found = await waitForOptions(el, ctx, 14, ready);
         sawOptions = sawOptions || found.length > 0;
         const done = found.length ? await pick(found) : null;
+        if (done && key === "city" && search !== typed && el.classList.contains("cx-select-input")) return { ...done, status: "review", reason: `The list has no clear match for ${typed}; check it` };
         if (done) return done;
         const index = options.closest(key, value, found.map((o) => ({ label: optionText(o) })), facts);
         if (nearSearch === null && index >= 0 && !options.isOther(optionText(found[index]))) nearSearch = search;
@@ -534,7 +543,8 @@
     const drawnAtOnce = d.kind === "combobox" && el.classList.contains("select__input");
     let found = await waitForOptions(el, ctx, drawnAtOnce ? 1 : 6);
     if (!found.length && drawnAtOnce && el.getAttribute("aria-expanded") !== "false") found = await waitForOptions(el, ctx);
-    const pressed = !found.length && d.kind === "combobox" && pointerClick(el);
+    const closed = d.kind === "listbox" && el.getAttribute("aria-expanded") === "false";
+    const pressed = !found.length && (d.kind === "combobox" || closed) && pointerClick(el, closed);
     if (pressed) found = await waitForOptions(el, ctx);
     if (!found.length) {
       if (ctx.lists) ctx.lists.slow = true;
@@ -673,8 +683,59 @@
 
   const tickedHere = (globalThis.__jfhTicked = globalThis.__jfhTicked || new WeakSet());
 
+  function ownLinkRefused(d, facts) {
+    if (!["text", "url"].includes(d.kind) || !d.filled || !d.el.closest("[aria-invalid='true'], .input-row--invalid")) return null;
+    const plain = (link) => String(link).trim().replace(/^https?:\/\//i, "").replace(/\/$/, "").toLowerCase();
+    if (/^https?:/i.test(d.el.value.trim())) return null;
+    return Object.keys(facts).filter((key) => /_url$/.test(key)).map((key) => facts[key]).find((link) => /^https?:/i.test(link) && plain(link) === plain(d.el.value)) || null;
+  }
+
+  const UNNAMED_FILE = /\b(drop|drag|upload|attach|add|browse|choose|select|attachments?|files?|documents?|additional|other|supporting|optional|misc|miscellaneous|here|your|an?|and|or)\b/g;
+
+  const ENTRY_KEYS = new Set([
+    "current_company", "current_title", "job_start_year", "job_start_month", "school", "degree", "field_of_study", "gpa",
+    "graduation", "graduation_year", "graduation_month", "school_start_year", "school_start_month",
+  ]);
+  const ADDRESS_LISTS = new Set(["country", "state", "city", "county", "postal_code"]);
+
+  function sameAnswer(key, a, b) {
+    if (key === "phone") {
+      const [x, y] = [a, b].map((v) => String(v).replace(/\D/g, "").slice(-10));
+      return x === y;
+    }
+    const plain = (v) => String(v).toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[^\p{L}\p{N}]+/gu, "");
+    return plain(a) === plain(b);
+  }
+
+  function siteAnswer(d, key, facts, ctx) {
+    const boxes = d.options && d.options.length && d.kind === "radio" ? d.options.map((o) => o.el) : [d.el];
+    if (ctx.overwrite === false || !d.filled || ENTRY_KEYS.has(key) || boxes.some((el) => submit.typed(el)) || (ctx.abroad && US_WORK_KEYS.has(key))) return "";
+    const value = options.factFor(key, facts);
+    if (value == null || value === "" || Array.isArray(value)) return "";
+    if (TEXT_KINDS.has(d.kind)) {
+      const own = options.textFor(key, facts, d);
+      const now = String(d.el.value ?? d.el.textContent).trim();
+      if (!own || !now || (d.kind === "number" && !/^-?\d+(\.\d+)?$/.test(own))) return "";
+      return sameAnswer(key, own, now) ? "" : now;
+    }
+    if (d.kind === "combobox" && d.el.classList.contains("cx-select-input") && ADDRESS_LISTS.has(key)) {
+      const now = d.el.value.trim();
+      return now && options.choose(key, value, [{ label: now }], facts) < 0 ? now : "";
+    }
+    if (d.kind !== "select" && d.kind !== "radio") return "";
+    const all = d.kind === "select" ? Array.from(d.el.options).map((o) => ({ label: text.cleanLabel(o.textContent || ""), el: o })) : d.options;
+    const now = all.find((o) => (d.kind === "select" ? o.el === d.el.selectedOptions[0] : o.el.checked));
+    const own = all[options.choose(key, value, all, facts)];
+    return now && own && own.label !== now.label ? now.label : "";
+  }
+
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
+    const link = ownLinkRefused(d, facts);
+    if (link) {
+      setText(d.el, link);
+      return { status: "review", value: link, reason: "Added https:// to your link, which this site asks for" };
+    }
     if (key === "work_location") {
       const location = facts.work_location || facts.location;
       const { city, state, country } = profile.splitLocation(location);
@@ -726,6 +787,7 @@
     if (key === null && d.kind === "file" && m.via !== "site-autofill") {
       if (d.filled) return { status: "kept" };
       const asked = (d.near || d.label || "").trim();
+      if (!d.required && !text.words(asked).replace(UNNAMED_FILE, "").trim()) return { status: "never" };
       return { status: "needs", reason: `Not your resume: attach this document yourself (${asked ? asked.slice(0, 120) : "upload"})` };
     }
     if (key === null) {
@@ -736,7 +798,15 @@
       }
       return d.required ? { status: "needs", reason: BLANK_REASONS[m.via] || "Required, and not in your saved data" } : { status: "unmatched" };
     }
-    if (d.filled) return { status: "kept" };
+    const coded = key === "phone" && TEXT_KINDS.has(d.kind) && /^\+\d{1,3}$/.test(String(d.el.value ?? "").trim());
+    const theirs = coded ? "" : siteAnswer(d, key, facts, ctx);
+    if (d.filled && !coded && !theirs) return { status: "kept" };
+    if (theirs) {
+      const r = await fillOne({ ...d, filled: false }, m, facts, { ...ctx, replacing: theirs });
+      const done = r.status === "filled" || (r.status === "review" && !/^Typed in/.test(r.reason || ""));
+      if (!done && d.kind === "combobox" && d.el.value.trim() !== theirs) setText(d.el, theirs);
+      return done ? { ...r, status: "review", reason: `The site had put "${theirs.slice(0, 60)}" here; this is your saved answer` } : { status: "needs", reason: r.status === "needs" ? r.reason : `The site put "${theirs.slice(0, 60)}" here, and its list has no match for your saved answer (${display(key, options.factFor(key, facts))})` };
+    }
 
     if (ctx.abroad && US_WORK_KEYS.has(key) && !/\bunited states\b|\bu\.?s\.?a?\b/i.test(d.label)) {
       return { status: "needs", reason: "Your saved answer is about the United States; this job looks to be elsewhere" };
@@ -756,7 +826,7 @@
       return { status: "needs", soft: true, reason: "Not in your saved data" };
     }
 
-    if (pickedSince(d, ctx)) return { status: "kept" };
+    if (!ctx.replacing && pickedSince(d, ctx)) return { status: "kept" };
 
     if (d.kind === "checkboxes") {
       const picks = options.chooseMany(key, value, d.options, facts);
@@ -793,10 +863,12 @@
     if (LIST_KINDS.has(d.kind)) return pickFromList(d, key, value, { ...ctx, facts });
 
     if (TEXT_KINDS.has(d.kind)) {
-      if (typedIn(d)) return { status: "kept" };
+      const now = typedIn(d);
+      if (now && now !== ctx.replacing) return { status: "kept" };
       // A phone box the page started with its own "+44": the code belongs in it.
-      const coded = key === "phone" && /^\+\d{1,3}$/.test(String(d.el.value ?? "").trim());
-      const words = options.textFor(key, facts, d);
+      const own = options.textFor(key, facts, d);
+      const otherCode = coded && facts.phone_country && String(d.el.value).trim() !== facts.phone_country;
+      const words = otherCode && own && !/^(\+|00)/.test(own) ? `${facts.phone_country} ${own}` : own;
       if (words == null && key === "expected_pay") {
         return { status: "needs", reason: "You saved an hourly rate; this asks for a salary. Type it yourself" };
       }
@@ -849,6 +921,33 @@
     await (ctx.wait || wait)(300);
   }
 
+  const unnamedLicenses = (doc) => Array.from(doc.querySelectorAll(".apply-flow-profile-item-tile__summary[data-profile-item-invalid='true']")).filter((tile) => {
+    const title = tile.querySelector(".apply-flow-profile-item-tile__summary-title");
+    return title && /^unnamed licen[cs]e$/i.test(title.textContent.trim());
+  });
+
+  async function removeUnnamedLicenses(doc, results, ctx) {
+    const found = unnamedLicenses(doc);
+    if (!found.length || (ctx.stopped && ctx.stopped())) return;
+    const place = found[0].closest(".apply-flow-block, section, form") || doc.body;
+    for (let left = found.length; left > 0; left--) {
+      const [tile] = unnamedLicenses(doc);
+      const remove = tile && tile.querySelector(".apply-flow-profile-item-tile__delete-icon");
+      if (!remove || !safeClick(remove)) break;
+      await (ctx.wait || wait)(300);
+      if (unnamedLicenses(doc).length >= left) break;
+    }
+    const kept = unnamedLicenses(doc).length;
+    const removed = found.length - kept;
+    results.push({
+      d: { kind: "notice", label: "Unnamed licenses", aria: "", placeholder: "", name: "", required: false, options: [], el: kept ? unnamedLicenses(doc)[0] : place },
+      key: "licenses",
+      ...(kept
+        ? { status: "needs", reason: "The site read a license from your resume without its name: name it, or remove it with its X" }
+        : { status: "review", value: `Removed ${removed}`, reason: "The site read them from your resume without a name. Add any license you want listed" }),
+    });
+  }
+
   async function fillAll(fields, facts, ctx = {}) {
     const results = [];
     const matches = matcher.matchAll(fields);
@@ -873,6 +972,7 @@
       }
       // An optional field the saved data doesn't answer is listed, not flagged.
       if (r.status === "needs" && r.soft && !d.required) r = { ...r, status: "unmatched" };
+      if (m.via === "signed-name" && r.status === "filled") r = { ...r, status: "review", reason: "Your name on the disability form, which signs it: check it" };
       if (m.key === "phone_type" && r.status === "filled") r = { ...r, status: "review", reason: "Set to mobile: change it if your number isn't one" };
       // A fact worked out from saved ones (profile.js, to_check) is marked to check.
       if (r.status === "filled" && facts.to_check && facts.to_check[m.key]) r = { ...r, status: "review", reason: facts.to_check[m.key] };
@@ -941,7 +1041,13 @@
     for (let pass = 0; pass < passes; pass++) {
       if (pass && ctx.stopped && ctx.stopped()) break;
       if (pass) await (ctx.wait || wait)(300);
-      const every = scanFn();
+      let every = scanFn();
+      if (results.some((r) => r.key === "country" && went(r) && r.d.el.classList.contains("cx-select-input"))) {
+        for (let n = 0; n < 12 && !every.some((d) => !seen.has(d.el)) && !(ctx.stopped && ctx.stopped()); n++) {
+          await (ctx.wait || wait)(250);
+          every = scanFn();
+        }
+      }
       every.forEach((d, i) => {
         if (i) d.after = matcher.match(every[i - 1]).key;
       });
@@ -955,6 +1061,24 @@
     // A country code box and its phone box found on different passes.
     dropRepeatedCode(results, facts);
     if (!(ctx.stopped && ctx.stopped())) await refillLost(results, ctx);
+    if (results.length) await removeUnnamedLicenses(results[0].d.el.ownerDocument, results, ctx);
+    for (const r of results) {
+      if (r.d.kind !== "combobox" || !r.d.el.isConnected || !r.d.el.classList.contains("cx-select-input")) continue;
+      if (r.d.el.value.trim()) {
+        if (r.key === "county" && facts.county && options.choose("county", facts.county, [{ label: r.d.el.value }], facts) < 0) {
+          Object.assign(r, { status: "needs", value: undefined, reason: `This says ${r.d.el.value.trim()}, but your county is ${facts.county}. Change it, then check the city and postal code` });
+          if (ctx.mark !== false) mark(r.d, "needs");
+          continue;
+        }
+        if (r.status !== "needs" || !["city", "state", "county"].includes(r.key)) continue;
+        Object.assign(r, { status: "review", value: r.d.el.value.trim(), reason: "The site set this from your postal code; check it" });
+        if (ctx.mark !== false) mark(r.d, "review");
+        continue;
+      }
+      if (!went(r)) continue;
+      Object.assign(r, { status: "needs", value: undefined, reason: "This list dropped the answer; pick it yourself" });
+      if (ctx.mark !== false) mark(r.d, "needs");
+    }
     if (results.length) await agreeToNotice(results[0].d.el.ownerDocument, results, ctx);
     return results;
   }
@@ -971,7 +1095,7 @@
     for (let n = 0; n < tries && typed.length; n++) {
       await (ctx.wait || wait)(1200);
       if (ctx.stopped && ctx.stopped()) return;
-      const lost = typed.filter((r) => r.d.el.isConnected && !String(r.d.el.value || "").trim());
+      const lost = typed.filter((r) => r.d.el.isConnected && (!String(r.d.el.value || "").trim() || (ctx.overwrite !== false && !submit.typed(r.d.el) && !sameAnswer(r.key, r.value, r.d.el.value))));
       if (!lost.length) return;
       for (const r of lost) setText(r.d.el, r.value);
     }

@@ -142,6 +142,18 @@ test("the common wordings of a terms box are ticked, a keep-me-signed-in box nev
   }
 });
 
+test("a box that certifies only having read and accepted the terms is an agreement, one that certifies a fact is not", () => {
+  const { agreementBox } = require("../src/content/submit.js");
+  for (const [label, want] of [
+    ["I certify that I have read, fully understand and accept all terms of the foregoing statement.*", true],
+    ["I hereby certify that I have read and agree to the Terms and Conditions", true],
+    ["I certify that I have read and accept the terms, and that my answers are true", false],
+    ["I certify that I have read the terms", false],
+    ["I certify that the information above is true and complete", false],
+    ["I certify that I have read and accept the terms and the background check", false],
+  ]) assert.equal(agreementBox(label, null, true), want, label);
+});
+
 test("a bare I agree is ticked only when the words around it are about terms or privacy", async () => {
   for (const [around, ticked] of [
     ["Read our Privacy Policy before you continue.", true],

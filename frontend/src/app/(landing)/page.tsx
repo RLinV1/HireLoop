@@ -13,6 +13,7 @@ import { getStarted, hero, homeDescription, site } from "./data";
 import { DraftLines } from "./draft-lines";
 import { CONTAINER, studioGround, TYPE } from "./layout-parts";
 import { ExtensionSection } from "./extension-showcase";
+import { ExtensionSystems } from "./extension-systems";
 import { FeatureSection } from "./feature-section";
 import { SelfHostSection } from "./loop-sections";
 import { Reviews } from "./reviews";
@@ -42,7 +43,8 @@ export const metadata: Metadata = {
  * The page at / (redrawn 2026-12-26), on the drafting grid, paper white and
  * colour blends: the hero says what HireLoop is over its figure, the loop
  * (the-loop.tsx), where one application goes round five steps; then the Chrome
- * extension (extension-showcase.tsx), the four products
+ * extension (extension-showcase.tsx), the hiring systems it was tested on
+ * (extension-systems.tsx), the four products
  * in panels (feature-section.tsx), what people say (reviews.tsx),
  * self-hosting (loop-sections.tsx), and get started (closing-cta.tsx), which
  * runs into the footer. Every call
@@ -147,6 +149,7 @@ export default function LandingPage() {
       </section>
 
       <ExtensionSection />
+      <ExtensionSystems />
       <FeatureSection />
       <Reviews />
       <SelfHostSection />

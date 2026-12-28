@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.schemas.bank import BankResponse, EntryResponse
+from app.services.bank_import import role_and_group
 from app.services.rate_limit import FailedAttempts
 
 # The job page's text the model reads at most: a posting is rarely longer,
@@ -33,6 +34,17 @@ SECTION_TITLES = {
     "certifications": "Certifications",
     "custom": "Other",
 }
+
+
+def with_companies(bank: BankResponse) -> BankResponse:
+    for entry in bank.entries:
+        if (
+            entry.section.value in ("experience", "leadership")
+            and not entry.organization
+            and (split := role_and_group(entry.title))
+        ):
+            entry.title, entry.organization = split
+    return bank
 
 
 def _month(value: object) -> str:
