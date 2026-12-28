@@ -160,6 +160,13 @@
     return cleanLabel((box.textContent || "").replace(/\s+/g, " ")).slice(0, 300);
   }
 
+  function resumeStep(el) {
+    const doc = el.ownerDocument;
+    if (doc.querySelectorAll("input[type='file']").length > 1) return "";
+    const step = doc.querySelector("[data-automation-id='progressBarActiveStep'], [data-automation-id='pageHeader']");
+    return step && /autofill with resume\b/i.test(step.textContent || "") ? "resume" : "";
+  }
+
   function labelFor(el) {
     const fromIds = byIds(el, "aria-labelledby");
     if (fromIds) return fromIds;
@@ -513,6 +520,7 @@
           d.accept = el.getAttribute("accept") || "";
           d.siteAutofill = siteAutofill(el);
           d.near = nearText(el);
+          d.step = resumeStep(el);
           out.push(d);
           continue;
         }

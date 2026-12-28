@@ -65,7 +65,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
 (function () {
   "use strict";
   var values = {};            // what Workday would save, per field id
-  var W = window.__workday = { values: values, step: 0, submitted: false, presses: 0, searches: [], search: { delay: 300, blank: 0, leftover: false }, skillList: null, invalidDates: [], counts: { workExperience: 0, education: 0, webAddress: 0 } };
+  var W = window.__workday = { values: values, step: 0, submitted: false, presses: 0, searches: [], search: { delay: 300, blank: 0, leftover: false, pick: 0, all: false }, skillList: null, invalidDates: [], counts: { workExperience: 0, education: 0, webAddress: 0 } };
   var SOURCES = { "Job Board": ["LinkedIn", "Indeed", "Glassdoor"], "Social Media": ["LinkedIn", "Linkedin corporate page", "Twitter", "Facebook"], "Company Website": null, "Employee Referral": null, "University Recruiting": ["Career Fair", "Handshake"] };
   var SCHOOLS = ["Stony Brook University", "State University of New York at Buffalo", "Stanford University", "Massachusetts Institute of Technology", "University of Michigan", "Ohio State University", "Columbia University"];
   var FIELDS = ["Computer Science", "Computer Engineering", "Data Science", "Mathematics", "Economics", "Electrical Engineering", "Nursing"];
@@ -290,8 +290,9 @@ button[aria-haspopup]{text-align:left;min-width:220px}
     function choose(v) {
       if (f.multi) { if (values[id].indexOf(v) < 0) values[id].push(v); else values[id] = values[id].filter(function (q) { return q !== v; }); } else values[id] = [v];
       input.value = "";
-      drawPills();
-      if (!f.multi) closePopups();
+      if (W.search.pick) setTimeout(function () { drawPills(); if (!f.multi) closePopups(); }, W.search.pick);
+      else drawPills();
+      if (!f.multi && !W.search.pick) closePopups();
     }
     function show(items, isTree, blank) {
       closePopups();
@@ -322,7 +323,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
     function search(q) {
       q = q.trim().toLowerCase();
       var all = f.tree ? [].concat.apply([], Object.keys(f.tree).map(function (k) { return f.tree[k] || [k]; })) : (f.multi && W.skillList) || f.list;
-      return all.filter(function (o) { return o.toLowerCase().indexOf(q) >= 0; });
+      return W.search.all ? all.slice() : all.filter(function (o) { return o.toLowerCase().indexOf(q) >= 0; });
     }
     input.addEventListener("click", function () { if (!f.remote) show(f.tree ? tree() : f.list, Boolean(f.tree)); });
     input.addEventListener("input", function () {

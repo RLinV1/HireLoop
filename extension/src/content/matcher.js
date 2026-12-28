@@ -362,7 +362,7 @@
       // An upload says it wants the resume in its label, its question or the
       // heading above it ("Select files" under a transcript question does
       // not); any other document is the applicant's to attach.
-      const context = norm([d.near, d.section].filter(Boolean).join(" "));
+      const context = norm([d.near, d.section, d.step].filter(Boolean).join(" "));
       const bare = !norm(String(d.near || "").replace(/\b(attach|upload|select|choose|browse|files?|drop|here|or|a|your|documents?)\b/gi, " ")).trim() && !/\b(transcript|portfolio|photo|picture|image|avatar|writing sample|other|additional|supporting)\b/.test(h.all);
       if (bare || (/\b(resume|résumé|cv|curriculum vitae)\b/.test(context) && !/\b(cover|transcript|portfolio|photo|picture|image|avatar|writing sample|other|additional|supporting)\b/.test(context))) {
         return { key: "resume", via: "guess" };
