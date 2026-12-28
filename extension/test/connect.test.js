@@ -148,3 +148,12 @@ test("the panel opens up once the website signs in, though the email was already
   await panel.becomes({ ...before, signedIn: true }, "session", { accessToken: { newValue: "t" } });
   assert.deepEqual(panel.shown(), ["ready"]);
 });
+
+test("the password leaves its box as soon as Sign In is pressed", async () => {
+  const panel = await open({ ...OUT, apiUrl: "http://localhost:8000", connected: true });
+  panel.$("email").value = "sam@example.com";
+  panel.$("password").value = "a password";
+  panel.$("sign-in-form").dispatchEvent(new (panel.$("password").ownerDocument.defaultView.Event)("submit", { cancelable: true }));
+  assert.equal(panel.$("password").value, "");
+  assert.equal(panel.calls.sent.find((m) => m.type === "signIn").password, "a password");
+});
