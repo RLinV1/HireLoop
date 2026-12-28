@@ -12,7 +12,10 @@ import uuid
 
 import pytest
 from sqlalchemy import text
+from workit_scout.llm import LLM
 
+from app.config import get_settings
+from tests import fake_models
 from tests.test_hireloop_mcp import _token, _tool, running  # noqa: F401  (fixture)
 from tests.test_tailor import (  # noqa: F401  (fixtures)
     _seed_posting,
@@ -134,3 +137,21 @@ async def test_the_tailor_prompt_and_tools_are_listed(running, student):
     assert {"get_pending_tailoring", "save_tailored_resume"} <= tools
     prompts = (await _call(token, "prompts/list")).json()["result"]["prompts"]
     assert "tailor_my_hireloop_resume" in {p["name"] for p in prompts}
+
+
+async def test_the_live_site_leaves_every_run_for_the_applicant_s_own_ai(running, student, database, monkeypatch):
+    monkeypatch.setattr(get_settings(), "hireloop_hosted", True)
+    fake_models.use(LLM.offline())
+    try:
+        posting = await _seed_posting(database, cached=False)
+        match = await student.client.post(
+            f"{student.me}/tailor/match", json={"job_posting_id": posting, "built_resume_id": student.base})
+        assert match.status_code == 200, match.text
+        status, lines = await student.stream(posting)
+        assert status == 200 and [line["type"] for line in lines] == ["waiting"], lines
+        saved = await _tool(await _token(student.id), "save_tailored_resume", {
+            "request_id": lines[0]["request_id"],
+            "rewords": [{"bullet": "b2", "text": "Built billing services in Python"}]})
+        assert not saved.get("isError"), saved
+    finally:
+        fake_models.clear()

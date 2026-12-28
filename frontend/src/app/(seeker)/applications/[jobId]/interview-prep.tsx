@@ -68,8 +68,8 @@ export function InterviewPrepTab({
         )}
         {writer === "claude" && (
           <p className="text-body text-ink">
-            Your Claude writes this. Tell it: &ldquo;Prepare me for my HireLoop interview at{" "}
-            {company}.&rdquo; Then press Check Again. You can connect Claude in{" "}
+            Your Claude or ChatGPT writes this. Tell it: &ldquo;Prepare me for my HireLoop interview
+            at {company}.&rdquo; Then press Check Again. You can connect it in{" "}
             <Link href="/settings/ai" className="text-brand hover:text-brand-hover underline">
               Settings
             </Link>

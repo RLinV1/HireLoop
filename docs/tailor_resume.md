@@ -115,7 +115,8 @@ When Settings > AI Models says **My Claude** (`ai_preferences.writer =
    the truth rule, exactly as a local run, and keeps the `TailorRunResult` on
    the row. The screen then opens the review as usual.
 
-Keyword extraction still uses the local model (it is cached on the posting
+On the live site (`HIRELOOP_HOSTED`) every run goes this way, and the keywords
+come from the skill catalog with no model. Elsewhere keyword extraction still uses the local model (it is cached on the posting
 before the run is handed over). A run waits 24 hours; ten may wait at once.
 
 ## Skill placement

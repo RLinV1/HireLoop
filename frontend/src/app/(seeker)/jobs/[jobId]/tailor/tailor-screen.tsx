@@ -395,14 +395,13 @@ async function waitForClaude(
     if (stopped()) return "stopped";
     const { data, error } = await tailorRequestStatus(requestId);
     if (data?.status === "done" && data.result) return { result: data.result };
-    if (data?.status === "failed")
-      return { error: data.error ?? "Your Claude's Tailor run failed." };
+    if (data?.status === "failed") return { error: data.error ?? "Your AI's Tailor run failed." };
     if (error && !data) return { error };
     await new Promise((resolve) => setTimeout(resolve, CLAUDE_POLL_MS));
   }
   return {
     error:
-      "Your Claude hasn't saved this run yet. It will still be saved to Resumes when Claude finishes it.",
+      "Your Claude or ChatGPT hasn't saved this run yet. It will still be saved to Resumes when it finishes.",
   };
 }
 

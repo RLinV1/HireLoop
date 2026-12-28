@@ -140,12 +140,12 @@ from app.schemas.cover_letters import GenerateIn, Letter, Match
 from app.schemas.profile import ApplicantProfileResponse
 from app.services import (
     ai_keys,
+    ai_writer,
     auto_apply_settings,
     letter_writer,
     local_models,
     picked_resume,
     site_secrets,
-    tailor_run,
 )
 from app.services import autofill as helper
 from app.services.ai_messages import AIMessages
@@ -443,7 +443,7 @@ async def ai_status(
     key = await session.get(AI_Key, applicant_id)
     hosted = get_settings().hireloop_hosted
     return HelperAI(
-        writer=await tailor_run.writer(session, applicant_id),
+        writer=await ai_writer.writer(session, applicant_id),
         local=not hosted and await large_ready(),
         claude=claude,
         drafts_left=max(0, await uses_left(session, applicant_id, Feature.AUTOFILL)),

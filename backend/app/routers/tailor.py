@@ -77,7 +77,7 @@ from app.schemas.tailor import (
     TailorRunResult,
     TailorWaiting,
 )
-from app.services import built_resumes, keywords, tailor, tailor_run
+from app.services import ai_writer, built_resumes, keywords, tailor, tailor_run
 from app.services.bank import load_bank
 from app.services.identity import load_identity
 from app.services.models import get_large_llm, get_small_llm
@@ -231,7 +231,7 @@ async def _steps(
     an `error` line. The rules live in services/tailor_run.py."""
     try:
         prep = await tailor_run.prepare(session, applicant_id, body, keywords_llm)
-        if await tailor_run.writer(session, applicant_id) == "claude":
+        if await ai_writer.writer(session, applicant_id) == "claude":
             row = await tailor_run.ask_claude(session, applicant_id, body, prep)
             await session.commit()
             yield TailorWaiting(request_id=row.id)

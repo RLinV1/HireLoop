@@ -65,7 +65,7 @@ from app.schemas.ai_settings import (
     RecommendedModel,
     WriterUpdate,
 )
-from app.services import ai_keys, local_models, site_secrets
+from app.services import ai_keys, ai_writer, local_models, site_secrets
 from app.services.models import get_scout_settings
 
 router = APIRouter(tags=["ai"])
@@ -134,13 +134,12 @@ async def read_ai_settings(
     session: AsyncSession = Depends(get_session),
 ) -> AISettings:
     await local_models.load_chosen(session)
-    pref = await session.get(AI_Preference, applicant_id)
     local, installed = await _local()
     names = [m.name for m in installed]
     expires = await personal.current(session, applicant_id)
     key = await session.get(AI_Key, applicant_id)
     return AISettings(
-        writer=pref.writer if pref else "local",
+        writer=await ai_writer.writer(session, applicant_id),
         hosted=get_settings().hireloop_hosted,
         api_key=APIKeyStatus(provider=key.provider, hint=key.hint, model=ai_keys.model_for(key.provider))
         if key
