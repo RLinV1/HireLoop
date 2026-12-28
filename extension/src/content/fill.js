@@ -169,10 +169,26 @@
     return false;
   }
 
+  function openStep(input) {
+    const step = input.closest("fieldset.manualRegisterMethodExtra");
+    const button = step && input.ownerDocument.querySelector('a[data-registermethod="file"]');
+    if (!button || win(input).getComputedStyle(step).display !== "none") return false;
+    const noPicker = (event) => event.preventDefault();
+    input.addEventListener("click", noPicker, true);
+    try {
+      return safeClick(button);
+    } finally {
+      input.removeEventListener("click", noPicker, true);
+    }
+  }
+
   async function attach(input, file, wait, replace = false) {
     const box = uploadBox(input);
     if (!replace && showsFile(box, file.name)) return "kept";
-    if (setFile(input, file)) return "filled";
+    if (setFile(input, file)) {
+      openStep(input);
+      return "filled";
+    }
     if (!win(input).DataTransfer) return null;
     for (let i = 0; i < 25; i++) {
       await wait(200);
@@ -604,7 +620,7 @@
     }
     if (!d.filled) seenBlank.add(d.el);
     if (key === "resume") {
-      if (d.filled) return { status: "kept" };
+      if (d.filled) return openStep(d.el) ? { status: "filled", value: d.el.files[0].name } : { status: "kept" };
       const file = ctx.getResume ? await ctx.getResume() : null;
       if (!file) return { status: "needs", reason: "No resume on your profile to attach" };
       if (file.error) return { status: "needs", reason: `Couldn't get your resume from HireLoop (${file.error}); attach it yourself` };
