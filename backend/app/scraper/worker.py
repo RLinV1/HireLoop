@@ -86,6 +86,9 @@ BATCH_SECONDS = 60
 TRANSIENT_RETRY_DELAY = 2.0
 _TRANSIENT_REASONS = frozenset({"timeout", "connection", "incomplete"})
 
+REFUSED_PAUSE = 180.0
+REFUSED_LOOKS = 4
+
 # Sentinel value placed on the results queue after all readers finish.
 _SENTINEL = object()
 
@@ -230,6 +233,15 @@ def _read_order(due: list) -> list:
 # ---------------------------------------------------------------------------
 
 
+def _spent(ats: str, started: dict[str, float], ahead: float = 0.0) -> bool:
+    budget = PROVIDERS[ats].budget_s
+    return budget is not None and time.monotonic() - started[ats] + ahead > budget
+
+
+async def _pause(seconds: float) -> None:
+    await asyncio.sleep(seconds)
+
+
 async def _reader(
     queue: asyncio.Queue,
     results: asyncio.Queue,
@@ -237,6 +249,7 @@ async def _reader(
     summary: dict,
     started: dict[str, float],
     listed: dict[uuid.UUID, list[Posting] | None] | None = None,
+    refused: list | None = None,
 ) -> None:
     """Take boards from *queue*, read them over the network, put _Read results
     on *results*.  Runs until it gets None from the queue (sentinel).  Every
@@ -258,10 +271,14 @@ async def _reader(
             ))
             continue
 
-        first = started.setdefault(schedule.ats, time.monotonic())
-        spent = provider.budget_s is not None and time.monotonic() - first > provider.budget_s
-        if spent or fetch.given_up(schedule.ats, schedule.token):
+        started.setdefault(schedule.ats, time.monotonic())
+        if _spent(schedule.ats, started):
             summary["boards_deferred"] += 1
+            continue
+        if fetch.given_up(schedule.ats, schedule.token):
+            summary["boards_deferred"] += 1
+            if refused is not None:
+                refused.append(schedule)
             continue
 
         board = Board(schedule.ats, schedule.token, schedule.company)
@@ -312,6 +329,8 @@ async def _reader(
 
         if result.reason == "refused":
             summary["boards_deferred"] += 1
+            if refused is not None:
+                refused.append(schedule)
             continue
 
         if result.status is ReadStatus.MISSING:
@@ -700,6 +719,80 @@ async def _build_resolvers(
     return resolver, role_resolver
 
 
+async def _read_boards(
+    boards: list,
+    results: asyncio.Queue,
+    robots: Robots | None,
+    summary: dict,
+    *,
+    workers: int,
+    listed: dict[uuid.UUID, list[Posting] | None] | None = None,
+    started: dict[str, float] | None = None,
+) -> None:
+    """Read *boards*. The ones that refused are asked again after a pause, a few
+    times at most and only within their provider's `budget_s`: Workday refuses in
+    spells of minutes (`scraper/docs/workday.md`)."""
+    started = {} if started is None else started
+    for look in range(REFUSED_LOOKS):
+        if look:
+            logger.info("%d boards refused; asking again in %.0fs", len(boards), REFUSED_PAUSE)
+            await _pause(REFUSED_PAUSE)
+            summary["boards_deferred"] -= len(boards)
+        fetch.reset_refusals()
+        refused: list = []
+        await _read_once(boards, results, robots, summary, started, listed, refused, workers)
+        boards = [b for b in refused if not _spent(b.ats, started, REFUSED_PAUSE)]
+        if not boards:
+            break
+
+
+async def _read_once(
+    boards: list,
+    results: asyncio.Queue,
+    robots: Robots | None,
+    summary: dict,
+    started: dict[str, float],
+    listed: dict[uuid.UUID, list[Posting] | None] | None,
+    refused: list,
+    workers: int,
+) -> None:
+    queue: asyncio.Queue = asyncio.Queue()
+    for board in boards:
+        queue.put_nowait(board)
+    # Sentinel per reader so each one stops.
+    for _ in range(workers):
+        queue.put_nowait(None)
+
+    ended = await asyncio.gather(
+        *(
+            _reader(queue, results, robots, summary, started, listed, refused)
+            for _ in range(workers)
+        ),
+        return_exceptions=True,
+    )
+
+    # H1: drain the input queue for boards no reader picked up (crash).
+    for exc in ended:
+        if isinstance(exc, BaseException):
+            logger.error("Reader crashed: %s", exc)
+
+    drained = 0
+    while not queue.empty():
+        item = queue.get_nowait()
+        if item is None:
+            continue  # skip sentinels
+        await results.put(_Read(
+            schedule=item,
+            status="failed",
+            error="reader crashed",
+            started_at=datetime.datetime.now(tz=datetime.UTC),
+            finished_at=datetime.datetime.now(tz=datetime.UTC),
+        ))
+        drained += 1
+    if drained:
+        logger.warning("Drained %d unread boards as failed", drained)
+
+
 # ---------------------------------------------------------------------------
 # Main cycle
 # ---------------------------------------------------------------------------
@@ -790,26 +883,11 @@ async def run_cycle(
             await conn.commit()
 
         # 5. Read boards in parallel (D4, D8), write batches (D7).
-        input_queue: asyncio.Queue = asyncio.Queue()
         results_queue: asyncio.Queue = asyncio.Queue(maxsize=BATCH_BOARDS * 2)
 
-        for schedule in _read_order(due):
-            input_queue.put_nowait(schedule)
-        # Sentinel per reader so each one stops.
-        for _ in range(workers):
-            input_queue.put_nowait(None)
-
         robots = Robots()
-        fetch.reset_refusals()
 
         listed: dict = {board.id: None for boards in boards_of.values() for board in boards}
-        started: dict[str, float] = {}
-        reader_tasks = [
-            asyncio.create_task(
-                _reader(input_queue, results_queue, robots, summary, started, listed)
-            )
-            for _ in range(workers)
-        ]
 
         async with engine.connect() as write_conn:
             writer_task = asyncio.create_task(
@@ -824,31 +902,9 @@ async def run_cycle(
                 )
             )
 
-            # Wait for all readers to finish.
-            reader_results = await asyncio.gather(
-                *reader_tasks, return_exceptions=True
+            await _read_boards(
+                _read_order(due), results_queue, robots, summary, workers=workers, listed=listed
             )
-
-            # H1: drain the input queue for boards no reader picked up (crash).
-            for exc in reader_results:
-                if isinstance(exc, BaseException):
-                    logger.error("Reader crashed: %s", exc)
-
-            drained = 0
-            while not input_queue.empty():
-                item = input_queue.get_nowait()
-                if item is None:
-                    continue  # skip sentinels
-                await results_queue.put(_Read(
-                    schedule=item,
-                    status="failed",
-                    error="reader crashed",
-                    started_at=datetime.datetime.now(tz=datetime.UTC),
-                    finished_at=datetime.datetime.now(tz=datetime.UTC),
-                ))
-                drained += 1
-            if drained:
-                logger.warning("Drained %d unread boards as failed", drained)
             if summary["boards_deferred"]:
                 logger.info("%d boards left for the next cycle", summary["boards_deferred"])
 
