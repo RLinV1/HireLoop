@@ -207,7 +207,7 @@
     { key: "race", any: /\brace\b|\bethnicit(y|ies)\b|\bracial\b|\bethnic (group|background|origin|category|identity)\b/, kinds: EEO },
     { key: "veteran_status", any: /\bveteran\b|\bmilitary\b|\barmed forces\b|\bprotected vet/, not: /\bcivilian\b|\bspouse\b|\bgovernment employee\b/, kinds: EEO },
     { key: "accommodation_details", any: /\baccommodation\b.*\b(type|enter|write|put|indicate) (n a|none)\b/, kinds: TEXTUAL },
-    { key: "needs_accommodation", any: /\b(request|requesting|need|require|requiring)\b.*\baccommodations?\b/, not: /\b(perform|essential|functions?|with or without|contact|describe|list|details)\b/, kinds: ["select", "radio", "buttons", "combobox", "listbox"] },
+    { key: "needs_accommodation", any: /\b(request|requesting|need|require|requiring)( for)?( an?| any)?( (reasonable|special|workplace|disability|religious|medical|ada|or))* accommodations?\b/, not: /\b(perform|essential|functions?|with or without|contact|describe|list|details)\b/, kinds: ["select", "radio", "buttons", "combobox", "listbox"] },
     { key: "disability_status", any: /\bdisabilit(y|ies)\b|\bdisabled\b/, kinds: EEO },
 
     { key: "current_company", strict: true, any: /\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b|^(company|employer|organi[sz]ation)( name)?$|^org$/, kinds: TEXTUAL },

@@ -227,3 +227,19 @@ test("a field the person answered turns green, at once and on the next Fill", as
   await run();
   assert.equal(mark("b"), "filled");
 });
+
+test("an answer turns its field green while the person is still on the page", async () => {
+  const { fillAll: all, watchAnswers } = require("../src/content/fill.js");
+  const { window } = new JSDOM(`<form><label for="b">Badge number*</label><input id="b" required></form>`, { pretendToBeVisual: true });
+  const box = window.document.getElementById("b");
+  const results = await all(scan(window.document), {}, { wait: () => Promise.resolve() });
+  let told = 0;
+  const stop = watchAnswers(window.document, results, () => told++, { delay: 0, trusted: () => true });
+  const leave = async () => { box.dispatchEvent(new window.Event("focusout", { bubbles: true })); await new Promise((r) => setTimeout(r, 5)); };
+  await leave();
+  assert.deepEqual([box.getAttribute("data-jfh"), told], ["needs", 0]);
+  box.value = "77";
+  await leave();
+  assert.deepEqual([box.getAttribute("data-jfh"), told], ["filled", 1]);
+  stop();
+});

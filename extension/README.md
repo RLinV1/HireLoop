@@ -43,12 +43,13 @@ You stay in charge of every application.
   text never gets one, and neither do cover letter fields or questions that
   check for a bot (CAPTCHA-like puzzles, "prove you are not a bot"): those
   are yours. "HireLoop AI" is the model your server uses: your own API key,
-  Local AI, or your own Claude. Hide the buttons with **Show Autofill with
-  HireLoop AI on job questions** in Settings.
+  Local AI, or your own Claude.
 - It **never presses** Next or Sign In. It presses Create Account only for
   **Create Accounts for Me** (below), and Submit only for Auto Apply's
   **Submit for me** (below). It never touches
-  CAPTCHAs or emailed codes. It always ticks a box that only accepts the
+  CAPTCHAs or emailed codes. With **Tick Agreement Boxes for Me** (Settings, on by default) it ticks required
+  agreements and boxes that allow messages about your application, answers Yes to
+  an agreement asked as a list, and ticks a box that only accepts the
   site's terms, its privacy policy or the processing of your data, on a Create
   Account or Sign In form too, and shows it in the review to untick. A box you
   untick stays unticked on that page. A box that refuses something (do not,
@@ -189,9 +190,11 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    or leave the page. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
-   The panel uses the **Appearance** you picked on the HireLoop website
-   (System, Light or Dark), and changes when you change it there. With no pick
-   it follows your computer.
+   Pick the panel's **Appearance** in its Settings: the same as the HireLoop
+   website (the default), the same as this computer, Light or Dark.
+   Beside a Workday page, Settings also has **Answer No to Have You Worked Here
+   Before?** and **Fill In My Skills**, both on by default. A field marked red
+   turns green as soon as you answer it.
    To have it on top of the page instead, open **Settings** and pick **On top
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on
@@ -280,9 +283,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    about 5 seconds), and a file the page already shows is not uploaded again.
    On other multi-step forms, press **Fill again** after each step.
 5. Review the whole form and submit it yourself.
-6. **Auto-track.** Turned on by **Track my applications and save my answers**
-   in the side panel's Settings (on by default). Off means none of what
-   follows happens.
+6. **Auto-track.** Always on while you are signed in.
    - **In Progress.** When you press Fill on an application form (two or
      more real fields, not an account page), the job goes on your tracker as
      **In Progress** with its company, title and posting link, once per
@@ -451,8 +452,7 @@ moves to **Applied** on your server, which emails you (one email; the
 extension doesn't add its own for a queue job). The tab closes by itself four
 seconds later, and its window with it when it is the only tab there, unless
 your server didn't record the submit or you went to another site in it. A
-queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above, unless
-auto-track is off. A tab you close without
+queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
 the queue. On Workday, each next step fills itself once you press Save and
@@ -580,8 +580,8 @@ Routes (`backend/app/routers/site_accounts.py`):
 - The access token lives in `chrome.storage.session` (cleared when the browser
   closes). The refresh token lives in the extension's own IndexedDB. Scripts
   injected into pages cannot read either. `chrome.storage.local` holds only
-  the server address, the web app's address, your email and the auto-track
-  and Autofill button settings. Chrome lets content scripts read and write it by
+  the server address, the web app's address, your email and the panel's
+  Settings. Chrome lets content scripts read and write it by
   default, so the service worker locks it to the extension's own pages
   (`setAccessLevel`, `TRUSTED_CONTEXTS`) each time it starts: a page script,
   even one on a job site Auto Apply opened, can't read the address or point

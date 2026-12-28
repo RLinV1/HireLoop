@@ -259,6 +259,24 @@
     return now;
   }
 
+  function watchAnswers(doc, results, turned, { delay = 300, trusted = (e) => e.isTrusted } = {}) {
+    let timer = null;
+    const look = (event) => {
+      if (!trusted(event)) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const now = answered(results);
+        if (now.length) turned(now);
+      }, delay);
+    };
+    const events = ["change", "focusout", "click"];
+    events.forEach((name) => doc.addEventListener(name, look, true));
+    return () => {
+      clearTimeout(timer);
+      events.forEach((name) => doc.removeEventListener(name, look, true));
+    };
+  }
+
   /**
    * An auto-drafted answer (panel.js, auto-draft): typed into a written
    * question's box only while the box is still empty, so text the applicant
@@ -980,7 +998,7 @@
   }
 
   return {
-    countLeft, answered, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
+    countLeft, answered, watchAnswers, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
     setText, setNativeValue, cutTo, typeInto, fire, shown, changedSince, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });

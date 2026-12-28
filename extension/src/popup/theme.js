@@ -2,21 +2,25 @@
 
 (function () {
   const system = matchMedia("(prefers-color-scheme: dark)");
-  let pick;
+  let web;
+  let own;
 
   function paint() {
+    const pick = own && own !== "website" ? own : web;
     document.documentElement.classList.toggle("dark", pick === "dark" || (pick !== "light" && system.matches));
-  }
-
-  function follow(theme) {
-    pick = theme;
-    paint();
   }
 
   paint();
   system.addEventListener("change", paint);
-  chrome.storage.local.get("webTheme").then(({ webTheme }) => follow(webTheme));
+  chrome.storage.local.get(["webTheme", "appearance"]).then(({ webTheme, appearance }) => {
+    web = webTheme;
+    own = appearance;
+    paint();
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.webTheme) follow(changes.webTheme.newValue);
+    if (area !== "local") return;
+    if (changes.webTheme) web = changes.webTheme.newValue;
+    if (changes.appearance) own = changes.appearance.newValue;
+    paint();
   });
 })();

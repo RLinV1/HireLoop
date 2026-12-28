@@ -55,7 +55,6 @@ const pages = await servePages({ port: PAGE_PORT, hosts: ["127.0.0.1", "127.0.0.
 const { work, copy } = testCopy(["http://localhost/*", "http://127.0.0.1/*"], { openPanel: true });
 const { context, worker, extensionId } = await launch(copy, work, {
   args: [`--host-resolver-rules=MAP ${CROSS_HOST} 127.0.0.2`, "--no-proxy-server"],
-  autoDraft: true,
 });
 console.log(`# extension ${extensionId}`);
 

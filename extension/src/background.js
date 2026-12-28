@@ -651,12 +651,6 @@ async function coverLetterFile(message) {
 const PENDING_MS = 10 * 60 * 1000;
 const STARTED_MS = 12 * 60 * 60 * 1000;
 
-/** Auto-track is on unless the applicant turned it off in the side panel. */
-async function autoTrackOn() {
-  const { autoTrack } = await local.get("autoTrack");
-  return autoTrack !== false;
-}
-
 async function pendingSubmits() {
   const { pendingSubmits: all = {} } = await session.get("pendingSubmits");
   const now = Date.now();
@@ -697,7 +691,7 @@ const markTracked = (url) => markLink("trackedLinks", url, PENDING_MS);
 const unmarkTracked = (url) => unmarkLink("trackedLinks", url);
 
 async function startForm(tabId, job) {
-  if (!(await autoTrackOn()) || (await queue.isQueueTab(tabId, job.page))) return false;
+  if (await queue.isQueueTab(tabId, job.page)) return false;
   const { trackedLinks = {} } = await session.get("trackedLinks");
   if (trackedLinks[job.url]) return false;
   if (!(await markLink("startedLinks", job.url, STARTED_MS))) return false;
@@ -743,7 +737,6 @@ async function draftOf(applicant, jobId) {
 }
 
 async function draftFor(tabId, job) {
-  if (!(await autoTrackOn())) return [];
   const jobId = await openJobId(tabId, job);
   if (!jobId) return [];
   try {
@@ -755,7 +748,6 @@ async function draftFor(tabId, job) {
 
 function saveDraft(tabId, job, reported, emptied) {
   return locked("drafts", async () => {
-    if (!(await autoTrackOn())) return false;
     const { trackedLinks = {} } = await session.get("trackedLinks");
     if (trackedLinks[job.url]) return false;
     const jobId = await openJobId(tabId, job);
@@ -843,9 +835,8 @@ async function createAccountPress(sender, login) {
 }
 
 async function notePending(tabId, job, reported, attached, attempt = null) {
-  const on = await autoTrackOn();
-  const kept = on ? __jfh.answers.clean(reported) : [];
-  const files = on && attached && typeof attached === "object" ? attached : {};
+  const kept = __jfh.answers.clean(reported);
+  const files = attached && typeof attached === "object" ? attached : {};
   let resume;
   if (files.resume === true) {
     const given = await formResume(tabId, job.url);
@@ -943,6 +934,8 @@ function badge(tabId, text, title) {
   chrome.action.setTitle({ tabId, title }).catch(() => {});
 }
 
+const sentAnything = (note) => Boolean(note && ((note.answers && note.answers.length) || note.resume || note.letter));
+
 /** One submit, tracked once: the first sign that it went in wins. */
 async function confirmSubmit(tabId, fallback) {
   // A queue tab: the server's own application finishes as submitted, which
@@ -955,7 +948,7 @@ async function confirmSubmit(tabId, fallback) {
     await dropDraft(tabId);
     const done = await queue.submitted(tabId);
     const jobId = await queue.appliedJob(tabId);
-    const saved = !(jobId && kept && kept.length && (await autoTrackOn())) || (await sendAnswers(tabId, jobId, kept, { resume: noted.resume, letter: noted.letter }));
+    const saved = !(jobId && sentAnything(noted)) || (await sendAnswers(tabId, jobId, kept, { resume: noted.resume, letter: noted.letter }));
     if (jobId && noted.job && saved) queue.closeApplied(tabId, from).catch(() => {});
     return done;
   }
@@ -967,11 +960,10 @@ async function confirmSubmit(tabId, fallback) {
   await setPending(tabId, null);
   // The page and this worker can both see one confirmation: count it once.
   if (!(await markTracked(job.url))) return false;
-  if (!(await autoTrackOn())) return false;
   try {
     const jobId = await trackApplied(job);
     badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
-    if (kept && kept.length) await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter });
+    if (sentAnything(pending)) await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter });
     await notifySubmitted(job);
     return true;
   } catch (err) {
@@ -1372,6 +1364,11 @@ async function handle(message, sender) {
       return queue.stuck(sender.tab.id);
     case "bundle":
       return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
+    case "fillChoices": {
+      const names = ["tickAgreements", "neverWorkedHere", "workdaySkills"];
+      const kept = await local.get(names);
+      return Object.fromEntries(names.map((name) => [name, kept[name] !== false]));
+    }
     case "resume":
       return resume(tabOf(message, sender), pageOf(message, sender));
     case "resumeFile":
@@ -1394,10 +1391,8 @@ async function handle(message, sender) {
         },
       });
     case "aiStatus": {
-      // Which model can write this form's answers now (GET /autofill/ai),
-      // unless the applicant turned AI answers off in the extension (on by default).
-      const { autoDraft, answerOnFill } = await chrome.storage.local.get(["autoDraft", "answerOnFill"]);
-      if (autoDraft === false) return { off: true };
+      // Which model can write this form's answers now (GET /autofill/ai).
+      const { answerOnFill } = await local.get("answerOnFill");
       return { ...(await api("/autofill/ai")), auto: answerOnFill !== false };
     }
     case "createAccountPress":

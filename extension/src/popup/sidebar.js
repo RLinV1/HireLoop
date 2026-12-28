@@ -2,7 +2,7 @@
 // across tab switches so unfinished drafts stay with their own form.
 "use strict";
 
-function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
+function sidebar({ resetPage, page = () => {}, say, send, fill, allow, framed = false }) {
   const $ = (id) => document.getElementById(id);
   const reviews = new Map();
   const filling = new Map();
@@ -278,9 +278,14 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
     active = tabId;
     settings = ownTab === tabId;
     resetPage();
+    showPage(tabId);
     draw();
     // This reaches only frames already injected by a user gesture.
     chrome.tabs.sendMessage(tabId, { type: "getReview" }).catch(() => {});
+  }
+
+  function showPage(tabId) {
+    chrome.tabs.get(tabId).then((tab) => { if (tabId === active) page(tab.url); }).catch(() => {});
   }
 
   chrome.runtime.onMessage.addListener(receive);
@@ -289,7 +294,10 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
   });
   chrome.tabs.onUpdated.addListener((id, info) => {
     if (info.status === "loading") for (const k of [...filling.keys()]) if (k.startsWith(`${id}:`)) filling.delete(k);
-    if (id === active && (info.status === "loading" || info.url)) resetPage();
+    if (id === active && (info.status === "loading" || info.url)) {
+      resetPage();
+      showPage(id);
+    }
     if (id === active && (info.url || info.title || info.status === "complete")) draw();
   });
   chrome.tabs.onRemoved.addListener((id) => {
