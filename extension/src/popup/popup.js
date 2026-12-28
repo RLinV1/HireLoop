@@ -164,8 +164,9 @@ $("sign-in-form").addEventListener("submit", (event) => {
   const button = event.submitter || $("sign-in-form").querySelector("button");
   busy(button, async () => {
     say("Signing in...");
-    const reply = await send({ type: "signIn", email: $("email").value.trim(), password: $("password").value });
+    const password = $("password").value;
     $("password").value = "";
+    const reply = await send({ type: "signIn", email: $("email").value.trim(), password });
     if (!reply.ok) return say(reply.error, true);
     say("");
     draw(reply.data);
