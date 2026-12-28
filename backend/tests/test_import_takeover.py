@@ -77,6 +77,8 @@ async def _application_job(student: uuid.UUID) -> str:
     ("http://www.Jobs.Example.com/acme/123/?src=apply", "https://jobs.example.com/acme/123"),
     # The same Greenhouse job on the other host.
     ("https://boards.greenhouse.io/acme/jobs/4012345", "https://job-boards.greenhouse.io/acme/jobs/4012345"),
+    # The same Eightfold job, added from its form.
+    ("https://acme.eightfold.ai/careers/apply?pid=4012345", "https://acme.eightfold.ai/careers/job/4012345?domain=acme.com"),
 ])
 async def test_the_scraper_takes_over_the_added_job(database, added, scraped):
     job, student = await _added(added)

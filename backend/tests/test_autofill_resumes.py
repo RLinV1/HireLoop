@@ -125,6 +125,16 @@ async def test_a_resume_tailored_to_the_pages_posting_is_picked(student):
     assert other["picked"]["id"] == student.built_id
 
 
+async def test_an_eightfold_form_is_its_posting(student):
+    posting = await _posting(student.database, "https://acme.eightfold.ai/careers/job/996478597866?domain=acme.com")
+    for page, expected in (
+        ("https://acme.eightfold.ai/careers/apply?pid=996478597866", posting),
+        ("https://acme.eightfold.ai/careers/apply?pid=996478597867", None),
+    ):
+        body = (await student.get("/autofill/resumes", params={"page_url": page})).json()
+        assert body["job_posting_id"] == expected, page
+
+
 async def test_the_form_a_job_list_names_is_its_posting(student):
     posting = await _posting(student.database)
     async with student.database() as session:

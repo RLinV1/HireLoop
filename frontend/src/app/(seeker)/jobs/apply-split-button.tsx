@@ -71,7 +71,7 @@ export function ApplySplitButton({
   const router = useRouter();
   const auto = useAutoApply({ jobId, title, company, stage });
   const [asking, setAsking] = useState(false);
-  const { begin, settle } = useStartApplying(jobId, title);
+  const { start, settle } = useStartApplying(jobId, title);
   // Acting: Auto Apply can still take the job. Otherwise it has it, or is
   // done with it, and the main part says which.
   const acting = !auto.done && !auto.queued;
@@ -179,8 +179,7 @@ export function ApplySplitButton({
               }
               onClick={() => {
                 if (!canMarkApplied || applied) return;
-                begin();
-                setAsking(true);
+                void start(() => setAsking(true), marked);
               }}
               className="items-start gap-3 rounded-md px-3 py-2.5"
             >

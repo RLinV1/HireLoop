@@ -105,7 +105,8 @@ sending: `v` (format version), `template`, `identity`, `view`.
    returns the PDF as base64 with `missing_characters`, and `.../docx` returns
    the Word file. The user is warned before download about a character the
    font lacks.
-2. **Apply Now** opens the employer's page and asks "Did You Apply?". The
+2. **Apply Now** opens the employer's page and, unless the extension is
+   connected (it records the resume itself), asks "Did You Apply?". The
    user picks the resume sent (or "No Resume", or uploads one). `POST
    .../sent-resumes` requires `job_posting_id`. An uploaded resume writes a
    row with its `storage_path`. A built resume renders once, gets or creates
