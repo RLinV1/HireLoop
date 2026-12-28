@@ -346,7 +346,6 @@ const build = {
     const helper = el(main.space, "dot", { width: "20px", height: "20px", boxShadow: "0 0 0 5px rgb(126 240 196 / .35)" });
     const trail = Array.from({ length: 6 }, () => el(main.space, "dot", { width: "20px", height: "20px" }));
     const panel = pic(root, "panel", [0, 0, 420, 700], { round: 14, lift: true });
-    const say = pic(root, "panel", [80, 298, 262, 29], { round: 5, lift: true });
     const one = slab(root, ["Queue the jobs you like"], { bg: MINT, color: INK });
     const two = slab(root, ["Auto Apply opens the forms", "and fills them for you"], { bg: MINT, color: INK, then: [INDIGO, WHITE] });
     const three = slab(root, ["Every field, from your own profile"], { bg: MINT, color: INK, bottom: 60 });
@@ -411,10 +410,6 @@ const build = {
       show(panel, t >= 50.7 && t < 53.25);
       const side = keys(t, [[50.7, [210, 350, 1.2, 0, 60, 0, 2400, 540]], [51.3, [210, 350, 1.25, 0, -8, 0, 1640, 540], "out"], [52.95, [210, 350, 1.27, 0, -5, 0, 1640, 540], "linear"], [53.25, [210, 350, 1.27, 0, 40, 0, 2500, 540], "in"]]);
       look(panel, side);
-      show(say, t >= 51.3 && t < 53);
-      const [sx, sy] = where(panel, 210, 313);
-      say.style.outline = `1.5px solid ${INDIGO}`;
-      look(say, [131, 14.5, keys(t, [[51.3, 1.27], [51.6, 2.7, "back"], [52.85, 2.75, "linear"], [53, 1.27]]), 0, 0, 0, sx - 130, sy]);
       one(t, 36.6, 38.1);
       two(t, 39.7, 41.5);
       three(t, 43, 47.3);
