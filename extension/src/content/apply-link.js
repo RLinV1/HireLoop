@@ -20,7 +20,7 @@
   const CHECK_FRAME = "iframe[src*='challenges.cloudflare.com'], iframe[src*='captcha-delivery.com'], #challenge-form";
 
   function isForm(fields) {
-    return fields.some((d) => d.kind === "file" || d.kind === "password" ||
+    return fields.some((d) => (d.kind === "file" && !d.siteMatch) || d.kind === "password" ||
       [d.label, d.aria, d.placeholder, d.name, d.autocomplete].some((s) => APPLICATION.test(s || "")));
   }
 
@@ -30,7 +30,7 @@
    * form of its own beside Greenhouse's), unless its own form takes a file.
    */
   function ownForm(fields, embedded) {
-    return !embedded.length || fields.some((d) => d.kind === "file" || d.kind === "password");
+    return !embedded.length || fields.some((d) => (d.kind === "file" && !d.siteMatch) || d.kind === "password");
   }
 
   function clean(label) {

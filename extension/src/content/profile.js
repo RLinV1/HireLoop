@@ -303,6 +303,7 @@
       near_or_relocate: a.willing_to_relocate === "yes" ? "yes" : null,
       onsite_ok: a.onsite_ok,
       age_18_or_over: a.age_18_or_over,
+      age_16_or_over: "yes",
       pronouns: a.pronouns,
       transgender: a.transgender,
       sexual_orientation: a.sexual_orientation,
@@ -314,6 +315,7 @@
       expected_hourly_pay: a.expected_hourly_pay != null ? String(a.expected_hourly_pay) : null,
       languages: a.languages,
       how_heard: a.how_heard || "LinkedIn",
+      how_heard_detail: a.how_heard || "LinkedIn",
       skills: ((data.bank && data.bank.skills) || []).map((s) => s.name),
       // Fact key -> why the fill marks that field to check.
       to_check: Object.keys(toCheck).length ? toCheck : null,
@@ -323,7 +325,7 @@
   // Facts whose value is an option key, not words: a text box gets words
   // only for yes/no ones.
   const YES_NO = new Set([
-    "work_authorized_us", "needs_sponsorship", "willing_to_relocate", "onsite_ok", "age_18_or_over", "located_in_us",
+    "work_authorized_us", "needs_sponsorship", "willing_to_relocate", "onsite_ok", "age_18_or_over", "age_16_or_over", "located_in_us",
     "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person", "near_or_relocate", "is_student",
     "needs_accommodation", "worked_here",
   ]);
@@ -346,10 +348,10 @@
     us_person: "U.S. person", near_or_relocate: "Relocation",
     work_authorization_status: "Citizenship / visa status", citizenship_countries: "Citizenship",
     security_clearance: "Security clearance", willing_to_relocate: "Relocation", located_in_us: "In the US", onsite_ok: "On-site work",
-    age_18_or_over: "18 or older", pronouns: "Pronouns", transgender: "Transgender",
+    age_18_or_over: "18 or older", age_16_or_over: "16 or older", pronouns: "Pronouns", transgender: "Transgender",
     sexual_orientation: "Sexual orientation", gender: "Gender", hispanic_latino: "Hispanic or Latino",
     race: "Race", veteran_status: "Veteran status", disability_status: "Disability status",
-    expected_pay: "Pay expectation", languages: "Languages", how_heard: "How you heard",
+    expected_pay: "Pay expectation", languages: "Languages", how_heard: "How you heard", how_heard_detail: "How you heard, details",
     resume: "Resume", cover_letter: "Cover letter", cover_letter_file: "Cover letter file",
   };
 

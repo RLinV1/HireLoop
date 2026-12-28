@@ -120,6 +120,17 @@ jobs:
           ALLOW_DROP: ${{ inputs.allow_drop && '1' || '0' }}
         run: uv run --frozen python -m app.scripts.check_feed ../scraper/feed.json "$RUNNER_TEMP/last.json.gz"
 
+      # Workday refuses most requests from a cloud network, so a person can read it
+      # at home and push what they found (scraper/publish_from_home.py). After the
+      # check above, which judges this run's own scrape alone.
+      - name: Add the jobs read from home
+        run: |
+          if git fetch --depth=1 origin home-postings 2>/dev/null \
+            && git show FETCH_HEAD:feed.json.gz > "$RUNNER_TEMP/home.json.gz"; then
+            cd backend
+            uv run --frozen python -m app.scripts.merge_feed ../scraper/feed.json "$RUNNER_TEMP/home.json.gz" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       # GitHub warns at 50 MB a file and refuses 100 MB. Over 40 MB gzipped
       # (19 MB at 18,604 postings), the oldest postings are cut.
       - name: Trim to the size limit

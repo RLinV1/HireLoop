@@ -103,20 +103,52 @@
   const MARKETING = /\bmarketing\b|\bnewsletter|\bpromotion|\boffers\b|\bjob alerts?\b|\btalent (community|network|pool|pipeline)|\b(future|other) (opportunit|job|role|position|opening|vacanc)|\bthird[- ]part|\b(our|other|trusted) partners?\b|\bremember me\b|\b(keep|stay) (me )?(signed|logged) ?in\b/i;
   const ABOUT_APPLYING = /\b(your|my|this|the) (job |employment )?(application|candidacy)\b/i;
   const CAN_STOP = /\b(reply|text|send|you (may|can)|to)\b[^.;]*\b(stop|opt[- ]?out|unsubscribe)\b[^.;]*|\b(consent|this) is not (a |an )?(condition|require)[^.;]*/gi;
-  const refuses = (words) => REFUSAL.test(words.replace(RIGHTS, " ").replace(CAN_STOP, " "));
+  const RELATED = /\brelated to (my|your|this|the) (job |employment )?(application|candidacy)\b/gi;
+  const SWORN = /\bcertif|\battest|\bunder penalty\b|\bsignature\b|\barbitration\b|\bwaive|\bbackground (check|screen|investigation)|\bnon[- ]?(compete|disclosure)\b/i;
+
+  function onlyAgrees(words) {
+    const rest = words.replace(RIGHTS, " ").replace(CAN_STOP, " ").replace(RELATED, " application ");
+    return AGREES.test(words) && ![FACT, HISTORY, MARKETING, SWORN, REFUSAL].some((no) => no.test(rest));
+  }
 
   /** Whether a box only agrees to something the person must accept to apply or sign up: never a fact, a refusal or marketing. */
   function agreementBox(label, el, required) {
     if (termsBox(label, el)) return true;
     const said = String(label || "").replace(/\s+/g, " ").trim();
-    const words = BARE.test(said) ? around(el) : said;
-    return words.length > 0 && words.length <= UNREADABLE && AGREES.test(words) && ((required && !BARE.test(said)) || ABOUT_APPLYING.test(words))
-      && ![FACT, HISTORY, MARKETING].some((no) => no.test(words)) && !refuses(words);
+    const bare = BARE.test(said);
+    const words = bare ? around(el) : said;
+    return words.length <= UNREADABLE && onlyAgrees(words) && ((required && !bare) || ABOUT_APPLYING.test(words));
   }
 
   /** The same for an agreement asked as a list with Yes and No. */
   function agreementQuestion(label) {
-    return AGREES.test(label) && ![FACT, HISTORY, MARKETING].some((no) => no.test(label)) && !refuses(label);
+    return onlyAgrees(String(label || ""));
+  }
+
+  const AGREE = /^(yes,? )?(i )?(agree|accept|consent|acknowledge)\W*$/i;
+  const COOKIES = /\bcookies?\b/i;
+
+  /**
+   * The I Agree of an open privacy or terms notice, or null. Never one that
+   * asks anything else, states a fact about the applicant or is about cookies.
+   */
+  function noticeButton(doc) {
+    for (const box of doc.querySelectorAll("dialog, [role='dialog'], [role='alertdialog'], [aria-modal='true']")) {
+      if (!shown(box) || box.querySelector("input:not([type='hidden']), select, textarea, iframe")) continue;
+      const buttons = [...box.querySelectorAll("button, [role='button']")].filter((el) => AGREE.test(wordsOf(el)) && !disabled(el) && shown(el));
+      if (buttons.length !== 1) continue;
+      const heading = doc.getElementById(box.getAttribute("aria-labelledby") || "") || box.querySelector("h1, h2, h3, [role='heading']");
+      const title = heading ? wordsOf(heading) : "";
+      const text = box.cloneNode(true);
+      text.querySelectorAll("button, [role='button'], style, script").forEach((n) => n.remove());
+      const all = String(text.textContent || "").replace(/\s+/g, " ").trim();
+      const from = all.search(/by (clicking|selecting|pressing|choosing|accepting|agreeing|continuing)\b/i);
+      const said = from >= 0 ? all.slice(from) : title;
+      if (!TERMS.test(said) || SWORN.test(all) || COOKIES.test(`${title} ${said}`) || REFUSAL.test(said)) continue;
+      if ([FACT, OPT_IN, HISTORY].some((no) => no.test(said))) continue;
+      return { el: buttons[0], box, title: title || "Privacy notice", said };
+    }
+    return null;
   }
 
   // A final Submit says it sends the application, and nothing else.
@@ -263,5 +295,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, agreementBox, agreementQuestion, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, watchTyping, MAX_LABEL };
+  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, createBlocked, pressCreateAccount, pageSays, watchTyping, MAX_LABEL };
 });

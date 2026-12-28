@@ -56,3 +56,36 @@ def test_a_cookie_opener_keeps_cookies_and_still_refuses_another_origin() -> Non
     handlers = web.cookie_opener().handlers
     assert any(isinstance(h, urllib.request.HTTPCookieProcessor) for h in handlers)
     assert any(isinstance(h, web._SameOriginRedirects) for h in handlers)
+
+
+class TestTrustedRoots:
+    """Windows keeps expired roots, and OpenSSL failed every Workday board on one
+    (2026-12-27: "certificate has expired" for a certificate good until 2027)."""
+
+    def test_expired_roots_are_left_out(self, monkeypatch) -> None:
+        good, expired = b"good", b"expired"
+
+        class Store:
+            def get_ca_certs(self, binary_form: bool = False):
+                if binary_form:
+                    return [good, expired]
+                return [
+                    {"notAfter": "Jan  1 00:00:00 2999 GMT"},
+                    {"notAfter": "Jan  1 00:00:00 2020 GMT"},
+                ]
+
+        made: list[dict] = []
+
+        def create(**kwargs):
+            made.append(kwargs)
+            return Store()
+
+        monkeypatch.setattr(web.ssl, "create_default_context", create)
+        monkeypatch.setattr(web.sys, "platform", "win32")
+        web._context()
+        assert made == [{}, {"cadata": good}]
+
+    def test_the_certificate_and_its_name_are_still_checked(self) -> None:
+        context = web._context()
+        assert context.verify_mode is web.ssl.CERT_REQUIRED
+        assert context.check_hostname

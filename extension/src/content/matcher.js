@@ -85,13 +85,15 @@
   const TWO_QUESTIONS = /\b(authori[sz]ed|eligible|entitled|right|permitted) to work\b[^?]*\?.*\bsponsor/;
   const YES_NO_KEYS = new Set([
     "located_in_us", "work_authorized_us", "needs_sponsorship", "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person",
-    "willing_to_relocate", "near_or_relocate", "onsite_ok", "age_18_or_over", "is_student",
+    "willing_to_relocate", "near_or_relocate", "onsite_ok", "age_18_or_over", "age_16_or_over", "is_student",
   ]);
   const US_WORK = new Set(["work_authorized_us", "needs_sponsorship"]);
   const TURNED_ROUND = /\b(non|not|neither|nor|unable|unwilling|cannot)\b|n['’]t\b/i;
   const PERMIT_DETAIL = /\bwork authori[sz]ation (type|expir\w*)\b|\bauthori[sz]ation\b.*\b(tied|temporary|expires?)\b|\bauthori[sz]ed\b.*\b(limited|temporar\w*)\b|\b(opt|cpt|h ?1b|tn|daca|permanent) (work )?authori[sz]ation\b/;
   const YES_NO_QUESTION = /^(do|does|will|would|are|is|have|has|can|could|did)\b/;
   const FOLLOW_UP = /^if (you (answered|selected|require|need|are|were|have)|yes|so|no|other|not(?! (local|already|currently|living|located|based)\b)|applicable|your)\b/;
+  const STATUS_FOLLOW_UP = /^if (yes|so|applicable)\b.*\b(visa|immigration|citizenship|work authori[sz]ation|residency) status\b/;
+  const SOURCE_DETAIL = /^(please )?(source |provide |give |add |more |additional )*details?$|^(please )?specify( (source|other))?$/;
   const ASKS_DATE = /\b(when|what year|which year|date|month|how soon|available from)\b/;
   const TOPIC = /\b(experience|marketing|campaigns?|describe|support|why|tell us)\b/;
   // Self-identification answers are options, never words: a text box such as
@@ -174,6 +176,7 @@
     { key: "us_work_unsponsored", any: ANY_EMPLOYER, not: either(ELSEWHERE, PLACES_ELSEWHERE, /\bsponsor/), kinds: ANSWER_BOX },
     { key: "work_authorized_us", any: AUTHORIZED, not: either(ELSEWHERE, PLACES_ELSEWHERE, NEEDS_PERMIT, /\bsponsor|\bstatus\b|\bas an? (u ?s |united states )?citizen|\b(require|need)\b[^?]*\bwork (authori[sz]ation|permit)/), kinds: ANSWER_BOX },
     { key: "needs_sponsorship", any: either(NEEDS_PERMIT, /\bsponsor(ship)?\b|^(do|will|would) you\b.*\b(require|need)( an?)? work (authori[sz]ation|permit)\b|\b(require|need)\b.*\bvisa\b|\bvisa\b.*\b(require|need)\b/), not: either(ELSEWHERE, TWO_QUESTIONS, /\bclearance\b|\bsubject to\b|\b(additional|other|any) (notes|comments|details|information)\b|\bwithout\b[^?]*\bsponsor|\b(will|do) not (need|require)\b/), kinds: ANSWER_BOX },
+    { key: "us_citizen", any: /\bonly u ?s citizens are eligible\b.*\bmeet the citizenship requirement\b/, kinds: CHOICE },
     { key: "us_person", any: /\b(u ?s|united states) person\b|\bcitizens?\b.*\b(refugee|asylee|asylum)\b/, not: ELSEWHERE, kinds: CHOICE },
     { key: "us_citizen_or_resident", any: /\bcitizens?\b.*\b(permanent resident|green card|lawful resident)|\b(permanent resident|green card)\b.*\bcitizen/, not: either(ELSEWHERE, /\bstatus\b|\bvisa\b/), kinds: CHOICE },
     { key: "us_citizen", any: /\b(u ?s|united states) citizen(ship)?\b|\bcitizen of the (u ?s|united states)\b/, not: either(ELSEWHERE, /\bstatus\b|\bvisa\b|\bdual\b|\bother than\b|\banother\b/), kinds: CHOICE },
@@ -190,13 +193,19 @@
       kinds: ANSWER_BOX,
     },
     { key: "age_18_or_over", any: /\b(18|eighteen)\b(?! (months?|weeks?|days?|hours?|minutes?)\b)( years)?( of age)?( or older| or over)?\b|\bat least 18\b|\bover 18\b|\blegal age\b/, not: /\b(under|younger|below|less than|experience|credits?)\b|\b18\W*(or more |plus )?(months?|weeks?|days?|hours?)\b/, kinds: CHOICE },
+    {
+      key: "age_16_or_over",
+      any: /\b(14|15|16|fourteen|fifteen|sixteen)( years)?( of age| old)? (or|and) (older|over|above)\b|\b(at least|over)( the age of)? (14|15|16|fourteen|fifteen|sixteen)( years (of age|old))? ?\??$|\bat least (14|15|16|fourteen|fifteen|sixteen) years (of age|old)\b/,
+      not: /\b(under|younger|below|less than|experience|credits?|hours?|months?|weeks?)\b/,
+      kinds: CHOICE,
+    },
     { key: "pronouns", any: /\bpronoun/, kinds: ["select", "radio", "checkboxes", "buttons", "combobox", "listbox", "text"] },
     { key: "transgender", any: /\btransgender\b|\btrans\b/, kinds: EEO },
     { key: "sexual_orientation", any: /\bsexual orientation\b|\borientation\b/, kinds: EEO },
     { key: "gender", any: /\bgender\b|\bsex\b/, not: /\btransgender\b|\borientation\b/, kinds: EEO },
     { key: "hispanic_latino", any: /\bhispanic\b|\blatin[oax]\b/, not: /\brace\b/, kinds: EEO },
     { key: "race", any: /\brace\b|\bethnicit(y|ies)\b|\bracial\b|\bethnic (group|background|origin|category|identity)\b/, kinds: EEO },
-    { key: "veteran_status", any: /\bveteran\b|\bmilitary\b|\barmed forces\b|\bprotected vet/, not: /\bcivilian\b|\bspouse\b/, kinds: EEO },
+    { key: "veteran_status", any: /\bveteran\b|\bmilitary\b|\barmed forces\b|\bprotected vet/, not: /\bcivilian\b|\bspouse\b|\bgovernment employee\b/, kinds: EEO },
     { key: "accommodation_details", any: /\baccommodation\b.*\b(type|enter|write|put|indicate) (n a|none)\b/, kinds: TEXTUAL },
     { key: "needs_accommodation", any: /\b(request|requesting|need|require|requiring)\b.*\baccommodations?\b/, not: /\b(perform|essential|functions?|with or without|contact|describe|list|details)\b/, kinds: ["select", "radio", "buttons", "combobox", "listbox"] },
     { key: "disability_status", any: /\bdisabilit(y|ies)\b|\bdisabled\b/, kinds: EEO },
@@ -358,7 +367,7 @@
     if (d.kind === "file") {
       // Ashby's "Autofill from resume" box reads the file and overwrites the
       // form with its own guesses; HireLoop fills the fields itself.
-      if (d.siteAutofill || /\bauto-?fill\b/.test(h.primary)) return { key: null, via: "site-autofill" };
+      if (d.siteAutofill || d.siteMatch || /\bauto-?fill\b/.test(h.primary)) return { key: null, via: "site-autofill" };
       const rule = firstRule(h.primary, d, h.all) || firstRule(h.secondary, d, h.all);
       if (rule) return { key: rule.key, via: "label" };
       // An upload says it wants the resume in its label, its question or the
@@ -412,6 +421,8 @@
       return isQuestion(d, h) && (d.kind === "textarea" || d.kind === "editable") ? { key: "question", via: "shape" } : { key: null, via: "other-person" };
     }
 
+    if (d.after === "how_heard" && SOURCE_DETAIL.test(h.primary)) return { key: "how_heard_detail", via: "follow-up" };
+    if (STATUS_FOLLOW_UP.test(h.primary) && EEO.includes(d.kind)) return { key: "work_authorization_status", via: "follow-up" };
     if (FOLLOW_UP.test(h.primary)) return isQuestion(d, h) ? { key: "question", via: "follow-up" } : { key: null, via: "follow-up" };
 
     // The name and date at the foot of a disability self-identification form

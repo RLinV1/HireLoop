@@ -82,6 +82,9 @@ def test_posting_key_reads_one_posting_behind_two_link_shapes() -> None:
     assert posting_key("https://a.wd1.myworkdayjobs.com/x/job/Austin/SWE_R12345") != posting_key(
         "https://b.wd5.myworkdayjobs.com/x/job/Austin/SWE_R12345")
     assert posting_key("https://acme.com/careers") is None
+    # An iCIMS number can be short, and its title's slug can hold a longer one.
+    assert posting_key("https://careers-acme.icims.com/jobs/1234/analyst-req-98765/job") == posting_key(
+        "https://careers-acme.icims.com/jobs/1234/login")
 
 
 async def test_lists_add_jobs_marked_with_their_source(database) -> None:
