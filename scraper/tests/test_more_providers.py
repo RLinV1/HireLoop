@@ -232,6 +232,24 @@ class TestSuccessFactors:
         assert "10-week, paid program" in (described.description or "")
         assert (described.facts.pay.low, described.facts.pay.period) == (36.0, "hour")
 
+    def test_a_description_marked_with_its_language_is_read(self, monkeypatch) -> None:
+        opening = '<span itemprop="description"'
+        page = fixture("successfactors-job.html")
+        assert opening in page
+        marked = page.replace(opening, '<span xml:lang="en-US" lang="en-US" itemprop="description"')
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: marked)
+        described = providers.describe(
+            providers.Job(
+                ats="successfactors",
+                token="jobs.grainger.com",
+                company="Grainger",
+                external_id="/job/1/",
+                title="GTG Intern - Software Engineer",
+                apply_url="https://jobs.grainger.com/job/1/",
+            )
+        )
+        assert "10-week, paid program" in (described.description or "")
+
 
 class TestBoardsFromLinks:
     @pytest.mark.parametrize(

@@ -194,6 +194,14 @@ through the same robots and pacing.
   for a posting `classify_with_description` keeps, or that posting is lost with
   no error (`TestMayKeep`). `text` reads it as `shortlist.may_keep`, never
   `from shortlist import may_keep`, or the imports loop.
+- **A job kept for another reason still needs its `Page`.** The backend keeps a
+  posting Jobright named under a title the shortlist drops, and reads its board's
+  list again with `providers.parsing_titles` (`backend/app/scraper/descriptions.py`).
+  Without it about 425 TikTok, Ashby and Lever jobs had no description (2026-12-27).
+- **Match an element by its attribute, never by its whole opening tag**
+  (`text._element`): SuccessFactors sites put `xml:lang` before `itemprop`, and 548
+  jobs read as empty with no error. The backend now logs "Read no description on N
+  <system> pages"; a system named there round after round has changed its pages.
 - **A fact only the list states rides on the `Job` to the page read** (Rippling's
   and Oracle's work model on `Job.work_style`).
 - **The store carries a `Page` forward whole** (`job.page or old.page`), and

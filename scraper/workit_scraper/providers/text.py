@@ -6,7 +6,9 @@ from __future__ import annotations
 import html
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from html.parser import HTMLParser
 
 # `shortlist` as a module, never `from shortlist import may_keep`: imported first,
@@ -159,6 +161,20 @@ def _page(
     )
 
 
+_ASKED_TITLES: ContextVar[frozenset[str]] = ContextVar("asked_titles", default=frozenset())
+
+
+@contextmanager
+def parsing_titles(titles: Iterable[str]) -> Iterator[None]:
+    """Builds the `Page` of every listed posting with one of `titles`, whatever the
+    shortlist says: a job a public list named is kept under a title it drops."""
+    before = _ASKED_TITLES.set(frozenset(titles))
+    try:
+        yield
+    finally:
+        _ASKED_TITLES.reset(before)
+
+
 def _listed_page(
     title: str,
     markup: str | None,
@@ -170,8 +186,9 @@ def _listed_page(
     """The `Page` of a posting whose list sends its description (Ashby, Lever,
     Recruitee, TikTok, Jibe), or None when the shortlist cannot keep it
     (`shortlist.may_keep`). The run drops about 93% of what it scans, and
-    building a Page took most of a lane's time when every posting got one."""
-    if not shortlist.may_keep(title, plain_text(markup)):
+    building a Page took most of a lane's time when every posting got one.
+    `parsing_titles` names titles to build one for all the same."""
+    if title not in _ASKED_TITLES.get() and not shortlist.may_keep(title, plain_text(markup)):
         return None
     full, roles = _described(markup)
     return _page(
@@ -233,6 +250,20 @@ def json_name(text: str) -> str | None:
 
 #: The JSON-LD block on a detail page.
 _LD_JSON = re.compile(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', re.S)
+
+
+def _element(text: str, opening: str) -> str | None:
+    """The first element whose opening tag matches `opening`, up to its own closing tag."""
+    start = re.search(opening, text)
+    if not start:
+        return None
+    tag = re.match(r"<(\w+)", start[0])[1]
+    depth = 0
+    for match in re.finditer(rf"<(/?){tag}\b[^>]*>", text[start.start() :]):
+        depth += -1 if match[1] else 1
+        if depth == 0:
+            return text[start.start() : start.start() + match.end()]
+    return text[start.start() :]
 
 
 def _ld_posting(page: str) -> dict:

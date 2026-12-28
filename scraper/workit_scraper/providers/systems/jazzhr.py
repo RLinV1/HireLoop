@@ -21,6 +21,7 @@ from workit_scraper.providers.model import Job, Provider
 from workit_scraper.providers.registry import job_url, listing_url
 from workit_scraper.providers.text import (
     _described,
+    _element,
     _ld_pay,
     _ld_place,
     _ld_posting,
@@ -85,10 +86,13 @@ def jazzhr(token: str, company: str) -> list[Job]:
 
 def describe_jazzhr(job: Job) -> Job:
     """The same JazzHR posting with what its JSON-LD JobPosting says:
-    description, date, pay, employment type and places."""
+    description, date, pay, employment type and places. Some companies' pages
+    carry no JobPosting; the description is then read from the page itself."""
     text = fetch._get_text(job_url("jazzhr", job.token, job.external_id))
     posting = _ld_posting(text)
-    full, roles = _described(posting.get("description"))
+    full, roles = _described(
+        posting.get("description") or _element(text, r'<div\b[^>]*\bid="job-description"')
+    )
     stated_pay = _ld_pay(posting.get("baseSalary"))
     places = _ld_place(posting.get("jobLocation"))
     stated_style = _work_style(None, places or job.location)
