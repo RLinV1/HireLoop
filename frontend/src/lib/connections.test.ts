@@ -84,7 +84,7 @@ test("a contact named in the posting shows the email address as text", () => {
   const folder = "../app/(seeker)/jobs/[jobId]";
   const read = (name: string) =>
     readFileSync(new URL(`${folder}/${name}`, import.meta.url), "utf8");
-  assert.match(read("connections.tsx"), /<PersonCard[^/]*?email=\{contact\.email\}/s);
+  assert.match(read("connections.tsx"), /<PersonCard[^/]*?email=\{contact\.email\}/);
   assert.match(
     read("person-card.tsx"),
     /\{email && <p className="[^"]*break-words[^"]*">\{email\}<\/p>\}/,
