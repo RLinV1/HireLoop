@@ -64,7 +64,7 @@ from app.scraper.lists import refresh_lists
 from app.scraper.logo_backfill import backfill_logos
 from app.scraper.snapshot import seed, snapshot_on, sweep
 from app.scraper.worker import run_cycle
-from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords
+from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords, retag
 from app.services.company_follows import notify_followers
 from app.services.local_models import OLLAMA_TEMPERATURE
 
@@ -214,6 +214,19 @@ async def read_lists_once() -> None:
         await engine.dispose()
 
 
+async def retag_once() -> None:
+    """File every listed job under the roles this version's words give its
+    title, once at start: a board that hasn't changed is never imported again.
+    A failure is logged: the next start tries again."""
+    engine = get_engine()
+    try:
+        logger.info("Filed %d jobs under other roles", await retag(engine))
+    except Exception:
+        logger.exception("Filing the jobs under their roles failed")
+    finally:
+        await engine.dispose()
+
+
 async def main(*, once: bool) -> None:
     hours = _env_float("JOBS_REFRESH_HOURS", DEFAULT_HOURS)
     keywords_limit = _env_int("JOBS_KEYWORDS_PER_ROUND", KEYWORDS_PER_RUN)
@@ -232,6 +245,7 @@ async def main(*, once: bool) -> None:
 
     if snapshot_on():
         await seed_once()
+    await retag_once()
     if lists_on():
         await read_lists_once()
 

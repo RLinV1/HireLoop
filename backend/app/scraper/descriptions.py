@@ -401,7 +401,7 @@ async def commit_description_batch(
             ids = {row.apply_url: row.id for row in written if row.apply_url in page_titles}
             await _sync_roles(
                 conn,
-                {url: role_resolver.resolve(page_titles[url]) for url in ids},
+                {url: role_resolver.categorize(page_titles[url]) for url in ids},
                 ids,
                 Report(),
             )
