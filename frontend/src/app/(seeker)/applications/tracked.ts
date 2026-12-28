@@ -21,6 +21,7 @@ import { getTailoredJobIds, type JobListing, type ListingSalaryPeriod } from "..
 import type { Application, ApplicationEvent } from "../tracker";
 import { jobLogo } from "@/lib/job-logo";
 import { siteLabel } from "@/lib/job-source";
+import { externalHref } from "@/lib/path-segment";
 import { continueLinkOf } from "../continue-link";
 import { sentOn, trackerStage } from "./tracker-stage";
 
@@ -304,10 +305,18 @@ function toApplication(
     source: siteLabel(job),
     continueHref: continueLinkOf(job.apply_url, open),
     postingHref: continueLinkOf(job.apply_url, open),
+    applyHref: externalHref(job.apply_url),
     pay: payOf(job),
     payPerYear: payPerYearOf(job),
     resume: sent?.name ?? null,
-    sentResume: sent && { id: sent.id, name: sent.name, format: sent.format },
+    sentResume: sent && {
+      id: sent.id,
+      name: sent.name,
+      format: sent.format,
+      choice: sent.built_resume_id
+        ? `built:${sent.built_resume_id}`
+        : sent.uploaded_resume_id && `uploaded:${sent.uploaded_resume_id}`,
+    },
     // The Jobs page's own score for the job posting (KAN-256), so a card
     // never disagrees with the feed.
     match: match ?? null,

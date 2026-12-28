@@ -16,19 +16,18 @@ import {
   DialogTitle,
 } from "@/components/shadcn/dialog";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { Radio } from "@/components/ui/radio-row";
 import { useToast } from "@/components/ui/toast";
-import { cn } from "@/lib/cn";
 import { type ResumeItem } from "@/lib/resume-actions";
-import { applyWithResume } from "@/lib/sent-resume-actions";
 import { watchApplied } from "@/lib/watch-applied";
 
-import { isApplied, markApplied } from "./actions";
+import { isApplied } from "./actions";
+import { recordApplied } from "./record-applied";
 import { useResumeFileDownload } from "./resume-download";
 import {
   firstChoice,
   loadChoices,
-  pickRowClasses,
+  NO_RESUME,
+  NoResumeCard,
   ResumeLists,
   ResumeListsSkeleton,
   type Choice,
@@ -36,9 +35,6 @@ import {
 import { rememberStage } from "./shown-list";
 import { useStartApplying } from "./use-start-applying";
 import { externalHref } from "@/lib/path-segment";
-
-/** "Did You Apply?"'s own choice: the student applied without a resume. */
-const NO_RESUME = "none";
 
 /**
  * "Pick a resume, then Apply" (KAN-220). Apply Now asks which resume the
@@ -288,19 +284,10 @@ export function DidYouApply({
     setError(null);
     // The sent resume the application names (KAN-267): the pick, kept now
     // as a sent resume for this posting, or none.
-    let sentResumeId: string | null = null;
     const choice = choices?.find((c) => c.key === appliedWith);
-    if (choice) {
-      const kept = await applyWithResume(choice.source, jobId);
-      if (!kept.data) {
-        setBusy(false);
-        return setError(kept.error);
-      }
-      sentResumeId = kept.data.id;
-    }
-    const result = await markApplied(jobId, sentResumeId);
+    const failed = await recordApplied(jobId, choice?.source ?? null);
     setBusy(false);
-    if (result.error) return setError(result.error);
+    if (failed) return setError(failed);
     rememberStage(jobId, "applied");
     onApplied();
   }
@@ -360,20 +347,7 @@ export function DidYouApply({
             resume. It was a full-width button that filled brand once
             picked, a second filled button beside Yes, I Applied (KAN-820). */}
         {choices != null && (
-          <label className={cn(pickRowClasses(appliedWith === NO_RESUME), "mt-0")}>
-            <Radio
-              name="applied-with"
-              value={NO_RESUME}
-              checked={appliedWith === NO_RESUME}
-              onChange={() => setAppliedWith(NO_RESUME)}
-            />
-            <span className="min-w-0 flex-1">
-              <span className="text-label text-ink block">No Resume</span>
-              <span className="text-note text-ink-meta block">
-                You sent this application without a resume.
-              </span>
-            </span>
-          </label>
+          <NoResumeCard name="applied-with" picked={appliedWith} onPick={setAppliedWith} />
         )}
         {error && (
           <p role="alert" className="text-note text-danger">

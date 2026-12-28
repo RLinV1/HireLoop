@@ -80,6 +80,9 @@ import {
 } from "./column-layout";
 import { applicationHref, applicationsHref, SORT_DESC, SORT_VALUE, type Sort } from "./query";
 import { useApplicationsQuery } from "./view-switcher";
+import { ApplicationLink } from "./application-link";
+import { PickSentResume } from "./pick-sent-resume";
+import { lacksResume } from "./tracker-stage";
 import { ViewResumeButton } from "./view-resume";
 import { Missing } from "@/components/ui/missing";
 import { TEXT } from "@/components/ui/text-roles";
@@ -88,8 +91,8 @@ import { TEXT } from "@/components/ui/text-roles";
  * The applications as a table, one row each, in the order job trackers read
  * (KAN-256): what and who (Role, with its company under it), where it stands (Status, Date
  * Applied), how good it is (Match), the job's facts (Job Type;
- * Location; Workplace; Salary), and what was sent and whether it is still
- * open (Resume; Posting). Role stays frozen at the
+ * Location; Workplace; Salary), and what was sent and the way back
+ * to it (Resume; Application). Role stays frozen at the
  * left while the rest scrolls. Company and Role were two frozen columns
  * (KAN-256) until they took so much width that few other columns showed;
  * stacked in one again, the company's name is still filtered and sorted on
@@ -263,9 +266,12 @@ const CELL: Record<ColumnId, (app: Application) => ReactNode> = {
   resume: (app) =>
     app.sentResume ? (
       <ViewResumeButton resume={app.sentResume} quiet />
+    ) : lacksResume(app) ? (
+      <PickSentResume app={app} label="Select" />
     ) : (
       <Missing word="Not sent" />
     ),
+  link: (app) => (app.applyHref ? <ApplicationLink app={app} /> : <Missing word="No link" />),
 };
 
 const helper = createColumnHelper<typeof FEATURES, Application>();
@@ -337,7 +343,7 @@ export function groupRows<R extends { original: Application }>(
 /** The columns whose cells are one control or score each (a match pill,
  *  View): centred under a centred heading, by the table rule in
  *  frontend/docs/design.md (2026-11-10). Text columns stay left-aligned. */
-const CENTRED: ColumnId[] = ["match", "resume"];
+const CENTRED: ColumnId[] = ["match", "resume", "link"];
 
 const TH = `px-4 ${TEXT.columnHeader}`;
 /** A plain fact cell: one line of note text in ink, as easy to read as the
@@ -473,7 +479,8 @@ export function ApplicationsList({ applications }: { applications: Application[]
                 // The stage menu's cell too: its options open in a
                 // popup, whose clicks still reach the row in React.
                 onClick={
-                  id === "status" || (id === "resume" && row.original.sentResume)
+                  id === "status" ||
+                  (id === "resume" && (row.original.sentResume || lacksResume(row.original)))
                     ? (event) => event.preventDefault()
                     : undefined
                 }

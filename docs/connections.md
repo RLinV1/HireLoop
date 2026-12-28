@@ -73,7 +73,8 @@ they fit, the company's logo, name, title and reason, with **LinkedIn Profile**
 when the search found it, else **Find on LinkedIn**, a search for their name at
 the company (`linkedInFor`; never a guessed profile). There are no photos
 (Raymond's call, 2026-12-26): LinkedIn's terms forbid taking its photos, and one
-guessed from a name could show a stranger. **Draft a Note** opens a popup
+guessed from a name could show a stranger. A contact the posting gives an email for
+shows the address itself as text, beside its **Email** link. **Draft a Note** opens a popup
 (`note-draft.tsx`).
 
 ## Routes

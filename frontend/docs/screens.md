@@ -96,7 +96,8 @@ Sign-in lands here. On a computer it fits one screen without scrolling (the user
 - **Suggested stage changes from Gmail** sit over the Applications Tracker's list (`email-updates.tsx`), only while some wait: the job and its new stage, the email's sender, date, subject and deciding sentence, Move to and Dismiss. One press each. A suggestion the user already made by hand is left out, and a job with one waiting gets no follow-up suggestion (`../../docs/email_tracker.md`).
 - **Interview Prep** is a tab while the application is in Interviewing (`interview-prep.tsx`): likely questions with the words of the posting each comes from, the user's own experiences that answer it (each a link to `/experiences`), the written answers they sent, and questions to ask. A story is always the bank's own text: the model only picks it (`../../docs/ai-models.md`, "Interview prep"). Nothing is written before the press.
 - Dated events (Assessment, Interview, Offer, Rejection, Follow-Up) are added by hand and show on the application's timeline (and the Calendar, once it comes back).
-- Each application names the **sent resume** it went out with (`../../docs/sent_resume.md`). With one, the cell is View Resume.
+- Each application names the **sent resume** it went out with (`../../docs/sent_resume.md`). With one, the cell is View Resume. An application sent with none recorded shows **Select** instead, and its own page has **Select Resume** or **Change Resume** (`applications/pick-sent-resume.tsx`). `?resume=none` lists the applications with none recorded; Replies by Resume links there.
+- **The link back to the application** is the job's apply link, in a new tab: the list's Application column, **Open** on a card, and **Open Application** on the page once applied. It shows for a closed posting too, where the employer's site may say the job is gone.
 
 ## Calendar (`/calendar`)
 
