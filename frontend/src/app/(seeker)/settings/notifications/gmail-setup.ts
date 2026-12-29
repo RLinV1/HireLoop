@@ -10,7 +10,7 @@ Steps:
 2. Check whether GMAIL_ENCRYPTION_KEY has a value, without showing it. If it is empty, run: sh selfhost/supabase/generate-keys.sh (in Git Bash on Windows). Never replace a key that is there.
 3. Walk me through Google Cloud Console:
    - Create a project and turn on the Gmail API.
-   - Set up the consent screen. If I am the only person who will use this server and Google offers the Personal type, choose it now, because it can't be changed later. Otherwise choose External and add each person's Gmail address as a test user.
+   - Set up the consent screen. If I am the only person who will use this server and Google offers the Personal type, choose it now, because it can't be changed later. It works only for the Google account that created the project, so that must be the Gmail account I will connect. Otherwise choose External and add each person's Gmail address as a test user.
    - Add the scopes gmail.send and gmail.readonly.
    - Create an OAuth client of type Web application with my redirect address.
 4. Tell me to put GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in selfhost/.env myself. Then check only that both have a value.

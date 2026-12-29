@@ -244,7 +244,7 @@ const SITE = "https://jobs.acme.example/signup";
 const ME = { ...sampleData(), gmail_codes: "on", auto_apply: { submit_for_me: true, create_account_for_me: true } };
 const ROUTE = `/applicants/${ME.applicant_id}/gmail/code`;
 
-function signedUp({ answers = {}, statuses = {}, session = {}, local = {}, open = () => true, later } = {}) {
+function signedUp({ answers = {}, statuses = {}, session = {}, local = {}, open = () => true, later, page } = {}) {
   const calls = [];
   const injected = [];
   const listeners = { updated: [], removed: [] };
@@ -258,7 +258,7 @@ function signedUp({ answers = {}, statuses = {}, session = {}, local = {}, open 
     scripting: { executeScript: async (options) => {
       injected.push(options);
       for (const id of options.target.documentIds || []) if (!(await open(id))) throw new Error("No document with id");
-      return [];
+      return options.target.allFrames && page ? [{ frameId: 0, result: page }] : [];
     } },
     tabs: { onUpdated: { addListener: (f) => listeners.updated.push(f) }, onRemoved: { addListener: (f) => listeners.removed.push(f) } },
   } });
@@ -811,12 +811,55 @@ test("signing out forgets the recent sign-ups", async () => {
 });
 
 test("a code the site puts in its address is neither kept nor sent with that address", async () => {
-  for (const [query, left] of [
-    ["verificationCode=482913&job=7", "?job=7"], ["code=482913", ""], ["otp=482913", ""], ["security-code=AB12CD", ""],
-    ["gh_jid=482913", "?gh_jid=482913"], ["code=ENG-42", "?code=ENG-42"], ["source=code", "?source=code"],
+  for (const [said, left] of [
+    ["done?verificationCode=482913&job=7", "done?job=7"], ["done?otp=482913", "done"], ["done?emailOtp=482913", "done"],
+    ["done?security-code=AB12CD", "done"], ["done?authCode=482913", "done"], ["done?vcode=482913", "done"],
+    ["verify?code=482913", "verify"], ["done?verify=1&code=482913", "done?verify=1"],
+    ["app#/verify?code=482913&step=2", "app#/verify?step=2"], ["app#otp=482913", "app"],
+    ["job?code=12345", "job?code=12345"], ["job?code=ENG-42", "job?code=ENG-42"], ["app#/job?code=12345", "app#/job?code=12345"],
+    ["job?gh_jid=482913", "job?gh_jid=482913"], ["job?rootPath=a&hotProduct=b&notPosted=c", "job?rootPath=a&hotProduct=b&notPosted=c"],
+    ["job?postalCode=48291", "job?postalCode=48291"], ["job?source=code", "job?source=code"],
   ]) {
     const w = signedUp();
-    await w.send({ type: "bundle" }, 1, `https://jobs.acme.example/done?${query}`);
-    assert.equal(new URLSearchParams(w.store.bundleKey).get("page_url"), `https://jobs.acme.example/done${left}`);
+    await w.send({ type: "bundle" }, 1, `https://jobs.acme.example/${said}`);
+    assert.equal(new URLSearchParams(w.store.bundleKey).get("page_url"), `https://jobs.acme.example/${left}`);
+  }
+});
+
+test("no tracker, sign-in or code request keeps or sends a code from the page's address", async () => {
+  const page = "https://jobs.acme.example/apply?verificationCode=482913&job=7";
+  const job = { company: "Acme", title: "Engineer" };
+  const id = "11111111-1111-4111-8111-111111111111";
+  const w = signedUp({ answers: { "/jobs/added-by-link": { job_id: id, stage: "in_progress" }, [ROUTE]: { ...FOUND, code: "775533" } } });
+  const clean = (step) => {
+    assert.ok(!JSON.stringify(w.store).includes("482913"), `${step} kept it`);
+    assert.ok(!JSON.stringify(w.calls).includes("482913"), `${step} sent it`);
+  };
+  for (const message of [{ type: "formStarted", job }, { type: "siteAccountForSignup" }, { type: "siteAccountsForSignIn" }, { type: "codeLook" },
+    { type: "submitAttempt", job, answers: [], said: 0 }, { type: "submitConfirmed", job }]) {
+    await w.send(message, 1, page);
+    clean(message.type);
+  }
+  const links = w.calls.filter((c) => c.path === "/jobs/added-by-link").map((c) => c.body.url);
+  assert.deepEqual([...new Set(links)], ["https://jobs.acme.example/apply?job=7"]);
+  assert.ok(w.calls.some((c) => c.path.endsWith("/gmail/notify")));
+  assert.equal(w.looks().length, 1);
+});
+
+test("jobs told apart only by ?code= each go on the tracker", async () => {
+  const w = signedUp({ answers: { "/jobs/added-by-link": { job_id: "11111111-1111-4111-8111-111111111111" } } });
+  for (const code of ["12345", "67890"]) await w.send({ type: "formStarted", job: { company: "Acme", title: "Engineer" } }, 1, `https://jobs.acme.example/job?code=${code}`);
+  assert.deepEqual(w.calls.filter((c) => c.path === "/jobs/added-by-link").map((c) => c.body.url),
+    ["https://jobs.acme.example/job?code=12345", "https://jobs.acme.example/job?code=67890"]);
+});
+
+test("a refused submit on a page with a code in its address is not read as sent", async () => {
+  const url = "https://jobs.acme.example/apply?verificationCode=482913";
+  const later = (f, ms) => setTimeout(f, ms >= 5000 ? 0 : ms);
+  for (const [at, sent] of [[url, false], ["https://jobs.acme.example/thanks", true]]) {
+    const w = signedUp({ later, page: { url: at, text: "Thank you for applying" }, answers: { "/jobs/added-by-link": { job_id: "11111111-1111-4111-8111-111111111111" } } });
+    await w.send({ type: "submitAttempt", job: { company: "Acme", title: "Engineer" }, answers: [], said: 1 }, 1, url);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(w.calls.some((c) => c.path === "/jobs/added-by-link"), sent, at);
   }
 });

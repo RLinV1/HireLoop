@@ -445,15 +445,27 @@ function pageOf(message, sender) {
   return withoutCode(sender.tab && !ownPage(sender) ? sender.url : message.pageUrl);
 }
 
-const CODE_PARAM = /otp|pass_?code|(verif|confirm|activat|security|access|one_?time)\w*code/i;
+const CODE_PARAM = /(^|_)otp(_?code)?(_|$)|pass_?code|(verif|confirm|activat|security|access|one_?time|auth|email)\w*code|(^|_)v_?code$/;
+const CODE_PAGE = /verif|confirm|activat|(^|[^a-z])otp([^a-z]|$)/i;
+
+function dropCodes(params, page) {
+  const words = [page, ...params.keys()].join(" ");
+  const codes = [...params].filter(([name, value]) =>
+    CODE_PARAM.test(name.replace(/([a-z\d])([A-Z])/g, "$1_$2").replace(/-/g, "_").toLowerCase())
+    || (/^code$/i.test(name) && /^\d{4,8}$/.test(value) && CODE_PAGE.test(words)));
+  codes.forEach(([name]) => params.delete(name));
+  return codes.length > 0;
+}
 
 function withoutCode(address) {
   const said = String(address || "");
   try {
     const url = new URL(said);
-    const codes = [...url.searchParams].filter(([name, value]) => CODE_PARAM.test(name.replace(/-/g, "_")) || (/^code$/i.test(name) && /^\d{4,8}$/.test(value)));
-    if (!codes.length) return said;
-    codes.forEach(([name]) => url.searchParams.delete(name));
+    const [, route, rest] = /^#?([^?]*\?)?(.*)$/s.exec(url.hash);
+    const inHash = new URLSearchParams(rest);
+    const dropped = dropCodes(url.searchParams, url.pathname);
+    if (dropCodes(inHash, route || "")) url.hash = `${route || ""}${inHash}`.replace(/\?$/, "");
+    else if (!dropped) return said;
     return url.href;
   } catch {
     return said;
@@ -1031,7 +1043,7 @@ async function codeCheckNow(tabId) {
   if ((await gmailCodes()) !== "on") throw new ApiError("Fill Verification Codes From Gmail is off.", 409);
   const asked = Date.now();
   const found = await api(`/applicants/${await applicantId()}/gmail/code`, {
-    method: "POST", body: { url: page.href, since: new Date(asked - CODE_WAIT_MS).toISOString(), wide: true },
+    method: "POST", body: { url: withoutCode(page.href), since: new Date(asked - CODE_WAIT_MS).toISOString(), wide: true },
   });
   if (!found || !found.code) return { filled: false, code: null, sender: null, reason: (found && found.reason) || "none" };
   let filled = false;
@@ -1139,7 +1151,7 @@ async function notePending(tabId, job, reported, attached, attempt = null) {
 function submittedJob(message, sender) {
   if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
   const job = message.job || {};
-  return { ...__jfh.submitted.trackedJob({ company: job.company, title: job.title }, sender.url || ""), page: sender.tab.url || sender.url || "" };
+  return { ...__jfh.submitted.trackedJob({ company: job.company, title: job.title }, withoutCode(sender.url)), page: withoutCode(sender.tab.url || sender.url) };
 }
 
 async function trackPage(tabId, frameId) {
@@ -1165,7 +1177,7 @@ async function trackPage(tabId, frameId) {
   if (!page || !form) throw new ApiError("Can't read this page. Click the HireLoop toolbar icon on the job's tab, then try again.", 0);
   const added = await api("/jobs/added-by-link", {
     method: "POST",
-    body: { ...__jfh.submitted.trackedJob(page.job, form.url), description: page.text, track_only: true },
+    body: { ...__jfh.submitted.trackedJob(page.job, withoutCode(form.url)), description: page.text, track_only: true },
   });
   return added.stage;
 }
@@ -1292,7 +1304,7 @@ async function checkTab(tabId) {
   // sites' frames, never count: a Submit that failed validation is not an
   // application (submitted.js frameConfirms).
   const { attempt } = (await pendingSubmits())[tabId] || {};
-  const seen = (frames || []).map((f) => f && f.result && { ...f.result, frameId: f.frameId });
+  const seen = (frames || []).map((f) => f && f.result && { ...f.result, url: withoutCode(f.result.url), frameId: f.frameId });
   if (seen.some((f) => __jfh.submitted.frameConfirms(f, attempt))) await confirmSubmit(tabId, null);
 }
 
@@ -1531,7 +1543,7 @@ function senderPage(sender) {
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
     throw new ApiError("Passwords are filled on https pages only.", 0);
   }
-  return url.href;
+  return withoutCode(url.href);
 }
 
 // Hiring systems whose forms a company's own careers page embeds in a frame
@@ -1809,9 +1821,9 @@ async function handle(message, sender) {
     case "submitAttempt": {
       const job = submittedJob(message, sender);
       const attempt = {
-        url: String(sender.url || ""),
+        url: withoutCode(sender.url),
         count: Number.isInteger(message.said) && message.said >= 0 ? message.said : 0,
-        top: String(sender.tab.url || ""),
+        top: withoutCode(sender.tab.url),
       };
       await notePending(sender.tab.id, job, message.answers, message.attached, attempt);
       // A form in a frame can move on without the tab loading again.
