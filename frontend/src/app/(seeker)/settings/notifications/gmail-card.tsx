@@ -184,7 +184,7 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
   }
 
   const showPassword = !current.connected && (passwordOpen || !current.oauth_available);
-  const reads = current.read_available || current.read_replies || current.read_codes;
+  const reads = current.oauth_available || current.read_replies || current.read_codes;
 
   return (
     <div className="flex flex-col gap-3" aria-label="Gmail" role="group">

@@ -179,7 +179,7 @@ async def connect_app_password(
 async def oauth_start(
     read: bool = False, codes: bool = False, applicant_id: uuid.UUID = Depends(owned_applicant)
 ) -> OAuthStart:
-    if (read or codes) and not gmail_reading.available():
+    if read and not gmail_reading.available():
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "This server can't read Gmail.")
     try:
         return OAuthStart(url=gmail.oauth_url(applicant_id, read=read, codes=codes))

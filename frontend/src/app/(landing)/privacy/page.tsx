@@ -115,9 +115,9 @@ export default function PrivacyPage() {
         saved sign-in.
       </p>
       <p>
-        On a copy you run yourself, you can also let HireLoop read your Gmail. Both switches are in
-        Settings &gt; Notifications, both are off until you turn them on, and the live site offers
-        neither. They need Google sign-in. Google asks you to let HireLoop read your mail, which
+        You can also let HireLoop read your Gmail. Both switches are in Settings &gt; Notifications
+        and are off until you turn them on. The live site offers only Fill Verification Codes From
+        Gmail. They need Google sign-in. Google asks you to let HireLoop read your mail, which
         covers your whole mailbox, and send mail, which HireLoop uses only for your notification
         emails. HireLoop never reads with an app password.
       </p>

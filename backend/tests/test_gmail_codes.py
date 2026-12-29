@@ -279,12 +279,10 @@ async def test_a_bad_request_reads_nothing(oauth, inbox):  # noqa: F811
     assert not inbox.seen
 
 
-@pytest.mark.parametrize("values", [None, {"read_codes": False, "read_replies": True}, {"method": "smtp"}, "hosted"])
+@pytest.mark.parametrize("values", [None, {"read_codes": False, "read_replies": True}, {"method": "smtp"}])
 async def test_no_row_switch_or_permission_reads_nothing(oauth, inbox, monkeypatch, values):  # noqa: F811
     me = uuid.uuid4()
-    row = None if values is None else _row(me, **({} if values == "hosted" else values))
-    if values == "hosted":
-        monkeypatch.setattr(get_settings(), "hireloop_hosted", True)
+    row = None if values is None else _row(me, **values)
     monkeypatch.setattr(routes.code_checks, "limit", 0)
     async with _fake(me, row) as client:
         answer = await _ask(client, me)
@@ -299,8 +297,8 @@ async def test_no_row_switch_or_permission_reads_nothing(oauth, inbox, monkeypat
     ({"read_codes": False, "read_replies": True}, False, "off"),
     ({"method": "smtp"}, False, "off"),
     (None, False, "off"),
-    ({}, True, None),
-    (None, True, None),
+    ({}, True, "on"),
+    (None, True, "off"),
 ])
 async def test_the_helper_says_whether_codes_are_on(oauth, inbox, monkeypatch, values, hosted, said):  # noqa: F811
     me = uuid.uuid4()
@@ -463,15 +461,6 @@ async def test_an_app_password_never_reads_codes(database, key, inbox, monkeypat
     assert not inbox.seen
 
 
-async def test_the_live_site_never_reads_codes(database, oauth, inbox, monkeypatch):  # noqa: F811
-    me = await _seed(database)
-    async with _client(me) as client:
-        await _connect(client, me, codes=True)
-        monkeypatch.setattr(get_settings(), "hireloop_hosted", True)
-        assert (await _ask(client, me)).status_code == 409
-    assert not _searches(inbox)
-
-
 async def test_checks_are_capped(oauth, inbox):  # noqa: F811
     me = uuid.uuid4()
     async with _fake(me, _row(me)) as client:
@@ -496,3 +485,24 @@ def test_only_a_self_hosted_server_with_no_google_client_offers_the_setup_prompt
     monkeypatch.setattr(get_settings(), "hireloop_hosted", hosted)
     monkeypatch.setattr(gmail, "oauth_available", lambda: client)
     assert routes._status(None).setup_needed is needed
+
+
+async def test_the_live_site_reads_codes_but_not_application_updates(oauth, inbox, monkeypatch):  # noqa: F811
+    me = uuid.uuid4()
+    monkeypatch.setattr(get_settings(), "hireloop_hosted", True)
+    async with _fake(me, _row(me)) as client:
+        seen = (await client.get(f"/applicants/{me}/gmail")).json()
+        assert (seen["oauth_available"], seen["read_available"], seen["setup_needed"]) == (True, False, False)
+        assert (await client.get(f"/applicants/{me}/gmail/oauth/start?codes=true")).status_code == 200
+        assert (await client.get(f"/applicants/{me}/gmail/oauth/start?read=true")).status_code == 503
+        assert (await _ask(client, me)).status_code == 200
+    assert inbox.seen
+
+
+async def test_a_server_with_no_google_client_never_reads_codes(oauth, inbox, monkeypatch):  # noqa: F811
+    me = uuid.uuid4()
+    monkeypatch.setattr(get_settings(), "google_oauth_client_id", "")
+    async with _fake(me, _row(me)) as client:
+        assert (await _ask(client, me)).status_code == 409
+        assert (await client.get(f"/applicants/{me}/gmail/oauth/start?codes=true")).status_code == 503
+    assert not inbox.seen

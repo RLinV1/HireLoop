@@ -43,7 +43,7 @@ _SYSTEM_MAIL = tuple({mail for mails in MAIL_OF.values() for mail in mails})
 
 
 def setting(row: GmailConnection | None) -> Literal["on", "off"] | None:
-    if not gmail_reading.available():
+    if not gmail.oauth_available():
         return None
     return "on" if row is not None and row.read_codes and row.method == "oauth" else "off"
 

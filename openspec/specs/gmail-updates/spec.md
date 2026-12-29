@@ -7,7 +7,7 @@ How HireLoop reads application emails from the user's own Gmail, when they turn 
 ## Requirements
 
 ### Requirement: Reading Gmail is off until the user turns it on
-HireLoop SHALL read a user's Gmail only after the user turns on suggested stage changes or verification codes and grants Google's permission to read mail. Each SHALL have its own switch, and neither SHALL turn the other on. HireLoop SHALL NOT read with an app password, and SHALL NOT offer reading on the live site. The user SHALL be able to turn each one off. Disconnecting Gmail SHALL delete the suggestions still waiting.
+HireLoop SHALL read a user's Gmail only after the user turns on suggested stage changes or verification codes and grants Google's permission to read mail. Each SHALL have its own switch, and neither SHALL turn the other on. HireLoop SHALL NOT read with an app password, and SHALL NOT offer suggested stage changes on the live site. The user SHALL be able to turn each one off. Disconnecting Gmail SHALL delete the suggestions still waiting.
 
 #### Scenario: Gmail connected for notifications only
 - **WHEN** a user connected Gmail and turned on neither suggestions nor verification codes
@@ -19,7 +19,8 @@ HireLoop SHALL read a user's Gmail only after the user turns on suggested stage 
 
 #### Scenario: The live site
 - **WHEN** a user of the live site opens Settings > Notifications
-- **THEN** neither switch is offered
+- **THEN** Fill Verification Codes From Gmail is offered, off, when the server has a Google client
+- **AND** Suggest Stage Changes From Gmail is not offered
 
 ### Requirement: An email suggests a stage change and never makes one
 For an email that matches exactly one application, HireLoop SHALL suggest Rejected when it says the application was turned down, and Applied when it confirms an application not yet marked as applied. The stage SHALL change only when the user accepts. Each email SHALL be suggested at most once.
@@ -70,7 +71,7 @@ The server SHALL tell the extension whether Fill Verification Codes From Gmail i
 - **THEN** the answer is off
 
 #### Scenario: Not offered
-- **WHEN** the server cannot read Gmail, as on the live site
+- **WHEN** the server has no Google client
 - **THEN** the answer says it is not offered
 
 ### Requirement: A code belongs to the site that sent it

@@ -152,8 +152,10 @@ The Inbox stays hidden (`INBOX_LIVE`).
 `services/gmail_codes.py`, behind **Fill Verification Codes From Gmail**
 (Settings > Notifications, `gmail_connections.read_codes`), off by default. It
 has the same limits as above: `gmail.readonly` through Google sign-in, never an app
-password, never on the live site. It is separate from Suggest Stage Changes From
-Gmail: neither switch turns the other on.
+password. The live site offers it (Raymond's call, 2026-12-28) but not Suggest
+Stage Changes. Until Google verifies the app, each person there sees Google's
+"unverified app" warning, and at most 100 people can ever connect. It is separate
+from Suggest Stage Changes From Gmail: neither switch turns the other on.
 
 - **When Gmail is read.** No timer. Only when the extension calls
   `POST /applicants/{id}/gmail/code`, at two times:
