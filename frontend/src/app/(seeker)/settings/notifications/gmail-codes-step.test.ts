@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { codesStep, showCodes } from "./gmail-codes-step.ts";
+import { codesStep, showCodes, waitsForGoogle } from "./gmail-codes-step.ts";
 
 const status = (over = {}) => ({
   oauth_available: true,
@@ -10,7 +10,7 @@ const status = (over = {}) => ({
   ...over,
 });
 
-test("the switch is hidden when Google sign-in is not offered to this account and codes are off", () => {
+test("the switch is hidden when Google sign-in is not offered to this server and codes are off", () => {
   assert.equal(showCodes(status({ oauth_available: false })), false);
   assert.equal(showCodes(status({ oauth_available: false, read_replies: true })), false);
 });
@@ -31,4 +31,13 @@ test("turning on without Google's read permission goes to Google", () => {
 test("turning off always saves it", () => {
   assert.equal(codesStep(status({ read_codes: true }), false), "patch");
   assert.equal(codesStep(status({ read_codes: true, read_replies: true }), false), "patch");
+});
+
+test("only the live site says Google has not approved it, until Google is connected", () => {
+  const live = { oauth_available: true, read_available: false, method: null } as const;
+  assert.equal(waitsForGoogle(live), true);
+  assert.equal(waitsForGoogle({ ...live, method: "smtp" }), true);
+  assert.equal(waitsForGoogle({ ...live, method: "oauth" }), false);
+  assert.equal(waitsForGoogle({ ...live, read_available: true }), false);
+  assert.equal(waitsForGoogle({ ...live, oauth_available: false }), false);
 });
