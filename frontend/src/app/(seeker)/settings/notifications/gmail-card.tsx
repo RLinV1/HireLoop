@@ -19,6 +19,7 @@ import {
 
 import { SettingRow } from "../setting-row";
 import { GmailCodes } from "./gmail-codes";
+import { waitsForGoogle } from "./gmail-codes-step";
 import { GMAIL_SETUP_PROMPT } from "./gmail-setup";
 import { GmailSwitch } from "./gmail-switch";
 import { GmailUpdates } from "./gmail-updates";
@@ -194,20 +195,26 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
           Icon={GmailIcon}
           label="Gmail"
           value={
-            current.connected ? (
-              <>
-                {current.address}
-                {current.method === "oauth" && current.read_available && (
-                  <span className="block break-normal">
-                    If your Google app is in Testing mode, reconnect every 7 days.
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className="break-normal">
-                Email me about my applications from my own Gmail.
-              </span>
-            )
+            <>
+              {current.connected ? (
+                current.address
+              ) : (
+                <span className="break-normal">
+                  Email me about my applications from my own Gmail.
+                </span>
+              )}
+              {current.method === "oauth" && current.read_available && (
+                <span className="block break-normal">
+                  If your Google app is in Testing mode, reconnect every 7 days.
+                </span>
+              )}
+              {waitsForGoogle(current) && (
+                <span className="block break-normal">
+                  Google hasn&apos;t approved HireLoop yet. It shows a warning, and only 100 people
+                  can connect.
+                </span>
+              )}
+            </>
           }
         >
           {current.connected ? (

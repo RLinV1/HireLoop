@@ -9,3 +9,9 @@ export function showCodes(status: Reading): boolean {
 export function codesStep(status: Reading, on: boolean): "patch" | "google" {
   return !on || status.read_replies ? "patch" : "google";
 }
+
+export function waitsForGoogle(
+  status: Pick<GmailStatus, "oauth_available" | "read_available" | "method">,
+): boolean {
+  return status.oauth_available && !status.read_available && status.method !== "oauth";
+}

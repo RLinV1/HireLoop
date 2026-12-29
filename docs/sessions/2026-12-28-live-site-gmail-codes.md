@@ -7,3 +7,4 @@
 - **Left:** try a real code. Then apply for Google's verification: a reason for each permission, a demo video, and likely a yearly security check. Google may refuse.
 - **In the phone and desktop apps,** Google opens in the normal browser. Someone not signed in to HireLoop there is sent to sign in and must start again, so turn the switch on from a browser. This is older than this change and belongs in the website's sign-in flow.
 - **To turn it off:** remove the two settings and deploy.
+- **Later the same day:** Google's form says not to give live users permissions it has not approved. Raymond keeps it open to everyone, up to Google's 100 people. Settings now says so on the live site, and issue #520 records it as a known issue.
