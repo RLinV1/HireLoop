@@ -4,6 +4,22 @@ Every HireLoop release, newest first. Release Please writes each entry from
 the Conventional Commit titles of the pull requests it holds; see
 `docs/releases.md`.
 
+## [0.19.0](https://github.com/RLinV1/HireLoop/compare/v0.18.0...v0.19.0) (2026-12-29)
+
+
+### Features
+
+* list CareerKernel's and coawp's jobs with their true level ([#512](https://github.com/RLinV1/HireLoop/issues/512)) ([3f58886](https://github.com/RLinV1/HireLoop/commit/3f58886ef1cece9b6be087a3bf780c1506355c52))
+
+
+### Fixes
+
+* **extension:** fill Oracle, BambooHR and Workday forms right and save a home address ([#513](https://github.com/RLinV1/HireLoop/issues/513)) ([717345a](https://github.com/RLinV1/HireLoop/commit/717345a55992e2c1899318f85d69b87b39c19e2f))
+* **extension:** use a new Submit setting at once and say why a job wasn't submitted ([#514](https://github.com/RLinV1/HireLoop/issues/514)) ([2ca6cdc](https://github.com/RLinV1/HireLoop/commit/2ca6cdcbed78cfcfa894b37000a3c2a72ce06459))
+* **web:** move the hiring systems above the reviews and make them compact ([#515](https://github.com/RLinV1/HireLoop/issues/515)) ([c8bdc4d](https://github.com/RLinV1/HireLoop/commit/c8bdc4db88c212c8dccd88b2c5d5f6be2761a500))
+* **web:** put the extension's download on its setup page ([#508](https://github.com/RLinV1/HireLoop/issues/508)) ([cc0240e](https://github.com/RLinV1/HireLoop/commit/cc0240ebd8501cc9b86d94aee184886ed19bb092))
+* **web:** take the app promos off Home and the /desktop page out ([#509](https://github.com/RLinV1/HireLoop/issues/509)) ([7de075f](https://github.com/RLinV1/HireLoop/commit/7de075fe9a0bda64dee47821f3c698770e83932e))
+
 ## [0.18.0](https://github.com/RLinV1/HireLoop/compare/v0.17.0...v0.18.0) (2026-12-28)
 
 
