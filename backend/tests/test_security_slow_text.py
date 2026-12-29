@@ -1,10 +1,12 @@
 import base64
 import io
 import time
+from dataclasses import replace
 
 import pytest
 from docx import Document
 
+from app.services.gmail_codes import code_in
 from app.services.gmail_reading import classify, parse
 from app.services.resume_contact import read_contact
 from app.services.text_extraction import (
@@ -27,6 +29,30 @@ def test_a_hostile_email_is_read_quickly(pump):
     message = _message(pump * (300_000 // len(pump)))
     began = time.perf_counter()
     classify(parse(message))
+    assert time.perf_counter() - began < 3
+
+
+@pytest.mark.parametrize("pump", ["code: 1234 ", "1234, ", "1234.\n\n", "code is ", "verification ", "a.\n \n", " \n"])
+def test_a_hostile_email_is_searched_for_a_code_quickly(pump):
+    message = replace(parse(_message("")), body=pump * (50_000 // len(pump)))
+    began = time.perf_counter()
+    code_in(message)
+    assert time.perf_counter() - began < 3
+
+
+def test_a_long_list_of_numbers_is_searched_for_a_code_quickly():
+    numbers = ", ".join(str(100_000 + one) for one in range(6000))
+    message = replace(parse(_message("")), body=f"Your verification code is {numbers}")
+    began = time.perf_counter()
+    assert code_in(message) is None
+    assert time.perf_counter() - began < 3
+
+
+@pytest.mark.parametrize("gap", [" ", "\n", ":", "-"])
+def test_a_long_run_after_a_code_phrase_is_searched_quickly(gap):
+    message = replace(parse(_message("")), body="code:" + gap * 25_000 + "1234 " * 5_000)
+    began = time.perf_counter()
+    code_in(message)
     assert time.perf_counter() - began < 3
 
 

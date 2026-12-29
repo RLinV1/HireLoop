@@ -26,6 +26,8 @@ receive nothing.
 | Your answers to the form's questions, and whether the page says the application went in | The form, after you press Fill and as you type, and the page's text after you submit | The page's text is read in your browser only. The questions and your answers are saved to your server only, a few seconds after you stop typing, so you don't lose them if you never press Submit. They show in HireLoop, and the typed ones go back into the form's empty boxes when you press Fill on it again. Once the site confirms your submit, the final answers replace them, with which resume and cover letter the form took. They go to no one else. There is no switch for this. It stops when you sign out or press **Forget server**. |
 | The resume file you press **View** on | Your server | Read with the extension's own sign-in and opened in a tab or downloaded, then dropped. |
 | Job-site account passwords | Your server, which makes and stores them encrypted | Filled only into that same site's sign-in or create-account form |
+| A verification code a site emailed you, and that email's sender | Your server, which finds them in your own Gmail, only while **Fill Verification Codes From Gmail** is on (see below) | The code goes into the page's code box or is shown in the panel. The extension never saves it. The sender is shown in the panel and kept in memory (session storage) with that tab. |
+| The address of a page that may need a code | With **Fill Verification Codes From Gmail** on: the page showing a code box after HireLoop filled its Create Account form, or the page in front when you press the envelope button | Sent to your server with the time to look from, to ask for the code. With the setting off, nothing is sent. If you turn it off while the extension is waiting for a code, or up to 2 minutes before a sign-up, a request can still reach your server, which refuses it and does not read Gmail. With the setting on, or when the extension can't read it, the extension keeps the site's host name and the times of the wait after it fills a Create Account form, in memory until you sign out or close the browser. Restarting the extension to update it writes them to this computer for a moment. |
 
 ## What it does not do
 
@@ -33,7 +35,10 @@ receive nothing.
   you connect to, and it contacts none until you press Connect.
 - It has no analytics, tracking, ads or crash reporting.
 - It reads a page's form only when you ask it to fill that page, or in the
-  tabs Auto Apply opens from your own queue. With its panel open on a job page,
+  tabs Auto Apply opens from your own queue. With **Fill Verification Codes From
+  Gmail** on, it also looks for a code box, for up to 15 minutes, in a tab where it
+  filled a Create Account form, and when you press the envelope button and your
+  server finds a matching code. With its panel open on a job page,
   it also uses that page's address and title, as the table says.
 - It does not run code downloaded from the internet. All its code ships in
   the package.
@@ -56,8 +61,12 @@ receive nothing.
   application, never marketing, and presses I Agree on a site's own privacy or
   terms notice. Turn it off to do both yourself. Your server keeps the list on
   that application.
-- It never collects passwords, one-time or verification codes, government or
-  tax ids, birth dates, bank, card or other payment fields, CAPTCHA or hidden
+- It presses a site's Verify button (it may say Confirm, Continue or Submit
+  Code) on a verification code it filled only in a
+  tab Auto Apply opened, once for each tab and site, with **Submit for me** and
+  **Create Accounts for Me** on, on a form that asks for nothing but the code.
+- From the answers on a form, it never collects passwords, one-time or
+  verification codes, government or tax ids, birth dates, bank, card or other payment fields, CAPTCHA or hidden
   fields, the contents of files you attach (only the file name), or the
   voluntary self-identification questions (gender, race, ethnicity, veteran
   and disability status). A question it is unsure about is left out.
@@ -76,12 +85,47 @@ form's empty written questions when you fill the page. Turn off **Answer
 Written Questions Automatically** in the side panel's Settings and it drafts
 only when you press **Autofill with HireLoop AI** in a question's box.
 
+## Verification codes from Gmail
+
+The extension never connects to Gmail. Your server does, and only if you turn on
+**Fill Verification Codes From Gmail** (Settings > Notifications on your
+HireLoop, off by default) and sign in with Google. The live site,
+gethireloop.me, does not offer it, so the panel there has no envelope button. The
+extension asks your server whether the setting is on, which reads no email. Google
+asks you for two permissions: to read your mail (`gmail.readonly`, read-only,
+your whole mailbox) and to send mail (`gmail.send`), which HireLoop uses only for
+notification emails to you. For codes, your server reads your mail at two times
+only:
+
+1. After HireLoop fills a Create Account form: in that tab, on the same host
+   name, within 15 minutes, while the page shows a code box. It checks every 5
+   seconds for at most 2 minutes and fills one code for each sign-up. It asks
+   Gmail only for emails from that site or its hiring system that came since
+   about a minute before the form was filled.
+2. When you press the envelope button (**Check Gmail for a verification code**)
+   in the panel: one check of the last 15 minutes. It opens up to 20 of the
+   newest emails you received in that time, from any sender. It uses only one from
+   that site, a known hiring system or a company on your tracker.
+
+The extension types only a code whose email matches the page. When you press the envelope,
+it can also show you a code from another hiring system or a company on your
+tracker, for you to copy. It shows you a matching code the same way when it could
+not fill the box. Your server sends the
+extension the code, the sender and the time, never the email's subject or text. It
+does not store or log the code, the subject or the text, and sends none of it to an
+AI model.
+
+Turn the setting off to stop this. **Disconnect** there also takes back Google's
+permission. Suggested stage changes from Gmail are a separate setting of your
+server and do not go through the extension.
+
 ## Your control
 
 - **Sign out** in the side panel ends the session and deletes the saved token.
 - **Site access:** installing the extension lets it read and change https
   sites, because it fills applications on many sites. It sends nothing about a
-  page that is not a job or an application. Limit it in Chrome:
+  page that is not a job or an application, unless you press the envelope button
+  there with the setting on, which sends that page's address to your server. Limit it in Chrome:
   `chrome://extensions` > HireLoop > Details > Site access.
 - **Forget server** removes the saved address and any permission the
   extension asked you for to reach a server on plain http.

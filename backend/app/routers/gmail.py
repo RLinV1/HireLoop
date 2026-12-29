@@ -15,7 +15,17 @@ their own Gmail; app/services/gmail.py sends and holds the rules.
     POST   /applicants/{id}/gmail/oauth/complete {state, code, error}: finishes
                                                 the flow; 400 unless the signed
                                                 state names this applicant
-    PATCH  /applicants/{id}/gmail               which kinds to send
+    PATCH  /applicants/{id}/gmail               which kinds to send; read_codes
+                                                true only while read_replies is
+                                                on (409)
+    POST   /applicants/{id}/gmail/code          {url, since, wide}: searches
+                                                Gmail once for the verification
+                                                code of the site at url
+                                                (services/gmail_codes.py);
+                                                answers it, or reason "none" or
+                                                "several". 409 while read_codes
+                                                is off, 429 past 120 in 10
+                                                minutes, 502 when Gmail refuses
     POST   /applicants/{id}/gmail/check         reads new email now for stage
                                                 changes to suggest
                                                 (services/gmail_reading.py);
@@ -34,7 +44,7 @@ import logging
 import uuid
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,6 +55,8 @@ from app.models.gmail_connection import GmailConnection
 from app.schemas.gmail import (
     AppPasswordConnect,
     CheckResult,
+    CodeAnswer,
+    CodeRequest,
     GmailPrefs,
     GmailStatus,
     NotifyRequest,
@@ -52,7 +64,7 @@ from app.schemas.gmail import (
     OAuthStart,
     TestResult,
 )
-from app.services import gmail, gmail_reading
+from app.services import gmail, gmail_codes, gmail_reading, site_secrets
 from app.services.daily_caps import Capped, OverDailyCap, take_daily
 from app.services.rate_limit import FailedAttempts
 
@@ -63,10 +75,15 @@ router = APIRouter(tags=["gmail"])
 _PATH = "/applicants/{applicant_id}/gmail"
 
 
+def _setup_needed() -> bool:
+    return not gmail.oauth_available() and not get_settings().hireloop_hosted
+
+
 def _status(row: GmailConnection | None) -> GmailStatus:
     if row is None:
         return GmailStatus(
-            connected=False, oauth_available=gmail.oauth_available(), read_available=gmail_reading.available())
+            connected=False, oauth_available=gmail.oauth_available(), read_available=gmail_reading.available(),
+            setup_needed=_setup_needed())
     return GmailStatus(
         connected=True,
         oauth_available=gmail.oauth_available(),
@@ -78,8 +95,10 @@ def _status(row: GmailConnection | None) -> GmailStatus:
         last_sent_at=row.last_sent_at,
         last_error=row.last_error,
         read_available=gmail_reading.available(),
+        setup_needed=_setup_needed(),
         read_replies=row.read_replies,
         read_error=row.read_error,
+        read_codes=row.read_codes,
     )
 
 
@@ -88,7 +107,8 @@ def _unavailable(exc: gmail.GmailNotConfigured) -> HTTPException:
 
 
 async def _save(
-    session: AsyncSession, applicant_id: uuid.UUID, method: str, address: str, secret: str, *, read: bool = False
+    session: AsyncSession, applicant_id: uuid.UUID, method: str, address: str, secret: str, *,
+    read: bool = False, codes: bool = False,
 ) -> GmailConnection:
     """Upserts the row, keeping the applicant's kind switches on a reconnect."""
     row = await session.get(GmailConnection, applicant_id)
@@ -101,7 +121,9 @@ async def _save(
         session.add(row)
     row.method, row.address, row.secret = method, address, gmail.encrypt(secret)
     row.last_error = row.read_error = row.read_checked_at = None
-    row.read_replies = read
+    keep = same_grant and (read or codes)
+    row.read_replies = read or (keep and row.read_replies)
+    row.read_codes = codes or (keep and row.read_codes)
     await session.commit()
     await session.refresh(row)
     # Google ends the whole grant with any of its tokens, the new one too.
@@ -154,11 +176,13 @@ async def connect_app_password(
 
 
 @router.get(_PATH + "/oauth/start", response_model=OAuthStart)
-async def oauth_start(read: bool = False, applicant_id: uuid.UUID = Depends(owned_applicant)) -> OAuthStart:
-    if read and not gmail_reading.available():
+async def oauth_start(
+    read: bool = False, codes: bool = False, applicant_id: uuid.UUID = Depends(owned_applicant)
+) -> OAuthStart:
+    if (read or codes) and not gmail_reading.available():
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "This server can't read Gmail.")
     try:
-        return OAuthStart(url=gmail.oauth_url(applicant_id, read=read))
+        return OAuthStart(url=gmail.oauth_url(applicant_id, read=read, codes=codes))
     except gmail.GmailNotConfigured as exc:
         raise _unavailable(exc) from exc
 
@@ -192,9 +216,9 @@ async def oauth_complete(
             raise gmail.GmailRefused("This Google sign-in was started from another account. Try Connect again.")
         if body.error or not body.code:
             raise gmail.GmailRefused("Google sign-in was cancelled.")
-        read = gmail.asks_to_read(body.state)
-        refresh, address = await gmail.exchange_code(body.code, read=read)
-        await _save(session, applicant_id, "oauth", address.lower(), refresh, read=read)
+        read, codes = gmail.asks_to_read(body.state), gmail.asks_for_codes(body.state)
+        refresh, address = await gmail.exchange_code(body.code, read=read or codes)
+        await _save(session, applicant_id, "oauth", address.lower(), refresh, read=read, codes=codes)
     except gmail.GmailRefused as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)[:200]) from exc
     except gmail.GmailNotConfigured as exc:
@@ -213,6 +237,9 @@ async def change_prefs(
     row = await session.get(GmailConnection, applicant_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Gmail is not connected.")
+    if body.read_codes and not row.read_replies:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Sign in with Google again to turn on Fill Verification Codes From Gmail.")
     for name, value in body.model_dump(exclude_none=True).items():
         setattr(row, name, value)
     await session.commit()
@@ -232,6 +259,39 @@ async def check_now(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "HireLoop just checked. Try again in a minute.")
     found, error = await gmail_reading.check_and_record(applicant_id)
     return CheckResult(found=found, error=error)
+
+
+code_checks = FailedAttempts(limit=120, window_seconds=600)
+
+
+@router.post(_PATH + "/code", response_model=CodeAnswer)
+async def find_code(
+    body: CodeRequest,
+    response: Response,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
+) -> CodeAnswer:
+    row = await session.get(GmailConnection, applicant_id)
+    if row is None or gmail_codes.setting(row) != "on":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Turn on Fill Verification Codes From Gmail in Settings.")
+    host = site_secrets.site_of(body.url)
+    if host is None or not gmail_codes.HOST.fullmatch(host):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That page's address can't be used.")
+    code_checks.check(str(applicant_id))
+    code_checks.begin(str(applicant_id))
+    earliest = datetime.datetime.now(datetime.UTC) - datetime.timedelta(minutes=14)
+    since = max(body.since, earliest) - datetime.timedelta(minutes=1)
+    try:
+        found = await gmail_codes.look(session, row, host, since, body.wide)
+    except gmail.GmailRefused as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    except gmail.GmailNotConfigured as exc:
+        raise _unavailable(exc) from exc
+    response.headers["Cache-Control"] = "no-store"
+    if isinstance(found, str):
+        return CodeAnswer(reason=found)
+    return CodeAnswer(code=found.code, sender=found.sender, at=found.at, for_page=found.for_page)
 
 
 @router.post(_PATH + "/test", response_model=TestResult)

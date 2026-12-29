@@ -98,3 +98,9 @@ test("a page built inside one form, or with broken data, still saves its text", 
   const page = doc(`<script type="application/ld+json">{oops</script><form><h1>Backend Intern</h1><p>${PROSE}</p></form>`, at, "Initech");
   assert.match(jobReader.jobText(page), /You will build data services/);
 });
+
+test("a code in the page's address stays out of the tracker's link", async () => {
+  const t = setup({ frames: [{ frameId: 0, result: { ...PAGE, url: `${PAGE.url}?verificationCode=482913` } }] });
+  await t.press();
+  assert.equal(t.seen[0].body.url, PAGE.url);
+});

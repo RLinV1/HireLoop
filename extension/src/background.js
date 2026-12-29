@@ -25,8 +25,27 @@ const CONTENT_FILES = [
   "src/content/question-button.js",
   "src/content/answers.js",
   "src/content/apply-link.js",
+  "src/content/code.js",
+  "src/content/code-watch.js",
   "src/content/main.js",
 ];
+const CODE_FILES = [
+  "src/content/text.js",
+  "src/content/scan.js",
+  "src/content/submit.js",
+  "src/content/fill.js",
+  "src/content/code.js",
+  "src/content/code-watch.js",
+];
+const CODE_WAIT_MS = 15 * 60 * 1000;
+const CODE_FILL_MS = 5000;
+const CODE_FILL_MARGIN_MS = 500;
+const CODE_SETTING_MS = 5000;
+const CODE_LOOK_FOR_MS = 2 * 60 * 1000;
+const CODE_LOOK_EVERY_MS = 5000;
+const CODE_LOOK_OPEN_MS = 1000;
+const CODE_STATES = new Set(["waiting", "filled", "verified", "none"]);
+const CODE_KEYS = ["codePending", "codeStatus", "codePressed"];
 const BUNDLE_TTL_MS = 2 * 60 * 1000;
 const REFRESH_MARGIN_S = 60;
 const UPDATED = "HireLoop was updated on this computer. Press Restart HireLoop, then open this panel and press Fill again.";
@@ -34,7 +53,7 @@ const STALE_CHECK_MS = 60 * 1000;
 const BUSY_MS = 5 * 60 * 1000;
 const CARRIED = [
   "queueTabs", "queueClosed", "queueDown", "pendingSubmits", "resumeChoice", "trackedLinks",
-  "startedLinks", "startedJobs", "lettersGiven", "pagePanels", "drafts",
+  "startedLinks", "startedJobs", "lettersGiven", "pagePanels", "drafts", "codePending", "codePressed", "codeSignUps",
 ];
 
 // Tokens: the short-lived access token in session storage (memory, cleared
@@ -235,7 +254,7 @@ async function clearSession() {
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
-    "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed",
+    "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", "codeSignUps", ...CODE_KEYS,
   ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email", "carried", "createPressed"]);
@@ -309,7 +328,7 @@ async function signOut() {
 async function bundle({ fresh = false, tabId = null, pageUrl = "" } = {}) {
   const choice = await chosenResume(tabId);
   const q = new URLSearchParams();
-  if (pageUrl) q.set("page_url", String(pageUrl).slice(0, 2000));
+  if (pageUrl) q.set("page_url", withoutCode(pageUrl).slice(0, 2000));
   if (choice) {
     q.set("resume_kind", choice.kind);
     q.set("resume_id", choice.id);
@@ -392,7 +411,7 @@ async function resumeFields(message, sender) {
 /** The resumes the panel offers for a page, with the one this tab uses. */
 async function resumes(tabId, pageUrl) {
   const q = new URLSearchParams();
-  if (pageUrl) q.set("page_url", String(pageUrl).slice(0, 2000));
+  if (pageUrl) q.set("page_url", withoutCode(pageUrl).slice(0, 2000));
   const data = await api(`/autofill/resumes?${q}`);
   const choice = await chosenResume(tabId);
   const chosen = choice && data.resumes.find((r) => r.kind === choice.kind && r.id === choice.id);
@@ -423,7 +442,34 @@ function ownPage(sender) {
 
 /** Where a message's page is: the content script's own page from Chrome, else the side panel's active tab. */
 function pageOf(message, sender) {
-  return sender.tab && !ownPage(sender) ? sender.url || "" : String(message.pageUrl || "");
+  return withoutCode(sender.tab && !ownPage(sender) ? sender.url : message.pageUrl);
+}
+
+const CODE_PARAM = /(^|_)otp(_?code)?(_|$)|pass_?code|(verif|confirm|activat|security|access|one_?time|auth|email)\w*code|(^|_)v_?code$/;
+const CODE_PAGE = /verif|confirm|activat|(^|[^a-z])otp([^a-z]|$)/i;
+
+function dropCodes(params, page) {
+  const words = [page, ...params.keys()].join(" ");
+  const codes = [...params].filter(([name, value]) =>
+    CODE_PARAM.test(name.replace(/([a-z\d])([A-Z])/g, "$1_$2").replace(/-/g, "_").toLowerCase())
+    || (/^code$/i.test(name) && /^\d{4,8}$/.test(value) && CODE_PAGE.test(words)));
+  codes.forEach(([name]) => params.delete(name));
+  return codes.length > 0;
+}
+
+function withoutCode(address) {
+  const said = String(address || "");
+  try {
+    const url = new URL(said);
+    const [, route, rest] = /^#?([^?]*\?)?(.*)$/s.exec(url.hash);
+    const inHash = new URLSearchParams(rest);
+    const dropped = dropCodes(url.searchParams, url.pathname);
+    if (dropCodes(inHash, route || "")) url.hash = `${route || ""}${inHash}`.replace(/\?$/, "");
+    else if (!dropped) return said;
+    return url.href;
+  } catch {
+    return said;
+  }
 }
 
 function tabOf(message, sender) {
@@ -508,6 +554,7 @@ const restored = local.get("carried").then(async ({ carried }) => {
     if (entry.pressed || carried.pendingSubmits?.[id]) continue;
     chrome.tabs.get(Number(id)).then((tab) => (tab ? queue.loaded(tab.id) : queue.removed(Number(id))), () => queue.removed(Number(id))).catch(() => {});
   }
+  for (const id of Object.keys(carried.codePending || {})) watchForCode(Number(id)).catch(() => {});
 }).catch(() => {});
 
 async function inject(tabId) {
@@ -520,6 +567,12 @@ async function inject(tabId) {
     // fill the page itself.
     await chrome.scripting.executeScript({ target: { tabId }, files });
   }
+}
+
+async function watchForCode(tabId) {
+  const { codePending = {}, queueTabs = {} } = await session.get(["codePending", "queueTabs"]);
+  if (!codeWanted(codePending[tabId]) || queueTabs[tabId] || (await stale())) return;
+  await chrome.scripting.executeScript({ target: { tabId }, files: CODE_FILES });
 }
 
 const PANEL_PATH = "src/popup/popup.html";
@@ -617,7 +670,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart", "trackPage",
+  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeStatusOf", "gmailCodes",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -625,7 +678,7 @@ const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
 /** The query for a cover letter lookup: what the page says about the job. */
 function letterQuery(message) {
   const q = new URLSearchParams();
-  q.set("page_url", String(message.pageUrl || "").slice(0, 2000));
+  q.set("page_url", withoutCode(message.pageUrl).slice(0, 2000));
   if (message.company) q.set("company", String(message.company).slice(0, 300));
   if (message.title) q.set("title", String(message.title).slice(0, 300));
   return q.toString();
@@ -813,14 +866,16 @@ function createAccountNotPressed(sender, login) {
   });
 }
 
-async function accountsAreOurs() {
+async function accountsAreOurs(submits = false) {
   let me;
   try {
     me = await api("/autofill/me");
   } catch {
     return "HireLoop couldn't check your Create Accounts for Me setting";
   }
-  return me && me.auto_apply && me.auto_apply.create_account_for_me === true ? "" : "Create Accounts for Me is off";
+  const choices = (me && me.auto_apply) || {};
+  if (choices.create_account_for_me !== true) return "Create Accounts for Me is off";
+  return submits && choices.submit_for_me !== true ? "Submit for me is off" : "";
 }
 
 async function signInPress(sender, login) {
@@ -866,6 +921,210 @@ async function createAccountPress(sender, login) {
   });
 }
 
+function setForTab(key, tabId, value) {
+  return locked(key, async () => {
+    const all = (await session.get(key))[key] || {};
+    if (value) all[tabId] = value;
+    else delete all[tabId];
+    await session.set({ [key]: all });
+  });
+}
+
+async function gmailCodes() {
+  const asked = sessionsEnded;
+  const { gmail_codes: said } = await api("/autofill/me");
+  return asked === sessionsEnded && ["on", "off"].includes(said) ? said : null;
+}
+
+async function startCodeWait(tabId, url, kept) {
+  const said = kept === "on" ? kept : await Promise.race([
+    gmailCodes().catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, CODE_SETTING_MS)),
+  ]);
+  const now = Date.now();
+  const entry = { site: new URL(url).hostname, since: new Date(now).toISOString(), until: now + CODE_WAIT_MS };
+  if (said === "on" || said === undefined) await rememberSignUp(tabId, entry);
+  if (said === undefined) return;
+  await setForTab("codePending", tabId, said === "on" ? entry : null);
+  if (said !== "on") await setForTab("codeStatus", tabId, null);
+}
+
+function rememberSignUp(tabId, { site, until }) {
+  return locked("codeSignUps", async () => {
+    const { codeSignUps = [] } = await session.get("codeSignUps");
+    const others = codeSignUps.filter((one) => Date.now() < one.until && !(one.tabId === tabId && one.site === site));
+    await session.set({ codeSignUps: [...others, { tabId, site, until }] });
+  });
+}
+
+function hiringSystem(site) {
+  return site.split(".").slice(-2).join(".")
+    .replace(/^(workday|myworkday(jobs|site)?)\.com$/, "workday").replace(/^(successfactors|sapsf)\.(com|eu)$/, "successfactors");
+}
+
+async function sharedSystem(tabId, site) {
+  const system = hiringSystem(site);
+  const { codeSignUps = [] } = await session.get("codeSignUps");
+  return codeSignUps.some((one) => Date.now() < one.until && hiringSystem(one.site) === system && !(one.tabId === tabId && one.site === site));
+}
+
+async function codePendingFor(sender) {
+  const site = new URL(senderPage(sender)).hostname;
+  const { codePending = {} } = await session.get("codePending");
+  const entry = codePending[sender.tab.id];
+  return entry && entry.site === site && Date.now() < entry.until ? entry : null;
+}
+
+function codeWanted(entry) {
+  const now = Date.now();
+  return Boolean(entry) && !entry.closed && now < entry.until && !(now >= entry.lookUntil);
+}
+
+const openLooks = new Set();
+const NO_CODE = { code: null, sender: null, at: null, for_page: false, reason: "none" };
+
+function changeCodePending(sender, change) {
+  return locked("codePending", async () => {
+    const entry = await codePendingFor(sender);
+    const next = entry && change(entry);
+    if (!next) return false;
+    const { codePending } = await session.get("codePending");
+    await session.set({ codePending: { ...codePending, [sender.tab.id]: next } });
+    return true;
+  });
+}
+
+async function codeLook(sender) {
+  const tabId = sender.tab && sender.tab.id;
+  let since = null;
+  let wait = 0;
+  await changeCodePending(sender, (entry) => {
+    if (!codeWanted(entry)) return null;
+    const now = Date.now();
+    wait = Math.max(entry.lookedAt ? entry.lookedAt + CODE_LOOK_EVERY_MS - now : 0, openLooks.has(tabId) ? CODE_LOOK_OPEN_MS : 0);
+    if (wait > 0) return null;
+    since = entry.since;
+    openLooks.add(tabId);
+    return { ...entry, lookedAt: now, lookUntil: entry.lookUntil || now + CODE_LOOK_FOR_MS };
+  });
+  if (wait > 0) return { wait };
+  if (!since) throw new ApiError("HireLoop isn't waiting for a code on this page.", 0);
+  try {
+    const found = await api(`/applicants/${await applicantId()}/gmail/code`, { method: "POST", body: { url: senderPage(sender), since } });
+    if (!found || found.for_page !== true || !found.code) return found;
+    if (await sharedSystem(tabId, new URL(senderPage(sender)).hostname) || !(await stillOpen(sender))) return NO_CODE;
+    const given = await changeCodePending(sender, (entry) =>
+      (entry.since === since && !entry.closed ? { ...entry, closed: true, frame: sender.frameId || 0 } : null));
+    return given ? found : NO_CODE;
+  } catch (err) {
+    if (err && err.status === 409) return { off: true };
+    throw err;
+  } finally {
+    openLooks.delete(tabId);
+  }
+}
+
+function stillOpen(sender) {
+  return chrome.scripting.executeScript({ target: { tabId: sender.tab.id, documentIds: [sender.documentId] }, func: () => true }).then(() => true, () => false);
+}
+
+async function webAddress(tabId) {
+  try {
+    const url = new URL((await chrome.tabs.get(tabId)).url);
+    return ["https:", "http:"].includes(url.protocol) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+async function codeCheckNow(tabId) {
+  const page = await webAddress(tabId);
+  if (!page) throw new ApiError("Open the page that asks for the code, then try again. If it is open, click the HireLoop toolbar icon first.", 0);
+  if ((await gmailCodes()) !== "on") throw new ApiError("Fill Verification Codes From Gmail is off.", 409);
+  const asked = Date.now();
+  const found = await api(`/applicants/${await applicantId()}/gmail/code`, {
+    method: "POST", body: { url: withoutCode(page.href), since: new Date(asked - CODE_WAIT_MS).toISOString(), wide: true },
+  });
+  if (!found || !found.code) return { filled: false, code: null, sender: null, reason: (found && found.reason) || "none" };
+  let filled = false;
+  if (found.for_page === true && !(await sharedSystem(tabId, page.hostname))) {
+    await endCodeWait(tabId, asked);
+    const deadline = Date.now() + CODE_FILL_MS - CODE_FILL_MARGIN_MS;
+    filled = await Promise.race([
+      fillCode(tabId, page.hostname, found.code, deadline).catch(() => false),
+      new Promise((resolve) => setTimeout(resolve, CODE_FILL_MS, false)),
+    ]);
+  }
+  return { filled, code: filled ? null : found.code, sender: found.sender, reason: null };
+}
+
+async function endCodeWait(tabId, asked) {
+  const ended = await locked("codePending", async () => {
+    const { codePending = {} } = await session.get("codePending");
+    const entry = codePending[tabId];
+    if (!entry || entry.closed || Date.parse(entry.since) > asked) return false;
+    await session.set({ codePending: { ...codePending, [tabId]: { ...entry, closed: true, frame: -1 } } });
+    return true;
+  });
+  if (ended) await setForTab("codeStatus", tabId, null);
+}
+
+async function fillCode(tabId, site, value, deadline) {
+  if (await stale()) return false;
+  const late = () => Date.now() >= deadline;
+  const func = () => location.hostname;
+  if (late()) return false;
+  const frames = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func })
+    .catch(() => (late() ? [] : chrome.scripting.executeScript({ target: { tabId }, func })));
+  const same = frames.filter((f) => f.result === site).sort((a, b) => a.frameId - b.frameId);
+  if (!same.length || same[0].frameId !== 0) return false;
+  for (const { documentId } of same) {
+    const target = { tabId, documentIds: [documentId] };
+    if (late()) return false;
+    await chrome.scripting.executeScript({ target, files: CODE_FILES.filter((f) => !f.endsWith("/code-watch.js")) });
+    if (late()) return false;
+    const [done] = await chrome.scripting.executeScript({
+      target,
+      func: (text, until) => {
+        const { submit, code, fill } = globalThis.__jfh;
+        const box = code.find(document);
+        if (!box || box.els.some(submit.typed) || Date.now() >= until) return null;
+        return code.fill(box, text, fill.setText);
+      },
+      args: [value, deadline],
+    });
+    if (done && typeof done.result === "boolean") return done.result;
+  }
+  return false;
+}
+
+async function codePress(sender) {
+  if (!(await codePendingFor(sender))) return "HireLoop made no account on this page";
+  const { queueTabs = {} } = await session.get("queueTabs");
+  const tab = queueTabs[sender.tab.id];
+  if (!tab) return "it presses Verify for you only in Auto Apply's tabs";
+  if (tab.refilled) return "HireLoop restarted while this tab was open";
+  const off = await accountsAreOurs(true);
+  if (off) return off;
+  const site = new URL(senderPage(sender)).hostname;
+  return locked("codePressed", async () => {
+    const { codePressed = {} } = await session.get("codePressed");
+    const sites = codePressed[sender.tab.id] || [];
+    if (sites.includes(site)) return "it already pressed it once on this site";
+    await session.set({ codePressed: { ...codePressed, [sender.tab.id]: [...sites, site] } });
+    return "";
+  });
+}
+
+async function codeStatus(message, sender) {
+  const entry = await codePendingFor(sender);
+  if (!CODE_STATES.has(message.state) || !entry) throw new ApiError("Not allowed from here.", 0);
+  if (entry.frame !== undefined && entry.frame !== (sender.frameId || 0)) return false;
+  const from = typeof message.sender === "string" ? message.sender.slice(0, 200) : "";
+  await setForTab("codeStatus", sender.tab.id, { state: message.state, sender: from, at: Date.now() });
+  return true;
+}
+
 async function notePending(tabId, job, reported, attached, attempt = null) {
   const kept = __jfh.answers.clean(reported);
   const files = attached && typeof attached === "object" ? attached : {};
@@ -892,7 +1151,7 @@ async function notePending(tabId, job, reported, attached, attempt = null) {
 function submittedJob(message, sender) {
   if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
   const job = message.job || {};
-  return { ...__jfh.submitted.trackedJob({ company: job.company, title: job.title }, sender.url || ""), page: sender.tab.url || sender.url || "" };
+  return { ...__jfh.submitted.trackedJob({ company: job.company, title: job.title }, withoutCode(sender.url)), page: withoutCode(sender.tab.url || sender.url) };
 }
 
 async function trackPage(tabId, frameId) {
@@ -918,7 +1177,7 @@ async function trackPage(tabId, frameId) {
   if (!page || !form) throw new ApiError("Can't read this page. Click the HireLoop toolbar icon on the job's tab, then try again.", 0);
   const added = await api("/jobs/added-by-link", {
     method: "POST",
-    body: { ...__jfh.submitted.trackedJob(page.job, form.url), description: page.text, track_only: true },
+    body: { ...__jfh.submitted.trackedJob(page.job, withoutCode(form.url)), description: page.text, track_only: true },
   });
   return added.stage;
 }
@@ -1045,7 +1304,7 @@ async function checkTab(tabId) {
   // sites' frames, never count: a Submit that failed validation is not an
   // application (submitted.js frameConfirms).
   const { attempt } = (await pendingSubmits())[tabId] || {};
-  const seen = (frames || []).map((f) => f && f.result && { ...f.result, frameId: f.frameId });
+  const seen = (frames || []).map((f) => f && f.result && { ...f.result, url: withoutCode(f.result.url), frameId: f.frameId });
   if (seen.some((f) => __jfh.submitted.frameConfirms(f, attempt))) await confirmSubmit(tabId, null);
 }
 
@@ -1089,6 +1348,7 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
     checkTab(tabId).catch(() => {});
     queue.loaded(tabId).catch(() => {});
     restorePagePanel(tabId).catch(() => {});
+    watchForCode(tabId).catch(() => {});
     fillReloaded(tabId).catch(() => {});
     quietRestart().catch(() => {});
   });
@@ -1099,6 +1359,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   queue.removed(tabId).catch(() => {});
   noteBusy(tabId, false).catch(() => {});
   setPagePanel(tabId, null).catch(() => {});
+  for (const key of CODE_KEYS) setForTab(key, tabId, null).catch(() => {});
   setFollowed(tabId, null).catch(() => {});
 });
 
@@ -1282,7 +1543,7 @@ function senderPage(sender) {
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
     throw new ApiError("Passwords are filled on https pages only.", 0);
   }
-  return url.href;
+  return withoutCode(url.href);
 }
 
 // Hiring systems whose forms a company's own careers page embeds in a frame
@@ -1463,11 +1724,31 @@ async function handle(message, sender) {
       const data = await bundle({ tabId: tabOf(message, sender), pageUrl: url });
       const login = (data.profile && (data.profile.contact_email || data.profile.email)) || null;
       const max = Number(message.maxLength);
-      return api("/site-accounts/for-page", {
+      const made = await api("/site-accounts/for-page", {
         method: "POST",
         body: { url, label: String(message.label || "").slice(0, 200), login, max_length: max > 0 ? Math.min(max, 1000) : null },
       });
+      await startCodeWait(sender.tab.id, url, data.gmail_codes);
+      return made;
     }
+    case "codePending": {
+      const entry = await codePendingFor(sender);
+      return codeWanted(entry) ? { until: entry.until } : null;
+    }
+    case "codeLook":
+      return codeLook(sender);
+    case "codeClose":
+      return changeCodePending(sender, (entry) => ({ ...entry, closed: true }));
+    case "codePress":
+      return codePress(sender);
+    case "codeStatus":
+      return codeStatus(message, sender);
+    case "codeStatusOf":
+      return ((await session.get("codeStatus")).codeStatus || {})[tabOf(message, sender)] || null;
+    case "gmailCodes":
+      return gmailCodes();
+    case "codeCheckNow":
+      return codeCheckNow(tabOf(message, sender));
     case "siteAccountTyped":
       return api("/site-accounts/typed", {
         method: "POST",
@@ -1482,7 +1763,7 @@ async function handle(message, sender) {
       return api("/autofill/claude/requests", {
         method: "POST",
         body: {
-          page_url: String(message.pageUrl || "").slice(0, 2000),
+          page_url: withoutCode(message.pageUrl).slice(0, 2000),
           company: message.company ? String(message.company).slice(0, 300) : null,
           title: message.title ? String(message.title).slice(0, 300) : null,
           posting: String(message.posting || "").slice(0, 60000),
@@ -1501,7 +1782,7 @@ async function handle(message, sender) {
       return api("/autofill/cover-letter", {
         method: "POST",
         body: {
-          page_url: String(message.pageUrl || "").slice(0, 2000),
+          page_url: withoutCode(message.pageUrl).slice(0, 2000),
           company: message.company ? String(message.company).slice(0, 300) : null,
           title: message.title ? String(message.title).slice(0, 300) : null,
           posting: String(message.posting || "").slice(0, 60000),
@@ -1540,9 +1821,9 @@ async function handle(message, sender) {
     case "submitAttempt": {
       const job = submittedJob(message, sender);
       const attempt = {
-        url: String(sender.url || ""),
+        url: withoutCode(sender.url),
         count: Number.isInteger(message.said) && message.said >= 0 ? message.said : 0,
-        top: String(sender.tab.url || ""),
+        top: withoutCode(sender.tab.url),
       };
       await notePending(sender.tab.id, job, message.answers, message.attached, attempt);
       // A form in a frame can move on without the tab loading again.

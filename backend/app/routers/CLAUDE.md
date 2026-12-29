@@ -52,6 +52,8 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
   `GMAIL_NOTICE_DAILY_CAP` (100) and answers `{"sent": false}`, like its other
   quiet refusals. `POST /applicants/{id}/gmail/test` stops at
   `GMAIL_TEST_DAILY_CAP` (10) with a 429 the Settings page shows as is.
+  `POST /applicants/{id}/gmail/code` reads the user's Gmail, so it stops at 120
+  checks in 10 minutes per applicant (in process, 429 with `Retry-After`).
 - **A write that checks for a duplicate before it commits also catches the
   unique index's `IntegrityError`** and answers 409, as `site_accounts.py`'s
   create and edit do: two requests at once can both pass the check.

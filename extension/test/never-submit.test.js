@@ -24,7 +24,7 @@ function files(dir) {
 }
 const sources = files(path.join(root, "src")).filter((f) => f.endsWith(".js"));
 
-test("src/ never submits a form, and clicks only in safeClick and the three checked presses", () => {
+test("src/ never submits a form, and clicks only in safeClick and the checked presses", () => {
   let clicks = 0;
   let saves = 0;
   let presses = 0;
@@ -46,7 +46,7 @@ test("src/ never submits a form, and clicks only in safeClick and the three chec
     else clicks += found;
   }
   assert.equal(clicks, 1);
-  assert.equal(presses, 4, "one press each in pressSubmit, pressNext, pressSignIn and pressCreateAccount");
+  assert.equal(presses, 5, "one press each in pressSubmit, pressNext, pressSignIn, pressCreateAccount and pressVerify");
   const own = fs.readFileSync(path.join(root, "src/content/submit.js"), "utf8");
   const press = own.slice(own.indexOf("function pressSubmit"), own.indexOf("return { termsBox"));
   assert.match(press, /if \(!canSubmit\(doc, handsOff\)\) return false;\s*const el = finalSubmit\(doc\);[\s\S]*el\.click\(\)/);
@@ -58,9 +58,15 @@ test("src/ never submits a form, and clicks only in safeClick and the three chec
   const signIn = own.slice(own.indexOf("function pressSignIn"), own.indexOf("function pressCreateAccount"));
   assert.match(signIn, /if \(signInBlocked\(doc, found, saved\)\) return false;\s*const el = signInButton\(found\.scope\);[\s\S]*\.click\(\)/);
   assert.equal((signIn.match(/\.click\s*\(/g) || []).length, 1);
+  const verify = own.slice(own.indexOf("function pressVerify"), own.indexOf("function pressSignIn"));
+  assert.match(verify, /pressVerify\(doc, box\) \{\s*if \(verifyBlocked\(doc, box\)\) return false;[\s\S]*\.click\(\)/);
+  assert.equal((verify.match(/\.click\s*\(/g) || []).length, 1);
   const main = fs.readFileSync(path.join(root, "src/content/main.js"), "utf8");
   assert.equal((main.match(/pressSignIn\(/g) || []).length, 1);
   assert.equal((main.match(/pressCreateAccount\(/g) || []).length, 1);
+  const watch = fs.readFileSync(path.join(root, "src/content/code-watch.js"), "utf8");
+  assert.equal(sources.reduce((n, f) => n + (fs.readFileSync(f, "utf8").match(/submit\.pressVerify\(/g) || []).length, 0), 1, "Verify is pressed only from the code watch");
+  assert.match(watch, /if \(submit\.verifyBlocked\(document, box\)\) return;\s*const reply = await ask\(\{ type: "codePress" \}\);\s*if \(!live\(\) \|\| !reply\.ok \|\| reply\.data !== ""[^;]*\) return;\s*if \(submit\.pressVerify\(document, box\)\)/);
   assert.match(main, /data\.auto_apply && data\.auto_apply\.create_account_for_me && !ctl\.stopped/);
   assert.match(main, /const fresh = [^;]*ask\(\{ type: "bundle", fresh: true \}\)[^;]*;/, "the settings are read from the server for each form");
   assert.match(main, /const choice = \(fresh && fresh\.ok && fresh\.data && fresh\.data\.auto_apply\) \|\| \{\};/);

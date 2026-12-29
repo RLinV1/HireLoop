@@ -14,6 +14,8 @@ main { height: 100dvh; display: flex; flex-direction: column; }
 h1 { font-size: 15px; font-weight: 700; flex: 1; margin: 0; color: var(--ink); letter-spacing: -.02em; }
 .version { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 #settings, #server-settings { min-height: 32px; margin: 0; padding: 5px 12px; border-radius: 99px; border-color: var(--line); background: var(--panel); color: var(--ink); font-weight: 600; font-size: 12px; }
+#check-code { flex: none; width: 32px; height: 32px; margin: 0 -5px; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; color: var(--muted); }
+#check-code:hover { background: var(--tint); color: var(--link-hover); }
 #fold { flex: none; width: 44px; height: 44px; margin: -7px 0; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; }
 #close-panel { flex: none; width: 44px; height: 44px; margin: -7px -10px -7px -9px; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; color: var(--muted); font-size: 20px; line-height: 1; }
 #close-panel[hidden] { display: none; }
@@ -70,6 +72,11 @@ a { color: var(--link); margin-right: 8px; }
 #message:empty { display: none; }
 #message { max-height: 25vh; overflow: auto; margin: 0; padding: 10px 16px; background: var(--tint); }
 #message.error { color: var(--danger); }
+.code-note { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 16px; background: var(--tint); }
+#code-status:not(:empty), #code-result:has(#code-line:not(:empty)) { padding-block: 10px; }
+#code-result p { flex: 1; margin: 0; }
+#code-value { font-size: 15px; user-select: all; }
+#copy-code { flex: none; margin: 0; }
 kbd { border: 1px solid var(--edge); border-radius: 4px; padding: 0 4px; background: var(--well); }
 details { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 summary { list-style: none; display: flex; align-items: center; gap: 6px; font-size: 14px; }

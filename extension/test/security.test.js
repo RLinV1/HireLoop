@@ -833,6 +833,16 @@ test("Restart HireLoop keeps the queue and works from the panel only", async () 
   assert.equal((await next.chrome.storage.local.get("carried")).carried, undefined);
 });
 
+test("a Verify already pressed for a tab is remembered over a restart", async () => {
+  const codePressed = { 3: ["jobs.acme.example"] };
+  const w = worker({ local: { fingerprint: "old" }, session: { accessToken: "a", codePressed } });
+  await send(w, { type: "restart" }, POPUP);
+  const { carried } = await w.chrome.storage.local.get("carried");
+  const next = worker({ local: { carried } });
+  await send(next, { type: "stale" }, POPUP);
+  assert.deepEqual((await next.chrome.storage.session.get("codePressed")).codePressed, codePressed);
+});
+
 const WEB = "https://app.hire.example";
 const CODE = "c".repeat(43);
 const TOKENS = { access_token: "a", refresh_token: "r", expires_at: Date.now() / 1000 + 3600, email: "sam@example.com" };

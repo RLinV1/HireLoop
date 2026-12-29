@@ -188,3 +188,14 @@ for (const words of ["Yes, I have read and consent to the terms and conditions*"
     assert.deepEqual(results.filter((r) => r.ticked).map((r) => r.ticked), [words.replace(/\*$/, "")]);
   });
 }
+
+test("an emailed code box is never taken for the login, so a code is never saved as one", () => {
+  const { JSDOM } = require("jsdom");
+  const { document: doc } = new JSDOM(`<form>
+    <label for="e">Email</label><input id="e" type="email" value="sam@example.com" readonly>
+    <label for="c">Email code</label><input id="c" value="482913">
+    <label for="p">New password</label><input id="p" type="password" autocomplete="new-password" value="My-own-1!">
+    <button>Create Account</button></form>`, { url: "https://jobs.example.test/register", pretendToBeVisual: true }).window;
+  const found = find(scan(doc), doc);
+  assert.equal(found.login, null);
+});

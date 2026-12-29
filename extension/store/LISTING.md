@@ -41,12 +41,13 @@ WHAT IT DOES
 • Adds an "Autofill with HireLoop AI" button to each empty written question ("Why do you want to work here?"). Filling the page drafts each answer from your saved experience into its box for you to read and edit. Turn that off in Settings to draft only when you press.
 • Lists every required field your data does not answer under "Needs you". It never guesses.
 • Creates and signs in to job-site accounts with a strong password your server makes and stores encrypted.
-• Tracks the job as In Progress when you fill its form, and as Applied when the form is submitted, by you or by Submit for me, and the site confirms it. Your answers are saved to your HireLoop only as you fill in the form, so you can come back to it, and never passwords, codes, ids, birth dates, payment fields or self-identification answers.
+• Optional, on your own server only: fills the verification code a site emails you while it creates your account. Your server finds it in your Gmail, after you turn on Fill Verification Codes From Gmail and sign in with Google.
+• Tracks the job as In Progress when you fill its form, and as Applied when the form is submitted, by you or by Submit for me, and the site confirms it. Your answers are saved to your HireLoop only as you fill in the form, so you can come back to it, and never passwords, emailed codes, ids, birth dates, payment fields or self-identification answers.
 • Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, save your own Anthropic or OpenAI API key on your server, or use a local Ollama model.
 
 WHAT IT NEVER DOES
-• It never presses Next, unless you turn on Submit Without Review for your Auto Apply queue (off by default). It presses Submit only for Auto Apply's Submit for me, and Create Account, or Sign In once in Auto Apply's tabs, only for Create Accounts for Me. Submit for me and Create Accounts for Me are on until you turn them off in Settings.
-• It never touches CAPTCHAs or emailed codes. On a form it fills, it accepts terms, privacy and required agreements and consent to messages about your application, and lists each one. Turn that off in Settings. It leaves marketing and statements of fact to you.
+• It never presses Next, unless you turn on Submit Without Review for your Auto Apply queue (off by default). It presses Submit only for Auto Apply's Submit for me, and Create Account, or Sign In once in Auto Apply's tabs, only for Create Accounts for Me. It presses the Verify button (it may say Confirm, Continue or Submit Code) on a code it filled only in Auto Apply's tabs, once per tab and site, with both of those on. Submit for me and Create Accounts for Me are on until you turn them off in Settings.
+• It never touches CAPTCHAs. It never saves an emailed code. Gmail is read for a code only while a page asks for one after HireLoop filled its Create Account form (for at most 2 minutes), or when you press the envelope button. Fill Verification Codes From Gmail is off until you turn it on, and gethireloop.me does not offer it. On a form it fills, it accepts terms, privacy and required agreements and consent to messages about your application, and lists each one. Turn that off in Settings. It leaves marketing and statements of fact to you.
 • It talks to one server only: gethireloop.me, or your own server if you set one. No analytics, no tracking, no third parties.
 
 YOU NEED
@@ -78,11 +79,11 @@ Fill job application forms with the user's own data from the user's HireLoop acc
 | Permission | Justification to paste |
 | --- | --- |
 | `activeTab` | Gives the extension access to the job application tab only when the user clicks "Fill this page" or presses the shortcut, so it can read the form and fill it. It reads no page the user did not choose. |
-| `scripting` | Injects the extension's own packaged form-filling script into the active tab after the user clicks "Fill this page" or presses the shortcut, into the tabs Auto Apply opens, or into a hiring system's page to show the HireLoop icon. Registers one packaged script on the user's own web app address for Auto Apply. No remote code is injected. |
+| `scripting` | Injects the extension's own packaged form-filling script into the active tab after the user clicks "Fill this page" or presses the shortcut, into the tabs Auto Apply opens, or into a hiring system's page to show the HireLoop icon. With Fill Verification Codes From Gmail on, it injects its packaged code-box script again when a tab where it filled a Create Account form loads a page in the next 15 minutes, and when the user presses the envelope button and a matching code is found. Registers one packaged script on the user's own web app address for Auto Apply. No remote code is injected. |
 | `sidePanel` | Shows the extension's interface (connect, fill, review, resume pick, ATS score) in Chrome's side panel beside the job application. The user can choose to show the same page in a frame over the site's right edge instead; `popup.html` is the only web-accessible file, with `use_dynamic_url`. |
-| `storage` | Saves the user's server address, email and settings (such as the AI answers switch) on this computer, and keeps the short-lived sign-in token, each tab's resume pick and Auto Apply's tab states in session storage. |
+| `storage` | Saves the user's server address, email and settings (such as the AI answers switch) on this computer, and keeps the short-lived sign-in token, each tab's resume pick, Auto Apply's tab states, each tab's wait for a verification code and the recent sign-ups (site, times and the email's sender, never the code) in session storage, written to local storage for a moment when the extension restarts to update. |
 | `tabGroups` | Names and colors the one tab group, "HireLoop", that Auto Apply puts the tabs it opens in. It reads and changes no other group. |
-| Host permission (required, `https://*/*`) | Companies host job applications on their own sites and on many hiring systems, so the list of addresses cannot be known in advance. The extension fills the applications the user opens and the ones their own Auto Apply queue opens in tabs, and reaches the HireLoop server the user connected to. It sends nothing about a page that is not a job or an application. Users can limit it with Chrome's Site access. |
+| Host permission (required, `https://*/*`) | Companies host job applications on their own sites and on many hiring systems, so the list of addresses cannot be known in advance. The extension fills the applications the user opens and the ones their own Auto Apply queue opens in tabs, and reaches the HireLoop server the user connected to. It sends nothing about a page that is not a job or an application, unless the user turned on Fill Verification Codes From Gmail and presses the envelope button there, which sends that page's address to the user's server to look for a verification code. Users can limit it with Chrome's Site access. |
 | Host permission (optional, `http://*/*`) | Asked at run time, for one address, only when the user connects to a self-hosted server that runs on plain http, such as one on their own computer. "Forget server" removes it. |
 
 **Remote code:** No, I am not using remote code. (All JavaScript ships in the
@@ -92,12 +93,16 @@ package; the CSP is `script-src 'self'`.)
 though it only passes them between the page and the user's own server:
 
 - Personally identifiable information (name, email, address, phone)
-- Authentication information (HireLoop password at sign-in; job-site passwords)
-- Personal communications: no
+- Authentication information (HireLoop password at sign-in; job-site passwords;
+  a verification code from the user's own server)
+- Personal communications: yes (the sender of the email that held a code, and the
+  code, from the user's own server; never the email's subject or text)
 - Location: no (beyond the address the user saved on their profile, covered
   above)
 - Web history: yes (the address and title of a job page open beside the panel,
-  and of the jobs the user tracks, go to the user's own server)
+  of the jobs the user tracks, and, with Fill Verification Codes From Gmail on, of a
+  page that asks for a verification code or where the user presses the envelope
+  button, go to the user's own server)
 - User activity: no
 - Website content: yes (the form fields and questions on the page the user
   fills, and, after that form's Submit is pressed, whether the page

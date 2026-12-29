@@ -152,6 +152,7 @@
       view.created = reply.data.created;
       view.login = reply.data.account.login;
       view.results = ns.account.fill(found, reply.data.account, ns.fill.setText);
+      if (ns.codeWatch) ns.codeWatch[ns.control.stopped ? "stop" : "start"]();
       if (ns.stopWatchingAccount) ns.stopWatchingAccount();
       ns.stopWatchingAccount = ns.account.watch(document, reply.data.account, {
         read: () => ns.account.find(ns.scan.scan(document), document),
@@ -285,6 +286,7 @@
   ns.stopFill = () => {
     ns.control.stopped = true;
     if (ns.stopFollowing) ns.stopFollowing();
+    if (ns.codeWatch) ns.codeWatch.stop();
     stopAwaitingForm();
   };
 

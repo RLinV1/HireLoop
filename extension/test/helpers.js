@@ -79,7 +79,7 @@ const compileFile = (name, params, tail = "") => {
 };
 
 // The service worker, run in a sandbox with a fake chrome and a mocked fetch.
-function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
+function worker(fetchImpl, { local = {}, chromeExtra = {}, setTimeout: later = () => 0 } = {}) {
   const store = { local: { apiUrl: "http://localhost:8000", ...local }, session: { accessToken: "tok", expiresAt: Date.now() / 1000 + 3600 } };
   const area = (o) => ({
     get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in o).map((k) => [k, o[k]])),
@@ -119,7 +119,7 @@ function worker(fetchImpl, { local = {}, chromeExtra = {} } = {}) {
     } },
     fetch: fetchImpl,
     importScripts: (...files) => files.forEach((f) => runFile(ctx, f)),
-    URL, URLSearchParams, btoa, console, setTimeout: () => 0,
+    URL, URLSearchParams, btoa, console, Date, setTimeout: later,
   };
   const ctx = vm.createContext(sandbox);
   ctx.globalThis = ctx;

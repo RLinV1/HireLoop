@@ -62,9 +62,10 @@ To run the whole app, use the Docker Compose stack in the
 - HireLoop runs on each user's own server, and one shared live site runs
   the same code (`HIRELOOP_HOSTED`). A new outbound network call needs an
   off switch and a line in `selfhost/NO-PHONE-HOME.md`.
-- The extension never presses Next or Sign In, and never touches a CAPTCHA.
-  It presses Create Account and Submit only through the two checked presses
-  in `src/content/submit.js` (`extension/README.md`).
+- The extension never touches a CAPTCHA. It presses Create Account, Sign In,
+  Verify, Submit and a Workday step's Save and Continue only through the checked
+  presses in `src/content/submit.js`, each under the setting and limits in the
+  root `CLAUDE.md` (Layout, `extension/`). It never presses Next otherwise.
 - Copy nothing more from WorkIt: no code, docs or fixes, from any part of its
   repo. It stopped being MIT on 2026-12-22. The WorkIt code already here was
   taken before that, under MIT (root `CLAUDE.md`, Clean-room rule).

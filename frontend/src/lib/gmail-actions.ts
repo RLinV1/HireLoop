@@ -18,8 +18,10 @@ export type GmailStatus = {
   last_sent_at: string | null;
   last_error: string | null;
   read_available: boolean;
+  setup_needed?: boolean;
   read_replies: boolean;
   read_error: string | null;
+  read_codes: boolean;
 };
 
 export type GmailNotifyFlags = Partial<
@@ -63,14 +65,12 @@ export async function connectGmailWithPassword(
 
 /** The Google sign-in address to send the browser to. */
 export async function startGmailOAuth(
-  read = false,
+  read?: "replies" | "codes",
 ): Promise<{ url: string | null; error: string | null }> {
   try {
     const { id, token } = await getApplicantSession();
-    const res = await apiGet(
-      `/applicants/${id}/gmail/oauth/start${read ? "?read=true" : ""}`,
-      token,
-    );
+    const query = read ? `?${read === "codes" ? "codes" : "read"}=true` : "";
+    const res = await apiGet(`/applicants/${id}/gmail/oauth/start${query}`, token);
     if (!res.ok) return { url: null, error: await extractErrorMessage(res) };
     const body: { url?: string } = await res.json();
     if (!body.url) return { url: null, error: "Something went wrong. Please try again." };
@@ -99,6 +99,14 @@ export async function stopGmailReading(): Promise<StatusResult> {
   const { data, error } = await applicantCall<GmailStatus>("/gmail", {
     method: "PATCH",
     body: JSON.stringify({ read_replies: false }),
+  });
+  return { status: data, error };
+}
+
+export async function setGmailCodes(on: boolean): Promise<StatusResult> {
+  const { data, error } = await applicantCall<GmailStatus>("/gmail", {
+    method: "PATCH",
+    body: JSON.stringify({ read_codes: on }),
   });
   return { status: data, error };
 }
