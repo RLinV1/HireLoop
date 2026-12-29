@@ -20,5 +20,5 @@
 ## 4. Before the pull request
 
 - [x] 4.1 Check the Android, iPhone, Windows and Mac apps with `port-sync`
-- [ ] 4.2 Try it with a real Gmail and a real sign-up
-- [ ] 4.3 Archive the change
+- [ ] 4.2 Try it with a real Gmail and a real sign-up (not done at merge: Raymond chose to merge first, 2026-12-28)
+- [x] 4.3 Archive the change
