@@ -23,7 +23,7 @@ each one yourself.
 | Workflow | When | What it does |
 | --- | --- | --- |
 | OpenSpec (`openspec.yml`) | every pull request and push to `main` | `openspec validate --all --strict` |
-| Versions (`versions.yml`) | every pull request and push to `main` | `check-version.mjs` and the release scripts' tests (`docs/releases.md`) |
+| Versions (`versions.yml`) | every pull request and push to `main` | `check-version.mjs`, the release scripts' tests, and on pull requests a feature's `What's New:` line (`docs/releases.md`) |
 | Extension in Chromium (`extension-browser.yml`) | when `extension/**` or `frontend/src/lib/autofill-extension.ts` changes | Auto Apply's queue in a real Chromium (`npm run test:queue`) |
 | Desktop app (`desktop.yml`) | when `desktop/**` changes | on macOS, Windows and Linux runners: the type check, unit tests, the built app's end-to-end tests against a stand-in API, the unsigned packages, a start of the packaged app; the Mac, Windows and Linux (AppImage, .deb) packages kept as artifacts, and on Linux the installed .deb started with a keyring (`desktop/CLAUDE.md`) |
 | Desktop app against the Compose stack (`desktop-stack.yml`) | when `desktop/**`, the seed, the auth, session or auto apply backend files, or the Compose file change | the desktop app's end-to-end tests against the Compose stack with seeded postings and a throwaway account (`desktop/CLAUDE.md`, Tests) |

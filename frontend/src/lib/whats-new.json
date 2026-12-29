@@ -1,0 +1,130 @@
+[
+  {
+    "version": "0.19.0",
+    "date": "2026-12-29",
+    "changes": [
+      "More jobs, from two new public job lists.",
+      "Oracle, BambooHR and Workday applications fill more accurately.",
+      "Auto Apply says why it didn't submit a job."
+    ]
+  },
+  {
+    "version": "0.18.0",
+    "date": "2026-12-28",
+    "changes": [
+      "Sign in with GitHub or LinkedIn.",
+      "Add any job to your Tracker by its link.",
+      "Prepare for interviews with the job posting and your own experiences.",
+      "Follow companies to hear about new jobs, or hide the ones you don't want.",
+      "The extension can create accounts and answer written questions for you."
+    ]
+  },
+  {
+    "version": "0.17.0",
+    "date": "2026-12-25",
+    "changes": [
+      "Dark mode.",
+      "New apps for iPhone, iPad, Mac and Windows.",
+      "Auto Apply can submit simple applications for you.",
+      "Browse companies and see who you know there."
+    ]
+  },
+  {
+    "version": "0.16.0",
+    "date": "2026-12-22",
+    "changes": [
+      "New Android app, with swiping on jobs.",
+      "See your Tracker as a board, with a column for each stage.",
+      "Draft an answer with one button on application forms.",
+      "The Jobs page shows only the last two weeks."
+    ]
+  },
+  {
+    "version": "0.15.0",
+    "date": "2026-12-15",
+    "changes": [
+      "See why a job fits you, with a match score on each card.",
+      "The extension runs your Auto Apply queue.",
+      "Find people to contact about a job."
+    ]
+  },
+  {
+    "version": "0.14.0",
+    "date": "2026-12-12",
+    "changes": [
+      "A new look.",
+      "Job postings refresh on a schedule.",
+      "Workday and Greenhouse forms fill more accurately."
+    ]
+  },
+  {
+    "version": "0.12.2",
+    "date": "2026-12-12",
+    "changes": [
+      "The Jobs page opens faster."
+    ]
+  },
+  {
+    "version": "0.12.0",
+    "date": "2026-12-12",
+    "changes": [
+      "Add, edit and search your saved passwords."
+    ]
+  },
+  {
+    "version": "0.10.0",
+    "date": "2026-12-12",
+    "changes": [
+      "The extension opens in Chrome's side panel."
+    ]
+  },
+  {
+    "version": "0.8.0",
+    "date": "2026-12-12",
+    "changes": [
+      "Edit your application answers on your profile."
+    ]
+  },
+  {
+    "version": "0.7.0",
+    "date": "2026-12-12",
+    "changes": [
+      "Jobs you submit are marked as applied for you."
+    ]
+  },
+  {
+    "version": "0.6.0",
+    "date": "2026-12-12",
+    "changes": [
+      "Choose which resume the extension uses."
+    ]
+  },
+  {
+    "version": "0.5.0",
+    "date": "2026-12-12",
+    "changes": [
+      "See your resume and its ATS score in the extension."
+    ]
+  },
+  {
+    "version": "0.4.0",
+    "date": "2026-12-12",
+    "changes": [
+      "Company logos on job postings."
+    ]
+  },
+  {
+    "version": "0.2.0",
+    "date": "2026-12-11",
+    "changes": [
+      "More software jobs, from Simplify's and Jobright's public lists."
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-12-11",
+    "changes": [
+      "The first HireLoop: jobs, resumes, a tracker and the Chrome extension."
+    ]
+  }
+]

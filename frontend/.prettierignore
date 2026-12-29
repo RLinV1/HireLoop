@@ -6,6 +6,7 @@ coverage
 next-env.d.ts
 package-lock.json
 src/lib/app-contract.ts
+src/lib/whats-new.json
 
 # Project docs: leave formatting alone. Prettier runs from this folder, so
 # these are frontend/CLAUDE.md, frontend/AGENTS.md and frontend/docs/ -- the repo-root

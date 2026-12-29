@@ -64,6 +64,29 @@ The version moves once per release, from everything in it: a week with three
 fixes and a feature goes from 0.12.2 to 0.13.0, not through 0.12.3, 0.12.4,
 0.12.5 and 0.13.0.
 
+## What's New, in plain English
+
+The web app's What's New panel (the confetti icon in the top bar) lists each
+release's key changes for users. The changelog's commit titles are for
+developers, so the text comes from pull request descriptions:
+
+- A `feat` pull request has a line `What's New: <one short sentence>`, at most
+  100 characters, in words any job seeker understands. A change users won't
+  notice says `What's New: none`. The Versions check fails a feature without
+  the line. A `fix` worth telling users about may have one too.
+- On every run, the Release workflow's `.github/scripts/whats-new.mjs` reads
+  the pending release's pull requests and writes their lines into
+  `frontend/src/lib/whats-new.json` on the release branch, features first and
+  at most five. A line can be reworded in its pull request until the release
+  goes out; the next run picks it up.
+- A feature merged without a line shows its title. A release with nothing to
+  name says "Fixes and small improvements."
+- `check-version.mjs` fails when the file's newest version is not the
+  manifest's, so a release can't go out without its entry.
+
+Never add an entry to `whats-new.json` by hand for a coming release. Fixing the
+words of a past one is fine.
+
 ## How the number moves
 
 While the version is below 1.0.0:

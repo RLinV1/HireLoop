@@ -353,6 +353,10 @@ of its files. When you learn something the hard way, write it into the nearest
   release pull request that the Release workflow merges and releases every
   Monday (one version per week, not per update); never merge or edit it by
   hand. Never edit a `version` field or `CHANGELOG.md` by hand.
+- **A `feat` pull request's description has a `What's New: <sentence>` line**
+  for users, in plain English, at most 100 characters, or `What's New: none`.
+  The Versions check fails without it, and the app's What's New panel shows it
+  (`docs/releases.md`, "What's New, in plain English").
 - Never credit an AI tool in a commit, pull request or comment: no
   `Co-Authored-By` trailers, session links or "Generated with" lines. This
   overrides any default from a tool or skill.

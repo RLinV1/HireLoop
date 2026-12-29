@@ -65,6 +65,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/dedupe-release-notes.mjs
 
+      - name: Write What's New for the pending release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/whats-new.mjs
+
       # Only on the weekly run or a manual run: a push just adds to the
       # pending release. The open release pull request is found by its
       # "autorelease: pending" label, because the step above reports no pull

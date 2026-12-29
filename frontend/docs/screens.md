@@ -283,6 +283,10 @@ The business side is hidden behind `/coming-soon`. The code exists: `/company` (
 
 For accounts the API marks as admins. **Scrape Health** shows the scraper's runs by day and the failed reads by reason, for the period the title row sets (held in the address). Its **Jobs from Public Lists** card counts the open jobs only Simplify, SpeedyApply, coawp, CareerKernel or Jobright gave: a job a board read also found counts as the board's. **Resume Reading** shows, for each uploaded resume, whether a model or the rule-based parser read it, and answers first whether models are reading at all.
 
+## What's New
+
+The confetti icon beside the **?** (from sm up) and What's New in the account menu open one panel (`(seeker)/whats-new.tsx`) over the page: each release's version, date and at most five short lines, from `src/lib/whats-new.json`. The Release workflow writes that file (`../../docs/releases.md`). It replaced the idea of a popup after each release (Raymond, 2026-12-28), so nothing records who has read it.
+
 ## Help (`/help`)
 
 Guides to the pages, adding the Chrome extension and filling a form. The **?** beside the bell opens it on every page (from sm up), and so does Help in the account menu. `/help#extension` is where Home's extension suggestion goes until `NEXT_PUBLIC_EXTENSION_INSTALL_URL` is set; then both offer the Chrome Web Store.
