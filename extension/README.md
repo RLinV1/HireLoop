@@ -594,9 +594,9 @@ Routes (`backend/app/routers/site_accounts.py`):
 
 Some sites email you a code while you create an account. HireLoop can fill it
 if you turn on **Fill Verification Codes From Gmail** (the web app's Settings >
-Notifications, off by default). It needs your own server and Google sign-in
-with permission to read Gmail, never an app password. The live site does not
-offer it. With it off, the extension waits for no code
+Notifications, off by default). It needs Google sign-in
+with permission to read Gmail, never an app password, on a server with a
+Google client. With it off, the extension waits for no code
 and asks for none, and you enter it yourself. An emailed link is always
 yours to open.
 
@@ -612,7 +612,7 @@ Your server reads Gmail for a code at two times only:
 - **When you press the envelope** in the panel's top bar: one check of the last
   15 minutes. Use it for a code the first way missed, such as a resent one.
   With the switch off, a press only says which setting to turn on. Where the
-  server does not offer the switch, as on the live site, there is no envelope.
+  server does not offer the switch, because it has no Google client, there is no envelope.
 
 The extension learns the switch from `gmail_codes` in `GET /autofill/me`: `on`,
 `off`, or null when the server does not offer it. That read never checks Gmail.

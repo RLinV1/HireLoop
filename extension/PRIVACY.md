@@ -89,8 +89,8 @@ only when you press **Autofill with HireLoop AI** in a question's box.
 
 The extension never connects to Gmail. Your server does, and only if you turn on
 **Fill Verification Codes From Gmail** (Settings > Notifications on your
-HireLoop, off by default) and sign in with Google. The live site,
-gethireloop.me, does not offer it, so the panel there has no envelope button. The
+HireLoop, off by default) and sign in with Google. Where the
+server does not offer it, the panel has no envelope button. The
 extension asks your server whether the setting is on, which reads no email. Google
 asks you for two permissions: to read your mail (`gmail.readonly`, read-only,
 your whole mailbox) and to send mail (`gmail.send`), which HireLoop uses only for

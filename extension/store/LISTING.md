@@ -41,7 +41,7 @@ WHAT IT DOES
 • Adds an "Autofill with HireLoop AI" button to each empty written question ("Why do you want to work here?"). Filling the page drafts each answer from your saved experience into its box for you to read and edit. Turn that off in Settings to draft only when you press.
 • Lists every required field your data does not answer under "Needs you". It never guesses.
 • Creates and signs in to job-site accounts with a strong password your server makes and stores encrypted.
-• Optional, on your own server only: fills the verification code a site emails you while it creates your account. Your server finds it in your Gmail, after you turn on Fill Verification Codes From Gmail and sign in with Google.
+• Optional, off until you turn it on: fills the verification code a site emails you while it creates your account. Your server finds it in your Gmail, after you turn on Fill Verification Codes From Gmail and sign in with Google.
 • Tracks the job as In Progress when you fill its form, and as Applied when the form is submitted, by you or by Submit for me, and the site confirms it. Your answers are saved to your HireLoop only as you fill in the form, so you can come back to it, and never passwords, emailed codes, ids, birth dates, payment fields or self-identification answers.
 • Optional: let your own Claude write answers and cover letters through HireLoop's MCP server, save your own Anthropic or OpenAI API key on your server, or use a local Ollama model.
 
