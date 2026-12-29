@@ -3,7 +3,7 @@
     "version": "0.19.0",
     "date": "2026-12-29",
     "changes": [
-      "More jobs, from two new public job lists.",
+      "More jobs from two new job lists.",
       "Oracle, BambooHR and Workday applications fill more accurately.",
       "Auto Apply says why it didn't submit a job."
     ]
@@ -12,19 +12,19 @@
     "version": "0.18.0",
     "date": "2026-12-28",
     "changes": [
-      "Sign in with GitHub or LinkedIn.",
       "Add any job to your Tracker by its link.",
-      "Prepare for interviews with the job posting and your own experiences.",
       "Follow companies to hear about new jobs, or hide the ones you don't want.",
-      "The extension can create accounts and answer written questions for you."
+      "Prepare for interviews with the job posting and your own experiences.",
+      "The extension can create accounts and answer written questions for you.",
+      "Sign in with GitHub or LinkedIn."
     ]
   },
   {
     "version": "0.17.0",
     "date": "2026-12-25",
     "changes": [
-      "Dark mode.",
       "New apps for iPhone, iPad, Mac and Windows.",
+      "Dark mode.",
       "Auto Apply can submit simple applications for you.",
       "Browse companies and see who you know there."
     ]
