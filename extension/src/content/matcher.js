@@ -17,6 +17,7 @@
   // (norm keeps apostrophes: "manager's" stays one word.)
   const OTHER_PERSON =
     /\b(emergency|references?|referee|referr(er|ers|ing|al|als|ed)|supervisor'?s?|manager'?s?|recruiter'?s?|parent'?s?|guardian'?s?|spouse'?s?|friend'?s?|relatives?'?|family members?|members? of your family|employee'?s? name|name of (the |your |a |an )?(employee|person|contact|colleague)|who (referred|told|recommended|introduced)|employee who)\b/;
+  const THEIR_DETAILS = /\b(first|last|full|employees?|person|their) names?\b|\bnames? of\b|\be ?mail\b|\bphone\b/;
   const OTHERS_SECTION = /^(?!.*\bjob\b).*(\bemergency contacts?\b|\breferences\b|\breferees?\b|\breference( (\d|one|two|three))?$)/;
   const RELATIONSHIP = /^relationship( to (you|applicant|candidate|the applicant|the candidate|reference))?$/;
   const NAME_KEYS = new Set(["full_name", "first_name", "last_name"]);
@@ -206,7 +207,7 @@
       kinds: CHOICE,
     },
     { key: "pronouns", any: /\bpronoun/, kinds: ["select", "radio", "checkboxes", "buttons", "combobox", "listbox", "text"] },
-    { key: "transgender", any: /\btransgender\b|\btrans\b/, kinds: EEO },
+    { key: "transgender", any: /\btransgender\b|\btrans\b/, not: /\b(lesbian|gay|bisexual|queer|lgbt\w*)\b/, kinds: EEO },
     { key: "sexual_orientation", any: /\bsexual orientation\b|\borientation\b/, not: /\b(training|orientations|attend\w*|schedules?|onboarding|new hires?)\b/, kinds: EEO },
     { key: "gender", any: /\bgender\b|\bsex\b/, not: /\btransgender\b|\borientation\b/, kinds: EEO },
     { key: "hispanic_latino", any: /\bhispanic\b|\blatin[oax]\b/, not: /\brace\b/, kinds: EEO },
@@ -433,7 +434,7 @@
     if (OTHER_PERSON.test(h.primary) || OTHER_PERSON.test(h.secondary)) {
       // A written question about someone else is still drafted on request
       // (and reviewed); a short field about them is never filled.
-      return isQuestion(d, h) && (d.kind === "textarea" || d.kind === "editable") ? { key: "question", via: "shape" } : { key: null, via: "other-person" };
+      return isQuestion(d, h) && !THEIR_DETAILS.test(h.primary) && (d.kind === "textarea" || d.kind === "editable") ? { key: "question", via: "shape" } : { key: null, via: "other-person" };
     }
 
     if (d.after === "how_heard" && SOURCE_DETAIL.test(h.primary)) return { key: "how_heard_detail", via: "follow-up" };

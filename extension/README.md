@@ -340,6 +340,8 @@ button and its note are the only other things drawn on the page.
   another, once your saved answers from last time are back. The first draft
   that fails, or a spent daily limit, stops the rest and says why under its
   box. Pressing Fill again, or signing out, stops them too. Closing the panel does not.
+  A follow-up to another answer ("If yes, ...", `isFollowUp`) waits for a press,
+  and a box for another person's name, email or phone is never drafted.
 - **A form with an answer HireLoop AI wrote is never submitted for you**, even
   with Submit for me on: it waits for you to read it. A queued form that is
   complete without its optional questions is submitted with them blank, as

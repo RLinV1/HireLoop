@@ -110,13 +110,16 @@
   const RELATED = /\brelated to (my|your|this|the) (job |employment )?(application|candidacy)\b/gi;
   const SWORN = /\bcertif|\battest|\bunder penalty\b|\bsignature\b|\barbitration\b|\bwaive|\bbackground (check|screen|investigation)|\bnon[- ]?(compete|disclosure)\b/i;
 
+  const OWN_AI = /\b(your|my) (own )?(ai\b|use of (generative |gen )?(ai|artificial|llm|chatgpt)\b)|\b(ai|llm|chatgpt)[- ](generated|written|assisted)\b|\b(without|not|never|avoid|minimi[sz]e|refrain|no)\b[^.]{0,60}\b(ai|llms?|chatgpt|artificial intelligence)\b/i;
+
   function onlyAgrees(words) {
     const rest = words.replace(RIGHTS, " ").replace(CAN_STOP, " ").replace(RELATED, " application ");
-    return AGREES.test(words) && ![FACT, HISTORY, MARKETING, SWORN, REFUSAL].some((no) => no.test(rest));
+    return AGREES.test(words) && ![FACT, HISTORY, MARKETING, SWORN, REFUSAL, OWN_AI].some((no) => no.test(rest));
   }
 
   /** Whether a box only agrees to something the person must accept to apply or sign up: never a fact, a refusal or marketing. */
   function agreementBox(label, el, required) {
+    if (OWN_AI.test(String(label || ""))) return false;
     if (termsBox(label, el)) return true;
     const said = String(label || "").replace(/\s+/g, " ").trim();
     const bare = BARE.test(said);

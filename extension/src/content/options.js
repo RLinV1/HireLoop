@@ -534,8 +534,12 @@
     }
     if (key === "degree" || key === "degree_completed") {
       const level = DEGREES.find(([mine]) => mine.test(want));
-      const same = level ? labels.findIndex((w) => (level[0].test(w) || level[1].test(w)) && (/\bmba\b/.test(want) || !/\bmba\b|\bm b a\b|business administration/.test(w))) : -1;
-      return same >= 0 ? same : other;
+      const all = level ? labels.filter((w) => (level[0].test(w) || level[1].test(w)) && (/\bmba\b/.test(want) || !/\bmba\b|\bm b a\b|business administration/.test(w))) : [];
+      const own = all.filter((w) => degreeInitials(w) && degreeInitials(w) === degreeInitials(want));
+      const near = own.length ? own : all;
+      const status = String(facts.graduation || "") > String(facts.today || "") ? /\b(pursuing|in progress|current|currently|expected|candidate)\b/ : /\b(received|completed|earned|obtained|graduated)\b/;
+      const best = (facts.graduation && facts.today && near.find((w) => status.test(w))) || near[0];
+      return best ? labels.indexOf(best) : other;
     }
     if (key === "school") {
       const mine = schoolCore(want);

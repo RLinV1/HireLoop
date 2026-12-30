@@ -20,6 +20,11 @@ several blanks for facts the applicant had saved:
   "Yes" options are told apart by the saved sponsorship answer.
 - "Where have you most recently worked?" gets the current company, and an "If
   you selected Other" box is not drafted.
+- A box that promises limited AI use is never ticked, and the LGBTQ community
+  question is no longer answered from the transgender answer.
+- Automatic drafting skips follow-ups ("If yes, ..."), and another person's name
+  or email is never drafted.
+- A degree list with a status takes the applicant's own degree and status.
 - The panel shows a long label's question, cut on a whole word.
 
 ## Impact
