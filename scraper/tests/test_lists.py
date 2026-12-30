@@ -6,6 +6,8 @@ import json
 import urllib.error
 from pathlib import Path
 
+import pytest
+
 from workit_scraper import lists
 
 FIXTURES = Path(__file__).parent / "fixtures" / "lists"
@@ -118,6 +120,90 @@ class TestJobright:
         assert posted(job_id("2026-12-14"), listed="soon") is None
 
 
+class TestCareerKernel:
+    TODAY = dt.datetime(2026, 12, 28, 9, 0, tzinfo=dt.UTC)
+
+    def _rows(self, student=False):
+        text = (FIXTURES / "careerkernel.md").read_text(encoding="utf-8")
+        return lists.parse_careerkernel(text, student=student, now=self.TODAY)
+
+    def _one(self, title="Analyst", place="Austin, TX", age="2d", student=False,
+             url="https://acme.wd5.myworkdayjobs.com/careers/job/Fort-Myers-FL/Analyst_R12345"):
+        rows = (
+            "Last rebuilt 27 December 2026, 13:00 UTC.\n"
+            f"| **Acme** | {title} | {place} | {age} |  | [![Apply](https://x.io/a-b)]({url}) |"
+        )
+        return lists.parse_careerkernel(rows, student=student, now=self.TODAY)
+
+    def test_reads_real_rows_and_drops_a_title_not_in_english(self):
+        one, two, three = self._rows()
+        assert (one.source, one.company) == ("careerkernel", "GD Information Technology")
+        assert one.apply_url.startswith("https://gdit.wd5.myworkdayjobs.com/")
+        assert one.locations == ("USA VA Falls Church",)
+        assert two.locations == (
+            "Sysco Chicago, Sysco Syracuse-Buffalo Sales, Sysco Oklahoma - Norman",
+        )
+        assert "|" in three.locations[0] and "\\" not in three.locations[0]
+
+    def test_an_age_counts_from_the_rebuild(self):
+        assert self._one(age="2d")[0].posted_at == "2026-12-25T13:00:00+00:00"
+        assert self._one(age="30h")[0].posted_at == "2026-12-26T07:00:00+00:00"
+
+    def test_a_file_with_no_rebuild_time_is_refused(self):
+        with pytest.raises(ValueError):
+            lists.parse_careerkernel("| **Acme** | Analyst |", student=False, now=self.TODAY)
+
+    @pytest.mark.parametrize("place", ["2 Locations", "\u2014", ""])
+    def test_a_row_naming_no_place_takes_the_workday_links(self, place):
+        assert self._one(place=place)[0].locations == ("Fort Myers FL",)
+
+    def test_a_row_naming_no_place_anywhere_has_none(self):
+        [job] = self._one(place="2 Locations", url="https://acme.com/jobs/12345")
+        assert job.locations == ()
+
+    def test_a_full_time_row_says_the_level_its_title_states(self):
+        level = {title: self._one(title=title)[0].level for title in
+                 ("Graduate Analyst", "Senior Analyst", "Analyst")}
+        assert level == {
+            "Graduate Analyst": "new_grad", "Senior Analyst": "experienced", "Analyst": None}
+
+    def test_an_internship_in_the_full_time_list_is_an_internship(self):
+        assert self._one(title="Analyst Intern")[0].student
+        assert self._one(title="Analyst", student=True)[0].student
+
+
+class TestCoawp:
+    ROW = {"company": "Powell Industries", "title": "Strategic Sourcing, Intern",
+           "type": "internship", "terms": ["Summer 2027"],
+           "locations": ["Houston, TX", "Austin, TX"], "work_mode": "hybrid",
+           "posted": "2026-12-10", "apply_url": "https://powell.com/job/8276?utm_source=x"}
+
+    def _parse(self, **changes):
+        return lists.parse_coawp([{**self.ROW, **changes}], now=NOW)
+
+    def test_reads_a_row(self):
+        [job] = self._parse()
+        assert (job.source, job.company, job.student) == ("coawp", "Powell Industries", True)
+        assert job.apply_url == "https://powell.com/job/8276"
+        assert job.locations == ("Houston, TX", "Austin, TX")
+        assert (job.start_term, job.work_style) == ("Summer 2027", "hybrid")
+        assert job.posted_at == "2026-12-10T00:00:00+00:00"
+
+    def test_an_unknown_work_mode_states_nothing(self):
+        assert self._parse(work_mode="unknown", terms=[])[0].work_style is None
+
+    @pytest.mark.parametrize("changes", [
+        {"posted": "2026-06-01"}, {"posted": None}, {"posted": "soon"},
+        {"apply_url": None}, {"title": ""},
+    ])
+    def test_an_old_or_broken_row_is_left_out(self, changes):
+        assert self._parse(**changes) == []
+
+    def test_anything_but_a_list_is_refused(self):
+        with pytest.raises(ValueError):
+            lists.parse_coawp({"error": "x"}, now=NOW)
+
+
 def test_clean_url_keeps_what_names_the_job():
     url = "https://boards.greenhouse.io/acme/jobs/1?gh_jid=1&utm_source=Simplify&ref=Simplify"
     assert lists.clean_url(url) == "https://boards.greenhouse.io/acme/jobs/1?gh_jid=1"
@@ -151,15 +237,47 @@ class TestRead:
         def get(url, *, timeout):
             if "Summer2027" in url:
                 raise urllib.error.HTTPError(url, 500, "down", {}, None)
-            if "speedyapply" in url:
+            if any(name in url for name in ("speedyapply", "coawp", "Careerkernel")):
                 return b""
             return simplify if url.endswith(".json") else jobright
 
         monkeypatch.setattr(lists.web, "get", get)
         found = lists.read(now=NOW, robots=self._Robots())
         assert found.complete == {"jobright"}
-        assert list(found.failed) == [lists.SIMPLIFY[0][0], *(url for url, _ in lists.SPEEDYAPPLY)]
+        assert list(found.failed) == [lists.SIMPLIFY[0][0],
+                                      *(url for url, _ in lists.SPEEDYAPPLY), lists.COAWP,
+                                      *(url + "README.md" for url, _ in lists.CAREERKERNEL)]
         assert {job.source for job in found.jobs} == {"simplify", "jobright"}
+
+    def test_careerkernels_files_come_from_its_readme(self, monkeypatch):
+        listing = (FIXTURES / "careerkernel.md").read_bytes()
+
+        def get(url, *, timeout):
+            if "Careerkernel" not in url:
+                return b""
+            if "README" in url:
+                return b"[a](listings/a.md) [a](listings/a.md) [b](listings/b-c.md)"
+            return listing
+
+        monkeypatch.setattr(lists.web, "get", get)
+        found = lists.read(now=NOW, robots=self._Robots())
+        assert found.complete == {"careerkernel"}
+        assert len(found.jobs) == 2 * 2 * 3
+
+    def test_one_missing_careerkernel_file_leaves_it_incomplete(self, monkeypatch):
+        listing = (FIXTURES / "careerkernel.md").read_bytes()
+
+        def get(url, *, timeout):
+            if "README" in url and "Careerkernel" in url:
+                return b"listings/a.md listings/b.md"
+            if url.endswith("listings/a.md"):
+                return listing
+            raise urllib.error.HTTPError(url, 404, "gone", {}, None)
+
+        monkeypatch.setattr(lists.web, "get", get)
+        found = lists.read(now=NOW, robots=self._Robots())
+        assert found.complete == set()
+        assert {job.source for job in found.jobs} == {"careerkernel"}
 
     def test_an_empty_list_proves_nothing(self, monkeypatch):
         def get(url, *, timeout):

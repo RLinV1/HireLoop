@@ -35,6 +35,9 @@ export type ApplicantProfile = {
   /** KAN-298: the Settings opt-in for the daily job-match digest (bell and
    *  email alike). Off until the student turns it on. */
   job_alerts_enabled: boolean;
+  notify_submitted: boolean;
+  notify_needs_input: boolean;
+  notify_errors: boolean;
   follow_up_days: number;
 };
 

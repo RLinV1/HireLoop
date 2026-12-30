@@ -7,9 +7,9 @@ JobSiteKey = Literal[
     "ashby", "bamboohr", "brassring", "dayforce", "eightfold", "greenhouse", "icims", "jazzhr", "jobvite",
     "lever", "oracle", "paylocity", "phenom", "pinpoint", "recruitee", "rippling", "smartrecruiters",
     "successfactors", "tiktok", "ukg", "workable", "workday", "company", "boards", "simplify", "speedyapply",
-    "jobright",
+    "coawp", "careerkernel", "jobright",
 ]
-JobSourceKey = Literal["boards", "simplify", "speedyapply", "jobright"]
+JobSourceKey = Literal["boards", "simplify", "speedyapply", "coawp", "careerkernel", "jobright"]
 SITE_KEYS: tuple[str, ...] = get_args(JobSiteKey)
 SOURCE_KEYS: tuple[str, ...] = get_args(JobSourceKey)
 FOLDED = {"jibe": "icims", "amazon": "company", "talentbrew": "company"}

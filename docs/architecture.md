@@ -129,7 +129,7 @@ Posted narrows it to 24 hours, 3 days, a week or 2 weeks. The Compose `jobs`
 service (`backend/app/scripts/job_refresh.py`) first fills an empty stack
 from the job postings snapshot, which the Scrape jobs workflow publishes
 every 6 hours. It then runs one cycle when the stack starts and one every
-`JOBS_REFRESH_HOURS` after, reads Simplify's, SpeedyApply's and Jobright's public lists, and
+`JOBS_REFRESH_HOURS` after, reads Simplify's, SpeedyApply's, coawp's, CareerKernel's and Jobright's public lists, and
 takes keywords from the local Ollama only.
 
 Search is Postgres full text plus role and location filters, and Best Match
@@ -148,8 +148,9 @@ to One Page cuts it to a page (`cut_to_one_page.md`), and the editor shows edits
 as the user types (`live_page.md`). Cover letters are stored and listed
 (`cover_letters.md`). Applications and their stages are tracked from the Jobs
 page and the Tracker. Each user can connect their own Gmail to
-get notification emails (`gmail-notifications.md`); reading Gmail to track
-applications is planned (`email_tracker.md`).
+get notification emails (`gmail-notifications.md`); on their own
+server they can also let HireLoop read it for suggested stage changes and for
+verification codes (`email_tracker.md`).
 
 ## Models: Scout and Ollama
 
@@ -186,7 +187,7 @@ forms from the user's saved data, and attaches their resume. It talks only to
 the user's own HireLoop (`/autofill/config`, `/autofill/session`,
 `/autofill/me`, `/autofill/ai`, `/autofill/draft`, the application routes,
 and, for Auto Apply, a small script on the web app). It submits only for
-Auto Apply's Submit for me (and Submit Without Review, off by default) and Create Account under Create Accounts for Me (`src/content/submit.js`), never touches CAPTCHAs, and shows its review in Chrome's side panel (or, if the user picks it, in the same panel over the page's right edge). A drafted
+Auto Apply's Submit for me (and Submit Without Review, off by default) and Create Account under Create Accounts for Me, with Verify under both in Auto Apply's tabs (`src/content/submit.js`), never touches CAPTCHAs, and shows its review in Chrome's side panel (or, if the user picks it, in the same panel over the page's right edge). A drafted
 answer comes from the user's own API key, the local model or Claude, with the
 identity removed and no invented facts. See `extension/README.md`.
 

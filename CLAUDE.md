@@ -17,7 +17,7 @@ live site has no Local AI: AI there comes from each user's own Claude over
 MCP or their own Anthropic or OpenAI API key (`docs/ai-models.md`).
 
 Its parts: the Jobs page (postings from the last two weeks, scraped from
-company job boards, plus Simplify's, SpeedyApply's and Jobright's public lists), a resume
+company job boards, plus Simplify's, SpeedyApply's, coawp's, CareerKernel's and Jobright's public lists), a resume
 builder with AI tailoring, stored resumes and cover letters, an applications
 tracker, auto-apply through HireLoop's own Chrome extension, Gmail
 notifications from each user's own Gmail, and a Claude connection through
@@ -116,9 +116,27 @@ Python tooling.
   Boxes for Me is off; never marketing or a box that states a fact about the
   user (Raymond's calls, 2026-12-25 and 2026-12-27). It presses
   I Agree on a site's own privacy or terms notice, never on anything else
-  (`noticeButton`; Raymond's call, 2026-12-27). It never touches a CAPTCHA,
-  and talks only to the server the user connected to: the live site by default,
-  or their own, set in the panel's Settings (Raymond's call, 2026-12-26).
+  (`noticeButton`; Raymond's call, 2026-12-27). It fills an emailed
+  verification code only while **Fill Verification Codes From Gmail** is on
+  (the website's Settings > Notifications, off by default, on the live site too;
+  Raymond's call, 2026-12-28). The server reads Gmail for a code at two
+  times only: after HireLoop filled a Create Account form (same tab and
+  hostname, within 15 minutes, while the page shows a code box, every 5 seconds
+  for at most 2 minutes, one code for each sign-up), and once for each press of
+  the envelope in the panel's top bar. It types only a code whose email matches
+  the page, and none by itself while two tabs signed up on one hiring system
+  within 15 minutes (`sharedSystem` in `background.js`: they send from one
+  address, so the codes could cross). For the envelope, the panel can also show a code from another hiring
+  system or a company on the tracker, to copy. It presses Verify only in Auto
+  Apply's own tabs, once for each tab and site, with Submit for me and Create
+  Accounts for Me on, on a form that asks for nothing but the code
+  (`pressVerify`), never for the envelope. With the switch off
+  the extension neither waits nor asks for a code; where the server does not
+  offer the switch, the envelope is hidden (`gmail_codes` in `/autofill/me`).
+  Never store or log a code, nor save one as an answer (`isCodeBox` in
+  `src/content/code.js`; `docs/email_tracker.md`, "Verification codes"). It
+  never touches a CAPTCHA, and talks only to the server the user connected to:
+  the live site by default, or their own, set in the panel's Settings (Raymond's call, 2026-12-26).
   `extension/README.md`.
 - `android/`: the Android app (Kotlin, Jetpack Compose). Its HireLoop tab
   is the website itself in an in-app view, so every web page is on the
@@ -337,6 +355,10 @@ of its files. When you learn something the hard way, write it into the nearest
   release pull request that the Release workflow merges and releases every
   Monday (one version per week, not per update); never merge or edit it by
   hand. Never edit a `version` field or `CHANGELOG.md` by hand.
+- **A `feat` pull request's description has a `What's New: <sentence>` line**
+  for users, in plain English, at most 100 characters, or `What's New: none`.
+  The Versions check fails without it, and the app's What's New panel shows it
+  (`docs/releases.md`, "What's New, in plain English").
 - Never credit an AI tool in a commit, pull request or comment: no
   `Co-Authored-By` trailers, session links or "Generated with" lines. This
   overrides any default from a tool or skill.

@@ -23,6 +23,11 @@ const wrong = checks
   .map((c) => ({ ...c, found: lookup(read(c.path), c.jsonpath) }))
   .filter((c) => c.found !== expected);
 
+const whatsNew = "frontend/src/lib/whats-new.json";
+const newest = read(whatsNew)[0].version;
+if (newest !== expected)
+  wrong.push({ path: whatsNew, jsonpath: "$[0].version", found: newest });
+
 if (wrong.length) {
   console.error(
     `Version ${expected} expected (.release-please-manifest.json). Found:`,
@@ -31,4 +36,4 @@ if (wrong.length) {
     console.error(`  ${w.path} ${w.jsonpath} = ${w.found}`);
   process.exit(1);
 }
-console.log(`All ${checks.length} version fields are ${expected}.`);
+console.log(`All ${checks.length + 1} version fields are ${expected}.`);

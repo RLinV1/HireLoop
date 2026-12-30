@@ -10,6 +10,7 @@ import { getProfile } from "@/lib/profile-actions";
 import { FollowUpDays } from "./follow-up-days";
 import { GmailCard } from "./gmail-card";
 import { JobAlertsSwitch } from "./job-alerts-switch";
+import { NoticeSwitches } from "./notice-switches";
 
 /** The alerts still waiting on their own feature, disabled and marked Coming
  *  Soon (KAN-326): nothing stores or sends them yet. New Matches is live
@@ -61,6 +62,7 @@ export async function NotificationsSection() {
           </div>
           <FollowUpDays initial={profile?.follow_up_days ?? 14} />
         </li>
+        {gmail?.notices_from && <NoticeSwitches initial={profile} />}
         {COMING_SOON.map(({ key, title, line }) => (
           <li key={key} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
             <div className="min-w-0 flex-1">

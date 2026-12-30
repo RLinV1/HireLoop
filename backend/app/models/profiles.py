@@ -86,6 +86,9 @@ class Applicant_Profile(Profile):
     # came back None after an ORM-constructed Applicant_Profile() until
     # `default=False` was added.
     job_alerts_enabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    notify_submitted: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    notify_needs_input: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    notify_errors: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     follow_up_days: Mapped[int] = mapped_column(SmallInteger, default=14, server_default=text("14"))
     is_admin: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 

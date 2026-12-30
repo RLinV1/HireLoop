@@ -38,6 +38,9 @@ GET  /autofill/me              ?page_url=&resume_kind=&resume_id=
                                place, links) over the profile's, and only that
                                resume's entries and skills (`from_resume`,
                                `bank_from_resume`; docs/extension-resume.md).
+                               `gmail_codes`: Fill Verification Codes From
+                               Gmail, "on", "off" or null when this server
+                               does not offer it. Never reads Gmail.
                                The resume: the one named, else
                                `services/autofill.pick_resume` (tailored to
                                the page's posting, else starred, else the
@@ -117,6 +120,7 @@ from app.connector import oauth, personal
 from app.db import get_session
 from app.deps import get_current_account
 from app.models.ai_settings import AI_Key
+from app.models.gmail_connection import GmailConnection
 from app.models.profiles import Applicant_Profile
 from app.queries import cover_letters as letter_queries
 from app.queries.autofill import upload_text
@@ -142,6 +146,7 @@ from app.services import (
     ai_keys,
     ai_writer,
     auto_apply_settings,
+    gmail_codes,
     letter_writer,
     local_models,
     picked_resume,
@@ -334,12 +339,13 @@ async def get_me(
         applicant_id=applicant_id,
         profile=view,
         answers=answers_from_bank(await fetch_bank(session, applicant_id)),
-        bank=bank_response(bank),
+        bank=helper.with_companies(bank_response(bank)),
         resume=resume,
         web_url=get_settings().web_url,
         from_resume=taken,
         bank_from_resume=from_resume,
         auto_apply=await auto_apply_settings.read(session, applicant_id),
+        gmail_codes=gmail_codes.setting(await session.get(GmailConnection, applicant_id)),
     )
 
 

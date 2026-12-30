@@ -48,7 +48,8 @@ You stay in charge of every application.
   (below). It presses Create Account, and Sign In in Auto
   Apply's tabs, only for **Create Accounts for Me** (below), and Submit only for Auto Apply's
   **Submit for me** (below). It never touches
-  CAPTCHAs or emailed codes. With **Tick Agreement Boxes for Me** (Settings, on by default) it ticks required
+  CAPTCHAs. It fills an emailed code, and presses Verify in Auto Apply's tabs, only with
+  **Fill Verification Codes From Gmail** on (below). With **Tick Agreement Boxes for Me** (Settings, on by default) it ticks required
   agreements and boxes that allow messages about your application, answers Yes to
   an agreement asked as a list, and ticks a box that only accepts the
   site's terms, its privacy policy or the processing of your data, on a Create
@@ -134,7 +135,7 @@ the check.
 | `GET /autofill/config` | Public check that the address is a HireLoop API. |
 | `POST /autofill/session`, `POST /autofill/session/refresh` | Email and password sign-in, and token refresh, through the API to Supabase Auth. |
 | `POST /autofill/session/logout` | Sign out. Ends the session at Auth so the stored refresh token stops working. |
-| `GET /autofill/me` | Your profile, Application answers, experience bank and the resume to attach. |
+| `GET /autofill/me` | Your profile, Application answers, experience bank, the resume to attach, and whether Fill Verification Codes From Gmail is on. |
 | `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit, unless your own API key wrote it. |
 | `GET /autofill/ai` | Which model can write answers now (your own API key, your Settings > AI Models writer, the local model answering, your Claude connected, drafts left today), for the **Autofill with HireLoop AI** button. Asks no model. |
 | `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | The Claude path: hand one written question to your own Claude through the MCP server, poll for its answer, stop waiting. |
@@ -144,6 +145,7 @@ the check.
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
 | `GET /applicants/{id}/applications/next`, `PUT .../{job_id}/fill`, `POST .../{job_id}/finish` | Auto Apply's queue: the next jobs to open, each tab's fill state, and how a run ended (`src/queue.js`). |
 | `POST /applicants/{id}/gmail/notify` | Asks your server to email you from your own Gmail about a tab that needs you or failed. Quietly not sent when Gmail is not connected or past `GMAIL_NOTICE_DAILY_CAP`. |
+| `POST /applicants/{id}/gmail/code` | Asks your server to look in your Gmail once for the verification code of the page at an address (see "Verification codes from Gmail"). 409 while the switch is off. |
 | `POST /site-accounts/typed` | The email and password you typed on a Create Account form yourself, sent when you press its button. |
 | `POST /site-accounts/for-page`, `POST /site-accounts/sign-in` | A job site's account for the page's Create Account or Sign In form (below). |
 
@@ -311,8 +313,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      with which resume and cover letter the form took. They show under
      **What You Sent** on its page. The save is
      tried twice. If it fails, the toolbar icon shows `!` and the reason.
-   - **Never collected:** passwords, codes (one-time, verification,
-     security), government ids and tax numbers, birth dates, bank and card
+   - **Never collected:** passwords, emailed codes (every box
+     `isCodeBox` in `src/content/code.js` calls a code box, whoever filled it, and
+     every box HireLoop put a code in), government ids and tax numbers, birth dates, bank and card
      numbers and other payment fields, CAPTCHA and hidden fields, search
      boxes, file contents (a file field gives only its file name), blank
      answers, and the voluntary self-identification questions (gender, race,
@@ -388,7 +391,12 @@ Next** gets that resume, for its file and its AI answers:
   further for the jobs you queued: it sends forms with answers HireLoop AI
   wrote, and on Workday it presses Save and Continue once on each filled step
   and then Submit. It still stops for a CAPTCHA, a code, a password box, a
-  question with no known answer, or a draft with a `[blank]` to fill in. A page where nothing was filled, where only its
+  question with no known answer, or a draft with a `[blank]` to fill in.
+  Both settings are read fresh for each form. After you change one, press
+  Auto Apply again and the open tabs are filled again under the new choice;
+  so is an open job you pick in Up Next. A Ready tab left to you says why: a
+  CAPTCHA (many Ashby and Greenhouse forms carry a small reCAPTCHA badge),
+  answers HireLoop AI wrote, or answers the page filled in by itself. A page where nothing was filled, where only its
   own pickers (language, country, location, city, state) were, or only an
   email and phone box, is never Ready: it shows Needs you.
 - **Needs you** (`!`): a required field your data doesn't answer, a written
@@ -556,7 +564,8 @@ HireLoop ticks the terms box; untick it if you don't agree.
 setting and the same guards, when the site has one saved account and shows no
 error. It is one press for each site and account: a password the site refused
 is never pressed again until a form past the sign-in opens. Everywhere else you
-press Sign In yourself. You always do any CAPTCHA or emailed code or link yourself. Your saved accounts are in the
+press Sign In yourself. You always do any CAPTCHA or emailed link yourself, and any emailed
+code HireLoop does not fill (below). Your saved accounts are in the
 web app's **Password Manager** (**Passwords** in the sidebar, `/passwords`):
 **Show**, **Copy**, **Edit** (after you change it on the site) or **Remove**
 each one, or **Add Password** to save one you made yourself (leave the password blank and
@@ -580,6 +589,52 @@ Routes (`backend/app/routers/site_accounts.py`):
 | `POST /site-accounts/for-page` | the account for a Create Account form (made and saved first, or the site's existing one) |
 | `POST /site-accounts/sign-in` | the site's saved accounts, for its Sign In form |
 | `GET /site-accounts`, `POST /site-accounts`, `GET /site-accounts/{id}/password`, `PATCH`, `DELETE` | the Password Manager's list, Add, Show, Change and Remove |
+
+## Verification codes from Gmail
+
+Some sites email you a code while you create an account. HireLoop can fill it
+if you turn on **Fill Verification Codes From Gmail** (the web app's Settings >
+Notifications, off by default). It needs Google sign-in
+with permission to read Gmail, never an app password, on a server with a
+Google client. With it off, the extension waits for no code
+and asks for none, and you enter it yourself. An emailed link is always
+yours to open.
+
+Your server reads Gmail for a code at two times only:
+
+- **After HireLoop fills a Create Account form.** In that tab, on the same host
+  name, for 15 minutes, HireLoop watches for one empty code box. While it shows,
+  the extension asks your server every 5 seconds, for at most 2 minutes. It
+  fills one code for each sign-up, and a reload does not start the 2 minutes
+  again. It stops when you type in the box.
+  When two tabs sign up on one hiring system within 15 minutes, it
+  types no code by itself: their emails look alike. Press the envelope instead.
+- **When you press the envelope** in the panel's top bar: one check of the last
+  15 minutes. Use it for a code the first way missed, such as a resent one.
+  With the switch off, a press only says which setting to turn on. Where the
+  server does not offer the switch, because it has no Google client, there is no envelope.
+
+The extension learns the switch from `gmail_codes` in `GET /autofill/me`: `on`,
+`off`, or null when the server does not offer it. That read never checks Gmail.
+
+A code is typed only when its email's sender matches the page: the site's own
+domain, or its hiring system's. The envelope also accepts a sender from any
+known hiring system or a company on your tracker. It shows such a code in the
+panel with its sender and **Copy**, and types nothing. It shows a matching code
+the same way when it could not fill the box.
+
+**Verify** is pressed for you only in a tab Auto Apply opened, once for each
+tab and site, with both **Submit for me** and **Create Accounts for Me** on. The
+form must ask for nothing but the code and have one Verify button (it may also
+say Confirm, Continue or Submit Code), no CAPTCHA and no password box, and you must
+not be typing. It is never pressed after the envelope, or in a queue tab that was
+refilled after a restart.
+
+The extension never saves the code: it is only in the page's box or shown in the
+panel. The panel's "Filled the code from ..." line keeps the sender in session
+storage. The code box finder is `src/content/code.js`, the wait is
+`src/content/code-watch.js`, and the press is `pressVerify` in
+`src/content/submit.js`. What the server reads: `../docs/email_tracker.md`.
 
 ## Privacy and safety rules
 
@@ -623,7 +678,8 @@ Routes (`backend/app/routers/site_accounts.py`):
   sends the form's address, company and title to your server when you press
   Fill, then the answers the form holds as you fill it in and at your own
   submit (never the kinds listed under Auto-track above). Those go to your own
-  server and to no one else. Auto-track reads the page's text in your
+  server and to no one else. A check for a verification code sends the page's
+  address and a time (above). Auto-track reads the page's text in your
   browser only, to see if it says the application went in.
 - No job page can message the extension: it has no `externally_connectable`,
   the only `window` message listener and `postMessage` are the bridge's, which
@@ -703,12 +759,30 @@ Routes (`backend/app/routers/site_accounts.py`):
   saved answer, or left blank when your saved facts do not settle it. A menu
   in the page's header is not a field. The first real Workday application was
   filled through My Information, My Experience and Application Questions 1 of
-  2 (2026-12-17); later steps, and the pick of LinkedIn and Mobile by HireLoop
-  itself, are not checked live yet. A date the helper can't place is left too. A box labelled
+  2 (2026-12-17), and Raymond tested it again by hand up to Terms and
+  Conditions (2026-12-28). Workday may load the page again between steps:
+  `background.js` (`fillReloaded`) then starts the fill on the new step. A date the helper can't place is left too. A box labelled
   "Today's date", "Date signed" or "Signature date" gets today's date,
-  marked to check. Skills are searched one by one (at most 15), each waiting up to about 6 seconds for its own results; only the same name, or the same name with a bracketed note such as "Python (Programming Language)", is picked, else the same product's other spelling (`closeSkill`: "Apache Cassandra" for Cassandra, "React.js" for React). A pick has 4 seconds to show in its box (`PICK_MS`): with 0.8 seconds a slow Workday had its school searched again and marked red. Skills already in the box stay, the missing ones are added, and the review names any not added. Workday hides its required star from screen readers; the
+  marked to check. Skills are searched one by one (at most 30), each waiting up to about 6 seconds for its own results; the same name, also with bracketed notes such as "Python (Programming Language)", is picked first, then the same product's other spelling (`closeSkill`: "Apache Cassandra" for Cassandra, "React.js" for React), then the shortest name that starts or ends with the skill (`nearestSkill`), marked to check. A pick has 4 seconds to show in its box (`PICK_MS`): with 0.8 seconds a slow Workday had its school searched again and marked red. Skills already in the box stay, the missing ones are added, and the review names any not added. Workday hides its required star from screen readers; the
   helper still reads it, so a required field it can't answer is flagged
   "needs you" (checked live on eBay's Workday, 2026-12-12).
+- Oracle: Escape on a **closed** list clears the picked answer, so
+  `closeList` sends it only to an open one. Before that, Country and City
+  were picked, wiped and still shown as filled (Raymond, 2026-12-28). Its address
+  boxes appear after the country, and picking a city or postal code also
+  sets the county and state, so those are left as the site set them unless
+  the county is not the saved one. A saved answer
+  replaces what a site put in a box by itself, such as a resume importer's
+  guess (`siteAnswer`), never what the applicant typed or a job or school
+  entry. **Replace What the Site Filled In** in Settings turns it off. Oracle's unnamed licenses are removed. `test/oracle-address.test.js` fills whole
+  addresses in 20 places on a copy of these lists; the real site is not
+  checked with this fix yet.
+- Tested on real postings with a made-up applicant, nothing submitted
+  (2026-12-28): Greenhouse, Lever, Ashby, Workable, Jobvite, JazzHR,
+  BambooHR and Recruitee. Rippling and SmartRecruiters showed the test
+  browser a bot check, iCIMS could not be reached, and Taleo had no posting
+  to try. The home page's list (`extensionSystems`, `frontend/src/app/(landing)/data.ts`)
+  says the same: update both together.
 - Dates split into month, day and year boxes outside Workday are left for
   you, except an education end date: "End date month" and "End date year"
   under an Education heading (Greenhouse) get your graduation month and year.

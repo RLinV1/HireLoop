@@ -226,7 +226,7 @@ One table holds company-posted jobs (`company_id` set) and scraped jobs
 (`company_id` NULL). A scraped job's employer is `company_name`, and its
 `apply_url` is unique: the key the import upserts on. `source` is NULL for a
 job read from a company's own board and names the shared list a job came from
-otherwise (`simplify`, `speedyapply` or `jobright`, a CHECK; `../scraper/lists.py`). It does
+otherwise (`simplify`, `speedyapply`, `coawp`, `careerkernel` or `jobright`, a CHECK; `../scraper/lists.py`). It does
 not say company or scraped: that is `company_id IS NULL`.
 
 - **The nullable columns are nullable for scraped rows only.** The CHECKs
@@ -499,6 +499,9 @@ an upload replaces the whole import. Rules: `../../../docs/connections.md`,
   (`../../../docs/gmail-notifications.md`). The app password or OAuth token is
   stored only as a Fernet token under `GMAIL_ENCRYPTION_KEY`; no schema
   returns it. `last_error` records a failed send instead of raising.
+  `read_codes` (verification codes) and `read_replies` (suggested updates) are
+  separate switches: neither turns the other on or off. No code, subject or
+  body read for a code is stored or logged.
 - **`writing_samples` and `style_cards`** are a user's own writing: up to three
   samples (checked in code) and at most one card. **Any change to the samples
   deletes the card in the same transaction**, so a card always describes the

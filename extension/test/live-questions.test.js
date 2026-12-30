@@ -7,8 +7,9 @@ const { sampleData } = require("./helpers.js");
 const { scan } = require("../src/content/scan.js");
 const { match, matchAll } = require("../src/content/matcher.js");
 const { choose, textFor, factFor } = require("../src/content/options.js");
+const { agreementBox } = require("../src/content/submit.js");
 const { buildFacts } = require("../src/content/profile.js");
-const { fillAll } = require("../src/content/fill.js");
+const { fillAll, fillPage } = require("../src/content/fill.js");
 
 const YES_NO = ["Yes", "No"];
 
@@ -509,4 +510,315 @@ test("a second job or school block is left for the applicant, not filled with th
 
 test("a degree's final grade is not the degree", () => {
   assert.deepEqual(keysOf([["If obtained (or soon to be obtained), could you specify the final grade (in points) of your bachelor's degree?", "", "text"]]), ["question"]);
+});
+
+test("what live postings asked on 2026-12-28 is not taken for another fact", () => {
+  const asks = (label, kind) => match({ kind, label, section: "", required: true, options: kind === "combobox" ? [{ label: "Yes" }, { label: "No" }] : [] }).key;
+  assert.equal(asks("Reason for leaving (or considering to leave) most recent/current employer.*", "textarea"), "question");
+  assert.notEqual(asks("Reason for leaving current position", "text"), "current_title");
+  assert.notEqual(asks("Our orientations and training require a commitment to a 3:30-7pm schedule, Monday through Friday, during your first two weeks. Are you able to attend the full orientation?", "combobox"), "sexual_orientation");
+  assert.equal(asks("What is your orientation?", "combobox"), "sexual_orientation");
+  assert.notEqual(asks("For this role, you may commute between clients in different settings. All members under the insurance policy must be at least 19 years of age. Do you meet this requirement?", "combobox"), "onsite_ok");
+  assert.equal(asks("BOT Deterrent: What year was METECS founded? (check out About Us page on our website)*", "text"), "never");
+  assert.equal(asks("Website", "text"), "portfolio_url");
+  assert.equal(asks("Current employer", "text"), "current_company");
+});
+
+test("a no-sponsorship notice after the work question is answered from both saved facts", () => {
+  const notice = "Are you eligible to work in the United States? This role does not offer sponsorship";
+  table([
+    [notice, "Yes", { kind: "buttons" }],
+    [notice, "No", { kind: "buttons", facts: needsVisa }],
+    ["Are you eligible to work in Canada? This role does not offer sponsorship", null, { kind: "buttons" }],
+    ["Are you authorized to work in the US? Will you not require sponsorship?", null],
+  ]);
+});
+
+test("a list resting on No answer is still empty", () => {
+  const field = (options) => {
+    const dom = new JSDOM(`<form><label for="r">Are you willing to relocate?*</label><select id="r" required>${options}</select></form>`);
+    return scan(dom.window.document)[0];
+  };
+  assert.equal(field('<option value="0">No answer</option><option value="1">Yes</option><option value="2">No</option>').filled, false);
+  assert.equal(field('<option value="0">No answer</option><option value="1" selected>Yes</option>').filled, true);
+});
+
+test("a resume goes in one unnamed upload box, never in the cover letter's or portfolio's beside it", () => {
+  const files = (...boxes) => matchAll(boxes.map(([label, required]) => ({ kind: "file", label, required, section: "", options: [] }))).map((m) => m.key);
+  assert.deepEqual(files(["File"], ["File"], ["File"]), ["resume", null, null]);
+  assert.deepEqual(files(["Upload a file"], ["CV or resume", true]), [null, "resume"]);
+  assert.deepEqual(files(["File"], ["File", true]), [null, "resume"]);
+});
+
+test("a phone box that starts with another country's code gets the number with its own code", async () => {
+  const phone = async (value) => {
+    const { document } = new JSDOM(`<form><label for="p">Phone number*</label><input id="p" type="tel" value="${value}" required></form>`).window;
+    await fillAll(scan(document), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+    return document.getElementById("p").value;
+  };
+  assert.equal(await phone("+31"), "+1 631-555-0100");
+  assert.equal(await phone("+31 20 123 4567"), "631-555-0100");
+  assert.equal(await phone(""), "631-555-0100");
+});
+
+test("a list that opens only for a real press is opened and picked from", async () => {
+  const { document, window } = new JSDOM(`<form><button id="s" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="m" aria-label="State –Select–">–Select–</button><div id="m" role="listbox"></div></form>`).window.document.defaultView;
+  const button = document.getElementById("s");
+  button.addEventListener("click", (e) => {
+    if (!e.detail) return;
+    button.setAttribute("aria-expanded", "true");
+    document.getElementById("m").innerHTML = "<div role='option'>Ohio</div><div role='option'>New York</div>";
+    document.querySelectorAll("[role=option]").forEach((o) => o.addEventListener("click", () => {
+      button.textContent = o.textContent;
+      button.setAttribute("aria-label", `State ${o.textContent}`);
+      button.setAttribute("aria-expanded", "false");
+      document.getElementById("m").innerHTML = "";
+    }));
+  });
+  const results = await fillAll(scan(document), buildFacts(sampleData()), { wait: () => new Promise((r) => window.setTimeout(r, 1)) });
+  assert.equal(button.textContent, "New York");
+  assert.equal(results.find((r) => r.key === "state").status, "filled");
+});
+
+function oracleForm(slow = 0) {
+  const { document, window } = new JSDOM(`<form>
+    <label for="ln">Last Name *</label><input id="ln" required>
+    <label for="ti">Title</label><input id="ti" class="cx-select-input" role="combobox" aria-expanded="false" aria-controls="ti-list">
+    <div id="ti-list" role="listbox"></div>
+    <label for="co">Country *</label><input id="co" class="cx-select-input" role="combobox" aria-required="true" aria-expanded="false" aria-controls="co-list">
+    <div id="co-list" role="listbox"></div>
+    <div id="address"></div>
+    <label for="cv">Resume</label><input id="cv" type="file">
+    <label for="at">Attachment</label><input id="at" type="file" name="misc">
+  </form>`, { pretendToBeVisual: true }).window.document.defaultView;
+  const list = (id, choices, chosen) => {
+    const input = document.getElementById(id);
+    const box = document.getElementById(`${id}-list`);
+    let held = "";
+    const open = (on) => {
+      input.setAttribute("aria-expanded", String(on));
+      box.innerHTML = on ? choices.map((c) => `<div role="option">${c}</div>`).join("") : "";
+      box.querySelectorAll("[role=option]").forEach((o) => o.addEventListener("click", () => {
+        held = input.value = o.textContent;
+        open(false);
+        chosen(held);
+      }));
+    };
+    input.addEventListener("click", () => open(true));
+    input.addEventListener("blur", () => { input.value = held; open(false); });
+    input.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (input.getAttribute("aria-expanded") === "true") open(false);
+      else {
+        held = input.value = "";
+        chosen("");
+      }
+    });
+  };
+  list("ti", ["Dr.", "Mr.", "Ms."], () => {});
+  list("co", ["Canada", "United States"], (held) => {
+    if (!held) return void (document.getElementById("address").innerHTML = "");
+    window.setTimeout(() => {
+      document.getElementById("address").innerHTML = `<label for="ci">City *</label><input id="ci" class="cx-select-input" role="combobox" aria-required="true" aria-expanded="false" aria-controls="ci-list"><div id="ci-list" role="listbox"></div>`;
+      list("ci", ["Stony Brook"], () => {});
+    }, slow);
+  });
+  return { document, window };
+}
+
+test("Oracle: the picked country stays, the address boxes it brings are filled, and Title and spare attachments are left alone", async () => {
+  const { document, window } = oracleForm(60);
+  const results = await fillPage(() => scan(document), buildFacts(sampleData()), { wait: () => new Promise((r) => window.setTimeout(r, 10)) });
+  const by = (id) => results.find((r) => r.d.el.id === id);
+  assert.equal(document.getElementById("co").value, "United States");
+  assert.equal(document.getElementById("ci").value, "Stony Brook");
+  assert.equal(document.getElementById("ti").value, "");
+  assert.equal(by("ti").status, "unmatched");
+  assert.equal(by("at").status, "never");
+});
+
+test("Oracle: a list that drops its answer is listed as needing the person, not as filled", async () => {
+  const { document, window } = oracleForm();
+  const country = document.getElementById("co");
+  country.addEventListener("blur", () => { country.value = ""; });
+  const results = await fillPage(() => scan(document), buildFacts(sampleData()), { wait: () => new Promise((r) => window.setTimeout(r, 5)) });
+  const result = results.find((r) => r.d.el.id === "co");
+  assert.equal(country.value, "");
+  assert.equal(result.status, "needs");
+  assert.match(result.reason, /dropped the answer/);
+  assert.equal(country.getAttribute("data-jfh"), "needs");
+});
+
+test("Oracle's address lists name the places around each option", () => {
+  const pick = (key, value, facts, ...labels) => labels[choose(key, value, labels.map((label) => ({ label })), facts)];
+  const home = { city: "Stony Brook", state: "NY", county: "Suffolk County" };
+  assert.equal(pick("postal_code", "11790", home, "11790, Setauket, Suffolk, NY", "11790, Stony Brook, Suffolk, NY"), "11790, Stony Brook, Suffolk, NY");
+  assert.equal(pick("postal_code", "11790-1234", home, "11790", "11791"), "11790");
+  assert.equal(pick("postal_code", "11790", { state: "NY" }, "11790, Setauket, Suffolk, NY", "11790, Stony Brook, Suffolk, NY"), undefined);
+  assert.equal(pick("city", "Stony Brook", home, "Stony Brook University, Suffolk, NY", "Stony Brook, Suffolk, NY"), "Stony Brook, Suffolk, NY");
+  assert.equal(pick("city", "New York", { state: "NY", county: "New York" }, "New York, Bronx, NY", "New York, New York, NY"), "New York, New York, NY");
+  assert.equal(pick("county", "Suffolk County", home, "Suffolk, MA", "Suffolk, NY"), "Suffolk, NY");
+  assert.equal(pick("county", "Suffolk", home, "Nassau", "Suffolk County"), "Suffolk County");
+  assert.equal(pick("city", "Springfield", { state: "IL" }, "Springfield, Greene, MO"), undefined);
+});
+
+test("County is its own question, and ZIP and postal code are the same one", () => {
+  const key = (label) => match({ kind: "text", label, section: "", options: [] }).key;
+  assert.equal(key("County *"), "county");
+  assert.equal(key("Country *"), "country");
+  assert.equal(key("ZIP Code"), "postal_code");
+  assert.equal(key("Postal Code"), "postal_code");
+  assert.notEqual(key("Are you a county employee?"), "county");
+  assert.equal(factFor("county", buildFacts(sampleData())), "Suffolk");
+});
+
+test("someone in Brooklyn is in Kings County, and a county the site got wrong is pointed out", async () => {
+  const data = sampleData();
+  data.profile.location = "Brooklyn, NY";
+  data.answers.county = null;
+  const facts = buildFacts(data);
+  assert.equal(facts.county, "Kings");
+  const labels = ["Brooklyn, New York, NY", "Brooklyn, Kings, NY"].map((label) => ({ label }));
+  assert.equal(choose("city", facts.city, labels, facts), 1);
+  const { document } = new JSDOM(`<form><label for="cy">County *</label><input id="cy" class="cx-select-input" role="combobox" aria-required="true" aria-expanded="false" value="New York"></form>`, { pretendToBeVisual: true }).window;
+  const [county] = await fillPage(() => scan(document), facts, { wait: () => Promise.resolve() });
+  assert.equal(county.status, "needs");
+  assert.match(county.reason, /says New York, but your county is Kings/);
+  assert.equal(document.getElementById("cy").value, "New York");
+});
+
+test("the city of the home address is used on address forms, and the location stays as it is", () => {
+  const data = sampleData();
+  data.profile.location = "New York, NY";
+  data.answers.county = null;
+  data.answers.address_city = "Brooklyn";
+  const facts = buildFacts(data);
+  assert.equal(facts.city, "Brooklyn");
+  assert.equal(facts.county, "Kings");
+  assert.equal(facts.state, "NY");
+  assert.equal(facts.location, "New York, NY");
+  assert.match(facts.full_address, /Brooklyn/);
+  data.answers.address_city = null;
+  assert.equal(buildFacts(data).city, "New York");
+});
+
+test("address lists work for places outside New York and outside the United States", () => {
+  const pick = (key, value, facts, ...labels) => labels[choose(key, value, labels.map((label) => ({ label })), facts)];
+  assert.equal(pick("city", "Chicago", { state: "IL" }, "Chicago Heights, Cook, IL", "Chicago, Cook, IL"), "Chicago, Cook, IL");
+  assert.equal(pick("city", "Portland", { state: "Oregon" }, "Portland, Cumberland, ME", "Portland, Multnomah, OR"), "Portland, Multnomah, OR");
+  assert.equal(pick("city", "Aurora", { state: "CO", county: "Arapahoe" }, "Aurora, Adams, CO", "Aurora, Arapahoe, CO"), "Aurora, Arapahoe, CO");
+  assert.equal(pick("city", "Saint Louis", { state: "MO" }, "St. Louis, St. Louis City, MO", "St. Louis Park, Hennepin, MN"), "St. Louis, St. Louis City, MO");
+  assert.equal(pick("county", "Orleans", { state: "LA" }, "Orleans, VT", "Orleans Parish, LA"), "Orleans Parish, LA");
+  assert.equal(pick("city", "Toronto", { state: "ON" }, "Toronto, Ontario"), "Toronto, Ontario");
+  assert.equal(pick("city", "London", { state: "ON" }, "London, Middlesex, ON", "London, KY"), "London, Middlesex, ON");
+  assert.equal(pick("postal_code", "M5V 2T6", { city: "Toronto", state: "ON" }, "M5V 2T6, Toronto, Ontario"), "M5V 2T6, Toronto, Ontario");
+  assert.equal(pick("postal_code", "60601", { city: "Chicago", state: "IL" }, "60601, Chicago, Cook, IL"), "60601, Chicago, Cook, IL");
+});
+
+test("a link saved without https:// is written with it, and one the site refused is mended", async () => {
+  const data = sampleData();
+  data.profile.portfolio_url = "sam.example.app";
+  data.answers.x_url = "@sam";
+  const facts = buildFacts(data);
+  assert.equal(facts.portfolio_url, "https://sam.example.app");
+  assert.equal(facts.x_url, "@sam");
+  const after = async (row, value) => {
+    const { document } = new JSDOM(`<form><div class="${row}"><label for="l">Link 2</label><input id="l" value="${value}"></div></form>`, { pretendToBeVisual: true }).window;
+    await fillAll(scan(document), facts, { wait: () => Promise.resolve() });
+    return document.getElementById("l").value;
+  };
+  assert.equal(await after("input-row input-row--invalid", "sam.example.app"), "https://sam.example.app");
+  assert.equal(await after("input-row", "sam.example.app"), "sam.example.app");
+  assert.equal(await after("input-row input-row--invalid", "someone.else.app"), "someone.else.app");
+});
+
+test("agreeing to the accuracy of answers is a fact, left for the applicant", () => {
+  const { document } = new JSDOM(`<form><label><input type="checkbox" id="c" required> By checking this box you agree to the accuracy of the following 2 questions below.</label></form>`).window;
+  const box = document.getElementById("c");
+  assert.equal(agreementBox(box.parentElement.textContent.trim(), box, true), false);
+});
+
+test("an unnamed license the site made from the resume is removed, a named one stays", async () => {
+  const tile = (title, invalid) => `<article><div class="apply-flow-profile-item-tile__summary" data-profile-item-invalid="${invalid}"><div class="apply-flow-profile-item-tile__summary-title"><span>${title}</span></div><button type="button" class="apply-flow-profile-item-tile__delete-icon"></button></div></article>`;
+  const run = async (works) => {
+    const { document } = new JSDOM(`<div><label for="ln">Last Name</label><input id="ln">${tile("Unnamed License", true)}${tile("AWS Cloud Practitioner", true)}${tile("Unnamed License", true)}</div>`, { pretendToBeVisual: true }).window;
+    if (works) document.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => b.closest("article").remove()));
+    const results = await fillPage(() => scan(document), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+    return { titles: Array.from(document.querySelectorAll("article")).map((a) => a.textContent), row: results.find((r) => r.key === "licenses") };
+  };
+  const done = await run(true);
+  assert.deepEqual(done.titles, ["AWS Cloud Practitioner"]);
+  assert.equal(done.row.status, "review");
+  assert.equal(done.row.value, "Removed 2");
+  const stuck = await run(false);
+  assert.equal(stuck.titles.length, 3);
+  assert.equal(stuck.row.status, "needs");
+});
+
+test("Oracle's optional Miscellaneous upload and its hidden twin are not listed", async () => {
+  const { document } = new JSDOM(`<form><label for="r">Resume</label><input id="r" type="file">
+    <h2>Miscellaneous Documents</h2><p>Drop attachment here</p><p>or</p><label for="a">Upload Attachment</label><input id="a" type="file"><label for="b">Attachment</label><input id="b" type="file"></form>`, { pretendToBeVisual: true }).window;
+  const results = await fillPage(() => scan(document), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  assert.deepEqual(results.filter((r) => ["a", "b"].includes(r.d.el.id)).map((r) => r.status), ["never", "never"]);
+});
+
+test("Oracle's disability form: its aria-hidden answers are read, and Full Name is filled to check", async () => {
+  const answers = ["Yes, I have a disability, or have had one in the past", "No, I do not have a disability and have not had one in the past", "I do not want to answer"];
+  const { document } = new JSDOM(`<div class="regulatory-disability"><h2>Voluntary Self-Identification of Disability</h2><p>Form CC-305</p></div>
+    <div class="input-row"><label for="n">Full Name</label><input id="n" required></div>
+    <div class="input-row"><label for="s">Signature</label><input id="s"></div>
+    <div class="input-row input-row--radiogroup" role="radiogroup" aria-labelledby="q"><label id="q">Do you have a disability?</label><div>${answers.map((a, i) => `<input type="radio" class="input-row__hidden-control" id="o${i}" name="d" aria-labelledby="label-o${i}"><label for="o${i}"><span aria-hidden="true"></span><span aria-hidden="true" id="label-o${i}">${a}</span></label>`).join("")}</div></div>`, { pretendToBeVisual: true }).window;
+  const data = sampleData();
+  data.answers.disability_status = "no";
+  const results = await fillAll(scan(document), buildFacts(data), { wait: () => Promise.resolve() });
+  assert.ok(document.getElementById("o1").checked);
+  assert.equal(document.getElementById("n").value, buildFacts(data).full_name);
+  assert.equal(results.find((r) => r.d.el.id === "n").status, "review");
+  assert.equal(document.getElementById("s").value, "");
+});
+
+test("saved answers replace what the site guessed, never what the applicant typed or a job entry", async () => {
+  const { watchTyping } = require("../src/content/submit.js");
+  const { document, Event } = new JSDOM(`<form>
+    <label for="a">First Name</label><input id="a" value="SEEKER RESUME">
+    <label for="b">Last Name</label><input id="b" value="Typed-Mine">
+    <label for="c">Phone</label><input id="c" type="tel" value="(631) 555-0100">
+    <label for="s">State</label><select id="s"><option value="">Select</option><option selected>Texas</option><option>New York</option></select>
+    <label for="j">Current company</label><input id="j" value="Older Job Inc">
+    <label for="z">Favourite colour</label><input id="z" value="Blue"></form>`, { pretendToBeVisual: true }).window;
+  watchTyping(document, () => true);
+  const by = (id) => document.getElementById(id);
+  by("b").dispatchEvent(new Event("input", { bubbles: true }));
+  const results = await fillAll(scan(document), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  const row = (id) => results.find((r) => r.d.el.id === id);
+  assert.equal(by("a").value, "Sam");
+  assert.equal(row("a").status, "review");
+  assert.match(row("a").reason, /SEEKER RESUME/);
+  assert.equal(by("b").value, "Typed-Mine");
+  assert.equal(by("c").value, "(631) 555-0100");
+  assert.equal(row("c").status, "kept");
+  assert.equal(by("s").value, "New York");
+  assert.equal(by("j").value, "Older Job Inc");
+  assert.equal(by("z").value, "Blue");
+});
+
+test("with Replace What the Site Filled In off, the site's answers stay", async () => {
+  const { document } = new JSDOM(`<form><label for="a">First Name</label><input id="a" value="Guess"></form>`, { pretendToBeVisual: true }).window;
+  const results = await fillPage(() => scan(document), buildFacts(sampleData()), { wait: () => Promise.resolve(), overwrite: false });
+  assert.equal(document.getElementById("a").value, "Guess");
+  assert.equal(results[0].status, "kept");
+});
+
+test("a guess the site writes after the fill is put right", async () => {
+  const { document } = new JSDOM(`<form><label for="a">First Name</label><input id="a"></form>`, { pretendToBeVisual: true }).window;
+  const box = document.getElementById("a");
+  const results = await fillPage(() => scan(document), buildFacts(sampleData()), { wait: async (ms) => { if (ms === 1200 && !box.dataset.done) { box.dataset.done = "1"; box.value = "Resume"; } } });
+  assert.equal(results[0].key, "first_name");
+  assert.equal(box.value, "Sam");
+});
+
+test("a drawn list and the hidden select that holds its answer are one question", () => {
+  const { document } = new JSDOM(`<form><label for="s">State*</label><button type="button" aria-haspopup="listbox" aria-label="State –Select–">–Select–</button><div class="fab-select" ><select id="s" required style="display:none"><option value=""></option></select></div></form>`).window;
+  const fields = scan(document);
+  assert.deepEqual(fields.map((d) => [d.kind, d.required]), [["listbox", true]]);
 });

@@ -301,6 +301,7 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-noreply@localhost}
       SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-HireLoop}
+      NOTICE_FROM_EMAIL: ${NOTICE_FROM_EMAIL:-}
       WEB_URL: ${SITE_URL:-http://localhost:3000}
       CONNECTOR_WEB_URL: ${SITE_URL:-http://localhost:3000}
       CONNECTOR_API_URL: ${API_PUBLIC_URL:-http://localhost:8000}

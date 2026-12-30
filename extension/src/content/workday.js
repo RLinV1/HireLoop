@@ -28,7 +28,7 @@
   const HOSTS = /(^|\.)(myworkdayjobs\.com|myworkdaysite\.com|myworkday\.com)$/;
   const MARKERS = "[data-automation-id='applyFlowPage'], [data-automation-id='pageFooterNextButton'], [data-automation-id='bottom-navigation-next-button']";
   const MAX_PANELS = 8;
-  const MAX_SKILLS = 15;
+  const MAX_SKILLS = 30;
   const PICK_MS = 4000;
 
   /** A Workday tenant's page, or a page built the way Workday builds its application. */
@@ -194,18 +194,24 @@
   }
 
   const skillName = (s) => String(s).toLowerCase().replace(/\s+/g, " ").trim();
-  const sameSkill = (option, skill) => option === skill || (option.startsWith(`${skill} (`) && option.endsWith(")") && !/[()]/.test(option.slice(skill.length + 2, -1)));
+  const sameSkill = (option, skill) => option === skill || (option.startsWith(`${skill} (`) && /^( \([^()]*\))+$/.test(option.slice(skill.length)));
   const looseSkill = (s) => skillName(s).replace(/^apache /, "").replace(/(.{2})[. ]?js$/, "$1").replace(/[\s./_-]+/g, "");
   function closeSkill(option, skill) {
-    const short = /^(.+) \(([^()]+)\)$/.exec(option);
-    return [option, ...(short ? [short[2]] : [])].some((o) => looseSkill(o) === looseSkill(skill));
+    const noted = /^(.+?)((?: \([^()]+\))+)$/.exec(option);
+    const names = noted ? [noted[1], ...noted[2].slice(2, -1).split(") (")] : [];
+    return [option, ...names].some((o) => looseSkill(o) === looseSkill(skill));
+  }
+  function nearestSkill(found, skill) {
+    if (skill.length < 3) return null;
+    return found.filter((x) => x.name.startsWith(`${skill} `) || x.name.replace(/( \([^()]*\))+$/, "").endsWith(` ${skill}`))
+      .sort((a, b) => a.name.length - b.name.length)[0] || null;
   }
   const hasSkill = (input, skill) => pills(input).some((p) => {
     const have = skillName(pillText(p));
     return sameSkill(have, skillName(skill)) || closeSkill(have, skill);
   });
 
-  /** Searches one skill and picks the option that is that skill, with or without a bracketed note. Answers whether it is on the page now. */
+  /** Searches one skill and picks the option that is that skill, with or without a bracketed note. Answers the closest option's name when it took that instead. */
   async function addSkill(input, skill, ctx) {
     const doc = input.ownerDocument;
     const want = skillName(skill);
@@ -221,32 +227,40 @@
     fill.pointerClick(input);
     input.focus && input.focus();
     fill.typeInto(input, skill);
-    if (!searchEnter(input)) return false;
+    if (!searchEnter(input)) return null;
     let others = 0;
     const answered = () => noItems().some((n) => !staleNone.has(n)) || (rows(true).length && ++others > 5);
     const hit = await until(ctx, () => best(true) || (answered() ? "none" : null), 6000, 100);
-    const row = hit === "none" ? null : hit || best(false);
-    if (!row) return false;
+    const own = hit === "none" ? null : hit || best(false);
+    const row = own || nearestSkill(rows(true), want);
+    if (!row) return null;
+    const near = own ? null : promptOptionText(row.o);
     const mark = row.o.getAttribute("aria-label") || "";
-    if (/checked$/i.test(mark) && !/not checked$/i.test(mark)) return true;
+    if (/checked$/i.test(mark) && !/not checked$/i.test(mark)) return near;
+    const added = () => (own ? hasSkill(input, skill) : pills(input).some((p) => skillName(pillText(p)) === row.name));
     fill.pointerClick(row.o.querySelector("[data-automation-id='promptOption']") || row.o);
-    await until(ctx, () => hasSkill(input, skill), PICK_MS);
-    return hasSkill(input, skill);
+    await until(ctx, added, PICK_MS);
+    return added() ? near : null;
   }
 
   async function fillSkills(input, d, key, values, ctx) {
     const before = pills(input).map(pillText);
+    const closest = new Map();
     for (const v of values.slice(0, MAX_SKILLS)) {
       if (hasSkill(input, v)) continue;
-      await addSkill(input, v, ctx).catch(() => false);
+      const near = await addSkill(input, v, ctx).catch(() => null);
+      if (near) closest.set(v, near);
     }
     if (input.value) fill.typeInto(input, "");
     closePrompt(input);
     const now = pills(input).map(pillText);
-    const missed = values.filter((v) => !hasSkill(input, v));
-    const reason = missed.length ? `Not added: ${missed.join(", ")}; add them yourself` : undefined;
+    const missed = values.filter((v) => !hasSkill(input, v) && !closest.has(v));
+    const reason = [
+      missed.length ? `Not added: ${missed.join(", ")}; add them yourself` : "",
+      closest.size ? `Closest match, check it: ${Array.from(closest, ([v, near]) => `${near} for ${v}`).join(", ")}` : "",
+    ].filter(Boolean).join(". ") || undefined;
     if (!now.some((n) => !before.includes(n))) return missed.length ? { d, key, status: "needs", soft: true, reason } : { d, key, status: "kept", value: now.join("; ") };
-    return { d, key, status: "filled", value: now.join("; "), reason };
+    return { d, key, status: closest.size ? "review" : "filled", value: now.join("; "), reason };
   }
 
   async function fillPrompt(input, label, key, value, facts, ctx) {
@@ -674,9 +688,9 @@
    * Calls `onStep` each time the applicant reaches another step (the step's
    * name changes once Workday has drawn it). Answers a function that stops.
    */
-  function followSteps(doc, onStep, { settle = 700, busy = () => false } = {}) {
+  function followSteps(doc, onStep, { settle = 700, busy = () => false, from = stepName(doc) } = {}) {
     const W = doc.defaultView;
-    let last = stepName(doc);
+    let last = from;
     let timer = null;
     const check = () => {
       timer = null;
@@ -694,6 +708,7 @@
       timer = W.setTimeout(check, settle);
     });
     obs.observe(doc.body, { childList: true, subtree: true, characterData: true });
+    timer = W.setTimeout(check, settle);
     return () => {
       obs.disconnect();
       if (timer) W.clearTimeout(timer);

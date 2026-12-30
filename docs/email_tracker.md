@@ -1,7 +1,8 @@
 # Email tracker: Connect Gmail
 
 Status: **stages and events are built. Reading Gmail is built for
-confirmations and rejections only** ("What HireLoop reads today" below).
+confirmations and rejections** ("What HireLoop reads today" below) **and for
+verification codes** ("Verification codes" below), and nothing else.
 Sending notification emails from the user's own Gmail is built and separate
 (`gmail-notifications.md`). This file records what exists, and the design for
 reading Gmail, which is planned. Read it before changing application stages, the tracker's dated
@@ -109,8 +110,9 @@ Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):
 `services/gmail_reading.py`, off until the user presses **Turn On With
 Google** in Settings > Notifications.
 
-- **Permission.** Google's consent asks for `gmail.readonly` beside
-  `gmail.send`. The narrower `gmail.metadata` scope does not work: it allows
+- **Permission.** Google's consent asks for `gmail.readonly`. It asks for
+  `gmail.send` too only while the user's own Gmail also sends their
+  notifications (`oauth_start` in `routers/gmail.py`). The narrower `gmail.metadata` scope does not work: it allows
   no search and no message text, and a rejection's subject rarely says it is
   one. An app password is never used to read, because it opens the whole
   account. Reading needs the server's own Google client, and is not offered on
@@ -145,6 +147,51 @@ Google** in Settings > Notifications.
   the whole grant with it, the new token too.
 
 The Inbox stays hidden (`INBOX_LIVE`).
+
+## Verification codes
+
+`services/gmail_codes.py`, behind **Fill Verification Codes From Gmail**
+(Settings > Notifications, `gmail_connections.read_codes`), off by default. It
+has the same limits as above: `gmail.readonly` through Google sign-in, never an app
+password. The live site offers it (Raymond's call, 2026-12-28) but not Suggest
+Stage Changes. Until Google verifies the app, each person there sees Google's
+"unverified app" warning, and at most 100 people can ever connect. Settings says
+so there until the person connects with Google (`waitsForGoogle`; known issue
+[#520](https://github.com/RLinV1/HireLoop/issues/520)). It is separate
+from Suggest Stage Changes From Gmail: neither switch turns the other on.
+
+- **When Gmail is read.** No timer. Only when the extension calls
+  `POST /applicants/{id}/gmail/code`, at two times:
+  1. HireLoop filled a Create Account form with the saved account, and that tab,
+     on the same hostname, within 15 minutes, shows a code box. Every 5 seconds
+     for at most 2 minutes, one code for each sign-up. A reload does not start
+     the 2 minutes again.
+  2. The user presses the envelope in the extension's top bar: one check of the
+     last 15 minutes (`wide`).
+- **What it asks Gmail for.** The first way: mail from the page's own domain or
+  its hiring system's mail domains (`MAIL_OF`), since a minute before the form was
+  filled. A shared ending such as `co.uk` is never searched: it would open other
+  companies' emails. The envelope: all received mail of the last 15 minutes. Each check
+  reads at most the 20 newest messages.
+- **Which code counts.** One tied to words such as "verification code", or alone
+  on its line near them. The newest email from one sender wins. Codes from two
+  senders, or two codes in one email, give none: a wrong code typed is worse
+  than none.
+- **Whose page.** The site is the address Chrome reports, never the page's text.
+  Only a code whose sender matches it is typed (`for_page`), and none while two
+  tabs signed up on one hiring system within 15 minutes, even at one company. The envelope also
+  takes a sender from any known hiring system or a tracked company, and the
+  panel shows that code with its sender.
+- **Off or not offered.** `GET /autofill/me` answers `gmail_codes`: `on`, `off`,
+  or null when this server cannot read Gmail. It shares its check with the code
+  route (`gmail_codes.setting`). The extension waits for a code only when it is
+  `on`, and shows the envelope only when it is `on` or `off`.
+- **Limits.** 120 checks in 10 minutes for each applicant, then 429.
+- **Stored:** nothing. The code, the subject and the body are never stored or
+  logged, and the answer has `Cache-Control: no-store`.
+
+The extension's half, and when it presses Verify: `../extension/README.md`,
+"Verification codes from Gmail".
 
 ## What is planned: the rest of reading Gmail
 

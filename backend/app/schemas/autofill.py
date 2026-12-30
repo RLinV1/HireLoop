@@ -124,6 +124,7 @@ class HelperData(BaseModel):
     # Settings > Auto Apply (routers/auto_apply_settings.py): whether the
     # extension submits a queued job's filled form and ticks its terms boxes.
     auto_apply: AutoApplySettings = AutoApplySettings()
+    gmail_codes: Literal["on", "off"] | None = None
 
 
 class DraftRequest(BaseModel):

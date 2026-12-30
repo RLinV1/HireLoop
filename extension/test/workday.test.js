@@ -349,6 +349,16 @@ describe("Workday", { concurrency: 8 }, () => {
     stop();
   });
 
+  test("followSteps started after the applicant moved on still tells of the step they reached", async () => {
+    const { JSDOM } = require("jsdom");
+    const { document: doc } = new JSDOM("<h2 data-automation-id='pageHeader'>Application Questions</h2>").window;
+    const seen = [];
+    const stop = workday.followSteps(doc, (name) => seen.push(name), { settle: 20, from: "My Experience" });
+    await wait(100);
+    assert.deepEqual(seen, ["Application Questions"]);
+    stop();
+  });
+
   test("a saved 'how did you hear' answer listed twice in Workday's search is picked once", async () => {
     // Adobe's Workday (2026-12-12): typing "LinkedIn" in How Did You Hear
     // About Us? leaves the categories on screen; Enter lists LinkedIn twice
@@ -546,8 +556,33 @@ describe("Workday", { concurrency: 8 }, () => {
       listed: ["Cassandra DataStax", "Apache Cassandra", "Amazon Web Services (AWS)", "React.js", "React Native", "Node.js", "CI CD", "SparkPost", "Redis Labs"],
       search: { all: true },
     });
-    assert.deepEqual(pills("skills--skills").sort(), ["Amazon Web Services (AWS)", "Apache Cassandra", "CI CD", "Node.js", "React.js"]);
-    assert.match(result.reason, /Spark, Redis/);
+    assert.deepEqual(pills("skills--skills").sort(), ["Amazon Web Services (AWS)", "Apache Cassandra", "CI CD", "Node.js", "React.js", "Redis Labs"]);
+    assert.match(result.reason, /Not added: Spark;/);
+    assert.match(result.reason, /Redis Labs for Redis/);
+    assert.equal(result.status, "review");
+  });
+
+  test("skills: a name Workday marks with two bracketed notes is still that skill", async () => {
+    const { pills, result } = await skillsPage({
+      saved: ["PostgreSQL", "Python", "AWS", "React", "C"],
+      listed: ["PostgreSQL (Suggested Skill)", "Python (Programming Language) (Suggested Skill)", "Amazon Web Services (AWS) (Suggested Skill)", "React.js (Javascript Library)", "C (Programming Language) (Suggested Skill)", "C++ (Programming Language)"],
+      search: { all: true },
+    });
+    assert.equal(pills("skills--skills").length, 5);
+    assert.ok(!pills("skills--skills").includes("C++ (Programming Language)"));
+    assert.equal(result.reason, undefined);
+    assert.equal(result.status, "filled");
+  });
+
+  test("skills: the closest name is taken only when the skill itself is not listed", async () => {
+    const { pills, result } = await skillsPage({
+      saved: ["Kafka", "Nginx"],
+      listed: ["Kafka Streams Processing API", "Kafka Streams", "Nginx Unit", "Nginx"],
+      search: { all: true },
+    });
+    assert.deepEqual(pills("skills--skills").sort(), ["Kafka Streams", "Nginx"]);
+    assert.match(result.reason, /Kafka Streams for Kafka/);
+    assert.doesNotMatch(result.reason, /Nginx|Not added/);
   });
 
   function dateStep(html) {

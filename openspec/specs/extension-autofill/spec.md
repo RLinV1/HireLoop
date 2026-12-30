@@ -1294,7 +1294,7 @@ For each skill the extension SHALL clear the box, open the list, type the skill,
 
 ### Requirement: A Workday skill option matches by name
 
-The extension SHALL pick an option whose name is the skill, or the skill followed by one bracketed note ("Python (Programming Language)"), else the same product's other spelling: with "Apache" before it, with ".js" after it, by its bracketed short name, or with other spaces and punctuation. It SHALL NOT pick any other name, such as "JavaScript" for "Java", "C++" for "C" or "Docker Swarm" for "Docker".
+The extension SHALL pick an option whose name is the skill, or the skill followed by bracketed notes ("Python (Programming Language)"), else the same product's other spelling: with "Apache" before it, with ".js" after it, by its bracketed short name, or with other spaces and punctuation. It SHALL NOT pick a name that only contains the skill's letters, such as "JavaScript" for "Java" or "C++" for "C".
 
 #### Scenario: Bracketed note
 
@@ -1306,6 +1306,18 @@ The extension SHALL pick an option whose name is the skill, or the skill followe
 - **WHEN** the list offers "Cassandra DataStax" and "Apache Cassandra" for "Cassandra"
 - **THEN** "Apache Cassandra" is picked
 
+#### Scenario: Only a longer name
+
+- **WHEN** the list offers only "Redis Labs" for "Redis"
+- **THEN** "Redis Labs" is picked and the review says it is the closest match, to check
+
+### Requirement: A skill Workday does not list takes the closest option
+When no Workday option is the skill, the extension SHALL pick the shortest option that starts or ends with the skill as whole words, for a skill of three letters or more, and mark the box to check, naming both.
+
+#### Scenario: Only a longer name is offered
+- **WHEN** the saved skill is "Tableau" and Workday offers "Tableau Software"
+- **THEN** "Tableau Software" is picked and marked to check
+
 ### Requirement: The review names the skills not added
 
 The extension SHALL list the saved skills it did not add to the Workday skills prompt in that field's review note.
@@ -1316,7 +1328,7 @@ The extension SHALL list the saved skills it did not add to the Workday skills p
 - **THEN** the note reads "Not added: Underwater Basket Weaving; add them yourself"
 
 ### Requirement: The resume goes only into a resume upload
-The extension SHALL attach the resume only to an upload whose label, nearby question or heading names a resume or CV, or that names nothing. It SHALL leave any other upload empty.
+The extension SHALL attach the resume only to an upload whose label, nearby question or heading names a resume or CV, or that names nothing. It SHALL leave any other upload empty. Of several uploads that name nothing, only one SHALL get the resume. An optional upload that names no document SHALL NOT be listed at all.
 
 #### Scenario: A transcript upload on Workday
 - **WHEN** an upload's label is "Select files" and the question beside it asks for a transcript
@@ -1330,6 +1342,10 @@ The extension SHALL attach the resume only to an upload whose label, nearby ques
 #### Scenario: Two uploads on one form
 - **WHEN** a form has a "Resume" upload and then a "Transcript" upload
 - **THEN** the resume goes only into the first
+
+#### Scenario: A spare attachment box
+- **WHEN** an optional upload says only "Drop attachment here Or Upload Attachment"
+- **THEN** it stays empty and neither it nor its hidden twin is listed
 
 ### Requirement: The extension page opened as a tab starts on Settings
 
@@ -2157,6 +2173,14 @@ With "Tick Agreement Boxes for Me" on (the default), a fill SHALL tick a box, or
 - **WHEN** the person turned the setting off and presses Fill
 - **THEN** no agreement is accepted, and no notice's I Agree is pressed
 
+#### Scenario: Read, understood and accepted
+- **WHEN** a box says "I certify that I have read, fully understand and accept all terms of the foregoing statement"
+- **THEN** it is ticked and marked to check
+
+#### Scenario: The accuracy of answers
+- **WHEN** a box says "By checking this box you agree to the accuracy of the following 2 questions"
+- **THEN** it is left for the applicant
+
 ### Requirement: Tracking has no setting
 The extension SHALL track the forms it fills and save their answers for every signed-in person, and SHALL ignore an off choice saved by an older version.
 
@@ -2276,3 +2300,191 @@ extension or the website's Auto Apply settings show.
 #### Scenario: A setting is removed
 - **WHEN** a setting is removed from the side panel and the policy still names it
 - **THEN** the extension's tests fail
+
+### Requirement: A picked list answer stays picked
+The extension SHALL send Escape to a list only while the list is open. After a fill, an Oracle list that lost its answer SHALL be listed as needing the applicant, never as filled.
+
+#### Scenario: Oracle's country
+- **WHEN** the extension picks "United States" in Oracle's Country list and goes on to the next list
+- **THEN** Country still says "United States"
+
+#### Scenario: The site drops the answer
+- **WHEN** an Oracle list is empty again after the fill
+- **THEN** the panel lists it under Needs you
+
+### Requirement: Oracle's address is filled as a whole
+After it picks Oracle's country, the extension SHALL wait up to about 3 seconds for the address boxes and fill them. It SHALL pick a city, county or postal code by its own name and the city, county and state named with it, and SHALL leave the box when two places fit equally.
+
+#### Scenario: Two cities with one name
+- **WHEN** the applicant lives in Portland, OR and the list offers "Portland, Cumberland, ME" and "Portland, Multnomah, OR"
+- **THEN** the one in Oregon is picked
+
+#### Scenario: The site's county differs
+- **WHEN** Oracle shows County "New York" and the applicant's county is Kings
+- **THEN** the panel lists County under Needs you and names both
+
+### Requirement: A title beside a name is not a job title
+The extension SHALL leave a list labelled only "Title" alone on a form that asks for the last name.
+
+#### Scenario: Oracle's Title list
+- **WHEN** a form has Last Name and an optional Title list
+- **THEN** Title stays empty and is not listed as needing the applicant
+
+### Requirement: A Workday application fills on after its page loads again
+When Workday loads the page again between steps of the application the extension is following, the extension SHALL start on the new step by itself. It SHALL NOT do so for another application or after the applicant stopped the fill.
+
+#### Scenario: The page reloads after Save and Continue
+- **WHEN** the applicant filled a Workday step and the next step comes with a new page load
+- **THEN** that step fills by itself
+
+### Requirement: A list that needs a real press is opened
+When a closed list button ignores a plain click, the extension SHALL press it as a mouse would, and SHALL treat the hidden select behind it as the same question.
+
+#### Scenario: BambooHR's State list
+- **WHEN** the State button opens only for a mouse press
+- **THEN** the list opens and the saved state is picked
+
+### Requirement: Unnamed licenses a site made are removed
+On an Oracle form, a fill SHALL remove each license the site read from the resume without a name and marks as wrong, and SHALL list that to check. It SHALL NOT remove a named license or any other entry. When it cannot, it SHALL list them under Needs you.
+
+#### Scenario: Two unnamed licenses
+- **WHEN** Oracle shows "Unnamed License" twice and one named license
+- **THEN** the unnamed ones are removed, the named one stays, and the panel says "Removed 2"
+
+### Requirement: Saved answers replace a site's guesses
+When a box, list or choice already holds something other than the saved answer, the extension SHALL write the saved answer over it, mark it to check and name what the site had put there. It SHALL NOT replace what the applicant typed or picked since the extension started on the page, a job or school entry, or anything it has no saved answer for.
+
+#### Scenario: A site reads the resume wrongly
+- **WHEN** a site's resume importer writes the wrong first name
+- **THEN** the saved first name replaces it and the panel says what was there
+
+#### Scenario: The applicant's own words
+- **WHEN** the applicant types a different last name and presses Fill again
+- **THEN** their words stay
+
+#### Scenario: A second job
+- **WHEN** a job entry the site made holds another company
+- **THEN** it stays as it is
+
+### Requirement: Replacing a site's guesses has a switch
+Settings SHALL have a "Replace What the Site Filled In" switch, on by default. Off, the site's answers stay.
+
+#### Scenario: Replacing is turned off
+- **WHEN** the applicant turns off "Replace What the Site Filled In" and presses Fill
+- **THEN** every box that already holds an answer keeps it
+
+### Requirement: A guess that comes after the fill is put right
+When a site changes a filled box just after the fill, the extension SHALL put the saved answer back, unless the applicant typed there.
+
+#### Scenario: A slow importer
+- **WHEN** a site writes its own first name a second after the fill
+- **THEN** the saved first name is put back
+
+### Requirement: The Submit settings are read fresh for each form
+The extension SHALL read Submit for me and Submit Without Review from the server for each form it fills, and SHALL NOT press Submit when they cannot be read.
+
+#### Scenario: Turned off a moment ago
+- **WHEN** the applicant turns Submit for me off and a form is filled right after
+- **THEN** its Submit is not pressed
+
+### Requirement: A changed Submit setting reaches the open queue tabs
+When the applicant presses Auto Apply after changing a Submit setting, the extension SHALL fill the queue's open tabs again under the new choice, or, when jobs were picked, only the picked ones. It SHALL leave alone a tab whose Submit it already pressed, a tab carried over a restart and a site that is not answering.
+
+#### Scenario: Turned on, then Auto Apply again
+- **WHEN** a tab was filled with Submit Without Review off, and the applicant turns it on and presses Auto Apply
+- **THEN** the tab is filled again and its form is submitted if nothing else stops it
+
+#### Scenario: Nothing changed
+- **WHEN** the applicant presses Auto Apply again with the same settings and no job picked
+- **THEN** no open tab is filled again
+
+#### Scenario: An open job is picked
+- **WHEN** the applicant picks a Ready or Needs You job in Up Next and presses Auto Apply
+- **THEN** that job's tab is filled again, and no other
+
+#### Scenario: A draft with a blank
+- **WHEN** a tab holding a HireLoop AI draft with a blank left in it is filled again
+- **THEN** the form is still not submitted
+
+### Requirement: A Ready tab says why it was not submitted
+With Submit for me on, a Ready queue tab whose Submit is left to the applicant SHALL say why in the toolbar badge title, the side panel, `run/status` and the web app's Auto Apply page: `submit_captcha` for a bot check on the form, `submit_answers` for answers HireLoop AI wrote that wait for the applicant, `submit_prefilled` for required answers the page filled in by itself. It SHALL say so too when the bot check appears after the fill.
+
+#### Scenario: A reCAPTCHA badge
+- **WHEN** a queued form is filled completely and has a reCAPTCHA
+- **THEN** the tab stays Ready and says the site has a CAPTCHA and the applicant presses Submit
+
+### Requirement: An emailed code is filled while an account is created
+With Fill Verification Codes From Gmail on, after HireLoop fills a Create Account form with the saved account, the extension SHALL look for the emailed code in that tab, on the same hostname, within 15 minutes, while the page shows one empty code box. It SHALL ask every 5 seconds for at most 2 minutes and fill one code for each sign-up. It SHALL type only a code whose email matches the page.
+
+#### Scenario: The site emails a code
+- **WHEN** the page shows a code box after the form was filled and the site's email arrives
+- **THEN** the code is filled and the panel names the sender
+
+#### Scenario: The person types in the code box
+- **WHEN** the person types in the code box while the extension waits for a code
+- **THEN** it stops looking, and a reload does not start it again
+
+#### Scenario: The page reloads
+- **WHEN** the page reloads after a code was filled, or after the 2 minutes
+- **THEN** HireLoop does not look again by itself
+
+#### Scenario: Two sign-ups on one hiring system
+- **WHEN** HireLoop signs up in two tabs on the same hiring system within 15 minutes
+- **THEN** no code is typed by itself on either page, and the envelope shows the code to copy
+
+#### Scenario: The page moves to another hostname
+- **WHEN** the code box is on another hostname than the Create Account form
+- **THEN** HireLoop does not look by itself, and the envelope still works
+
+#### Scenario: The switch is off
+- **WHEN** HireLoop fills a Create Account form and the switch is off, not offered or cannot be read
+- **THEN** the account is filled as usual, the extension waits for no code and asks for none, and the panel shows no waiting line
+
+#### Scenario: The switch was just turned on
+- **WHEN** the person turns the switch on and then fills a Create Account form
+- **THEN** the extension waits for the code at once
+
+### Requirement: An emailed code is never saved
+The extension SHALL NOT save an emailed code, nor collect it as an answer to the form, whoever typed it.
+
+#### Scenario: The person types or pastes the code
+- **WHEN** a code box holds a code and the form's answers are saved
+- **THEN** the code is not among them, and an ordinary answer such as a code sample link still is
+
+### Requirement: The envelope checks Gmail once for each press
+The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gmail once for each press. It SHALL fill only a code whose email matches the page. Otherwise, or when the page has no box to fill, the panel SHALL show the code, its sender and Copy. It SHALL NOT press Verify. The envelope SHALL show only to a signed-in person whose server offers codes.
+
+#### Scenario: The code matches the page
+- **WHEN** the person presses the envelope on a page with an empty code box and the site's email holds a code
+- **THEN** the code is filled and the panel names the sender
+
+#### Scenario: The code is from another sender
+- **WHEN** the code's email does not match the page
+- **THEN** nothing is typed, and the panel shows the code, its sender and Copy
+
+#### Scenario: No code
+- **WHEN** no email of the last 15 minutes holds a code
+- **THEN** the panel says so
+
+#### Scenario: The switch is off
+- **WHEN** the person presses the envelope with the switch off
+- **THEN** the panel says which setting to turn on, and the page's address is not sent
+
+#### Scenario: The server does not offer codes
+- **WHEN** the server does not offer codes, is too old to say, or the setting cannot be read
+- **THEN** the envelope stays hidden
+
+### Requirement: Verify is pressed only in Auto Apply's tabs
+After the automatic fill of a code, the extension SHALL press Verify only in a tab Auto Apply opened, once for each tab and site, with Submit for me and Create Accounts for Me both on, read fresh. The form SHALL ask for nothing but the code and have exactly one Verify button. It SHALL NOT press with a CAPTCHA or a password box, or while the person is typing.
+
+#### Scenario: A queued job's code form
+- **WHEN** Auto Apply's tab holds a form with only the filled code and one Verify button, and both settings are on
+- **THEN** Verify is pressed once
+
+#### Scenario: A tab the person opened
+- **WHEN** the code is filled in a tab Auto Apply did not open
+- **THEN** Verify is left to the person
+
+#### Scenario: The form asks for more
+- **WHEN** the form also has another box to fill in, a password box or a CAPTCHA
+- **THEN** nothing is pressed

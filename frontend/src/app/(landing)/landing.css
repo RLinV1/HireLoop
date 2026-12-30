@@ -651,36 +651,6 @@ html:has(.landing) {
 }
 
 /*
- * A row that drifts sideways for ever (the logo strip, the closing call to
- * action's chips): the row holds its items twice and moves by half its
- * width, so the loop has no seam. Slow on purpose, a backdrop, not a
- * ticker. Still with reduced motion.
- */
-.drift-row {
-  animation: drift-row var(--drift, 60s) linear infinite;
-}
-@keyframes drift-row {
-  to {
-    transform: translateX(-50%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .drift-row {
-    animation: none;
-  }
-}
-/* The demo page's job sites bar (demo/page.tsx): stops while pointed at, so
-   a card can be read, and scrolls by hand when the row stands still. */
-.sites-bar:hover .drift-row {
-  animation-play-state: paused;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sites-bar {
-    overflow-x: auto;
-  }
-}
-
-/*
  * The arriving cards' small pictures (arrive.tsx): each part waits, then
  * comes in once its card has arrived (`data-arrived`, set by script once
  * the card is well on screen), each after its own `--d`. One pass, then

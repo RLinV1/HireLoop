@@ -538,6 +538,30 @@ test("a loaded page gets the panel back where it was open, and a hiring site it 
   assert.deepEqual(placed(side), []);
 });
 
+test("a Workday application that loads its page again between steps is filled again, and no other page is", async () => {
+  const job = "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/NY/Intern_R1";
+  const tab = { id: 5, url: `${job}/apply/applyManually` };
+  const w = worker({ tabs: [tab], timers: false });
+  const fills = () => w.injected.filter((i) => i.files?.includes("src/content/main.js")).length;
+  const load = async () => { w.listeners.updated(5, { status: "complete" }); await new Promise((r) => setTimeout(r, 150)); };
+  const from = { ...page(tab.url, 5), frameId: 0, documentId: "one" };
+  await load();
+  assert.equal(fills(), 0, "nobody asked for a fill here");
+  await send(w, { type: "followTab", on: true }, from);
+  await load();
+  await until(() => assert.equal(fills(), 1));
+  await send(w, { type: "followTab", on: false }, { ...from, documentId: "older" });
+  await load();
+  await until(() => assert.equal(fills(), 2, "an older page going away stops nothing"));
+  await send(w, { type: "followTab", on: false }, from);
+  await load();
+  assert.equal(fills(), 2, "closing the panel stops it");
+  await send(w, { type: "followTab", on: true }, from);
+  tab.url = "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/NY/Other_R2/apply/applyManually";
+  await load();
+  assert.equal(fills(), 2, "another job is not filled");
+});
+
 test("a tab whose icon was closed stays clear until the toolbar icon is pressed", async () => {
   const tabs = [{ id: 2, url: "https://boards.greenhouse.io/acme/jobs/1" }];
   const session = { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, pagePanels: { 2: false } };
@@ -807,6 +831,16 @@ test("Restart HireLoop keeps the queue and works from the panel only", async () 
   const kept = (await next.chrome.storage.session.get("queueTabs")).queueTabs[3];
   assert.deepEqual({ state: kept.state, jobId: kept.jobId, url: kept.url }, queueTabs[3]);
   assert.equal((await next.chrome.storage.local.get("carried")).carried, undefined);
+});
+
+test("a Verify already pressed for a tab is remembered over a restart", async () => {
+  const codePressed = { 3: ["jobs.acme.example"] };
+  const w = worker({ local: { fingerprint: "old" }, session: { accessToken: "a", codePressed } });
+  await send(w, { type: "restart" }, POPUP);
+  const { carried } = await w.chrome.storage.local.get("carried");
+  const next = worker({ local: { carried } });
+  await send(next, { type: "stale" }, POPUP);
+  assert.deepEqual((await next.chrome.storage.session.get("codePressed")).codePressed, codePressed);
 });
 
 const WEB = "https://app.hire.example";

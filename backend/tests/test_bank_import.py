@@ -2162,6 +2162,27 @@ def test_a_place_at_the_end_of_a_name_is_the_location():
     assert (campus.title, campus.location) == ("University of Maryland, College Park", None)
 
 
+def test_a_role_and_its_company_on_one_title_split_at_a_dash_or_bar():
+    from app.services.bank_import import tidy_drafts
+
+    drafts = tidy_drafts([
+        _draft("experience", "IntelHawk - Software Developer"),
+        _draft("experience", "Data Analyst \u2013 Acme"),
+        _draft("experience", "Initech | Software Engineer"),
+        _draft("experience", "Full-Stack Developer"),
+        _draft("experience", "Software Engineer - Backend", "Google"),
+        _draft("projects", "IntelHawk - Software Developer"),
+    ])
+    assert [(d.title, d.organization) for d in drafts] == [
+        ("Software Developer", "IntelHawk"),
+        ("Data Analyst", "Acme"),
+        ("Software Engineer", "Initech"),
+        ("Full-Stack Developer", None),
+        ("Software Engineer - Backend", "Google"),
+        ("IntelHawk - Software Developer", None),
+    ]
+
+
 def test_a_role_and_its_group_on_one_title_split_at_the_comma():
     from app.services.bank_import import tidy_drafts
 

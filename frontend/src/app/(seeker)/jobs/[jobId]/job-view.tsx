@@ -37,7 +37,7 @@ import { SentNote } from "./sent-note";
 import { TailorLabel } from "./tailor-label";
 import { WriteLetterButton } from "./write-letter-button";
 import { jobLogo } from "@/lib/job-logo";
-import { listName } from "@/lib/job-source";
+import { creditLink, listName } from "@/lib/job-source";
 
 /**
  * One live role as its job page draws it: the actions, the header and the
@@ -467,7 +467,31 @@ export function JobViewBody({
         )}
         {job.source && (
           <p className="text-body text-ink-meta mt-3">
-            Found on {listName(job.source)}&apos;s public list.
+            Found on{" "}
+            {creditLink(job.source) ? (
+              <>
+                <a
+                  href={creditLink(job.source)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-brand hover:text-brand-hover underline underline-offset-2"
+                >
+                  {listName(job.source)}
+                </a>
+                &apos;s public list (
+                <a
+                  href="https://creativecommons.org/licenses/by/4.0/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-brand hover:text-brand-hover underline underline-offset-2"
+                >
+                  CC BY 4.0
+                </a>
+                ).
+              </>
+            ) : (
+              <>{listName(job.source)}&apos;s public list.</>
+            )}
           </p>
         )}
       </section>

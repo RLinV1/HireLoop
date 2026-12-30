@@ -416,3 +416,20 @@ def test_no_resume_phone_keeps_the_saved_phone_country():
 
     view, taken = routes._with_contact(_view(phone_country="+353"), Contact(location="Dublin"))
     assert (view.phone_country, view.location, taken) == ("+353", "Dublin", ["location"])
+
+
+def test_a_form_gets_the_company_out_of_a_joined_job_title():
+    bank = BankResponse(
+        entries=[
+            _entry("experience", "IntelHawk - Software Developer"),
+            _entry("experience", "Software Engineer - Backend", organization="Google"),
+            _entry("projects", "IntelHawk - Software Developer"),
+        ],
+        skills=[],
+    )
+    shown = helper.with_companies(bank).entries
+    assert [(e.title, e.organization) for e in shown] == [
+        ("Software Developer", "IntelHawk"),
+        ("Software Engineer - Backend", "Google"),
+        ("IntelHawk - Software Developer", None),
+    ]

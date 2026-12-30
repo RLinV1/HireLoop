@@ -132,6 +132,12 @@ let parityCases = #"""
       "label": "SpeedyApply · Greenhouse"
     },
     {
+      "site": "workday",
+      "source": "careerkernel",
+      "apply_url": "https://acme.wd5.myworkdayjobs.com/jobs/job/1",
+      "label": "CareerKernel · Workday"
+    },
+    {
       "site": "jobright",
       "source": "jobright",
       "apply_url": "https://jobright.ai/jobs/1",

@@ -253,8 +253,10 @@ API AWS credentials) only if you want alert emails. Details:
 password, or OAuth through your own Google client) to get emails when an
 application is submitted, needs their input or fails. The secret is stored
 encrypted under `GMAIL_ENCRYPTION_KEY`, which `generate-keys.sh` writes; an
-empty key turns it off. Setup: `docs/gmail-notifications.md`. Reading Gmail
-to track applications is not built (`docs/email_tracker.md`).
+empty key turns it off. Setup: `docs/gmail-notifications.md`. With your
+own Google client, users can also let HireLoop read their Gmail for suggested
+stage changes and verification codes, both off by default
+(`docs/email_tracker.md`).
 
 ## Running it on your own server (personal use)
 

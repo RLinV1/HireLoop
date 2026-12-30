@@ -220,11 +220,12 @@ test("the panel says whether HireLoop pressed Create Account, why not, and what 
   };
   const pressed = text({ pressed: true, ticked: true });
   assert.match(pressed, /HireLoop pressed Create Account for you/);
-  assert.match(pressed, /emails you a code or a link/);
+  assert.match(pressed, /emails you a link, open it yourself\. If it emails you a code, enter it yourself unless HireLoop fills it from Gmail/);
   assert.match(pressed, /HireLoop ticked the terms box/);
   assert.doesNotMatch(pressed, /press the site's Create Account button/);
   const left = text({ notPressed: "this page has a CAPTCHA or bot check" });
   assert.match(left, /didn't press Create Account: this page has a CAPTCHA/);
   assert.match(left, /press the site's Create Account button/);
+  assert.match(left, /emails you a code, enter it yourself unless HireLoop fills it from Gmail/);
   assert.match(text({ pressed: true, said: "An account already exists." }), /The site says: An account already exists\./);
 });

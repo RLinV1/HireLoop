@@ -111,6 +111,7 @@ class Settings(BaseSettings):
     smtp_pass: str = ""
     smtp_admin_email: str = "noreply@localhost"
     smtp_sender_name: str = "HireLoop"
+    notice_from_email: str = ""
 
     # Cloudflare Turnstile secret key for bot protection on signup.
     # None = skip verification (local dev without Turnstile).
@@ -277,6 +278,7 @@ class Settings(BaseSettings):
     gmail_notice_daily_cap: int = 100
     # Test emails from Settings: a few to check the connection, not a way around the notice cap.
     gmail_test_daily_cap: int = 10
+    server_notice_daily_cap: int = 20
     feedback_daily_cap: int = 10
 
     # The oldest extension version the API still serves (KAN-466): a request whose

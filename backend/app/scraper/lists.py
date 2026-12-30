@@ -1,4 +1,5 @@
-"""Job postings from Simplify's, SpeedyApply's and Jobright's public GitHub lists.
+"""Job postings from Simplify's, SpeedyApply's, coawp's, CareerKernel's and
+Jobright's public GitHub lists.
 
 The board worker (`run_cycle`) reads only companies in `scraper/boards.csv`
 on a hiring system HireLoop can read. These lists also name postings on
@@ -16,7 +17,7 @@ Rules, each against a silent failure:
   site are two jobs, whatever their titles. A board that later finds a
   list's job by the same link claims it (`import_feed` writes source NULL), and
   the next round closes the list's copy that matches otherwise as `replaced`.
-- **Simplify, then SpeedyApply, then Jobright.** A job two lists name, by link,
+- **Simplify, then SpeedyApply, coawp, CareerKernel, then Jobright.** A job two lists name, by link,
   posting number, or company, title and place, is kept once, from the first of
   them. Jobright is last: its links go to jobright.ai, not the employer.
 - **A Jobright job found on its company's board becomes that board's job.**
@@ -42,6 +43,13 @@ Rules, each against a silent failure:
 - **Only a list read whole closes its jobs.** A list that failed or listed
   nothing proves nothing. A round that would close more than half of one
   list's open jobs (over `CLOSE_FLOOR`) closes none of them and says so.
+- **CareerKernel drops every job after 14 days, open or not.** One it no longer
+  names closes only when it was posted fewer than `RECENT_DAYS` less
+  `WINDOW_SLACK_DAYS` days ago, or more than `lists.MAX_AGE_DAYS`. The Jobs
+  page hides the rest by date, and a saved one stays open.
+- **A title that states no level is not a new grad's.** CareerKernel's full-time
+  list mixes levels (`Listed.level`, None when unstated). "Engineer" and
+  "Engineer, New Grad" are one job only where both are known to be early career.
 - **Only this step writes or closes a job with a source.** The feed import's
   close step leaves them alone (`_close_missing`).
 
@@ -81,7 +89,9 @@ from app.scripts.import_jobs import USED_BY, import_feed, parse_posted_at
 logger = logging.getLogger(__name__)
 
 _jobs = Job_Post.__table__
-ORDER = ("simplify", "speedyapply", "jobright")
+ORDER = ("simplify", "speedyapply", "coawp", "careerkernel", "jobright")
+EARLY = frozenset({"student", "new_grad"})
+_PART_TIME = re.compile(r"\bpart[- ]?time\b", re.IGNORECASE)
 WINDOW_SLACK_DAYS = 3
 CLOSE_FLOOR = 50
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
@@ -109,13 +119,21 @@ def posting_key(url: str) -> tuple[str, str] | None:
     return (site, numbers[-1]) if numbers else None
 
 
+def _level(job: lists.Listed) -> str | None:
+    return "student" if job.student else job.level
+
+
+def _hours(title: str) -> str:
+    return "part_time" if _PART_TIME.search(title) else "full_time"
+
+
 def to_listing(job: lists.Listed) -> JobListing:
     return JobListing(
         id=job.apply_url,
         title=job.title,
         company=job.company,
         apply_url=job.apply_url,
-        experience_level="student" if job.student else "new_grad",
+        experience_level=_level(job),
         work_style=job.work_style,
         location=_place(job),
         posted_at=job.posted_at,
@@ -125,7 +143,7 @@ def to_listing(job: lists.Listed) -> JobListing:
         company_domain=job.company_domain,
         # The scraper's rule: every internship is the job type internship; a
         # new-grad role that says nothing is full time.
-        job_type="internship" if job.student else "full_time",
+        job_type="internship" if job.student else _hours(job.title),
         start_term=job.start_term,
         source=job.source,
         salary_min=job.pay.low if job.pay else None,
@@ -140,16 +158,17 @@ class _Jobs:
 
     def __init__(self, places: Places) -> None:
         self._places = places
-        self._by_company: dict[str, list[tuple[Title, str | None, str, object]]] = defaultdict(list)
+        self._by_company: dict[str, list[tuple[Title, str | None, str, object, bool]]] = defaultdict(list)
 
-    def add(self, company: str, title: Title, location: str | None, url: str, value: object = None) -> None:
-        self._by_company[company].append((title, location, url, value))
+    def add(self, company: str, title: Title, location: str | None, url: str, value: object = None,
+            *, early: bool = True) -> None:
+        self._by_company[company].append((title, location, url, value, early))
 
     def like(self, company: str, title: Title, location: str | None, url: str,
              *, any_level: bool = True) -> list:
         return [
-            value for other, place, link, value in self._by_company.get(company, ())
-            if title.same(other, any_level=any_level) and self._places.agree(location, place)
+            value for other, place, link, value, early in self._by_company.get(company, ())
+            if title.same(other, any_level=any_level and early) and self._places.agree(location, place)
             and not _numbered_apart(url, link)
         ]
 
@@ -157,6 +176,13 @@ class _Jobs:
 def _numbered_apart(one: str, other: str) -> bool:
     here, there = posting_key(one), posting_key(other)
     return bool(here and there and here[0] == there[0] and here[1] != there[1])
+
+
+def _aged_out(row, now: dt.datetime) -> bool:
+    if row.source != "careerkernel" or row.posted_at is None:
+        return False
+    age = now - row.posted_at
+    return dt.timedelta(days=RECENT_DAYS - WINDOW_SLACK_DAYS) <= age <= dt.timedelta(days=lists.MAX_AGE_DAYS)
 
 
 def _place(job: lists.Listed) -> str | None:
@@ -292,14 +318,15 @@ async def refresh_lists(
             if url in kept or url in replaced:
                 continue
             title, location = read_title(job.title, job.student), _place(job)
+            early = _level(job) in EARLY
             listed_twice = job.source != "simplify" and (
-                posting_key(url) in direct_keys or on_direct.like(company, title, location, url)
+                posting_key(url) in direct_keys or on_direct.like(company, title, location, url, any_level=early)
             )
-            if listed_twice or has(url) or open_jobs.like(company, title, location, url):
+            if listed_twice or has(url) or open_jobs.like(company, title, location, url, any_level=early):
                 replaced.add(url)
             elif job.source != "jobright":
                 kept[url] = job
-                on_direct.add(company, title, location, url)
+                on_direct.add(company, title, location, url, early=early)
                 direct_keys.add(posting_key(url) or (url, ""))
             elif posting := employers(job, company, title, location):
                 replaced.add(url)
@@ -345,7 +372,7 @@ async def refresh_lists(
         # Close each whole list's jobs it no longer names, or that a board now has.
         open_rows = (await conn.execute(
             select(_jobs.c.apply_url, _jobs.c.source, _jobs.c.company_name, _jobs.c.company_domain,
-                   _jobs.c.title, _jobs.c.location_raw, _jobs.c.experience_level)
+                   _jobs.c.title, _jobs.c.location_raw, _jobs.c.experience_level, _jobs.c.posted_at)
             .where(_jobs.c.source.is_not(None), _jobs.c.status == dto.job_post_status.published)
         )).all()
         for source in ORDER:
@@ -354,9 +381,11 @@ async def refresh_lists(
                 row.apply_url for row in mine
                 if row.apply_url in replaced or has(row.apply_url)
                 or open_jobs.like(company_key(row.company_name, row.company_domain),
-                                  _stored_title(row), row.location_raw, row.apply_url)
+                                  _stored_title(row), row.location_raw, row.apply_url,
+                                  any_level=row.experience_level in EARLY)
             ]
-            gone_urls = [row.apply_url for row in mine if row.apply_url not in now_elsewhere]
+            gone_urls = [row.apply_url for row in mine
+                         if row.apply_url not in now_elsewhere and not _aged_out(row, now)]
             open_count = sum(row.source == source for row in open_rows)
             if source not in found.complete:
                 gone_urls = []

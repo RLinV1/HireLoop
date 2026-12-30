@@ -108,12 +108,35 @@ export default function PrivacyPage() {
         <Link href="/docs/mcp">HireLoop Connector for Claude</Link> for the full list.
       </p>
 
-      <h2>Gmail Notifications</h2>
+      <h2 id="gmail">Notifications and Gmail</h2>
       <p>
-        If you connect your own Gmail, HireLoop sends your notification emails from it, to you.
-        Nothing is sent until you connect, and you can disconnect at any time, which deletes the
-        saved sign-in.
+        On the live site, HireLoop sends your notification emails from its own address to your
+        sign-in email, through an email service. They are off until you turn them on. On a copy you
+        run yourself, HireLoop can send them from your own Gmail, to you, once you connect it. You
+        can disconnect Gmail at any time, which deletes the saved sign-in.
       </p>
+      <p>
+        You can also let HireLoop read your Gmail. Both switches are in Settings &gt; Notifications
+        and are off until you turn them on. The live site offers only Fill Verification Codes From
+        Gmail. They need Google sign-in. Google asks you to let HireLoop read your mail, which
+        covers your whole mailbox. It asks to send mail only on a copy you run yourself where Gmail
+        also sends your notifications. HireLoop never reads with an app password.
+      </p>
+      <ul>
+        <li>
+          <strong>Suggest Stage Changes From Gmail</strong> looks for emails about your applications
+          every 15 minutes. It keeps the sender, subject, date, one sentence and Gmail&apos;s id of
+          an email it matches to an application.
+        </li>
+        <li>
+          <strong>Fill Verification Codes From Gmail</strong> looks for a code at two times only:
+          while a page asks for one after HireLoop filled its Create Account form (for at most 2
+          minutes), and when you press the envelope in the extension. The first way reads only
+          emails from that site or its hiring system. The envelope reads up to 20 of the newest
+          emails from the last 15 minutes. HireLoop never stores or logs the code, the subject or
+          the text.
+        </li>
+      </ul>
 
       <h2>The Chrome Extension</h2>
       <p>
@@ -121,16 +144,22 @@ export default function PrivacyPage() {
         from your own HireLoop data for you to review. It never solves a CAPTCHA: you always do that
         yourself. With Create Accounts for Me on in Settings (on until you turn it off), it presses
         a job site&apos;s Create Account button on a form it filled from your saved account, once
-        for each account, and presses Sign In once in the tabs Auto Apply opens. For jobs in your
-        Auto Apply queue, with Submit for Me on in Settings (on until you turn it off), it presses
-        Submit on a form it filled completely. With Submit Without Review on (off until you turn it
-        on), it also sends forms with answers AI wrote and goes through Workday forms step by step,
-        without you reading them first. With Tick Agreement Boxes for Me on in the extension (on
-        until you turn it off), it accepts the terms, privacy, required agreement and application
-        message boxes on the forms it fills and lists each one so you can untick it. It also presses
-        I Agree on a site&apos;s own privacy or terms notice and lists that too. Installing it lets
-        it work on every https site, because job applications are on many sites; it sends nothing
-        about a page that is not a job or an application, and you can limit its site access in
+        for each account, and presses Sign In once in the tabs Auto Apply opens. With Fill
+        Verification Codes From Gmail on, it types only a code whose email matches the page. When
+        you press the envelope, it can also show you a code from another hiring system or a company
+        on your tracker, for you to copy. It presses the Verify button (it may say Confirm, Continue
+        or Submit Code) on a code it filled only in the tabs Auto Apply opens, with Submit for Me
+        and Create Accounts for Me on. For jobs in your Auto Apply queue, with Submit for Me on in
+        Settings (on until you turn it off), it presses Submit on a form it filled completely. With
+        Submit Without Review on (off until you turn it on), it also sends forms with answers AI
+        wrote and goes through Workday forms step by step, without you reading them first. With Tick
+        Agreement Boxes for Me on in the extension (on until you turn it off), it accepts the terms,
+        privacy, required agreement and application message boxes on the forms it fills and lists
+        each one so you can untick it. It also presses I Agree on a site&apos;s own privacy or terms
+        notice and lists that too. Installing it lets it work on every https site, because job
+        applications are on many sites; it sends nothing about a page that is not a job or an
+        application, unless you turned on Fill Verification Codes From Gmail and press the envelope
+        there, which sends that page&apos;s address to this server. You can limit its site access in
         Chrome. It has no analytics and loads no code from the internet. When an application goes
         in, it marks the job as Applied in your tracker.
       </p>
@@ -138,8 +167,8 @@ export default function PrivacyPage() {
         While its panel is open on a job page, it sends that page&apos;s address and title to this
         server, to find the job, pick a resume and work out its ATS score. After a fill it also
         sends the job&apos;s text and any written questions, and saves your answers as you type so
-        you can come back to them. It never saves passwords, codes, government IDs, birth dates,
-        payment fields or self-identification answers from a form.
+        you can come back to them. As answers, it never saves passwords, emailed codes, government
+        IDs, birth dates, payment fields or self-identification answers from a form.
       </p>
       <p>
         The extension&apos;s use of information follows the Chrome Web Store User Data Policy,

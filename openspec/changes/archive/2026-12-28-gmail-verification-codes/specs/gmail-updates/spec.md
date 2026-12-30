@@ -1,0 +1,81 @@
+## MODIFIED Requirements
+
+### Requirement: Reading Gmail is off until the user turns it on
+HireLoop SHALL read a user's Gmail only after the user turns on suggested stage changes or verification codes and grants Google's permission to read mail. Each SHALL have its own switch, and neither SHALL turn the other on. HireLoop SHALL NOT read with an app password, and SHALL NOT offer reading on the live site. The user SHALL be able to turn each one off. Disconnecting Gmail SHALL delete the suggestions still waiting.
+
+#### Scenario: Gmail connected for notifications only
+- **WHEN** a user connected Gmail and turned on neither suggestions nor verification codes
+- **THEN** HireLoop reads none of their email
+
+#### Scenario: Only verification codes are on
+- **WHEN** a user turned on Fill Verification Codes From Gmail and not Suggest Stage Changes From Gmail
+- **THEN** HireLoop reads Gmail for codes only and suggests no stage change
+
+#### Scenario: The live site
+- **WHEN** a user of the live site opens Settings > Notifications
+- **THEN** neither switch is offered
+
+## ADDED Requirements
+
+### Requirement: Gmail is searched for a code only when the extension asks
+HireLoop SHALL search Gmail for a verification code only when the extension asks for one, never on a timer of the server. A search SHALL go back at most 15 minutes and read at most the 20 newest messages. The server SHALL refuse more than 120 checks in 10 minutes for one applicant.
+
+#### Scenario: The switch is off
+- **WHEN** the extension asks for a code and Fill Verification Codes From Gmail is off
+- **THEN** the server refuses and does not read Gmail
+
+#### Scenario: Too many checks
+- **WHEN** an applicant's 121st check comes within 10 minutes
+- **THEN** the server refuses it and does not read Gmail
+
+### Requirement: The server says whether codes are on
+The server SHALL tell the extension whether Fill Verification Codes From Gmail is on, off or not offered, without reading Gmail. It SHALL say on only when it would accept a check.
+
+#### Scenario: On
+- **WHEN** the applicant turned the switch on with Google sign-in
+- **THEN** the answer is on
+
+#### Scenario: Off
+- **WHEN** the switch is off, or Gmail is not connected or uses an app password
+- **THEN** the answer is off
+
+#### Scenario: Not offered
+- **WHEN** the server cannot read Gmail, as on the live site
+- **THEN** the answer says it is not offered
+
+### Requirement: A code belongs to the site that sent it
+The server SHALL mark a code as the page's own only when its email's sender belongs to the page's domain or its hiring system's mail domains. The automatic check SHALL use no other email. A domain ending that many companies share, such as `co.uk`, SHALL match no email. A check from the envelope SHALL also accept a sender from a known hiring system or a tracked company. The newest email from one sender SHALL win. Codes from two senders, or two codes in one email, SHALL give no code.
+
+#### Scenario: A shared domain ending
+- **WHEN** the page is on `jobs.acme.co.uk`
+- **THEN** the check searches `jobs.acme.co.uk` and `acme.co.uk`, never all of `co.uk`
+
+#### Scenario: A code sent again
+- **WHEN** one sender sent two codes
+- **THEN** the newest one is used
+
+#### Scenario: Two senders
+- **WHEN** a check finds codes from two different senders
+- **THEN** no code is given, and the envelope's answer says more than one code came
+
+#### Scenario: Another company's email
+- **WHEN** the automatic check runs and only another company sent a code
+- **THEN** no code is given
+
+### Requirement: Nothing read for a code is kept
+The server SHALL NOT store or log the code, the subject or the body. Its answer SHALL hold only the code, the sender, the time and whether the email matches the page, and SHALL NOT be cached.
+
+#### Scenario: A code is found
+- **WHEN** the server answers a code
+- **THEN** no table and no log holds the code, the subject or the body
+
+### Requirement: Settings helps a self-hoster set up Google sign-in
+On a self-hosted server with no Google client, Settings > Notifications SHALL offer Copy Setup Prompt, a text the person can give an AI tool. The prompt SHALL tell the tool never to ask for or print a secret. While Gmail is connected with Google on a self-hosted server, the Gmail row SHALL say that a Google app in Testing mode needs a new sign-in every 7 days. The live site SHALL show neither.
+
+#### Scenario: No Google client
+- **WHEN** a person opens Settings > Notifications on a self-hosted server with no Google client and presses Copy Setup Prompt
+- **THEN** the same text as in `docs/gmail-notifications.md` is copied
+
+#### Scenario: The live site
+- **WHEN** a person opens Settings > Notifications on the live site
+- **THEN** neither the prompt nor the 7-day line is shown

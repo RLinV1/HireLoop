@@ -42,6 +42,8 @@ class GmailConnection(BaseModel):
     read_checked_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
     read_through: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
     read_error: Mapped[str | None] = mapped_column(String(300))
+    read_codes: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    can_send: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
     __table_args__ = (
         CheckConstraint("method IN ('smtp', 'oauth')", name="gmail_connections_method_check"),

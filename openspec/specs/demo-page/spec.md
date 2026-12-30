@@ -2,20 +2,10 @@
 
 ## Purpose
 
-The "See HireLoop work" page at `/demo`: the animated demo film and an
-honest list of which job sites the extension fills. Rendering steps:
-`frontend/docs/demo-film.md`.
+The "See HireLoop work" page at `/demo`: the animated demo film. Rendering
+steps: `frontend/docs/demo-film.md`.
 
 ## Requirements
-
-### Requirement: Job sites scroll as a bar
-The demo page SHALL show the job sites as cards in a row that drifts sideways,
-pauses while pointed at, and stands still (scrollable by hand) when the
-visitor asks for reduced motion.
-
-#### Scenario: A visitor reads a card
-- **WHEN** the pointer rests on the job sites bar
-- **THEN** the bar stops moving
 
 ### Requirement: The demo video is sharp and shows the side panel
 The demo film SHALL be at least 1920 pixels wide and show the extension's
@@ -43,13 +33,11 @@ and companies are made up, and no real job site SHALL be used.
 
 ### Requirement: The demo video has a page linked from the header
 The site SHALL show the animated demo film at `/demo`, not on the home
-page, with a list of which hiring systems the extension fills and whether
-each was checked on a live posting or only on practice pages. The film SHALL
-start muted and be a file the app serves itself.
+page. The film SHALL start muted and be a file the app serves itself.
 
 #### Scenario: Opening the demo page from the header
 - **WHEN** a visitor presses "Demo" in the header
-- **THEN** `/demo` opens with the film and the "Which job sites it works on" list
+- **THEN** `/demo` opens with the film
 
 #### Scenario: The home page
 - **WHEN** a visitor opens `/`
