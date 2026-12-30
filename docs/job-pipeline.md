@@ -141,6 +141,10 @@ Jobright's links are never opened.
   after Jobright first had the job; else the jobright.ai link stays. A Workday read stops
   at the two-week window, so a job over 11 days old gets no link there. A new job waits for its
   company's next board read.
+- Jobright and `boards.csv` often name one company differently ("BMO", "Bank of Montreal").
+  `company_key` in `same_job.py` ignores spaces, and `_NAMES_AT` pairs a name with its
+  website. A pair needs both, so another company with that name never joins. When Jobright
+  jobs of a company with a board keep their jobright.ai link, check its name there first.
 - Jobright lists old jobs again as new. A job is dated by its id (the first 8 hex digits
   are the time Jobright first added it) when that is earlier than the listed day.
 - Jobright's own copies of one job in one place become one. A listed job a user

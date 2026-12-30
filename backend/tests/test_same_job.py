@@ -64,6 +64,28 @@ def test_an_internship_list_makes_a_silent_title_an_internship():
     assert read_title("Software Engineer Co-op", student=True).same(read_title("Software Engineer Co-op"))
 
 
+@pytest.mark.parametrize(("one", "other"), [
+    ("U-Haul", "Uhaul"),
+    ("Sun Life", "Sunlife"),
+    ("Dave & Buster's Inc.", "Dave & Busters"),
+    ("JP Morgan Chase", "JPMorganChase"),
+])
+def test_company_key_ignores_spaces_and_punctuation(one, other):
+    assert company_key(one) == company_key(other)
+
+
+@pytest.mark.parametrize(("listed", "website", "board"), [
+    ("BMO", "bmo.com", "Bank of Montreal"),
+    ("PNC", "pnc.com", "PNC Financial Services"),
+    ("The TJX Companies, Inc.", "tjx.com", "TJX"),
+    ("Cable One/Sparklight Careers", "cableone.biz", "Cable One"),
+    ("Nestl\u00e9", "nestle.com", "Nestle"),
+])
+def test_a_name_pair_joins_a_company_only_at_its_own_website(listed, website, board):
+    assert company_key(listed, website) == company_key(board)
+    assert company_key(listed, "example.com") != company_key(board)
+
+
 def test_company_key_drops_only_legal_words_and_the():
     assert company_key("The Boeing Company") == company_key("Boeing")
     assert company_key("Relay Technologies") != company_key("Relay")

@@ -29,7 +29,51 @@ _NAMES = {
     "general atomics aeronautical systems": "general atomics",
     "sambanova systems": "sambanova",
 }
-_NAMES_AT = {("shield", "shield.ai"): "shield ai"}
+_NAMES_AT = {
+    ("shield", "shield.ai"): "shield ai",
+    ("bmo", "bmo.com"): "bank of montreal",
+    ("pnc", "pnc.com"): "pnc financial services",
+    ("tjx companies", "tjx.com"): "tjx",
+    ("jll", "jll.com"): "jones lang lasalle jll",
+    ("hub international", "hubinternational.com"): "hub",
+    ("davita kidney care", "davita.com"): "davita",
+    ("carrier", "corporate.carrier.com"): "carrier global",
+    ("sedgwick", "sedgwick.com"): "sedgwick claims management services",
+    ("motorola solutions", "motorolasolutions.com"): "motorola",
+    ("cable one sparklight careers", "cableone.biz"): "cable one",
+    ("tgg", "tgg-accounting.com"): "tgg accounting",
+    ("blueprint", "bpcs.com"): "blueprint technologies",
+    ("baker tilly canada", "bakertilly.ca"): "baker tilly",
+    ("schweitzer engineering laboratories sel", "selinc.com"): "schweitzer engineering laboratories",
+    ("huntington national bank", "huntington.com"): "huntington bancshares",
+    ("allstate", "allstate.com"): "allstate insurance",
+    ("manulife", "manulife.com"): "manulife financial",
+    ("intercom", "intercom.com"): "fin",
+    ("alten technology usa", "altenusa.com"): "alten technology",
+    ("think academy u s", "thethinkacademy.com"): "think academy international education",
+    ("rocket lab", "rocketlabcorp.com"): "rocket lab usa",
+    ("parallel", "moveparallel.com"): "parallel systems",
+    ("boyd services", "boydgroup.com"): "boyd",
+    ("lpl financial", "lpl.com"): "lpl financial holdings",
+    ("la z boy incorporated", "la-z-boy.com"): "la z boy",
+    ("navy federal credit union", "navyfederal.org"): "navy federal",
+    ("wsp in the u s", "wsp.com"): "wsp",
+    ("grainger", "grainger.com"): "w w grainger",
+    ("hilton", "hilton.com"): "hilton worldwide",
+    ("booz allen hamilton", "boozallen.com"): "booz allen",
+    ("nestl", "nestle.com"): "nestle",
+    ("gallagher", "ajg.com"): "arthur j gallagher",
+    ("emerson", "emerson.com"): "emerson electric",
+    ("supermicro", "supermicro.com"): "super micro computer",
+    ("iff", "iff.com"): "international flavors fragrances",
+    ("wm", "wm.com"): "waste management",
+    ("kin", "kin.com"): "kin insurance",
+    ("health care service", "hcsc.com"): "hcsc",
+    ("arbella insurance", "arbella.com"): "arbella",
+    ("corning incorporated", "corning.com"): "corning",
+    ("barr engineering", "barr.com"): "barr",
+    ("icf", "icf.com"): "icf international",
+}
 _TERM = re.compile(
     r"\b(?:summer|fall|autumn|winter|20[2-3]\d|spring(?= 20[2-3]\d))\b|(?<=\b20[2-3]\d )spring\b"
 )
@@ -50,7 +94,7 @@ def norm(text: str | None) -> str:
 
 def company_key(company: str | None, domain: str | None = None) -> str:
     key = " ".join(_LEGAL.sub("", norm(company)).split())
-    return _NAMES_AT.get((key, domain)) or _NAMES.get(key, key)
+    return (_NAMES_AT.get((key, domain)) or _NAMES.get(key, key)).replace(" ", "")
 
 
 class Posting(NamedTuple):
