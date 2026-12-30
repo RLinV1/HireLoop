@@ -297,6 +297,10 @@
     const mine = { stopped: false };
     ns.control = mine;
     ns.running = true;
+    // The queue's Submit for me asks the frame's running fill, whose state
+    // (submitFor, handsOff) lives in this injection's closure. A second
+    // injection that returned above must not replace it.
+    ns.autoSubmit = autoSubmit;
     try {
       await runOnce(mine);
     } finally {
@@ -668,7 +672,6 @@
     }, SUBMIT_WAIT_MS);
     return true;
   }
-  ns.autoSubmit = autoSubmit;
 
   async function keepAnswers(results, account, view) {
     if (!ns.answers || !ns.answers.starts(results, account)) return;

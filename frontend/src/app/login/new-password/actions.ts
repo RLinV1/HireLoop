@@ -6,6 +6,7 @@ import { readAnswer } from "@/lib/api-answer";
 import { apiFetch, homePath, type AuthenticatedAccount } from "@/lib/auth";
 import { PASSWORD_SET } from "@/lib/has-password";
 import { passwordProblem } from "@/lib/password-check";
+import { recentEmailLinkSignIn } from "@/lib/recovery-session";
 import { getAccessToken } from "@/lib/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -22,10 +23,19 @@ export async function updatePassword(
 
   const token = await getAccessToken();
   if (!token) return { error: "Your reset link has expired. Please ask for a new one." };
+
+  // Only a session a reset (or other email) link opened a short while ago may
+  // skip the current password. Any other session changes it in Settings >
+  // Sign-In & Security, which asks for the old one (lib/recovery-session.ts).
+  const supabase = await createSupabaseServerClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  if (!recentEmailLinkSignIn(claimsData?.claims)) {
+    return { error: "Your reset link has expired. Please ask for a new one." };
+  }
+
   const problem = await passwordProblem(password, token);
   if (problem) return { error: problem };
 
-  const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.updateUser({ password, data: PASSWORD_SET });
 
   if (error) {

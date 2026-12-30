@@ -37,7 +37,7 @@ async function queueTab(press) {
   return q;
 }
 
-async function apply({ settings, cached = settings, answer = "I like careful billing work.", extra = "", refuse = false, until = (_, states) => states.includes("ready") }) {
+async function apply({ settings, cached = settings, answer = "I like careful billing work.", extra = "", refuse = false, again = false, until = (_, states) => states.includes("ready") }) {
   const dom = load("workday-short.html", { url: URL_AT }).window;
   Object.defineProperty(dom.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
   if (refuse) dom.__workday.refuse = true;
@@ -65,8 +65,11 @@ async function apply({ settings, cached = settings, answer = "I like careful bil
       },
     },
   };
-  compileFile("content/main.js", ["chrome", "globalThis", "window", "document", "location", "performance", "MutationObserver", "setTimeout"])(
+  const inject = () => compileFile("content/main.js", ["chrome", "globalThis", "window", "document", "location", "performance", "MutationObserver", "setTimeout"])(
     chrome, { __jfh: ns, jfhAts: {} }, dom, dom.document, dom.location, { now: () => 1e9, getEntriesByType: () => [] }, dom.MutationObserver, (fn, ms) => setTimeout(fn, ms).unref());
+  inject();
+  // Alt+Shift+F loads the page script again while the first fill still runs.
+  if (again) inject();
   const W = dom.__workday;
   const end = Date.now() + 90000;
   while (Date.now() < end && !W.submitted && !until(W, states)) await tick(50);
@@ -109,6 +112,12 @@ describe("Submit Without Review", { concurrency: 6 }, () => {
     const r = await apply({ settings: { submit_for_me: false }, cached: ON });
     assert.deepEqual(r.presses, []);
     assert.ok(r.states.includes("ready"), "the step itself was filled");
+  });
+
+  test("a second injection while the fill runs does not cancel the queue's Submit", async () => {
+    const r = await apply({ settings: ON, again: true, until: () => false });
+    assert.deepEqual(r.presses, ["My Information", "Application Questions", "Review"]);
+    assert.equal(r.submitted.why, "I like careful billing work.");
   });
 
   test("a CAPTCHA leaves the job to the person", async () => {

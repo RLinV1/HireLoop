@@ -459,6 +459,41 @@ test("one submit confirmed twice at once is tracked once", async () => {
   assert.equal(w.fetches.filter((f) => f.url.endsWith("/jobs/added-by-link")).length, 1);
 });
 
+test("a submit the server couldn't track stays pending, so the next load tries again", async () => {
+  const statuses = { "/jobs/added-by-link": 503 };
+  const applicant = "00000000-0000-4000-8000-000000000001";
+  const w = worker({ statuses, timers: false, answers: { "/jobs/added-by-link": { job_id: RESUME_A }, "/autofill/me": { applicant_id: applicant } } });
+  const sender = page("https://boards.greenhouse.io/acme/jobs/1", 5);
+  const job = { company: "Acme", title: "Intern" };
+  await send(w, { type: "submitAttempt", job, answers: [{ question: "Why us?", answer: "Because." }] }, sender);
+  const failed = await send(w, { type: "submitConfirmed", job }, sender);
+  assert.equal(failed.data, false);
+  const { pendingSubmits } = await w.chrome.storage.session.get("pendingSubmits");
+  assert.ok(pendingSubmits[5], "the pending submit is kept for checkTab");
+  assert.equal(pendingSubmits[5].answers[0].answer, "Because.");
+  delete statuses["/jobs/added-by-link"];
+  const tracked = await send(w, { type: "submitConfirmed", job }, sender);
+  assert.equal(tracked.data, true);
+  assert.ok(w.fetches.some((f) => f.url.endsWith(`/jobs/${RESUME_A}/applied`)));
+  const sent = w.fetches.find((f) => f.url.endsWith(`/applicants/${applicant}/applications/${RESUME_A}/sent`));
+  assert.equal(sent && sent.body.answers[0].answer, "Because.", "the answers kept from the first try are saved");
+});
+
+test("a submit that failed to track while the person signed out is not kept for the next one", async () => {
+  let fail;
+  const late = new Promise((resolve) => (fail = resolve));
+  const w = worker({ timers: false, statuses: { "/jobs/added-by-link": 503 }, answers: { "/jobs/added-by-link": late } });
+  const sender = page("https://boards.greenhouse.io/acme/jobs/1", 5);
+  const job = { company: "Acme", title: "Intern" };
+  await send(w, { type: "submitAttempt", job }, sender);
+  const confirming = send(w, { type: "submitConfirmed", job }, sender);
+  while (!w.fetches.some((f) => f.url.endsWith("/jobs/added-by-link"))) await new Promise((r) => setImmediate(r));
+  await send(w, { type: "signOut" }, POPUP);
+  fail({});
+  assert.equal((await confirming).data, false);
+  assert.equal((await w.chrome.storage.session.get("pendingSubmits")).pendingSubmits, undefined);
+});
+
 test("data still on its way when the applicant signs out is never kept", async () => {
   let answerMe;
   const me = new Promise((resolve) => (answerMe = resolve));
@@ -567,6 +602,21 @@ test("a Workday application that loads its page again between steps is filled ag
   tab.url = "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/NY/Other_R2/apply/applyManually";
   await load();
   assert.equal(fills(), 2, "another job is not filled");
+});
+
+test("a sign-out stops filling the Workday tabs a fill was following", async () => {
+  const job = "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/NY/Intern_R1";
+  const tab = { id: 5, url: `${job}/apply/applyManually` };
+  const w = worker({ tabs: [tab], timers: false });
+  const fills = () => w.injected.filter((i) => i.files?.includes("src/content/main.js")).length;
+  const load = async () => { w.listeners.updated(5, { status: "complete" }); await new Promise((r) => setTimeout(r, 150)); };
+  await send(w, { type: "followTab", on: true }, { ...page(tab.url, 5), frameId: 0, documentId: "one" });
+  await load();
+  await until(() => assert.equal(fills(), 1));
+  await send(w, { type: "signOut" }, POPUP);
+  assert.equal((await w.chrome.storage.session.get("followed")).followed, undefined);
+  await load();
+  assert.equal(fills(), 1, "signed out, the reload is left alone");
 });
 
 test("a tab whose icon was closed stays clear until the toolbar icon is pressed", async () => {
