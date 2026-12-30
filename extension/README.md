@@ -146,7 +146,7 @@ the check.
 | `GET /applicants/{id}/applications/next`, `PUT .../{job_id}/fill`, `POST .../{job_id}/finish` | Auto Apply's queue: the next jobs to open, each tab's fill state, and how a run ended (`src/queue.js`). |
 | `GET /applicants/{id}/gmail`, `GET /applicants/{id}/profile` | Email Notifications in Settings: whether the emails are connected, from which address, and whether any kind is on. The profile is read only when your server sends the emails itself. The panel gets only what the card shows. |
 | `POST /applicants/{id}/gmail/notify` | Asks your server to email you from your own Gmail about a tab that needs you or failed. Quietly not sent when Gmail is not connected or past `GMAIL_NOTICE_DAILY_CAP`. |
-| `POST /applicants/{id}/gmail/code` | Asks your server to look in your Gmail once for the verification code of the page at an address (see "Verification codes from Gmail"). 409 while the switch is off. |
+| `POST /applicants/{id}/gmail/code` | Asks your server to look in your Gmail once for the verification code, or on an envelope press the verification link, of the page at an address (see "Verification codes from Gmail"). 409 while the switch is off. |
 | `POST /site-accounts/typed` | The email and password you typed on a Create Account form yourself, sent when you press its button. |
 | `POST /site-accounts/for-page`, `POST /site-accounts/sign-in` | A job site's account for the page's Create Account or Sign In form (below). |
 
@@ -617,7 +617,7 @@ Notifications, off by default). It needs Google sign-in
 with permission to read Gmail, never an app password, on a server with a
 Google client. With it off, the extension waits for no code
 and asks for none, and you enter it yourself. An emailed link is always
-yours to open.
+yours to open: the envelope can only show it to you (below).
 
 Your server reads Gmail for a code at two times only:
 
@@ -641,6 +641,16 @@ domain, or its hiring system's. The envelope also accepts a sender from any
 known hiring system or a company on your tracker. It shows such a code in the
 panel with its sender and **Copy**, and types nothing. It shows a matching code
 the same way when it could not fill the box.
+
+Some sites, such as Workday, email a link instead. When the envelope finds no
+code but the page's own site sent a verification link, the panel says "Here's the
+email from ...", names the host the link opens, and shows **Open Verification
+Link**. Nothing opens until you press it. The extension checks the link again
+at the press: https, and the page's own host or its hiring system's. On a
+`myworkdayjobs.com` page only the same host counts. The rest of the rules are in
+`../docs/email_tracker.md`. The automatic wait never shows a link. The link stays in
+the panel's memory only, and goes when the page or tab changes, you sign out or
+the panel closes.
 
 **Verify** is pressed for you only in a tab Auto Apply opened, once for each
 tab and site, with both **Submit for me** and **Create Accounts for Me** on. The

@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 from docx import Document
 
-from app.services.gmail_codes import code_in
+from app.services.gmail_codes import code_in, link_for
 from app.services.gmail_reading import classify, parse
 from app.services.resume_contact import read_contact
 from app.services.text_extraction import (
@@ -30,6 +30,17 @@ def test_a_hostile_email_is_read_quickly(pump):
     began = time.perf_counter()
     classify(parse(message))
     assert time.perf_counter() - began < 3
+
+
+@pytest.mark.parametrize("pump", [
+    "<a ", "<a href=https://a.icims.com/verify>", "<a>verify ", "https://", "https://a.icims.com/verify ", "verify\n", "(", "%25"])
+def test_a_hostile_email_gives_up_its_links_quickly(pump):
+    message = _message(pump * (300_000 // len(pump)))
+    message["payload"]["headers"] = [{"name": "From", "value": "x@icims.com"}]
+    began = time.perf_counter()
+    email = parse(message)
+    link_for([email], "a.icims.com", email.at)
+    assert time.perf_counter() - began < 5
 
 
 @pytest.mark.parametrize("pump", ["code: 1234 ", "1234, ", "1234.\n\n", "code is ", "verification ", "a.\n \n", " \n"])

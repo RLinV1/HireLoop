@@ -7,7 +7,7 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from email.utils import parseaddr
 
 import httpx
@@ -86,6 +86,7 @@ class Email:
     subject: str
     body: str
     at: datetime.datetime
+    markup: str = field(default="", repr=False)
 
 
 @dataclass(frozen=True)
@@ -173,11 +174,11 @@ def parse(message: dict) -> Email | None:
     if not message.get("internalDate"):
         return None
     body = _text(payload, "text/plain")
+    markup = " ".join(_text(payload, "text/html")[:HTML_MAX].split())
     if not body.strip():
-        markup = " ".join(_text(payload, "text/html")[:HTML_MAX].split())
         body = text_of(markup).replace("\n", "\n\n")
     return Email(
-        id=message["id"], sender=headers.get("from", ""), subject=headers.get("subject", ""), body=body[:50_000],
+        id=message["id"], sender=headers.get("from", ""), subject=headers.get("subject", ""), body=body[:50_000], markup=markup,
         at=datetime.datetime.fromtimestamp(int(message["internalDate"]) / 1000, datetime.UTC))
 
 

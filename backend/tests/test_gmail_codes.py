@@ -157,10 +157,152 @@ def test_a_code_in_an_html_table():
     assert gmail_codes.code_in(message) == "482913"
 
 
+OTP = "Workday <no-reply@otp.workday.com>"
+LINK = f"https://{PAGE}/en-US/Careers/activate/made-up-token/?redirect=%2Fen-US%2FCareers%2Flogin"
+
+
+def _linked(address: str = LINK, words: str = "Verify your account", sender: str = OTP, minutes: int = 1, more: str = ""):
+    markup = f'<p>Hello</p><a href="{address}">{words}</a>{more}'
+    return gmail_reading.Email(
+        id=str(minutes), sender=sender, subject="Verify your candidate account", body="Hello", markup=markup,
+        at=SINCE + datetime.timedelta(minutes=minutes))
+
+
+def _link(messages, host: str = PAGE) -> str | None:
+    found = gmail_codes.link_for(messages, host, SINCE)
+    return found and found.url
+
+
+def test_the_verification_link_of_the_page():
+    assert gmail_codes.link_for([_linked()], PAGE, SINCE) == gmail_codes.Link(
+        LINK, OTP, SINCE + datetime.timedelta(minutes=1))
+
+
+@pytest.mark.parametrize("address", [
+    LINK.replace("https://", "http://"),
+    LINK.replace("https://", "https://sam@"),
+    LINK.replace("https://", "https://sam:pw@"),
+    LINK.replace(PAGE, f"{PAGE}:8443"),
+    LINK.replace(PAGE, f"{PAGE}."),
+    LINK.replace(PAGE, "other.wd5.myworkdayjobs.com"),
+    LINK.replace(PAGE, "wd5.myworkdaysite.com"),
+    LINK.replace(PAGE, f"{PAGE}.evil.example"),
+    LINK.replace(PAGE, "evil.example"),
+    LINK.replace("acme", "\u0430cme"),
+    LINK.replace(PAGE, f"evil.example\\@{PAGE}"),
+    f"https://{PAGE}/activate/x?next=https://evil.example/",
+    f"https://{PAGE}/activate/x?next=https%3A%2F%2Fevil.example",
+    f"https://{PAGE}/activate/x?next=%2F%2Fevil.example",
+    f"https://{PAGE}/activate/x?next=%252F%252Fevil.example",
+    f"https://{PAGE}/activate/x?next=/%5Cevil.example",
+    f"https://{PAGE}/activate/{'x' * 2000}",
+    f"https://{PAGE}/ls/click?upn=x",
+    f"https://{PAGE}/unsubscribe/verify",
+    f"https://{PAGE}/privacy",
+    f"https://{PAGE}/help/verify",
+    "javascript:alert(1)",
+    "https://[",
+    "/activate/x",
+    "",
+])
+def test_an_unsafe_or_other_address_is_no_link(address):
+    assert _link([_linked(address)]) is None
+
+
+@pytest.mark.parametrize("words", [
+    "Unsubscribe", "Verify your email preferences", "Privacy policy: how we verify you", "Need help verifying?",
+    "Deactivate my account",
+])
+def test_a_link_of_another_kind_is_not_chosen(words):
+    assert _link([_linked(words=words)]) is None
+
+
+@pytest.mark.parametrize(("address", "words", "yes"), [
+    (f"https://{PAGE}/x/1", "Verify Account", True),
+    (f"https://{PAGE}/x/1", "Activate", True),
+    (f"https://{PAGE}/x/1", "<b>Confirm</b> your email", True),
+    (LINK, "here", True),
+    (f"https://{PAGE}/x/1", "View jobs", False),
+])
+def test_the_link_is_chosen_by_its_words_or_path(address, words, yes):
+    assert _link([_linked(address, words)]) == (address if yes else None)
+
+
+@pytest.mark.parametrize(("host", "link_host", "sender", "yes"), [
+    ("careers-acme.icims.com", "careers-acme.icims.com", "x@talent.icims.com", True),
+    ("careers-acme.icims.com", "login.icims.com", "x@talent.icims.com", True),
+    ("careers-acme.icims.com", "click.icims.com", "x@talent.icims.com", False),
+    ("careers-acme.icims.com", "url1234.icims.com", "x@talent.icims.com", False),
+    ("careers-acme.icims.com", "boards.greenhouse.io", "x@talent.icims.com", False),
+    ("wd5.myworkdaysite.com", "acme.wd5.myworkdayjobs.com", OTP, True),
+    ("boards.greenhouse.io", "x.greenhouse-mail.io", "x@greenhouse-mail.io", False),
+    ("careers.acme.com", "careers.acme.com", "x@acme.com", True),
+    ("careers.acme.com", "login.acme.com", "x@acme.com", False),
+    ("careers.acme.com", "careers.acme.com", OTP, False),
+    ("careers.acme.co.uk", "other.co.uk", "x@acme.co.uk", False),
+    (PAGE, PAGE, "Workday <x@workday.com.evil.example>", False),
+    (PAGE, PAGE, "x@talent.icims.com", False),
+])
+def test_a_link_needs_the_pages_own_system_and_sender(host, link_host, sender, yes):
+    address = f"https://{link_host}/verify/x"
+    assert _link([_linked(address, sender=sender)], host) == (address if yes else None)
+
+
+def test_two_links_give_none_and_a_repeated_one_counts_once():
+    again = LINK.replace("made-up-token", "second-token")
+    assert _link([_linked(more=f'<a href="{LINK}">Activate</a>')]) == LINK
+    assert _link([_linked(more=f'<a href="{again}">Activate</a>')]) is None
+    assert _link([_linked(), _linked(again, sender="x@myworkday.com")]) is None
+    assert _link([_linked(again, minutes=5), _linked()]) == again
+    assert _link([_linked(minutes=-1)]) is None
+
+
+@pytest.mark.parametrize("body", [
+    f"Click the link below to verify your account:\n\n{LINK}\n\nThanks",
+    f"Welcome.\n\n<{LINK}>.\n\nPrivacy: https://{PAGE}/privacy",
+])
+def test_a_link_in_a_plain_email(body):
+    assert _link([_email("Verify", body, OTP)]) == LINK
+
+
+def test_the_line_before_a_plain_link_names_it():
+    address = f"https://{PAGE}/x/1"
+    assert _link([_email("Hello", f"Verify your account:\n\n{address}", OTP)]) == address
+    assert _link([_email("Hello", f"Verify your account soon.\nSee our jobs:\n{address}", OTP)]) is None
+
+
+async def test_the_route_answers_a_link_only_for_the_envelope(oauth, inbox, caplog):  # noqa: F811
+    me, at = uuid.uuid4(), _now()
+    caplog.set_level("DEBUG")
+    inbox("m1", "Verify your candidate account", f"Verify your account: {LINK}", sender=OTP, at=at)
+    async with _fake(me, _row(me)) as client:
+        assert (await _ask(client, me)).json() == NOTHING | {"reason": "none"}
+        answer = await _ask(client, me, wide=True)
+        said = answer.json()
+        assert datetime.datetime.fromisoformat(said.pop("at")) == at
+        assert said == {"code": None, "sender": OTP, "for_page": True, "reason": "none", "link": LINK}
+        assert answer.headers["cache-control"] == "no-store"
+        inbox("m2", "Verify", CODE_BODY, sender=SENDER, at=at)
+        said = (await _ask(client, me, wide=True)).json()
+        assert (said["code"], said["link"]) == ("482913", None)
+    assert "made-up-token" not in caplog.text
+    assert not any(PAGE in str(one.url) for one in inbox.seen)
+
+
+def test_an_html_email_keeps_its_links():
+    markup = f'<p>Welcome</p><a\nhref="{LINK}&amp;a=b">Verify</a>'
+    data = base64.urlsafe_b64encode(markup.encode()).decode()
+    message = gmail_reading.parse({"id": "m1", "internalDate": str(int(SINCE.timestamp() * 1000)), "payload": {
+        "headers": [{"name": "From", "value": OTP}], "parts": [
+            {"mimeType": "text/plain", "body": {"data": base64.urlsafe_b64encode(b"Welcome").decode()}},
+            {"mimeType": "text/html", "body": {"data": data}}]}})
+    assert _link([message]) == f"{LINK}&a=b"
+
+
 URL = f"https://{PAGE}/en-US/careers/login?token=x"
 SENDER = "Acme <acme@myworkday.com>"
 CODE_BODY = "Your verification code is 482913."
-NOTHING = {"code": None, "sender": None, "at": None, "for_page": False}
+NOTHING = {"code": None, "sender": None, "at": None, "for_page": False, "link": None}
 
 
 def _now() -> datetime.datetime:
@@ -252,7 +394,7 @@ async def test_the_route_answers_the_code_or_why_not(oauth, inbox, caplog):  # n
         assert answer.headers["cache-control"] == "no-store"
         said = answer.json()
         assert datetime.datetime.fromisoformat(said.pop("at")) == at
-        assert said == {"code": "482913", "sender": SENDER, "for_page": True, "reason": None}
+        assert said == {"code": "482913", "sender": SENDER, "for_page": True, "reason": None, "link": None}
         inbox("m2", "Verify", "Your verification code is 111111.", sender="x@workday.com", at=at)
         assert (await _ask(client, me, since=at.isoformat())).json() == NOTHING | {"reason": "several"}
     assert "482913" not in caplog.text

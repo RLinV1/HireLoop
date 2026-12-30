@@ -94,9 +94,9 @@ though it only passes them between the page and the user's own server:
 
 - Personally identifiable information (name, email, address, phone)
 - Authentication information (HireLoop password at sign-in; job-site passwords;
-  a verification code from the user's own server)
-- Personal communications: yes (the sender of the email that held a code, and the
-  code, from the user's own server; never the email's subject or text)
+  a verification code or link from the user's own server)
+- Personal communications: yes (the sender of the email that held a code or a
+  verification link, and that code or link, from the user's own server; never the email's subject or text)
 - Location: no (beyond the address the user saved on their profile, covered
   above)
 - Web history: yes (the address and title of a job page open beside the panel,
