@@ -2,13 +2,44 @@ import Foundation
 import HireLoopCore
 import Security
 
-/// The signed-in session, in the Keychain: this device only, readable after
-/// the first unlock, never synced to iCloud or moved to another phone by a
-/// backup. The last value is also kept in memory, so a Keychain refusal
-/// (an unsigned build on a simulator) still signs in until the app quits.
+/// One Keychain item: this device only, readable after the first unlock,
+/// never synced to iCloud or moved to another phone by a backup.
+private struct KeychainItem {
+    let service: String
+    let account: String
+
+    private var base: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+    }
+
+    func read() -> Data? {
+        var query = base
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        return SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess ? item as? Data : nil
+    }
+
+    func write(_ data: Data?) {
+        SecItemDelete(base as CFDictionary)
+        guard let data else { return }
+        var add = base
+        add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        add[kSecAttrSynchronizable as String] = false
+        SecItemAdd(add as CFDictionary, nil)
+    }
+}
+
+/// The signed-in session, in the Keychain (`KeychainItem`). The last value
+/// is also kept in memory, so a Keychain refusal (an unsigned build on a
+/// simulator) still signs in until the app quits.
 final class KeychainSessionStore: SessionStore, @unchecked Sendable {
-    private let service = "io.github.rlinv1.hireloop.session"
-    private let account = "session"
+    private let item = KeychainItem(service: "io.github.rlinv1.hireloop.session", account: "session")
     private let lock = NSLock()
     private var cached: Session??
 
@@ -16,16 +47,7 @@ final class KeychainSessionStore: SessionStore, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         if let cached { return cached }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        let session = status == errSecSuccess ? (item as? Data).flatMap { try? JSONDecoder().decode(Session.self, from: $0) } : nil
+        let session = item.read().flatMap { try? JSONDecoder().decode(Session.self, from: $0) }
         cached = .some(session)
         return session
     }
@@ -34,18 +56,35 @@ final class KeychainSessionStore: SessionStore, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         cached = .some(session)
-        let base: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-        ]
-        SecItemDelete(base as CFDictionary)
-        guard let session, let data = try? JSONEncoder().encode(session) else { return }
-        var add = base
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        add[kSecAttrSynchronizable as String] = false
-        SecItemAdd(add as CFDictionary, nil)
+        item.write(session.flatMap { try? JSONEncoder().encode($0) })
+    }
+}
+
+/// The deck's unsent swipes and Undo (`SavedDeck`), in the Keychain beside
+/// the session (as Android encrypts them beside its tokens): the jobs a user
+/// swiped, their applicant id and server are theirs, so they stay out of
+/// backups. Kept in memory too, as the session is.
+final class KeychainDeckStore: @unchecked Sendable {
+    static let shared = KeychainDeckStore()
+    private let item = KeychainItem(service: "io.github.rlinv1.hireloop.session", account: "savedDeck")
+    private let lock = NSLock()
+    private var cached: Data??
+
+    func load() -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached { return cached }
+        let data = item.read()
+        cached = .some(data)
+        return data
+    }
+
+    func save(_ data: Data?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard cached != .some(data) else { return }
+        cached = .some(data)
+        item.write(data)
     }
 }
 
@@ -82,11 +121,24 @@ struct Settings {
     func keepContract(_ text: String?) { defaults.set(text, forKey: "contract") }
 
     /// The deck's unsent swipes and Undo (`SavedDeck`), for the next launch
-    /// after a kill. Job postings only, no token; dropped at sign-out.
+    /// after a kill. Job postings only, no token; dropped at sign-out. In the
+    /// Keychain (`KeychainDeckStore`); an app older than that kept it here in
+    /// the settings, and the first read moves it.
     var savedDeck: Data? {
-        get { defaults.data(forKey: "savedDeck") }
-        nonmutating set { defaults.set(newValue, forKey: "savedDeck") }
+        get {
+            if let old = defaults.data(forKey: Settings.oldDeckKey) {
+                defaults.removeObject(forKey: Settings.oldDeckKey)
+                if KeychainDeckStore.shared.load() == nil { KeychainDeckStore.shared.save(old) }
+            }
+            return KeychainDeckStore.shared.load()
+        }
+        nonmutating set {
+            defaults.removeObject(forKey: Settings.oldDeckKey)
+            KeychainDeckStore.shared.save(newValue)
+        }
     }
+
+    private static let oldDeckKey = "savedDeck"
 
     /// False on the first launch after an install. The Keychain outlives a
     /// delete of the app, so a session left from an earlier install is
@@ -97,6 +149,7 @@ struct Settings {
     }
 
     func clearAll() {
-        for key in ["serverAddress", "webAddress", "postedWithin", "deckFilters", "contract", "savedDeck", "installed"] { defaults.removeObject(forKey: key) }
+        for key in ["serverAddress", "webAddress", "postedWithin", "deckFilters", "contract", Settings.oldDeckKey, "installed"] { defaults.removeObject(forKey: key) }
+        KeychainDeckStore.shared.save(nil)
     }
 }

@@ -337,5 +337,15 @@ public struct AutoApplySettings: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case submitForMe = "submit_for_me", tickTerms = "tick_terms", swipeDeck = "swipe_deck"
     }
+
+    /// A key the server leaves out takes its default (as Android's and the
+    /// website's), so an older or newer server's answer still reads.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = AutoApplySettings()
+        submitForMe = try c.decodeIfPresent(Bool.self, forKey: .submitForMe) ?? defaults.submitForMe
+        tickTerms = try c.decodeIfPresent(Bool.self, forKey: .tickTerms) ?? defaults.tickTerms
+        swipeDeck = try c.decodeIfPresent(Bool.self, forKey: .swipeDeck) ?? defaults.swipeDeck
+    }
 }
 
