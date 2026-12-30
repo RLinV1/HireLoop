@@ -1250,3 +1250,54 @@ async def test_a_cycle_hands_back_all_a_jobright_companys_boards_listed(database
     )
     await worker.run_cycle(get_engine(), full=True, seen=one)
     assert one == {}
+
+
+async def test_a_company_is_linked_once_all_its_boards_are_stored_and_a_later_stop_keeps_it(
+    database, tmp_path, monkeypatch
+):
+    from workit_scraper.board_read import BoardRead, ReadStatus
+
+    from app.schemas.jobs import JobListing
+    from app.scripts.import_jobs import import_feed
+
+    path = tmp_path / "boards.csv"
+    path.write_text(
+        "ats,token,company\ngreenhouse,acme,Acme\ngreenhouse,globex,Globex\nworkday,globex.wd1/x,Globex\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(schedules, "BOARDS_CSV", path)
+    monkeypatch.setattr(worker, "BATCH_BOARDS", 1)
+    jobs = {
+        "acme": dataclasses.replace(_job("Software Engineer (Starship)", 1), places=("Austin, TX",)),
+        "globex": dataclasses.replace(_job("Data Engineer (Rocket)", 2), places=("Austin, TX",)),
+    }
+    urls = {name: f"https://jobright.ai/jobs/info/{name}" for name in jobs}
+
+    async def listed():
+        async with get_engine().connect() as conn:
+            return set((await conn.scalars(text("SELECT apply_url FROM job_postings"))).all())
+
+    def read(board, robots=None):
+        if board.ats == "workday":
+            return BoardRead(ReadStatus.SKIPPED, reason="too large"), [], 1.0
+        return BoardRead(ReadStatus.OK, jobs=[jobs[board.token]]), [], 1.0
+
+    monkeypatch.setattr(worker, "read_board_listing", read)
+
+    async def stopped(*args, **kwargs):
+        assert await listed() == {jobs["acme"].apply_url, urls["globex"]}
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(worker, "fetch_descriptions", stopped)
+    async with get_engine().begin() as conn:
+        await _seed_cycle_lease(conn)
+        await schedules.sync_catalog(conn, path)
+        await import_feed(conn, [JobListing(
+            id=url, title=jobs[name].title, company=name.title(), apply_url=url, experience_level="new_grad",
+            work_style=None, location="Austin, TX", posted_at=None, logo_url=None,
+            source="jobright",
+        ) for name, url in urls.items()], close_missing=False)
+
+    with pytest.raises(asyncio.CancelledError):
+        await worker.run_cycle(get_engine(), full=True, seen={})
+    assert await listed() == {jobs["acme"].apply_url, urls["globex"]}

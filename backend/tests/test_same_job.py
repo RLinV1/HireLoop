@@ -168,5 +168,5 @@ def test_a_job_near_the_windows_edge_may_be_an_unseen_older_posting(days, can):
     now = dt.datetime(2026, 12, 24, tzinfo=dt.UTC)
     first = (now - dt.timedelta(days=days)).isoformat()
     either = SimpleNamespace(posted_at=first)
-    assert _can_be(either, either, True, now) is can
-    assert _can_be(either, either, False, now)
+    assert _can_be(either, either.posted_at, True, now) is can
+    assert _can_be(either, either.posted_at, False, now)
