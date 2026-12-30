@@ -12,6 +12,7 @@ The app adds:
   Need Me** in the icon's menu. On a Mac, the Dock icon shows the count.
 - **Open at Login** in the icon's menu, so the notifications keep coming.
 - **View > Appearance**: System, Light or Dark.
+- **Edit > Find** (Cmd+F or Ctrl+F): finds text on the page.
 - **File > Change Server**: signs you out (the session ends on the server
   too) and asks for another address.
 

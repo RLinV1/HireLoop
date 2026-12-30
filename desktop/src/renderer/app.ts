@@ -77,11 +77,70 @@ function draw(state: AppState) {
   );
 }
 
+function findBar(): HTMLElement {
+  const box = h("input", {
+    type: "search",
+    id: "find-text",
+    "aria-label": "Find on this page",
+    placeholder: "Find on this page",
+    spellcheck: "false",
+    maxlength: "1000",
+  });
+  const count = h("span", { id: "find-count", role: "status" });
+  const look = (next: boolean, forward = true) => {
+    if (!next || !box.value) count.textContent = "";
+    void bridge.find({ text: box.value, next, forward });
+  };
+  const button = (label: string, press: () => void) => {
+    const b = h("button", { type: "button" }, label);
+    b.addEventListener("click", press);
+    return b;
+  };
+  const close = () => {
+    drawFind(false);
+    void bridge.closeFind();
+  };
+  const bar = h(
+    "div",
+    { class: "find", role: "search" },
+    box,
+    count,
+    button("Previous", () => look(true, false)),
+    button("Next", () => look(true)),
+    button("Done", close),
+  );
+  box.addEventListener("input", () => look(false));
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing) look(true, !e.shiftKey);
+  });
+  bar.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+  });
+  bridge.onFound(({ at, of }) => {
+    count.textContent = box.value ? (of ? `${at} of ${of}` : "No matches") : "";
+  });
+  return bar;
+}
+
+const find = findBar();
+
+function drawFind(open: boolean) {
+  if (!open) return find.remove();
+  if (!find.isConnected) document.body.prepend(find);
+  const box = find.querySelector("input")!;
+  box.focus();
+  box.select();
+  if (box.value) void bridge.find({ text: box.value, next: false, forward: true });
+}
+
+bridge.onFindBar(drawFind);
+
 let state: AppState;
 
 bridge.onStatus((status: WebStatus) => {
   if (!state) return;
   state = { ...state, status, address: status.address ?? state.address };
+  if (status.phase !== "shown") drawFind(false);
   draw(state);
 });
 
