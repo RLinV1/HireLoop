@@ -46,7 +46,11 @@ plain character (checked on Python 3.12 and 3.14).
 - The match walks the pattern's parts with `str.find`, with no regex, so a
   hostile file cannot make it backtrack.
 - Crawl-delay is read separately and its group is chosen as before
-  (`polite._Rules`).
+  (`polite._Rules`): the group's first number counts.
+- Only the first 500 KiB and 50,000 lines are read, as Google reads robots.txt,
+  and both passes are linear in the file's length. urllib's own parser is not
+  run: on Python 3.13 it took minutes on a hostile file, and the API reads
+  robots.txt for a company logo from a public route.
 
 ## Where postings are missed
 
