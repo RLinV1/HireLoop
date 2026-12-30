@@ -95,6 +95,7 @@ class CodeAnswer(BaseModel):
     at: datetime.datetime | None = None
     for_page: bool = False
     reason: Literal["none", "several"] | None = None
+    link: str | None = None
 
 
 class CheckResult(BaseModel):
