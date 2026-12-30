@@ -111,7 +111,11 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   `ClientSessionStore` for each `HireLoopApi` it makes and retires it on
   sign-out or when a new client takes over, so a request still in flight
   from the old client reads as signed out: it can never send the next
-  sign-in's tokens to the old server or clear them.
+  sign-in's tokens to the old server or clear them. A read that writes the
+  view model's state when it lands (the filter lists, the website address,
+  the contract) checks `api === client` first. `leave()` clears the saved
+  session itself (`sessions.save(null)`), since the retired store no longer
+  writes.
 - **Tokens stay on the phone**: `EncryptedSharedPreferences`,
   `allowBackup="false"`, and `res/xml/data_extraction_rules.xml`, which
   leaves everything out of cloud backups and phone-to-phone transfers
@@ -214,7 +218,10 @@ to find by something other than its text has a `testTag` (`swipe-card`,
     message listener and a document-start script, both limited to the
     website's origin and the main frame;
   - allows no file or content access, no mixed content, no third-party
-    cookies, and cancels on any certificate error.
+    cookies, and cancels on any certificate error;
+  - survives a gone renderer (`onRenderProcessGone` returns true): the dead
+    view is destroyed and `WebHolder.renders` keys a new one, which opens
+    the tab's page again. Returning false would close the app.
 - **The website comes from `GET /autofill/config`'s `web_url`**, the
   server's `WEB_URL`. A loopback `web_url` (the self-host default) becomes
   the API's host with the website's port (`WebAddress.guess`); the user can
