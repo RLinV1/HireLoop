@@ -17,6 +17,7 @@ function github({
   polls = 2,
   appearsAfter = 0,
   refuseApproval = false,
+  skipped = [],
 } = {}) {
   const approved = [];
   const seen = {};
@@ -27,6 +28,7 @@ function github({
     approved,
     sha: SHA,
     files: FILES,
+    skipped,
     now: () => clock,
     sleep: async (ms) => {
       clock += ms;
@@ -39,10 +41,11 @@ function github({
       const approve = /^actions\/runs\/(\d+)\/approve$/.exec(path);
       if (approve) {
         assert.ok(body);
-        if (refuseApproval) throw new Error("HTTP 403");
         const file = Object.keys(state).find(
           (f) => state[f].id === Number(approve[1]),
         );
+        if (refuseApproval === true || refuseApproval === file)
+          throw new Error("HTTP 403");
         approved.push(file);
         state[file].status = "queued";
         state[file].conclusion = null;
@@ -56,7 +59,7 @@ function github({
       seen[file] = (seen[file] ?? 0) + 1;
       if (seen[file] <= appearsAfter) return { workflow_runs: [] };
       state[file] ??= {
-        id: 100 + FILES.indexOf(file),
+        id: 100 + Object.keys(state).length,
         html_url: `https://github.test/${file}`,
         ...(start[file] ?? {
           status: "completed",
@@ -139,4 +142,47 @@ test("keeps waiting when GitHub fails to answer one poll", async () => {
   };
   await runChecks(gh);
   assert.ok(failed);
+});
+
+test("approves the skipped workflows' held runs once and does not wait for them", async () => {
+  const gh = github({
+    skipped: ["desktop.yml", "extension-browser.yml"],
+    results: { "desktop.yml": "never", "extension-browser.yml": "never" },
+  });
+  await runChecks(gh);
+  assert.deepEqual(gh.approved.sort(), [
+    "ci.yml",
+    "desktop.yml",
+    "extension-browser.yml",
+    "openspec.yml",
+  ]);
+});
+
+test("leaves a skipped workflow alone when its run is not held", async () => {
+  const gh = github({
+    skipped: ["desktop.yml"],
+    start: { "desktop.yml": { status: "completed", conclusion: "skipped" } },
+  });
+  await runChecks(gh);
+  assert.deepEqual(gh.approved.sort(), ["ci.yml", "openspec.yml"]);
+});
+
+test("a skipped workflow that fails or is refused does not hold back the release", async () => {
+  const gh = github({
+    skipped: ["desktop.yml", "desktop-stack.yml"],
+    refuseApproval: "desktop.yml",
+    results: { "desktop-stack.yml": "failure" },
+  });
+  await runChecks(gh);
+  assert.deepEqual(gh.approved.sort(), [
+    "ci.yml",
+    "desktop-stack.yml",
+    "openspec.yml",
+  ]);
+});
+
+test("asks again for a skipped workflow whose run has not started yet", async () => {
+  const gh = github({ skipped: ["desktop.yml"], appearsAfter: 1 });
+  await runChecks(gh);
+  assert.ok(gh.approved.includes("desktop.yml"));
 });
