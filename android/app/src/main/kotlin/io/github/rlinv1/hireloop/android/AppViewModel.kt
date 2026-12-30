@@ -25,19 +25,24 @@ import io.github.rlinv1.hireloop.core.ServerAddress
 import io.github.rlinv1.hireloop.core.Stats
 import io.github.rlinv1.hireloop.core.Swipe
 import io.github.rlinv1.hireloop.core.SwipeDeck
+import io.github.rlinv1.hireloop.core.SwipeSender
 import io.github.rlinv1.hireloop.core.Unreachable
 import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.WebSignIn
 import io.github.rlinv1.hireloop.core.autoApplySource
 import io.github.rlinv1.hireloop.core.deckSource
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
+
+private val swipeSender = SwipeSender(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
 
 sealed interface Screen {
     data object Starting : Screen
@@ -90,6 +95,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     var deck: SwipeDeck? = null
         private set
+
+    var autoApplyShowing = false
 
     private val _signingOut = MutableStateFlow(false)
     /** Sign out waits on the server (it ends the session there too); the buttons show it. */
@@ -247,6 +254,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun openAccount() {
         val client = api ?: return
+        swipeSender.settle()
+        if (api !== client) return
         try {
             val account = client.me()
             if (account.accountType != "applicant") {
@@ -386,17 +395,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun swipe(direction: Swipe) {
         val d = deck ?: return
-        viewModelScope.launch {
+        swipeSender.launch {
             d.swipe(direction)
-            if (direction == Swipe.RIGHT) refreshStats()
+            if (direction == Swipe.RIGHT && autoApplyShowing) refreshStats()
         }
     }
 
     fun undo() {
         val d = deck ?: return
-        viewModelScope.launch {
+        swipeSender.launch {
             d.undo()
-            refreshStats()
+            if (autoApplyShowing) refreshStats()
         }
     }
 
@@ -413,7 +422,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * when it is the one showing, reads its numbers again. Cards still on
      * the deck stay as they are.
      */
-    fun cameBack(autoApplyShowing: Boolean) {
+    fun cameBack() {
         if (_screen.value !is Screen.SignedIn) return
         if (deck?.state?.value?.needsReload == true) reloadDeck()
         if (autoApplyShowing) {

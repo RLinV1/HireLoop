@@ -129,6 +129,8 @@ when the screens change.
   the website's `swipe/card.ts` and both phone apps together.
 - **Back in front** (`willEnterForeground`), an empty deck loads again and
   the Auto Apply tab reads its numbers again (`AppModel.cameBack`).
+- **A swipe reads the statistics again only while the Auto Apply tab shows**;
+  opening the tab reads them anyway.
 - **Only the newest answer shows**: statistics reads go through `Latest`,
   and sign-out drops every read in flight. A request that ends after the
   client changed writes nothing (`api === client`), the website's address
