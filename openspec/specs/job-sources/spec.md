@@ -669,6 +669,10 @@ SHALL stay. HireLoop SHALL NOT request a jobright.ai page.
 - **WHEN** a job's board no longer lists it and Jobright still does
 - **THEN** the job stays closed
 
+#### Scenario: Two names for one company
+- **WHEN** Jobright names a company differently from HireLoop's catalog, and the name and website are a known pair or the names differ only in spaces or punctuation
+- **THEN** its Jobright jobs are matched to that company's boards
+
 ### Requirement: Two postings are one job by title, place and number
 
 Titles SHALL be compared as words without season, year, work style and new-grad
