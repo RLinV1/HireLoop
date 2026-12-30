@@ -253,8 +253,8 @@ has written documentation (`openspec/README.md` has the commands).
    wait for a second go-ahead, as the `openspec-propose` skill would.
 4. Archive in the same pull request, as its last commit:
    `openspec archive <name> --yes`. This merges the deltas into
-   `openspec/specs/` and moves the change to `changes/archive/`. Pull requests
-   auto-merge, so a change left unarchived would sit in `changes/` forever.
+   `openspec/specs/` and moves the change to `changes/archive/`. A change
+   left unarchived when its pull request merges would sit in `changes/` forever.
 5. CI (`.github/workflows/openspec.yml`) runs `openspec validate --all
 --strict`; fix what it reports.
 
@@ -324,16 +324,15 @@ of its files. When you learn something the hard way, write it into the nearest
 
 - One pull request per change, each with its own OpenSpec change (above).
   Branch off `main` and open a pull request to `main`.
-- **Turn on auto-merge for every pull request you open**, right after you open
-  it: `gh pr merge <number> --auto --squash`. GitHub then merges it once the
-  required checks pass, so never start a task to wait for checks. Raymond asked
-  for this (2026-12-27) because pull requests without it sat waiting.
+- **Never merge a pull request or turn on auto-merge unless Raymond asks for that
+  pull request** (Raymond's call, 2026-12-30): a merge goes to the live site. Open
+  it, say it is ready, and stop. Never start a task to wait for checks.
   - Open it only when it is finished: a green `main` deploys to the live site by
     itself. Tell the user about any migration or risk when you open it.
   - The website tour runs weekly, not on pull requests. After a large website
-    change, start it by hand and read its result before you turn on auto-merge
+    change, start it by hand and read its result before you say it is ready
     (`docs/ci.md`, "The website tour").
-  - Only your own pull requests, and never the release one (below).
+  - Never merge the release one (below).
 - **Branch names say what the branch does:** `<type>/<topic>`, where `type`
   is the pull request's Conventional Commit type and `topic` is a few
   lowercase kebab-case words (`feat/auto-track-submit`,
