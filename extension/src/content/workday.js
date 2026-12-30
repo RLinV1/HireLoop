@@ -30,6 +30,7 @@
   const MAX_PANELS = 8;
   const MAX_SKILLS = 30;
   const PICK_MS = 4000;
+  const NONE_CHECKS = 6;
 
   /** A Workday tenant's page, or a page built the way Workday builds its application. */
   function isWorkday(doc) {
@@ -123,6 +124,10 @@
     return found;
   }
 
+  function noItems(input) {
+    return Array.from(input.ownerDocument.querySelectorAll("[data-automation-id='promptNoItems']")).filter(fill.shown);
+  }
+
   function promptOptionText(o) {
     return cleanLabel(o.getAttribute("data-automation-label") || fill.optionText(o)).replace(/\s+(not )?checked$/i, "");
   }
@@ -166,8 +171,15 @@
       // The list on screen before Enter is stale until the search answers:
       // wait for a new one (Adobe keeps its categories up while you type).
       const changed = fill.changedSince(found, promptOptionText);
+      const staleNone = new Set(noItems(input));
       if (searchEnter(input)) {
-        const fresh = await until(ctx, () => { const f = promptOptions(input); return changed(f) ? f : null; }, 4000);
+        let none = 0;
+        const fresh = await until(ctx, () => {
+          const f = promptOptions(input);
+          if (real(f).length && changed(f)) return f;
+          none = noItems(input).some((n) => !staleNone.has(n)) ? none + 1 : 0;
+          return none > NONE_CHECKS ? [] : null;
+        }, 4000);
         found = real(fresh || promptOptions(input));
         index = choose(found);
       }
@@ -215,9 +227,8 @@
   async function addSkill(input, skill, ctx) {
     const doc = input.ownerDocument;
     const want = skillName(skill);
-    const noItems = () => Array.from(doc.querySelectorAll("[data-automation-id='promptNoItems']")).filter(fill.shown);
     const staleOptions = new Set(promptOptions(input));
-    const staleNone = new Set(noItems());
+    const staleNone = new Set(noItems(input));
     const rows = (fresh) => promptOptions(input)
       .filter((o) => o.getAttribute("data-automation-id") !== "promptNoItems" && !(fresh && staleOptions.has(o)))
       .map((o) => ({ o, name: skillName(promptOptionText(o)) }));
@@ -229,7 +240,7 @@
     fill.typeInto(input, skill);
     if (!searchEnter(input)) return null;
     let others = 0;
-    const answered = () => noItems().some((n) => !staleNone.has(n)) || (rows(true).length && ++others > 5);
+    const answered = () => noItems(input).some((n) => !staleNone.has(n)) || (rows(true).length && ++others > 5);
     const hit = await until(ctx, () => best(true) || (answered() ? "none" : null), 6000, 100);
     const own = hit === "none" ? null : hit || best(false);
     const row = own || nearestSkill(rows(true), want);
