@@ -14,8 +14,15 @@ from workit_scraper.lists import Listed, ListRead
 
 from app.db import get_engine
 from app.schemas.jobs import JobListing
-from app.scraper.lists import posting_key, refresh_lists, to_listing, without_old
+from app.scraper.lists import (
+    link_employers,
+    posting_key,
+    refresh_lists,
+    to_listing,
+    without_old,
+)
 from app.scraper.same_job import BoardPostings, Posting
+from app.scraper.worker import _build_resolvers
 from app.scripts.import_jobs import import_feed
 
 pytestmark = pytest.mark.anyio
@@ -273,6 +280,60 @@ async def test_a_jobright_job_on_the_companys_board_gets_the_employers_link(data
         summary = await refresh_lists(get_engine(), read=_reader(job), seen=seen)
         assert (summary["duplicates"], summary["closed"]) == (1, 0)
         assert await _ids() == {f"{GH}700001": before}
+
+
+async def _link(seen: dict[str, BoardPostings]) -> int:
+    async with get_engine().begin() as conn:
+        resolver, _ = await _build_resolvers(conn)
+        return await link_employers(conn, seen, resolver)
+
+
+async def test_a_stored_jobright_job_gets_the_employers_link_before_the_lists_are_read(database) -> None:
+    job, other = _jobright(JR + "aaa"), _jobright(JR + "bbb", company="Initrode")
+    await refresh_lists(get_engine(), read=_reader(job, other))
+    before = await _ids()
+
+    seen = _seen(_on_board(700001), _on_board(700002, "Software Engineer (Starship)"))
+    assert await _link(seen) == 1
+    assert await _ids() == {f"{GH}700001": before[job.apply_url], other.apply_url: before[other.apply_url]}
+    facts = await _facts(f"{GH}700001")
+    assert (facts.title, facts.posted, facts.source, facts.company_domain) == (
+        "Software Engineer", "2026-12-09", None, "globex.com")
+    assert await _link(seen) == 0
+
+    summary = await refresh_lists(get_engine(), read=_reader(job, other), seen=seen)
+    assert (summary["direct"], summary["duplicates"], summary["closed"]) == (0, 1, 0)
+    assert (await _ids())[f"{GH}700001"] == before[job.apply_url]
+
+
+@pytest.mark.parametrize("postings", [
+    [_on_board(700001), _on_board(700002)],
+    [_on_board(700001, location="Austin, TX")],
+    [_on_board(700001, posted_at="2026-12-14T00:00:00+00:00")],
+    [],
+])
+async def test_a_stored_jobright_job_in_doubt_keeps_its_link(database, postings) -> None:
+    await refresh_lists(get_engine(), read=_reader(_jobright(JR + "aaa")))
+    assert await _link(_seen(*postings)) == 0
+    assert list(await _ids()) == [JR + "aaa"]
+
+
+async def test_a_link_another_job_holds_is_left_to_the_lists_step(database) -> None:
+    await refresh_lists(get_engine(), read=_reader(_jobright(JR + "aaa")))
+    await _board(f"{GH}700001", "Software Engineer", "Globex", "new_grad")
+    assert await _link(_seen(_on_board(700001))) == 0
+    assert set(await _ids()) == {JR + "aaa", f"{GH}700001"}
+
+
+async def test_the_saved_copy_gets_the_link_when_two_stored_copies_fit(database) -> None:
+    urls = [JR + "aaa", JR + "bbb"]
+    await refresh_lists(get_engine(), read=_reader(_jobright(urls[0])))
+    await _save(urls[0])
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [to_listing(_jobright(urls[1]))], close_missing=False)
+    before = await _ids()
+    assert await _link(_seen(_on_board(700001))) == 1
+    assert (await _ids())[f"{GH}700001"] == before[urls[0]]
 
 
 async def test_a_new_jobright_job_can_start_with_the_employers_link(database) -> None:

@@ -1048,3 +1048,12 @@ The page of a job from CareerKernel's or coawp's list SHALL link to that list's 
 #### Scenario: A CareerKernel job
 - **WHEN** a person opens a job whose `source` is `careerkernel`
 - **THEN** the page names CareerKernel with a link to careerkernel.io and a link to the license
+
+### Requirement: Employer links switch during the round
+
+A stored Jobright job SHALL take its employer's link as soon as its company's boards
+are read and stored, without waiting for the round to end.
+
+#### Scenario: The round stops early
+- **WHEN** a company's boards were all read and stored, and an update of the site stops the round after that
+- **THEN** that company's jobs already link to the employer and keep those links
