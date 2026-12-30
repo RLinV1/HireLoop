@@ -59,6 +59,13 @@ The Application Answers card SHALL NOT show a School Year section, and Screener 
 - **WHEN** a signed-in user opens `/profile`
 - **THEN** Screener Facts follows Communities in the same list, and there is no School Year section
 
+### Requirement: Application Answers asks about text messages
+The Application Answers card SHALL ask whether the user agrees to text messages about their applications, with Yes and No and neither picked until the user picks one. None of These Apply SHALL NOT answer it.
+
+#### Scenario: Save an answer
+- **WHEN** the user opens Text Messages, picks No and presses Save
+- **THEN** the group shows Answered, and the extension uses the No on forms
+
 ### Requirement: A resume upload shows a popup until it is read
 While an uploaded resume is read, the web app SHALL show a popup with the
 file's name, a loading bar and an estimated percentage that never reads 100. The rest of the page SHALL not take clicks, and

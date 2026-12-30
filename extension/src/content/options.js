@@ -408,6 +408,7 @@
       if (said < 0 && STATUS_KEYS.has(key) && status && !real.some((w) => YES.test(w) || NO.test(w))) return byPattern(real, status);
       if (said < 0 && key === "near_or_relocate" && value === "yes") return only(real, (w) => /\b(would be|am|be) (willing|open|able) to relocat/.test(w) && !/\bnot\b/.test(w));
       if (said < 0 && key === "work_authorized_us" && value === "yes") return authorizedYes(real, facts.needs_sponsorship);
+      if (said < 0 && key === "text_messages") return value === "yes" ? choose("agreement", value, options) : only(real, (w) => /^i (do not|don t|decline)\b/.test(w));
       return said;
     }
 

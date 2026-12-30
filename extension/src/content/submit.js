@@ -132,6 +132,24 @@
     return onlyAgrees(String(label || ""));
   }
 
+  const TEXTS = /\bsms\b|\btext(ing)?[- ]?(messag\w*|updates?|communications?|notifications?|alerts?|reminders?|me|you)\b|\btexts\b|\b(via|by|or|and) text\b/i;
+  const ASKS_TO_TEXT = /\b(agree(ment)?|consent|opt(ing)?[- ]?in|receiv(e|ing)|updates)\b|\b(send|text|message|notify|update) (me|you)\b/i;
+  const MORE_THAN_TEXTS = /\b(e-?mails?|calls?|whatsapp|by phone|experience\w*|able|capable|can you|prefer\w*)\b/i;
+  const TEXT_ADS = /\b(job|career|employment|internship|new|similar|relevant|more) (opportunit\w*|openings?|matches|recommendations?|alerts?|postings?)\b|\badvertis|\bdeals\b|\bdiscounts?\b|\bnews\b|\bevents?\b|\bsurveys?\b|\bsolicit|\bcoupons?\b/i;
+  const TEXTS_CAN_STOP = /\b(you (may|can)|to) (also |always )?(opt[- ]?out|unsubscribe)\b|\bopt[- ]?out (at )?any ?time\b|\b(consent|this) is not (a |an )?(condition|require)[^.;?!]*/gi;
+
+  function textsAnswer(label, el, saved) {
+    const said = String(label || "").replace(/\s+/g, " ").trim();
+    const words = el && BARE.test(said) ? around(el) : said;
+    if (!saved || !TEXTS.test(words)) return null;
+    const rest = words.replace(RIGHTS, " ").replace(TEXTS_CAN_STOP, " ").replace(/\brelated to\b/gi, "about");
+    const onlyTexts = ASKS_TO_TEXT.test(rest) && ![FACT, HISTORY, SWORN, REFUSAL, OWN_AI, MORE_THAN_TEXTS].some((no) => no.test(rest))
+      && !words.split(/(?<=[.!?])\s+/).some((s) => TERMS.test(s) && AGREES.test(s));
+    if (saved === "no") return onlyTexts ? "no" : "leave";
+    if (MARKETING.test(words) || TEXT_ADS.test(words)) return "leave";
+    return onlyTexts ? "yes" : null;
+  }
+
   const AGREE = /^(yes,? )?(i )?(agree|accept|consent|acknowledge)\W*$/i;
   const COOKIES = /\bcookies?\b/i;
 
@@ -418,5 +436,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, agreementBox, agreementQuestion, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, typed, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
+  return { termsBox, agreementBox, agreementQuestion, textsAnswer, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, typed, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
 });

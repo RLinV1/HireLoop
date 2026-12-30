@@ -187,6 +187,7 @@ def _application_facts(answers: dict, place: dict | None) -> dict:
             "location_preferences": [list(dict.fromkeys([p, p.split(",")[0].strip()])) for p in prefs]
             if prefs is not None else None,
             "referrals": _list(answers.get("referred_at")),
+            "application_text_messages_ok": _yes(answers.get("text_messages")),
         }),
         "identity": _present({
             "home_address": _present({

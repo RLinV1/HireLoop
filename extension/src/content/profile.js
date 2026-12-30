@@ -314,6 +314,7 @@
       near_or_relocate: a.willing_to_relocate === "yes" ? "yes" : null,
       onsite_ok: a.onsite_ok,
       age_18_or_over: a.age_18_or_over,
+      text_messages: a.text_messages,
       screeners: Object.fromEntries(SCREENERS.map((key) => [key, a[key]])),
       age_16_or_over: "yes",
       pronouns: a.pronouns,
@@ -343,7 +344,7 @@
   const YES_NO = new Set([
     "work_authorized_us", "needs_sponsorship", "willing_to_relocate", "onsite_ok", "age_18_or_over", "age_16_or_over", "located_in_us",
     "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person", "near_or_relocate", "is_student",
-    "needs_accommodation", "worked_here", ...SCREENERS,
+    "needs_accommodation", "worked_here", "text_messages", ...SCREENERS,
   ]);
   const CHOICE_KEYS = new Set([
     ...YES_NO, "agreement", "work_authorization_status", "security_clearance", "pronouns", "transgender",
@@ -369,6 +370,7 @@
     relatives_at: "Relatives at the company", relative_public_official: "Relative in public office", referred_at: "Referral",
     prior_government_work: "Government work", non_compete: "Agreements with an employer", pending_offers: "Other offers",
     involuntary_discharge: "Asked to leave a job", outside_work: "Outside work", criminal_record: "Criminal record",
+    text_messages: "Text messages",
     race: "Race", veteran_status: "Veteran status", disability_status: "Disability status",
     expected_pay: "Pay expectation", languages: "Languages", how_heard: "How you heard", how_heard_detail: "How you heard, details",
     resume: "Resume", cover_letter: "Cover letter", cover_letter_file: "Cover letter file",

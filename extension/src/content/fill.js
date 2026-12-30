@@ -679,6 +679,24 @@
     return { status: "needs", soft: true, reason: "A consent or attestation: answer it yourself if it's true" };
   }
 
+  async function answerTexts(d, m, facts, ctx) {
+    const boxes = d.kind === "checkbox" ? [d.el] : d.options.map((o) => o.el);
+    const box = d.kind === "checkbox" || (d.kind === "checkboxes" && boxes.length === 1) ? boxes[0] : null;
+    const label = [submit.labelOf(d), ...(d.kind === "checkboxes" ? d.options.map((o) => o.label) : [])].join(" ").trim();
+    const says = submit.textsAnswer(label, box, facts.text_messages);
+    if (!says) return null;
+    if (says === "leave") return fillOne(d, { ...m, via: "texts" }, facts, { ...ctx, tickAgreements: false });
+    if (!box) {
+      const r = await fillOne(d, { key: "text_messages", via: "saved" }, facts, ctx);
+      return r.status === "needs" ? { ...r, soft: true } : r;
+    }
+    if (says === "yes") return fillOne(d, { key: "consent", via: "saved" }, facts, ctx);
+    if (box.checked) return submit.typed(box) ? { status: "kept" } : { status: "needs", reason: "This box is ticked, but you saved No to text messages: untick it if you don't want them" };
+    return d.required
+      ? { status: "needs", reason: "You saved No to text messages, but this box is required: tick it yourself if you agree" }
+      : { status: "filled", value: "Left unchecked" };
+  }
+
   const WORKED_HERE = /^(have|did|were|are) you\b.*\b(ever|previously|previous|formerly|former|past|before)\b.*\b((work(ed)?|employed|interned)( as an? \w+)? (for|at|by)|(employee|contractor|intern) (of|at|for))\b/;
   const ANY_EMPLOYER = /\b(for|at|by|of) (an?|any|the (us|u s|united states|federal|government))\b|\bgovernment\b|\bcompetitors?\b|\bterminated\b|\bdischarged\b/;
   function asksWorkedHere(label, employers = []) {
@@ -758,6 +776,10 @@
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
     if (m.via === "screener") return fillScreener(d, m, facts, ctx);
+    if (facts.text_messages && m.via !== "texts" && m.via !== "saved" && (key === null || key === "consent") && (d.kind === "checkbox" || LIST_ANSWERS.has(d.kind))) {
+      const texts = await answerTexts(d, m, facts, ctx);
+      if (texts) return texts;
+    }
     const link = ownLinkRefused(d, facts);
     if (link) {
       setText(d.el, link);
@@ -800,7 +822,7 @@
       const ours = { status: "review", value: "Ticked", ticked: label.slice(0, submit.MAX_LABEL), reason: "Ticked for you: it agrees to something this site asks for. Untick it if you don't agree" };
       if (tickedHere.has(box)) return box.checked ? ours : { status: "needs", reason: "You unticked this box, so HireLoop left it" };
       if (d.filled && d.required) return heldAnswer(d);
-      if (ctx.tickAgreements !== false && submit.agreementBox(label, box, d.required)) {
+      if (m.via === "saved" || (ctx.tickAgreements !== false && submit.agreementBox(label, box, d.required))) {
         if (d.filled) return { status: "kept" };
         if (!check(box)) return { status: "needs", reason: "This box wouldn't take a click; tick it yourself" };
         tickedHere.add(box);
