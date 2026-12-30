@@ -568,6 +568,24 @@ test("the shortcut opens the panel on the page and fills", async () => {
   assert.deepEqual(placed(w), [7]);
 });
 
+test("the open or close shortcut opens the panel on the page and never fills", async () => {
+  const w = onPage();
+  w.listeners.command("toggle-panel", { id: 7, windowId: 1 });
+  await until(() => assert.deepEqual(placed(w), [7]));
+  await settle();
+  assert.ok(!w.injected.some((x) => x.files?.includes("src/content/main.js")));
+});
+
+test("the open or close shortcut tells an open side panel to close", async () => {
+  const w = worker();
+  const told = [];
+  w.chrome.runtime.sendMessage = async (message) => { told.push({ ...message }); };
+  w.listeners.command("toggle-panel", { id: 7, windowId: 4 });
+  await settle();
+  assert.deepEqual(told, [{ type: "togglePanel", windowId: 4 }]);
+  assert.deepEqual(placed(w), []);
+});
+
 test("a loaded page gets the panel back where it was open, and a hiring site it may read gets the icon", async () => {
   const tabs = [{ id: 1, url: "https://careers.acme.example/2" }, { id: 2, url: "https://boards.greenhouse.io/acme/jobs/1" }, { id: 3, url: "https://news.example/" }, { id: 4 }];
   const session = { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, pagePanels: { 1: true } };

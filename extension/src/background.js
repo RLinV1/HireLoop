@@ -1896,13 +1896,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 // Open directly in the user gesture. Clicking the icon on a new tab grants
 // activeTab there even when the window's side panel is already open.
-chrome.action.onClicked.addListener((tab) => {
+function openPanel(tab) {
   chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => clickedOnPage(tab)).catch(() => {});
+}
+
+chrome.action.onClicked.addListener((tab) => {
+  openPanel(tab);
   chrome.runtime.sendMessage({ type: "iconClicked" }).catch(() => {});
 });
 
 chrome.commands.onCommand.addListener((command, tab) => {
-  if (command !== "fill-form" || tab?.id == null) return;
+  if (tab?.id == null) return;
+  if (command === "toggle-panel") {
+    openPanel(tab);
+    chrome.runtime.sendMessage({ type: "togglePanel", windowId: tab.windowId }).catch(() => {});
+    return;
+  }
+  if (command !== "fill-form") return;
   chrome.sidePanel.open({ windowId: tab.windowId }).catch(async (err) => {
     if (!(await panelOnPage())) throw err;
     await showPagePanel(tab.id, true);

@@ -163,3 +163,35 @@ test("a press on a reloaded extension's panel removes it and never throws", () =
   assert.doesNotThrow(() => t.panel.toggle());
   assert.equal(t.shadow(), undefined);
 });
+
+test("Escape folds it and puts the cursor back where it was on the page", () => {
+  const t = setup();
+  const box = t.window.document.querySelector("input");
+  box.focus();
+  t.panel.toggle();
+  assert.notEqual(t.window.document.activeElement, box);
+  t.hear({ type: "pagePanel", open: false, keyboard: true, back: true });
+  assert.equal(t.frame().hidden, true);
+  assert.equal(t.window.document.activeElement, box);
+});
+
+test("Escape goes to the icon when the page had no cursor or its box is gone", () => {
+  const t = setup();
+  t.panel.toggle();
+  t.hear({ type: "pagePanel", open: false, keyboard: true, back: true });
+  assert.equal(t.shadow().activeElement, t.icon());
+  const box = t.window.document.querySelector("input");
+  box.focus();
+  t.panel.toggle();
+  box.remove();
+  t.hear({ type: "pagePanel", open: false, keyboard: true, back: true });
+  assert.equal(t.shadow().activeElement, t.icon());
+});
+
+test("the fold button still leaves the cursor on the icon", () => {
+  const t = setup();
+  t.window.document.querySelector("input").focus();
+  t.panel.toggle();
+  t.hear({ type: "pagePanel", open: false, keyboard: true });
+  assert.equal(t.shadow().activeElement, t.icon());
+});
