@@ -134,8 +134,8 @@
   }
 
   function fieldName(r) {
-    const label = text.display(r.d.label || r.d.aria || r.d.placeholder || r.d.name || "");
-    if (label) return label.length > 90 ? `${label.slice(0, 87)}...` : label;
+    const label = text.brief(r.d.label || r.d.aria || r.d.placeholder || r.d.name || "", 160);
+    if (label) return label;
     return profile.LABELS[r.key] || "Unlabelled field";
   }
 

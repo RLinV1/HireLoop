@@ -460,6 +460,32 @@ describe("Workday", { concurrency: 8 }, () => {
     assert.deepEqual(await majorOn(["Applied Computer Science", "Computer Science", "Data Science"]), ["Computer Science"]);
   });
 
+  test("a major name Workday does not list is given up as soon as it says No Items", async () => {
+    const { doc, W, run, next, pills } = await flow((data) => { data.answers.how_heard = "LinkedIn"; });
+    await run();
+    W.values.candidateIsPreviousWorker = "No";
+    await next(1);
+    await run();
+    const [school] = workday.panelsOf(doc, "education");
+    const id = `${school.prefix}fieldOfStudy`;
+    assert.deepEqual(pills(id), ["Computer Science"]);
+    const at = W.searches.filter((s) => s.id === id).map((s) => s.at);
+    assert.ok(at.length > 1);
+    assert.ok(at.slice(1).every((t, i) => t - at[i] < 2500), "a clear no-items answer ends the wait");
+  });
+
+  test("a No Items that Workday shows for a moment before its answer does not end the search", async () => {
+    const { doc, W, run, next, pills } = await flow((data) => { data.answers.how_heard = "LinkedIn"; });
+    await run();
+    W.values.candidateIsPreviousWorker = "No";
+    await next(1);
+    W.search.early = true;
+    await run();
+    const [school] = workday.panelsOf(doc, "education");
+    assert.deepEqual(pills(`${school.prefix}school`), ["Stony Brook University"]);
+    assert.equal(W.searches.filter((s) => s.id === `${school.prefix}school`).length, 1);
+  });
+
   test("a CS spelling of the major gets the same order, a different major does not", async () => {
     const list = ["Computer Science", "Computer and Information Science", "Computer Engineering"];
     assert.deepEqual(await majorOn(list, "B.S. Computer Science"), ["Computer and Information Science"]);

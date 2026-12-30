@@ -83,7 +83,7 @@ function readFrame() {
     text: clean(document.body && document.body.innerText).slice(0, 400),
     controls: Array.from(document.querySelectorAll("input:not([type=hidden]), select, textarea")).filter((el) => el.offsetParent).length,
     results: (ns.results || []).map((r) => ({
-      label: clean(r.d.label || r.d.aria || r.d.placeholder || r.d.name).slice(0, 200), kind: r.d.kind, required: Boolean(r.d.required), key: r.key,
+      label: clean(r.d.label || r.d.aria || r.d.placeholder || r.d.name).slice(0, 600), kind: r.d.kind, required: Boolean(r.d.required), key: r.key,
       status: r.status, value: r.value, reason: r.reason, shown: r.d.el ? clean(r.d.el.value).slice(0, 80) : "",
       options: (r.d.options || []).map((o) => clean(o.label)).slice(0, 20),
     })),

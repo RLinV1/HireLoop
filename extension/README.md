@@ -343,6 +343,8 @@ button and its note are the only other things drawn on the page.
   another, once your saved answers from last time are back. The first draft
   that fails, or a spent daily limit, stops the rest and says why under its
   box. Pressing Fill again, or signing out, stops them too. Closing the panel does not.
+  A follow-up to another answer ("If yes, ...", `isFollowUp`) waits for a press,
+  and a box for another person's name, email or phone is never drafted.
 - **A form with an answer HireLoop AI wrote is never submitted for you**, even
   with Submit for me on: it waits for you to read it. A queued form that is
   complete without its optional questions is submitted with them blank, as
@@ -474,8 +476,9 @@ your server didn't record the submit or you went to another site in it. A
 queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
-the queue. On Workday, each next step fills itself once you press Save and
-Continue, and the tab's mark follows. The extension never presses Next for
+the queue. The queue takes no Workday jobs for now (`NOT_YET` in
+`backend/app/auto_apply/hosts.py`): open one yourself, press Fill, and each next
+step fills itself once you press Save and Continue. The extension never presses Next for
 you unless Submit Without Review is on, presses Create Account only as Create Accounts for Me says, and Submit
 only as Submit for me says above.
 
@@ -737,7 +740,8 @@ storage. The code box finder is `src/content/code.js`, the wait is
 - Custom dropdowns are best effort. If a list does not open or no option
   clearly matches, the closest one is picked and marked to check for the
   facts in `CLOSEST` (`src/content/options.js`); any other field is left for
-  you. A New York City borough also tries "New York City". Lists are opened with a whole
+  you. An option that rules the saved field out ("Engineering (Non-Computer
+  Science)") is never its match. A New York City borough also tries "New York City". Lists are opened with a whole
   press (pointer and mouse down and up, then click), because Greenhouse's
   live forms ignore a lone mousedown or ArrowDown, and a searching list is
   pressed open before typing, because Greenhouse searches its schools and

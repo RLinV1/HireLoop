@@ -35,6 +35,15 @@
       .trim();
   }
 
+  function brief(value, max) {
+    const all = display(value);
+    if (all.length <= max) return all;
+    const asked = all.split(/(?<=[a-z)]{3}[.!?:])\s+/).find((s) => s.endsWith("?") && s.length >= 20) || all;
+    if (asked.length <= max) return asked;
+    const cut = asked.slice(0, max + 1).replace(/\s+\S*$/, "").slice(0, max);
+    return `${cut.replace(/[\s,;:]+$/, "")}…`;
+  }
+
   /** Words for comparing option labels: lowercase, punctuation as spaces. */
   function words(value) {
     return norm(value).replace(/[?'+&]/g, " ").replace(/\s+/g, " ").trim();
@@ -50,5 +59,5 @@
     return words(label) === "no answer";
   }
 
-  return { norm, cleanLabel, display, words, isPlaceholder, isNoAnswer };
+  return { norm, cleanLabel, display, brief, words, isPlaceholder, isNoAnswer };
 });

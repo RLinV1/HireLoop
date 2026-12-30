@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.auto_apply.hosts import auto_apply_supported
+from app.auto_apply.hosts import auto_apply_supported, job_system_of, refusal
 from app.auto_apply.rules import pick_batch
 from app.schemas.jobs import ScoredJob
 from app.services.matching.scoring import compute_breakdown
@@ -56,8 +56,6 @@ def test_size_zero_or_empty_input():
     "https://apply.workable.com/acme/j/ABC123/",
     "https://acme.eightfold.ai/careers?pid=1",
     "https://explore.jobs.netflix.net/careers/job/1",
-    "https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/Intern_R1",
-    "https://wd3.myworkdaysite.com/recruiting/acme/Careers/job/Intern_R1",
     "https://fa-acme-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/27180",
     # TikTok and ByteDance's careers sites: one form, behind their own sign-in.
     "https://lifeattiktok.com/search/7693732178706974981",
@@ -107,3 +105,14 @@ def test_auto_apply_takes_every_hiring_system_the_fill_engine_fills(url):
 def test_auto_apply_leaves_out_other_hosts(url):
     assert not auto_apply_supported(url)
     assert not job("1", url).auto_apply
+
+
+@pytest.mark.parametrize("url", [
+    "https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/Intern_R1",
+    "https://wd3.myworkdaysite.com/recruiting/acme/Careers/job/Intern_R1",
+])
+def test_auto_apply_leaves_out_workday_for_now_and_says_why(url):
+    assert not auto_apply_supported(url)
+    assert not job("1", url).auto_apply
+    assert job_system_of(url) == "workday"
+    assert refusal(url).startswith("Auto Apply doesn't take Workday jobs yet")

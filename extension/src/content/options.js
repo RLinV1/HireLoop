@@ -372,7 +372,17 @@
     return hits.length === 1 ? hits[0].index : -1;
   }
 
+  const RULED_OUT = /(?<=\S) (non|not|except|excluding|other than)\b.*$/;
+  const WITHOUT_SPONSOR = /\b(no|not|without|never)\b.*\bsponsor/;
+
+  function authorizedYes(labels, needsSponsor) {
+    if (!needsSponsor) return -1;
+    const sponsored = (w) => /\bsponsor/.test(w) && !WITHOUT_SPONSOR.test(w);
+    return only(labels, (w) => YES.test(w) && !/\bnot (currently |legally )*(authori[sz]ed|eligible)\b/.test(w) && sponsored(w) === (needsSponsor === "yes"));
+  }
+
   function optionWords(key, label) {
+    if (key === "field_of_study") return words(label).replace(RULED_OUT, "");
     if (key !== "school") return words(label);
     return words(label.replace(/\s*\(([A-Z]{2,6})\)/, (all, short) => (initials(label.replace(all, "")) === short ? "" : all)));
   }
@@ -397,6 +407,7 @@
       const status = CHOICES.work_authorization_status[facts.work_authorization_status];
       if (said < 0 && STATUS_KEYS.has(key) && status && !real.some((w) => YES.test(w) || NO.test(w))) return byPattern(real, status);
       if (said < 0 && key === "near_or_relocate" && value === "yes") return only(real, (w) => /\b(would be|am|be) (willing|open|able) to relocat/.test(w) && !/\bnot\b/.test(w));
+      if (said < 0 && key === "work_authorized_us" && value === "yes") return authorizedYes(real, facts.needs_sponsorship);
       return said;
     }
 
@@ -523,8 +534,12 @@
     }
     if (key === "degree" || key === "degree_completed") {
       const level = DEGREES.find(([mine]) => mine.test(want));
-      const same = level ? labels.findIndex((w) => (level[0].test(w) || level[1].test(w)) && (/\bmba\b/.test(want) || !/\bmba\b|\bm b a\b|business administration/.test(w))) : -1;
-      return same >= 0 ? same : other;
+      const all = level ? labels.filter((w) => (level[0].test(w) || level[1].test(w)) && (/\bmba\b/.test(want) || !/\bmba\b|\bm b a\b|business administration/.test(w))) : [];
+      const own = all.filter((w) => degreeInitials(w) && degreeInitials(w) === degreeInitials(want));
+      const near = own.length ? own : all;
+      const status = String(facts.graduation || "") > String(facts.today || "") ? /\b(pursuing|in progress|current|currently|expected|candidate)\b/ : /\b(received|completed|earned|obtained|graduated)\b/;
+      const best = (facts.graduation && facts.today && near.find((w) => status.test(w))) || near[0];
+      return best ? labels.indexOf(best) : other;
     }
     if (key === "school") {
       const mine = schoolCore(want);

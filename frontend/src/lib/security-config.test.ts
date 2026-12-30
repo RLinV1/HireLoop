@@ -35,7 +35,6 @@ const PUBLIC_VARIABLES = new Set([
   "NEXT_PUBLIC_BRANDFETCH_CLIENT_ID",
   "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
   "NEXT_PUBLIC_EXTENSION_INSTALL_URL",
-  "NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL",
 ]);
 
 function sources(): { file: string; code: string }[] {

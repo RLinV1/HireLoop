@@ -43,7 +43,10 @@ SYSTEM_HOSTS = {
     "icims": ("icims.com",),
 }
 
-AUTO_APPLY_HOSTS = tuple(host for hosts in SYSTEM_HOSTS.values() for host in hosts)
+NOT_YET = frozenset({"workday"})
+AUTO_APPLY_HOSTS = tuple(
+    host for system, hosts in SYSTEM_HOSTS.items() if system not in NOT_YET for host in hosts
+)
 
 # Each job system's name as a student knows it: the extension's "HireLoop can't
 # fill <name> right now" and the refusal of a job on a system turned off.
@@ -173,5 +176,11 @@ def refusal(apply_url: str) -> str:
         return (
             f"{board} is a job board, and its terms ban automated applications. "
             "Auto Apply fills only an employer's own application form, and this posting names none."
+        )
+    system = job_system_of(apply_url)
+    if system in NOT_YET:
+        return (
+            f"Auto Apply doesn't take {JOB_SYSTEMS[system]} jobs yet. "
+            "Open the job posting and fill it with the HireLoop extension."
         )
     return "Auto Apply can't fill this job's hiring system yet."
