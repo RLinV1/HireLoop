@@ -244,17 +244,13 @@ class HireLoopApi(
         send(Request.Builder().url(url("/applicants/$applicantId/applications/$jobId/pass")).delete())
     }
 
-    /** Auto Apply's settings (Submit for me, Tick terms boxes, the website's Swipe tab). */
+    /** Auto Apply's settings (the website's Settings > Auto Apply). */
     suspend fun autoApplySettings(applicantId: String): AutoApplySettings =
         decode(send(get("/applicants/$applicantId/auto-apply/settings")))
 
-    /** Saves the whole object; answers what the server kept. */
-    suspend fun saveAutoApplySettings(applicantId: String, settings: AutoApplySettings): AutoApplySettings {
-        val body = buildJsonObject {
-            put("submit_for_me", settings.submitForMe)
-            put("tick_terms", settings.tickTerms)
-            put("swipe_deck", settings.swipeDeck)
-        }
+    /** Saves one switch; the server keeps the rest. Answers what the server has now. */
+    suspend fun saveAutoApplySwitch(applicantId: String, switch: AutoApplySwitch, on: Boolean): AutoApplySettings {
+        val body = buildJsonObject { put(switch.key, on) }
         return decode(send(Request.Builder().url(url("/applicants/$applicantId/auto-apply/settings")).put(body.toString().toRequestBody(JSON_TYPE))))
     }
 

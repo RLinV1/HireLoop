@@ -320,22 +320,37 @@ public struct Facets: Decodable, Equatable, Sendable {
 }
 
 /// GET/PUT /applicants/{id}/auto-apply/settings: how Auto Apply finishes a
-/// queued job (the website's Settings > Auto Apply). Both on until the
-/// applicant turns them off; `swipeDeck` is the website's experimental Swipe
-/// tab, which the app leaves as it is (its own Swipe is always on).
-public struct AutoApplySettings: Codable, Equatable, Sendable {
+/// queued job (the website's Settings > Auto Apply), with the server's defaults.
+public struct AutoApplySettings: Decodable, Equatable, Sendable {
     public var submitForMe: Bool
-    public var tickTerms: Bool
-    public var swipeDeck: Bool
+    public var submitWithoutReview: Bool
+    public var createAccountForMe: Bool
 
-    public init(submitForMe: Bool = true, tickTerms: Bool = true, swipeDeck: Bool = false) {
+    public init(submitForMe: Bool = true, submitWithoutReview: Bool = false, createAccountForMe: Bool = true) {
         self.submitForMe = submitForMe
-        self.tickTerms = tickTerms
-        self.swipeDeck = swipeDeck
+        self.submitWithoutReview = submitWithoutReview
+        self.createAccountForMe = createAccountForMe
+    }
+
+    public subscript(_ item: AutoApplySwitch) -> Bool {
+        get {
+            switch item {
+            case .submitForMe: submitForMe
+            case .submitWithoutReview: submitWithoutReview
+            case .createAccounts: createAccountForMe
+            }
+        }
+        set {
+            switch item {
+            case .submitForMe: submitForMe = newValue
+            case .submitWithoutReview: submitWithoutReview = newValue
+            case .createAccounts: createAccountForMe = newValue
+            }
+        }
     }
 
     enum CodingKeys: String, CodingKey {
-        case submitForMe = "submit_for_me", tickTerms = "tick_terms", swipeDeck = "swipe_deck"
+        case submitForMe = "submit_for_me", submitWithoutReview = "submit_without_review", createAccountForMe = "create_account_for_me"
     }
 
     /// A key the server leaves out takes its default (as Android's and the
@@ -344,8 +359,35 @@ public struct AutoApplySettings: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = AutoApplySettings()
         submitForMe = try c.decodeIfPresent(Bool.self, forKey: .submitForMe) ?? defaults.submitForMe
-        tickTerms = try c.decodeIfPresent(Bool.self, forKey: .tickTerms) ?? defaults.tickTerms
-        swipeDeck = try c.decodeIfPresent(Bool.self, forKey: .swipeDeck) ?? defaults.swipeDeck
+        submitWithoutReview = try c.decodeIfPresent(Bool.self, forKey: .submitWithoutReview) ?? defaults.submitWithoutReview
+        createAccountForMe = try c.decodeIfPresent(Bool.self, forKey: .createAccountForMe) ?? defaults.createAccountForMe
+    }
+}
+
+public enum AutoApplySwitch: String, CaseIterable, Identifiable, Sendable {
+    case submitForMe = "submit_for_me"
+    case submitWithoutReview = "submit_without_review"
+    case createAccounts = "create_account_for_me"
+
+    public var id: String { rawValue.replacingOccurrences(of: "_", with: "-") }
+
+    public var title: String {
+        switch self {
+        case .submitForMe: "Submit for Me"
+        case .submitWithoutReview: "Submit Without Review"
+        case .createAccounts: "Create Accounts for Me"
+        }
+    }
+
+    public var line: String {
+        switch self {
+        case .submitForMe:
+            "Press Submit on a queued job's form once every field it needs is filled. Forms with a CAPTCHA, an account to make, an answer HireLoop AI wrote or more than one step wait for you."
+        case .submitWithoutReview:
+            "Send queued jobs without you reading them first, while Submit for Me is on. That includes answers HireLoop AI wrote. You can't take an application back once it is sent. CAPTCHAs, a code the application asks for and questions HireLoop has no answer for still wait for you."
+        case .createAccounts:
+            "Press Create Account on job sites, and Sign In in Auto Apply's tabs, with the account saved in your Password Manager. CAPTCHAs are left to you. Emailed codes are filled and verified only with Fill Verification Codes From Gmail on."
+        }
     }
 }
 
