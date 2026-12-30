@@ -773,6 +773,9 @@ storage. The code box finder is `src/content/code.js`, the wait is
   agreement. A question that also asks about something else (calls, email, a
   privacy policy, a background check) never gets the saved answer, and marketing
   or job alert texts are never agreed to.
+- A radio button the page hides is still read when a visible `role="radio"`
+  element holds it (Rippling): its answer is that element's words (`drawnRadio`
+  in `src/content/scan.js`).
 - When you decline to say, "Not Specified" counts as declining. A list with no
   way to decline is left for you, never answered with a guess.
 - Custom dropdowns are best effort. If a list does not open or no option

@@ -150,3 +150,19 @@ test("a saved No leaves other agreements as they were", async () => {
   assert.equal((await fill(box("I agree to the privacy policy", "required"), "no")).q.checked, true);
   assert.equal((await fill(list("I have read and understand and I agree to the above"), "no")).q.value, "Yes");
 });
+
+const rippling = ["Yes - I consent to receiving text messages", "No - I do not consent to receiving text messages"].map((words, i) =>
+  `<div role="radio" tabindex="${-i}" aria-labelledby="sms-${i}" aria-checked="false"><div><input type="radio" name="sms_opt_in" value="${i === 0}" aria-hidden="true" tabindex="-1" style="display: none"></div><div id="sms-${i}"><p>${words}</p></div></div>`).join("");
+const RIPPLING = `<div><p>Check <strong>Yes</strong> or <strong>No</strong> to indicate your agreement to receive text message updates from Loop regarding your job application. Frequency may vary. Message and data rates may apply. Reply HELP for assistance. Reply STOP to opt out of future messaging.</p><div><div role="radiogroup">${rippling}</div></div></div>`;
+
+test("Rippling's drawn radio buttons, whose real inputs are hidden and unlabelled, get the saved answer", async () => {
+  for (const [saved, value] of [["no", "false"], ["yes", "true"]]) {
+    const { doc, row } = await fill(RIPPLING, saved);
+    assert.equal(doc.querySelector("input:checked")?.value, value, saved);
+    assert.match(row.value, saved === "no" ? /^No - I do not consent/ : /^Yes - I consent/);
+  }
+});
+
+test("a drawn radio button the page hides is not a question", async () => {
+  assert.deepEqual((await fill(`<div style="display: none">${RIPPLING}</div>`, "no")).results, []);
+});
