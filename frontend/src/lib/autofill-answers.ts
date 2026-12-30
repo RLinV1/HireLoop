@@ -85,6 +85,7 @@ export type AutofillAnswers = {
   involuntary_discharge: YesNo | null;
   outside_work: YesNo | null;
   criminal_record: YesNo | null;
+  text_messages: YesNo | null;
   pending_offers: string[] | null;
   age_18_or_over: YesNo | null;
   /** Dollars an hour, the student's own figure. */
@@ -172,6 +173,7 @@ export const NO_ANSWERS: AutofillAnswers = {
   involuntary_discharge: null,
   outside_work: null,
   criminal_record: null,
+  text_messages: null,
   pending_offers: null,
   age_18_or_over: null,
   expected_hourly_pay: null,

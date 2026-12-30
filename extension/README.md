@@ -765,6 +765,14 @@ storage. The code box finder is `src/content/code.js`, the wait is
   `src/content/matcher.js`), never by default. A saved Yes is marked to check,
   and a criminal record Yes is left to you. Arrests and pending charges are
   not convictions, so those questions are left to you too.
+- Questions and boxes about text messages on your application follow the Text
+  Messages answer on My Profile (`textsAnswer` in `src/content/submit.js`). Yes
+  answers Yes and ticks the box, even with Tick Agreement Boxes for Me off. No
+  answers No and never ticks one: a required box is left to you, and so is one
+  the site ticked itself. With no answer saved, they are handled like any other
+  agreement. A question that also asks about something else (calls, email, a
+  privacy policy, a background check) never gets the saved answer, and marketing
+  or job alert texts are never agreed to.
 - When you decline to say, "Not Specified" counts as declining. A list with no
   way to decline is left for you, never answered with a guess.
 - Custom dropdowns are best effort. If a list does not open or no option
