@@ -2036,6 +2036,14 @@ The panel SHALL offer Add to Tracker, before and after a fill, only on a page th
 - **WHEN** the Jobs page lists a Workday job and the user opens it with a language, another letter case or an application step in its address
 - **THEN** the panel shows no Add to Tracker
 
+#### Scenario: A listed job at another address on any hiring system
+- **WHEN** the Jobs page lists a job by its employer's link and the user opens the same job at another of its addresses, such as its form, another language or another site of the same company
+- **THEN** the panel shows no Add to Tracker
+
+#### Scenario: Another job on the same site
+- **WHEN** the open page has a different job id from every listed job
+- **THEN** the panel offers Add to Tracker
+
 ### Requirement: Add to Tracker saves only the job's own text
 The job text Add to Tracker saves SHALL leave out the page's menus, footers, forms and cookie notices, and SHALL be the page as it was before HireLoop filled it, when HireLoop filled it at that address.
 
