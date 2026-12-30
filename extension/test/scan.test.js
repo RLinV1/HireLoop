@@ -93,3 +93,34 @@ test("an upload that fills the form is skipped only when another upload is the r
   const doc = page('<form><div><label for="r">Resume</label><input id="r" type="file"><p>We will automatically populate your details from it.</p></div><div><label for="c">Cover letter</label><input id="c" type="file"></div></form>');
   assert.deepEqual(scan(doc).map((d) => d.siteAutofill), [false, false]);
 });
+
+test("reading a form costs about the same for each field, however long the form is", () => {
+  const cost = (n) => {
+    const { window } = new JSDOM(`<body><h2>About you</h2><form>${Array.from({ length: n }, (_, i) => `<div><label for="q${i}">Question ${i}</label><div><input id="q${i}"></div></div>`).join("")}</form></body>`);
+    let calls = 0;
+    for (const proto of [window.Element.prototype, window.Document.prototype]) {
+      const { querySelector } = proto;
+      proto.querySelector = function (...args) {
+        calls++;
+        return querySelector.apply(this, args);
+      };
+    }
+    const fields = scan(window.document);
+    assert.equal(fields.length, n);
+    assert.ok(fields.every((d) => d.section === "About you"));
+    return calls / n;
+  };
+  assert.ok(cost(60) < cost(15) * 1.5, `${cost(15)} then ${cost(60)} searches for each field`);
+});
+
+test("a field's labels are looked up once in each reading, and again in the next", () => {
+  const { window } = new JSDOM('<body><form><label id="l" for="q">First</label><input id="q"><textarea></textarea></form></body>');
+  const own = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "labels");
+  let reads = 0;
+  Object.defineProperty(window.HTMLInputElement.prototype, "labels", { get() { reads++; return own.get.call(this); } });
+  assert.equal(scan(window.document)[0].label, "First");
+  assert.equal(reads, 1);
+  window.document.getElementById("l").textContent = "Second";
+  assert.equal(scan(window.document)[0].label, "Second");
+  assert.equal(reads, 2);
+});

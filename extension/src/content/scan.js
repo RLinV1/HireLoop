@@ -167,11 +167,19 @@
     return step && /autofill with resume\b/i.test(step.textContent || "") ? "resume" : "";
   }
 
+  let labels = null;
+
+  function labelsOf(el) {
+    if (!labels) return Array.from(el.labels || []);
+    if (!labels.has(el)) labels.set(el, Array.from(el.labels || []));
+    return labels.get(el);
+  }
+
   function labelFor(el) {
     const fromIds = byIds(el, "aria-labelledby");
     if (fromIds) return fromIds;
-    if (el.labels && el.labels.length) {
-      const t = cleanLabel(Array.from(el.labels).map(labelText).join(" "));
+    if (labelsOf(el).length) {
+      const t = cleanLabel(labelsOf(el).map(labelText).join(" "));
       if (t) return t;
     }
     if (el.id) {
@@ -262,8 +270,8 @@
     const root = el.getRootNode ? el.getRootNode() : el.ownerDocument;
     const ids = (el.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
     const nodes = ids.map((id) => el.ownerDocument.getElementById(id)).filter((n) => n && n !== el);
-    if (el.labels) nodes.push(...el.labels);
-    if (el.id && root.querySelector) {
+    if (labelsOf(el).length) nodes.push(...labelsOf(el));
+    else if (el.id && root.querySelector) {
       try {
         const l = root.querySelector(`label[for="${CSS.escape(el.id)}"]`);
         if (l) nodes.push(l);
@@ -359,16 +367,44 @@
     return ownLegend(els) || precedingText(els[0], 1, box) || precedingText(box, 3);
   }
 
+  const HEADING = "h1, h2, h3, h4, h5, h6, [role='heading'], legend";
+  let headings = new WeakMap();
+
+  function headingIn(s) {
+    if (s.matches(HEADING)) return cleanLabel(s.textContent || "");
+    if (s.querySelector(CONTROL_SELECTOR)) return null;
+    const inner = s.querySelectorAll(HEADING);
+    if (inner.length) return cleanLabel(inner[inner.length - 1].textContent || "");
+    // Greenhouse titles its Education block with a plain paragraph
+    // (live, 2026-12-12): a short line of text with no field in it.
+    const words = cleanLabel(s.textContent || "");
+    return s.tagName !== "LABEL" && words && words.length <= 40 ? words : null;
+  }
+
+  function headingBefore(el) {
+    const passed = [];
+    let found = null;
+    for (let s = el; s && found === null; s = s.previousElementSibling) {
+      if (headings.has(s)) {
+        found = headings.get(s);
+        break;
+      }
+      passed.push(s);
+      if (s.previousElementSibling) found = headingIn(s.previousElementSibling);
+    }
+    for (const s of passed) headings.set(s, found);
+    return found;
+  }
+
   /**
    * The heading of the form section a field sits in ("Education"): its
    * fieldset's legend, a named group, or the nearest heading before it.
    * Matching uses it only to tell which date a split date box asks for.
    */
   function sectionOf(el) {
-    const HEADING = "h1, h2, h3, h4, h5, h6, [role='heading'], legend";
     // Start from the box that holds the field and its label, so the field's
     // own words (react-select's "Select...") aren't taken for a heading.
-    const labelEl = (el.labels && el.labels[0]) || (el.getAttribute("aria-labelledby") && el.ownerDocument.getElementById(el.getAttribute("aria-labelledby").split(/\s+/)[0]));
+    const labelEl = labelsOf(el)[0] || (el.getAttribute("aria-labelledby") && el.ownerDocument.getElementById(el.getAttribute("aria-labelledby").split(/\s+/)[0]));
     let start = el.parentElement;
     if (labelEl) while (start && !start.contains(labelEl)) start = start.parentElement;
     for (let n = start || el.parentElement, i = 0; n && n.tagName !== "BODY" && i < 8; n = n.parentElement, i++) {
@@ -380,17 +416,8 @@
         const named = byIds(n, "aria-labelledby") || cleanLabel(n.getAttribute("aria-label") || "");
         if (named) return named;
       }
-      for (let s = n.previousElementSibling; s; s = s.previousElementSibling) {
-        // The nearest heading before it, skipping the fields between.
-        if (s.matches(HEADING)) return cleanLabel(s.textContent || "");
-        if (s.querySelector(CONTROL_SELECTOR)) continue;
-        const inner = s.querySelectorAll(HEADING);
-        if (inner.length) return cleanLabel(inner[inner.length - 1].textContent || "");
-        // Greenhouse titles its Education block with a plain paragraph
-        // (live, 2026-12-12): a short line of text with no field in it.
-        const words = cleanLabel(s.textContent || "");
-        if (s.tagName !== "LABEL" && words && words.length <= 40) return words;
-      }
+      const found = headingBefore(n);
+      if (found !== null) return found;
     }
     return "";
   }
@@ -506,6 +533,16 @@
    * its element. Radios and multi-checkboxes sharing a name are one group.
    */
   function scan(root) {
+    headings = new WeakMap();
+    labels = new WeakMap();
+    try {
+      return read(root);
+    } finally {
+      labels = null;
+    }
+  }
+
+  function read(root) {
     const doc = root.ownerDocument || root;
     const out = [];
     const grouped = new Map();
