@@ -150,6 +150,12 @@ over 5 MB before anything is sent.
   as `known` for a signed-in applicant (`routers/connections.add_known`); a
   company matches under any spelling the directory groups under it. The page
   lists them first.
+- `services/connections.job_fit` ranks them by their job title against the
+  posting's, before the list is cut to 10: recruiters, likely hiring leads,
+  the same job, the same field, then everyone else, newest first in each. The
+  answer carries `kind` (the card's badge) and `why`. Fixed rules only: never
+  send a name or title to a model. A company page has no job title, so only
+  recruiters move up there.
 - `can_import` is true for a signed-in applicant with no import. Possible
   Connections then links to Settings > Integrations.
 

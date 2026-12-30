@@ -9,10 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auto_apply.briefs import company_key
 from app.models.linkedin_connections import Linkedin_Connection as Row
+from app.services.connections import JobFit, job_fit
 from app.services.linkedin_import import same_company
 
 SHOWN = 10
 SPELLINGS_READ = 200
+PEOPLE_READ = 1000
 
 
 async def replace(session: AsyncSession, applicant_id: uuid.UUID, rows: list[dict]) -> None:
@@ -35,9 +37,12 @@ async def summary(session: AsyncSession, applicant_id: uuid.UUID) -> tuple[int, 
     return count, imported_at
 
 
-async def people_at(session: AsyncSession, applicant_id: uuid.UUID, *names: str) -> tuple[list[Row], int]:
+async def people_at(
+    session: AsyncSession, applicant_id: uuid.UUID, *names: str, title: str = "",
+) -> tuple[list[tuple[Row, JobFit]], int]:
     """At most `SHOWN` people at the company written as any of `names`
-    (`same_company`), newest connection first, and how many there are."""
+    (`same_company`) with how each relates to the job `title` (`job_fit`), the
+    most related first and then the newest connection, and how many there are."""
     keys = {key for name in names if (key := company_key(name))}
     if not keys:
         return [], 0
@@ -50,7 +55,8 @@ async def people_at(session: AsyncSession, applicant_id: uuid.UUID, *names: str)
         select(Row, func.count().over())
         .where(*mine, Row.company.in_(spellings))
         .order_by(Row.connected_on.desc().nulls_last(), Row.name, Row.position_in_file)
-        .limit(SHOWN)
+        .limit(PEOPLE_READ)
     )
     rows = found.all()
-    return [row[0] for row in rows], rows[0][1] if rows else 0
+    people = sorted(((row[0], job_fit(row[0].position, title)) for row in rows), key=lambda found: found[1].rank)
+    return people[:SHOWN], rows[0][1] if rows else 0
