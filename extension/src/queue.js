@@ -77,6 +77,19 @@
     return m ? (m[1] || m[2]).toLowerCase() : null;
   }
 
+  function sameForm(a, b) {
+    const parts = (url) => {
+      const u = new URL(url);
+      const ids = [...u.searchParams].filter(([name]) => /id$|job|req|posting|token/i.test(name)).map((pair) => pair.join("=")).sort();
+      return [u.origin, u.pathname.replace(/\/+$/, ""), ...ids].join("\n");
+    };
+    try {
+      return parts(a) === parts(b);
+    } catch {
+      return false;
+    }
+  }
+
   function ownsPage(entry, url) {
     const host = hostOf(url);
     if (!host) return true;
@@ -686,12 +699,11 @@
     async function closeApplied(tabId, from, wait = 4000) {
       const jobId = await appliedJob(tabId);
       if (!jobId || !from) return false;
-      const plain = (url) => String(url || "").split("#")[0];
       await new Promise((resolve) => setTimeout(resolve, wait));
       return serial(async () => {
         const tab = await deps.tabs.get(tabId).catch(() => null);
         if (!tab || !tab.url || tab.pendingUrl || (await appliedJob(tabId)) !== jobId) return false;
-        if (plain(tab.url) !== plain(from) && !deps.confirmed(tab.url)) return false;
+        if (!sameForm(tab.url, from) && !deps.confirmed(tab.url)) return false;
         return deps.tabs.remove(tabId).then(() => true, () => false);
       });
     }

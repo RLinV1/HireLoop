@@ -383,8 +383,17 @@ test("a submitted tab closes on the site's own confirmation page", async () => {
   assert.equal(await w.q.closeApplied(w.first, FORM, 0), true);
 });
 
+test("a submitted tab closes when the page only changed the end of its address", async () => {
+  const w = await submittedTab();
+  const page = "https://ats.rippling.com/loop/jobs/5b1d8a4e-1111-4222-8333-63c0391a9ee2/apply?jobBoardSlug=loop&jobId=533fb89e-0bd4-46d9-a111-222233334444";
+  await w.q.submitted(w.first);
+  w.tab.url = page;
+  assert.equal(await w.q.closeApplied(w.first, `${page}&step=application`, 0), true);
+});
+
 for (const [name, change] of [
   ["went on to another job on the same site", (w) => { w.tab.url = "https://jobs.example.test/acme/2"; }],
+  ["went on to another job named after the ?", (w) => { w.tab.url = `${FORM}?jobId=2`; }],
   ["went to another site", (w) => { w.tab.url = "https://elsewhere.test/"; }],
   ["went to a page the extension can't read", (w) => { w.tab.url = undefined; }],
   ["pressed a link that is still loading", (w) => { w.tab.pendingUrl = "https://jobs.example.test/acme/2"; }],
