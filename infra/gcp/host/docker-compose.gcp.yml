@@ -81,7 +81,7 @@ services:
   # HTTPS for the three public hostnames, from SITE_URL, API_PUBLIC_URL and
   # SUPABASE_PUBLIC_URL in selfhost/.env (deploy.sh derives the hosts).
   edge:
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     restart: unless-stopped
     depends_on:
       web:
