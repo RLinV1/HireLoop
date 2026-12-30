@@ -50,13 +50,15 @@ test("pressing Cancel asks the page to stop and the button reads Stopping… unt
 
 function reviewScript() {
   const handlers = [];
+  const connects = [];
+  const sent = [];
   const ns = { stopFill() { ns.stopped = true; } };
   const chrome = {
     runtime: {
       id: "me",
       getURL: (p) => `chrome-extension://me/${p}`,
-      sendMessage: async () => {},
-      onConnect: { addListener() {} },
+      sendMessage: async (message) => { sent.push(message); },
+      onConnect: { addListener: (fn) => connects.push(fn) },
       onMessage: { addListener: (fn) => handlers.push(fn) },
     },
   };
@@ -66,7 +68,15 @@ function reviewScript() {
     handlers.forEach((fn) => fn(message, sender, (r) => { reply = r; }));
     return reply;
   };
-  return { ns, send };
+  const open = (id) => {
+    const gone = [];
+    connects.forEach((fn) => fn({
+      name: `review:${id}`, sender: { id: "me", url: "chrome-extension://me/src/popup/popup.html" },
+      disconnect() {}, onDisconnect: { addListener: (f) => gone.push(f) },
+    }));
+    return () => gone.forEach((f) => f());
+  };
+  return { ns, send, open, sent };
 }
 
 test("only the side panel can stop a fill; a web page or another extension cannot", () => {
@@ -118,4 +128,42 @@ test("Fill works after a stop even though Fill loads the page script again, and 
   bundles[1]({ ok: false, error: "new run" });
   await tick(20);
   assert.deepEqual(shown.map((v) => v.error), ["new run"]);
+});
+
+test("closing the panel keeps the review, and opening it again shows the same one", () => {
+  const { ns, send, open, sent } = reviewScript();
+  const calls = [];
+  ns.review.show({ job: { title: "Engineer" }, results: [{ d: { kind: "text", label: "Email" }, key: "email", status: "filled", value: "a@b.test" }], onClose: () => calls.push("closed"), onPanel: (on) => calls.push(on) });
+  const id = sent.at(-1).id;
+  open(id)();
+  assert.deepEqual(calls, [true, false]);
+  sent.length = 0;
+  send({ type: "getReview" }, { id: "me", url: "chrome-extension://me/src/popup/popup.html" });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].type, "reviewReady");
+  assert.equal(sent[0].id, id);
+  assert.equal(sent[0].results[0].value, "a@b.test");
+  open(id);
+  assert.deepEqual(calls, [true, false, true]);
+});
+
+test("an older panel going away does not pause the one that replaced it", () => {
+  const { ns, open, sent } = reviewScript();
+  const calls = [];
+  ns.review.show({ results: [], onClose() {}, onPanel: (on) => calls.push(on) });
+  const first = open(sent.at(-1).id);
+  open(sent.at(-1).id);
+  first();
+  assert.deepEqual(calls, [true, true]);
+});
+
+test("a new account or a sign-out still ends the review", () => {
+  const { ns, send, sent } = reviewScript();
+  let closed = 0;
+  ns.review.show({ results: [], onClose: () => { closed++; } });
+  send({ type: "reviewReset" }, { id: "me" });
+  assert.equal(closed, 1);
+  sent.length = 0;
+  send({ type: "getReview" }, { id: "me", url: "chrome-extension://me/src/popup/popup.html" });
+  assert.equal(sent.length, 0);
 });

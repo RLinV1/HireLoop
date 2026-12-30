@@ -189,8 +189,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    runs it is greyed and reads **Filling…**, and after it, **Fill again**.
    If a fill takes more than 5 seconds, **Cancel** appears beside it. It stops
    the fill: what was filled stays, the rest is listed under **Needs you**,
-   and **Fill again** finishes it. There is no End review button: the review ends when you close the panel
-   or leave the page. Press **Fill**, or press **Alt+Shift+F** on the page,
+   and **Fill again** finishes it. There is no End review button: closing the panel keeps the review, and
+   opening it again shows what was filled. The review ends when you leave the page
+   or sign out. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
    Pick the panel's **Appearance** in its Settings: System (the default, the
@@ -254,7 +255,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    - **Filled**: everything it filled, outlined on the page. Click a row to
      scroll to the field. Check each one.
 4. On Workday, fill once on the first step. After you press **Save and
-   Continue**, the next step fills by itself (closing the panel stops this).
+   Continue**, the next step fills by itself (closing the panel pauses this until you open it again).
    On a Workday application page the extension waits up to 30 seconds for
    Workday to draw the application itself, not just the page's header,
    before it reads the page. You still sign in yourself; Create Account is
@@ -338,7 +339,7 @@ button and its note are the only other things drawn on the page.
   a fill, every empty box that gets a button is drafted by itself, one after
   another, once your saved answers from last time are back. The first draft
   that fails, or a spent daily limit, stops the rest and says why under its
-  box. Pressing Fill again, or closing the review, stops them too.
+  box. Pressing Fill again, or signing out, stops them too. Closing the panel does not.
 - **A form with an answer HireLoop AI wrote is never submitted for you**, even
   with Submit for me on: it waits for you to read it. A queued form that is
   complete without its optional questions is submitted with them blank, as
@@ -654,7 +655,7 @@ storage. The code box finder is `src/content/code.js`, the wait is
   (`setAccessLevel`, `TRUSTED_CONTEXTS`) each time it starts: a page script,
   even one on a job site Auto Apply opened, can't read the address or point
   your tokens at another server. No content script touches
-  `chrome.storage`; when the server or account changes, the worker tells
+  `chrome.storage`; when the server or account changes, or you sign out, the worker tells
   each tab to close its review (`reviewReset`). A new server address is
   checked as a HireLoop API before it is
   saved or sent a password, and an account that isn't an applicant's is

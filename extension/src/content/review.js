@@ -45,16 +45,20 @@
   }
 
   // Chrome disconnects this port when the sidebar closes or the document
-  // goes away. A previous review must never close its replacement.
+  // goes away. The review stays for the next time it opens. A previous
+  // review must never pause its replacement.
   chrome.runtime.onConnect.addListener((port) => {
     if (!trusted(port.sender) || !current || port.name !== `review:${current.display.id}`) {
       port.disconnect();
       return;
     }
     current.port = port;
+    current.view.onPanel?.(true);
     port.onDisconnect.addListener(() => {
       void chrome.runtime?.lastError;
-      if (current?.port === port) clear();
+      if (current?.port !== port) return;
+      current.port = null;
+      current.view.onPanel?.(false);
     });
   });
 

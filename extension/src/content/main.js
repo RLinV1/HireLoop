@@ -220,7 +220,7 @@
   /**
    * On Workday, once the applicant has asked for a fill, each next step is
    * filled when they reach it (they press Save and Continue; the helper never
-   * does). Closing the panel stops it.
+   * does). Closing the panel pauses it, and opening it again resumes it.
    */
   function followWorkday() {
     if (ns.stopFollowing) return;
@@ -515,6 +515,14 @@
         ctl.stopped ? "Stopped. Press Fill again to finish." : null,
       ].filter(Boolean).join(" ") || undefined,
       webUrl: profileUrl,
+      onPanel: (open) => {
+        if (open) {
+          if (workday && isTop && ctl === ns.control && !ctl.stopped) followWorkday();
+          return;
+        }
+        if (ns.stopFollowing) ns.stopFollowing();
+        stopAwaitingForm();
+      },
       onWriteLetter: async () => {
         const reply = await ask({ type: "coverLetterWrite", pageUrl: location.href, company: job.company || null, title: job.title || null, posting: pageText() });
         if (!reply.ok) throw new Error(reply.error || "Couldn't write a cover letter.");

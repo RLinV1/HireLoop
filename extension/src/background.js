@@ -1439,12 +1439,13 @@ async function removeHostAccess(origins) {
   for (const origin of new Set(origins)) await chrome.permissions.remove({ origins: [origin] }).catch(() => false);
 }
 
-// A new server address or account ends every open review
+// A new server address or account, or a sign-out, ends every open review
 // (src/content/review.js): its rows came from the old one. Content scripts
 // can't watch chrome.storage (it is locked to the extension's own pages,
 // above), so this worker tells each tab. Tabs without a review ignore it.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !(changes.email || changes.apiUrl)) return;
+  const signedOut = area === "session" && changes.accessToken && !changes.accessToken.newValue;
+  if (!signedOut && !(area === "local" && (changes.email || changes.apiUrl))) return;
   chrome.tabs.query({}).then((tabs) => {
     for (const tab of tabs) if (tab.id != null) chrome.tabs.sendMessage(tab.id, { type: "reviewReset" }).catch(() => {});
   }).catch(() => {});
