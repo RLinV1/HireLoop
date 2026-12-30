@@ -167,7 +167,7 @@ thinking first, which is faster; set `SCOUT_REASONING_EFFORT` (for example
 because some, such as Gemini and GPT-5, reject `none`.
 
 The `ollama` service doesn't start with the stack, because its image is several
-GB. Turn it on by adding this line to `selfhost/.env`, then start it:
+GB. Turn it on by setting this line in `selfhost/.env`, then start it:
 
 ```sh
 COMPOSE_PROFILES=local-ai
@@ -180,7 +180,7 @@ docker compose -f selfhost/docker-compose.yml up -d ollama
 To run the monitoring too, write `COMPOSE_PROFILES=local-ai,observability`.
 Without the line, the service still starts with the command above, but a later
 `down` and `up` leaves it out. If you used Local AI before this became a choice,
-add the line once.
+set the line once.
 
 Then open **Settings > AI Models** and press **Turn On Local AI**. Download a
 model there with one click (about 3.4 GB for `qwen3.5:4b`), or from a terminal:
