@@ -1,0 +1,5 @@
+- [x] Match the screening questions and fill them from the saved facts
+- [x] Add the three facts to the server and the website
+- [x] Read "Not Specified" as a decline and explain a list with none
+- [x] Wait longer for a list button that opens slowly
+- [x] Tests, docs and session note
