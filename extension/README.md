@@ -153,8 +153,8 @@ the check.
 (`POST /jobs/added-by-link` with `track_only` and `description`). It shows
 only on a page whose address looks like a job (`JOB_ADDRESS` in
 `src/popup/sidebar.js`) and that HireLoop neither lists nor tracks
-(`job_posting_id` from `GET /autofill/resumes`, which knows a Greenhouse,
-Eightfold or Workday job in any form of its link). `trackPage` in `src/background.js` injects only
+(`job_posting_id` from `GET /autofill/resumes`, which knows a job in
+any form of its link: `docs/extension-resume.md`). `trackPage` in `src/background.js` injects only
 `src/content/job.js` to read the link, company, title and job text. `jobText`
 takes the page's own `JobPosting` data when there is exactly one and it names
 the open job, else the page's text without menus, footers, forms and cookie
