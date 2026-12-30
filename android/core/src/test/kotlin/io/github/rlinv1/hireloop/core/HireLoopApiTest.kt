@@ -5,6 +5,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Before
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -358,6 +359,15 @@ class HireLoopApiTest {
         assertNull(api.logo("localhost"))
         assertNull(api.logo(null))
         assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun aLogoTheServerCouldntSendIsAFailureNotNone() = runTest {
+        server.enqueue(json("""{"detail":"down"}""", 503))
+        assertEquals(503, assertFailsWith<ApiException> { api(signedIn()).logo("acme.com") }.status)
+        val url = "http://127.0.0.1:${server.port}/"
+        server.shutdown()
+        assertFailsWith<IOException> { HireLoopApi(url, signedIn(), now = { 1_000 }).logo("acme.com") }
     }
 
     @Test

@@ -188,7 +188,7 @@ final class AppModel {
         let client = try HireLoopAPI(baseAddress: address, sessions: store, onSignedOut: { [weak self] in
             Task { @MainActor in self?.sessionEnded() }
         })
-        logos = LogoCache { domain in await client.logo(domain: domain) }
+        logos = LogoCache { domain in try await client.logo(domain: domain) }
         return client
     }
 

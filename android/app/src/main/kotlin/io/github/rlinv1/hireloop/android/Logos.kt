@@ -4,32 +4,44 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import io.github.rlinv1.hireloop.core.FailedLoads
 import io.github.rlinv1.hireloop.core.HireLoopApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /**
  * Company logos for the deck's cards, from the user's own server
  * ([HireLoopApi.logo]), decoded small and kept in memory for the session.
- * A logo that can't be read is kept as "none", so the card shows the
- * company's letter without asking again.
+ * A company with no logo is kept as "none", so the card shows its letter
+ * without asking again. A load that failed is asked again after a minute.
  */
 class Logos(private val api: () -> HireLoopApi?) {
     private object None
 
     private val cache = LruCache<String, Any>(200)
+    private val failed = FailedLoads()
 
     suspend fun get(domain: String?): ImageBitmap? {
         val key = domain?.lowercase() ?: return null
         cache.get(key)?.let { return it as? ImageBitmap }
         val client = api() ?: return null
-        val bytes = client.logo(key)
+        if (failed.resting(key)) return null
+        val bytes = try {
+            client.logo(key)
+        } catch (_: IOException) {
+            failed.add(key)
+            return null
+        }
         val image = bytes?.let { withContext(Dispatchers.Default) { decode(it) } }
         cache.put(key, image ?: None)
         return image
     }
 
-    fun clear() = cache.evictAll()
+    fun clear() {
+        cache.evictAll()
+        failed.clear()
+    }
 
     private companion object {
         /** Drawn at 48dp: twice that on a dense screen is plenty. */

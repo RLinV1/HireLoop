@@ -242,7 +242,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   answer up to the server's own 512 KB cap, and checks the domain against
   the server's `DOMAIN` pattern first. `Logos.kt` decodes it at most 192 px
   a side (and nothing claiming over 4096 x 4096 pixels) and keeps it, or
-  "none", in memory until sign-out. The tile is white in both themes, as
+  "none", in memory until sign-out; a load that failed (no connection, a
+  5xx) is asked again after a minute (`FailedLoads`). The tile is white in both themes, as
   the website's.
 - The app's colors are the web app's, light and dark
   (`frontend/src/shared-ui/tokens.css`, `frontend/src/app/theme-dark.css`):

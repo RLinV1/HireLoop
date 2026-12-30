@@ -196,27 +196,25 @@ class HireLoopApi(
      * logo, a domain the server wouldn't take, an answer that isn't an
      * image, or one over [MAX_LOGO_BYTES]: the card shows the company's
      * letter then. Only the user's own server is asked, never the
-     * employer's own logo address, which is another site.
+     * employer's own logo address, which is another site. Throws when the
+     * server can't be reached or is failing, which says nothing about the logo.
      */
     suspend fun logo(domain: String?): ByteArray? {
         val name = domain?.lowercase()?.takeIf { DOMAIN.matches(it) } ?: return null
         val request = get("/company-logos/$name").header("Accept", "image/*").build()
-        return try {
-            withContext(Dispatchers.IO) {
-                client.newCall(request).execute().use { answer ->
-                    val type = answer.body?.contentType()
-                    if (!answer.isSuccessful || type?.type != "image") return@use null
-                    val length = answer.body?.contentLength() ?: -1
-                    if (length > MAX_LOGO_BYTES) return@use null
-                    val bytes = answer.body?.source()?.let { src ->
-                        src.request(MAX_LOGO_BYTES + 1L)
-                        src.buffer.readByteArray(minOf(src.buffer.size, MAX_LOGO_BYTES + 1L))
-                    } ?: return@use null
-                    bytes.takeIf { it.isNotEmpty() && it.size <= MAX_LOGO_BYTES }
-                }
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { answer ->
+                if (answer.code >= 500 || answer.code == 429) throw ApiException(answer.code, UNREADABLE)
+                val type = answer.body?.contentType()
+                if (!answer.isSuccessful || type?.type != "image") return@use null
+                val length = answer.body?.contentLength() ?: -1
+                if (length > MAX_LOGO_BYTES) return@use null
+                val bytes = answer.body?.source()?.let { src ->
+                    src.request(MAX_LOGO_BYTES + 1L)
+                    src.buffer.readByteArray(minOf(src.buffer.size, MAX_LOGO_BYTES + 1L))
+                } ?: return@use null
+                bytes.takeIf { it.isNotEmpty() && it.size <= MAX_LOGO_BYTES }
             }
-        } catch (_: IOException) {
-            null
         }
     }
 
