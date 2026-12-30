@@ -21,6 +21,15 @@ export async function requestReset(_prev: ResetState, formData: FormData): Promi
 
   if (error) {
     console.error("[reset-password] resetPasswordForEmail failed:", error.message);
+    // A limit or a broken mail server says nothing about the account, so the
+    // student may hear it: otherwise they wait for an email that never comes.
+    const status = (error as { status?: number }).status ?? 0;
+    if (status === 429 || status >= 500) {
+      return {
+        sent: false,
+        error: "We couldn't send the email right now. Try again in a few minutes.",
+      };
+    }
   }
 
   return { sent: true, error: null };

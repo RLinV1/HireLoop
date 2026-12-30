@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { extractErrorMessage, apiFetch } from "@/lib/auth";
+import { pathSegment } from "@/lib/path-segment";
 import { routeOrigin } from "@/lib/route-origin";
+import { GMAIL_FINISH_PATH, withNext } from "@/lib/sign-in-next";
 import { getApplicantSession } from "@/lib/session";
 
 /**
@@ -27,11 +29,14 @@ export async function GET(request: NextRequest) {
   try {
     session = await getApplicantSession();
   } catch {
-    return NextResponse.redirect(new URL("/login", routeOrigin(request)), 303);
+    // Not signed in here (Google opened in another browser, or the session
+    // ended): sign in, then come back with Google's code and state.
+    const here = `${GMAIL_FINISH_PATH}${request.nextUrl.search}`;
+    return NextResponse.redirect(new URL(withNext("/login", here), routeOrigin(request)), 303);
   }
   try {
     const res = await apiFetch(
-      `/applicants/${session.id}/gmail/oauth/complete`,
+      `/applicants/${pathSegment(session.id)}/gmail/oauth/complete`,
       {
         method: "POST",
         body: JSON.stringify({

@@ -171,10 +171,15 @@ export function SwipeDeck({
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      // A menu, list or tab row that handled the arrow keeps it.
+      if (event.defaultPrevented) return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
-        (target.isContentEditable || target.closest("input, textarea, select, [role=dialog]"))
+        (target.isContentEditable ||
+          target.closest(
+            "input, textarea, select, [role=dialog], [role=menu], [role=listbox], [role=tablist]",
+          ))
       )
         return;
       const way = keyWay(event);

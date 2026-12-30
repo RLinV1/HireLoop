@@ -7,10 +7,12 @@ import { AuthAlternatives } from "@/components/auth-alternatives";
 import { TARGET_NAMES, targetOfNext } from "@/app/app-sign-in/target";
 import { AuthCard } from "@/components/auth-card";
 import { TextLink } from "@/components/ui/text-link";
-import { redirectIfSignedIn } from "@/lib/session";
+import { redirect } from "next/navigation";
+
+import { getSessionUser, redirectIfSignedIn } from "@/lib/session";
 import { failureMessage } from "@/lib/sign-in-providers";
 import { signInProviders } from "@/lib/sign-in-providers-server";
-import { withNext } from "@/lib/sign-in-next";
+import { signInNext, withNext } from "@/lib/sign-in-next";
 
 import { LoginForm } from "./login-form";
 
@@ -30,6 +32,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // Request time, not build time: the session check needs the Supabase keys,
   // which CI's build has none of (the seeker layout's rule).
   await connection();
+  // A visitor already signed in goes where `next` points, as on /signup, so
+  // a reloaded /login?next= tab still reaches the consent or the app sign-in.
+  const back = signInNext((await searchParams).next);
+  if (back && (await getSessionUser().catch(() => null))) redirect(back);
   await redirectIfSignedIn();
   // The page to go back to after signing in: the connector's consent page
   // (actions.ts allows only that one). `error` is set by /auth/confirm when an
