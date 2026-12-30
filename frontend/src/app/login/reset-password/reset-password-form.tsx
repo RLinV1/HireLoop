@@ -5,12 +5,13 @@ import { useActionState } from "react";
 
 import { AuthSubmit } from "@/components/auth-submit";
 import { AuthCard } from "@/components/auth-card";
+import { Turnstile } from "@/components/turnstile";
 import { TextField } from "@/components/ui/text-field";
 import { TextLink } from "@/components/ui/text-link";
 
 import { requestReset, type ResetState } from "./actions";
 
-const INITIAL: ResetState = { sent: false, error: null };
+const INITIAL: ResetState = { sent: false, error: null, email: "" };
 
 /**
  * The interactive half of /login/reset-password, split from page.tsx so the
@@ -45,8 +46,11 @@ export function ResetPasswordForm() {
           type="email"
           label="Email Address"
           autoComplete="email"
+          defaultValue={state.email}
           required
         />
+
+        <Turnstile action="reset" resetKey={state} />
 
         {state.error && (
           <p
