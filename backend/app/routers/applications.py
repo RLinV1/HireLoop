@@ -113,7 +113,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auto_apply.hosts import (
     JOB_SYSTEMS,
-    auto_apply_supported,
     job_system_of,
     refusal,
 )
@@ -237,9 +236,9 @@ async def post_added_by_link(
     as it is, and the application saved or left at its stage."""
     applicant_id = _applicant_only(account)
     if not body.track_only:
-        if not auto_apply_supported(body.url):
-            raise HTTPException(status.HTTP_404_NOT_FOUND, refusal(body.url))
         system = job_system_of(body.url)
+        if system is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, refusal(body.url))
         if system in await fetch_disabled_job_systems(db):
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"HireLoop can't fill {JOB_SYSTEMS[system]} right now. Try this job again later.")
     job_id = await listed_job_by_link(db, body.url)

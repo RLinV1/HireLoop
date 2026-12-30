@@ -62,7 +62,7 @@ const content: FeatureContent = {
       body: "Your contact details, work history, school and links go into every form, straight from your profile.",
       points: [
         "Contact details, education and work history",
-        "On Greenhouse, Lever, Ashby, Workday and more",
+        "On Greenhouse, Lever, Ashby and more",
         "A new written question waits for your answer",
       ],
       visual: FillVisual,

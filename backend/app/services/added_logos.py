@@ -26,7 +26,7 @@ from urllib.parse import quote, urlsplit
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auto_apply.hosts import AUTO_APPLY_HOSTS, JOB_BOARDS
+from app.auto_apply.hosts import JOB_BOARDS, SYSTEM_HOSTS
 from app.models.jobs import Job_Post
 
 # Hosts many employers share, beside the hiring systems Apply fills and the
@@ -47,7 +47,7 @@ OTHER_VENDORS = (
     "github.io", "herokuapp.com", "netlify.app", "pages.dev", "squarespace.com", "vercel.app",
     "webflow.io", "wixsite.com",
 )
-VENDOR_HOSTS = (*AUTO_APPLY_HOSTS, *JOB_BOARDS, *OTHER_VENDORS)
+VENDOR_HOSTS = (*(host for hosts in SYSTEM_HOSTS.values() for host in hosts), *JOB_BOARDS, *OTHER_VENDORS)
 
 # Google's favicon service, as the scraper reads a site's icon (a 404, so
 # the card's initials, for a site with none); next.config.ts allows it.

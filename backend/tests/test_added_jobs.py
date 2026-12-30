@@ -342,3 +342,12 @@ async def test_an_added_job_kept_with_no_logo_reads_its_own_sites(students, data
     job = (await client.get(f"/applicants/{sam}/applications/{job_id}")).json()["job"]
     assert job["company_domain"] == "oldrobotics.com"
     assert "oldrobotics.com" in job["logo_url"]
+
+
+async def test_a_workday_form_the_student_opened_can_still_be_written_for(students):
+    client, _ = students
+    url = f"https://acme.wd5.myworkdayjobs.com/en-US/External/job/Remote/Engineer_R{uuid.uuid4().int % 10**10}"
+
+    res = await client.post("/jobs/added-by-link", json=_page(url))
+
+    assert (res.status_code, res.json().get("stage")) == (200, "needs_you"), res.text

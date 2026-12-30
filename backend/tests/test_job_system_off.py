@@ -33,6 +33,7 @@ from tests import test_built_resumes
 student = test_built_resumes.student
 
 WORKDAY = "https://acme.wd5.myworkdayjobs.com/en-US/External/job/Remote/Engineer_R123"
+LEVER = "https://jobs.lever.co/acme/0b5e5a0c-6f0e-4a8e-9d1c-3c2f1f4b8a11"
 GREENHOUSE = "https://job-boards.greenhouse.io/acme/jobs/7"
 
 
@@ -163,33 +164,33 @@ async def _switch(on: bool, system: str = "workday") -> None:
 async def test_an_auto_apply_click_on_a_job_system_turned_off_is_refused_until_it_is_on(student, database, monkeypatch):
     monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
     client, me = student
-    workday, greenhouse = await _seed(database, WORKDAY), await _seed(database, GREENHOUSE)
-    await _switch(on=False)
+    lever, greenhouse = await _seed(database, LEVER), await _seed(database, GREENHOUSE)
+    await _switch(on=False, system="lever")
 
-    res = await client.post(f"{me}/applications", json={"job_id": workday})
+    res = await client.post(f"{me}/applications", json={"job_id": lever})
     assert res.status_code == 404
-    assert res.json()["detail"] == "HireLoop can't fill Workday right now. Try this job again later."
+    assert res.json()["detail"] == "HireLoop can't fill Lever right now. Try this job again later."
     assert (await client.post(f"{me}/applications", json={"job_id": greenhouse})).json()["stage"] == "queued"
 
-    await _switch(on=True)
-    assert (await client.post(f"{me}/applications", json={"job_id": workday})).json()["stage"] == "queued"
+    await _switch(on=True, system="lever")
+    assert (await client.post(f"{me}/applications", json={"job_id": lever})).json()["stage"] == "queued"
 
 
 @pytest.mark.anyio
 async def test_a_batch_matches_no_job_on_a_job_system_turned_off(database):
     # The matches' own filter, on real Postgres: its regex is Postgres's, not Python's.
     urls = {
-        "workday": WORKDAY,
+        "lever": LEVER,
         "greenhouse": GREENHOUSE,
         "stripe": "https://stripe.com/jobs/search?gh_jid=8257892",
         "waymo": "https://careers.withwaymo.com/jobs/engineer?gh_jid=123",
-        # A job board's posting that names a Workday form is that form.
+        # A job board's posting that names a Lever form is that form.
         "linkedin": "https://www.linkedin.com/jobs/view/1",
     }
     ids = {name: await _seed(database, url) for name, url in urls.items()}
     async with database() as session:
         await session.execute(text("UPDATE job_postings SET description = :d WHERE id = :id"),
-                              {"d": f'<a href="{WORKDAY}">Apply</a>', "id": ids["linkedin"]})
+                              {"d": f'<a href="{LEVER}">Apply</a>', "id": ids["linkedin"]})
         await session.commit()
 
     async def matched(*off: str) -> set[str]:
@@ -200,9 +201,9 @@ async def test_a_batch_matches_no_job_on_a_job_system_turned_off(database):
         return {names[str(i)] for i in found if str(i) in names}
 
     assert await matched() == set(urls)
-    assert await matched("workday") == {"greenhouse", "stripe", "waymo"}
-    assert await matched("greenhouse") == {"workday", "waymo", "linkedin"}
-    assert await matched("waymo", "workday") == {"greenhouse", "stripe"}
+    assert await matched("lever") == {"greenhouse", "stripe", "waymo"}
+    assert await matched("greenhouse") == {"lever", "waymo", "linkedin"}
+    assert await matched("waymo", "lever") == {"greenhouse", "stripe"}
 
 
 def test_start_batch_leaves_out_the_job_systems_turned_off(monkeypatch):
