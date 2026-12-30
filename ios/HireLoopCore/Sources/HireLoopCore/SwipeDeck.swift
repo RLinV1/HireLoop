@@ -325,7 +325,9 @@ public final class SwipeDeck {
                 stage = try await source.pass(card.id).stage
             }
             let changed = (direction == .right && stage == Stages.queued) || (direction == .left && stage == Stages.skipped)
-            lastWritten = changed ? UndoableSwipe(card: card, direction: direction) : nil
+            // A swipe that changed nothing ("already in your queue") leaves the
+            // one before it undoable, as on Android.
+            if changed { lastWritten = UndoableSwipe(card: card, direction: direction) }
             if direction == .right && changed { state.queuedCount += 1 }
             state.message = changed ? nil : SwipeDeck.alreadyMessage(card, stage)
             return changed && kept == nil

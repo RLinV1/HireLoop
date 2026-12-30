@@ -22,6 +22,10 @@ final class WebHolder: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadD
     var onLogin: (() -> Void)?
     private var loadedOnce = false
     private var destinations: [ObjectIdentifier: URL] = [:]
+    /// Watches the page's address: the website's own router moves to /login
+    /// without a new load, so `didFinish` never sees it (Android's
+    /// `doUpdateVisitedHistory` does the same).
+    private var addressWatch: NSKeyValueObservation?
     /// The page this tab opens on: "/resumes", "/profile".
     let path: String
 
@@ -47,6 +51,10 @@ final class WebHolder: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadD
         let refresh = UIRefreshControl()
         refresh.addTarget(self, action: #selector(pulled(_:)), for: .valueChanged)
         view.scrollView.refreshControl = refresh
+        addressWatch = view.observe(\.url, options: [.new]) { [weak self] view, _ in
+            // WebKit reports `url` changes on the main thread.
+            MainActor.assumeIsolated { self?.addressChanged(view) }
+        }
         webView = view
         self.site = site
         if let url = URL(string: site + path) { view.load(URLRequest(url: url)) }
@@ -63,6 +71,8 @@ final class WebHolder: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadD
     }
 
     func reset() {
+        addressWatch?.invalidate()
+        addressWatch = nil
         webView?.stopLoading()
         webView?.navigationDelegate = nil
         webView?.uiDelegate = nil
@@ -120,7 +130,14 @@ final class WebHolder: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadD
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loadedOnce = true
         onProblem?(nil)
-        if let site, WebSignIn.isLogin(webView.url, web: site) { onLogin?() }
+        addressChanged(webView)
+    }
+
+    /// A website tab on /login (a full load or the website's own router):
+    /// the app hands it a session (`AppModel.signWebsiteIn`, at most once a minute).
+    private func addressChanged(_ view: WKWebView) {
+        guard view === webView, let site, WebSignIn.isLogin(view.url, web: site) else { return }
+        onLogin?()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
