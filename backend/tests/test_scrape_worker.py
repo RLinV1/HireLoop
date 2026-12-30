@@ -1268,8 +1268,8 @@ async def test_a_company_is_linked_once_all_its_boards_are_stored_and_a_later_st
     monkeypatch.setattr(schedules, "BOARDS_CSV", path)
     monkeypatch.setattr(worker, "BATCH_BOARDS", 1)
     jobs = {
-        "acme": dataclasses.replace(_job("Software Engineer (Starship)", 1), places=("Austin, TX",)),
-        "globex": dataclasses.replace(_job("Data Engineer (Rocket)", 2), places=("Austin, TX",)),
+        "acme": dataclasses.replace(_job("Software Engineer (Starship)", 1), location="Austin, TX"),
+        "globex": dataclasses.replace(_job("Data Engineer (Rocket)", 2), location="Austin, TX"),
     }
     urls = {name: f"https://jobright.ai/jobs/info/{name}" for name in jobs}
 
