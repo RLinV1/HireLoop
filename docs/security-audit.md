@@ -25,7 +25,7 @@ first:
    `test_security_ssrf.py` checks it.
 2. **Medium. The web app sends no anti-framing header.** `frontend/next.config.ts`
    has no `headers()`, so any site can frame HireLoop's pages (clickjacking on
-   the Password Manager, Delete account, Connect Claude). Only `/app-session`
+   the Password Manager, Delete account, Connect Claude's consent page). Only `/app-session`
    sets `X-Frame-Options` and `frame-ancestors`. New test:
    `frontend/src/lib/security-config.test.ts`. Fixed 2026-12-13
    (`docs/audit-2026-12-13.md`): every other page sends `SAMEORIGIN` and
@@ -135,7 +135,7 @@ release; HireLoop never calls `ImageMath`.
 | Extension presses only through its checked presses | `extension/test/never-submit.test.js`, `test/submit-for-me.test.js` | No Next press; Submit only through `pressSubmit`, Sign In only through `pressSignIn` in Auto Apply's tabs, Create Account only through `pressCreateAccount`, Verify only through `pressVerify`. |
 | Verification codes from Gmail | `test_gmail_codes.py`, `test_security_slow_text.py`, `extension/test/code-watch.test.js`, `check-code.test.js` | Only a sender that matches the page Chrome reports is typed, no code in the logs or the database, checks capped, nothing read with the switch off or on the live site. |
 | Extension server address | `extension/test/job-server.test.js` | https off this computer, no user:password. |
-| Extension token | `extension/test/popup-token.test.js` | Claude Desktop's token goes in env, not argv, in the extension popup. The web app's setup is checked the same way (`frontend/src/app/(seeker)/settings/ai/mcp-setup.test.ts`). |
+| Extension token | `extension/test/connect-ai.test.js`, `frontend/src/app/(seeker)/settings/ai/mcp-setup.test.ts` | The panel never shows the token and forgets the prompt at sign-out. The prompt has Claude edit its config file, never run a command with the token; Claude Desktop's token goes in env, not argv. |
 | Frontend redirects | `frontend/src/lib/sign-in-next.test.ts`, `google-oauth.test.ts`, `app-session/hand-over.test.ts` | No open redirect after sign-in, Google state and nonce, the app hand-over's frame and referrer policy. |
 | Scraper | `scraper/tests/test_web.py` | Body size cap. |
 | Running stack | `selfhost/smoke_test.py` | Happy path only: signup, sign-in, signed-in routes, MCP. No negative checks. |

@@ -54,29 +54,39 @@ is never submitted for you. **Stop waiting** takes that request's questions
 back from Claude, and so does closing the page. The extension asks for
 no cover letter; write one on the Cover Letters page.
 
-## Make a token
+## Copy the prompt
 
-Open the HireLoop side panel, sign in, open **Connect Claude** and press
-**Make a Claude token** (or press **Make a Token** in the web app's
-Settings > AI Models; both make the same token, and a new one stops the old).
-Both Claude Desktop setups keep the token in `env`, never in `args`. On the live site the web app shows only the Claude
-Code command and the server URL. The side panel shows the token once, inside ready-to-copy
-setups for Claude Code and Claude Desktop. A token lasts a year. Making a new
-one stops the old one; **Revoke token** stops it now. HireLoop keeps only a
-hash of it.
+Open the HireLoop side panel's Settings, or the web app's Settings > AI
+Models. Under **Connect Your AI**, press **Copy Prompt** beside Claude and
+paste it into Claude. The prompt holds the server address, a new personal
+token and what to do in each Claude app. The screen never shows it, since it
+holds the token.
+
+- Copying makes the token. It lasts a year. A new prompt's token stops the
+  last one, but pressing the button again before you leave copies the same
+  prompt. **Revoke** stops the token now. HireLoop keeps only a hash of it.
+- The token passes through your Claude chat, so that chat holds it. Revoke it
+  if you share the chat.
+- The prompt has Claude Code edit its config file and tells it never to put
+  the token in a terminal command, where shell history and `ps` could show
+  it. A file edit also works the same on Windows, macOS and Linux.
+- **ChatGPT** has its own Copy Prompt with no token: it signs in over OAuth.
+  It shows only when the server has a public https address.
+
+The two copies of the prompt are
+`frontend/src/app/(seeker)/settings/ai/mcp-setup.ts` and
+`extension/src/popup/connect-prompt.js`. Change both: `mcp-setup.test.ts`
+fails when they differ.
 
 ## Claude Code
 
-Paste the command from the side panel into a terminal (bash or zsh). It
-holds no token: it waits at `HireLoop token:`, where you paste the token
-(nothing shows), then adds the server and clears the variable, so the token
-never lands in your shell history:
+Paste the prompt. Claude Code adds this to `mcpServers` in `~/.claude.json`,
+then you restart it:
 
+```json
+{ "hireloop": { "type": "http", "url": "http://localhost:8000/mcp",
+                "headers": { "Authorization": "Bearer hl_..." } } }
 ```
-printf 'HireLoop token: '; read -rs HIRELOOP_TOKEN; echo; claude mcp add --transport http hireloop http://localhost:8000/mcp --header "Authorization: Bearer $HIRELOOP_TOKEN"; unset HIRELOOP_TOKEN
-```
-
-Claude Code keeps the token in its own config (`~/.claude.json`).
 
 `claude mcp list` should show `hireloop ... Connected`.
 
@@ -96,7 +106,7 @@ signs in through OAuth instead.
 Claude Desktop's **Settings → Connectors → Add custom connector** connects
 from Anthropic's cloud, so it can't reach a self-hosted
 `http://localhost` address. Use a local server instead: open **Settings →
-Developer → Edit Config** and add the JSON from the side panel to
+Developer → Edit Config** and add the entry the prompt gives you to
 `claude_desktop_config.json`:
 
 ```json

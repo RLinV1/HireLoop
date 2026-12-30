@@ -68,6 +68,24 @@
     <section id="ready" hidden>
       <div id="reviews" hidden></div>
       <div id="home">
+      <section class="tracking" id="connect-ai" aria-labelledby="connect-ai-title">
+        <h2 id="connect-ai-title">Connect Your AI</h2>
+        <p class="hint">Copy the prompt, paste it into your AI, done. Uses your own plan.</p>
+        <div class="ai-row">
+          <div>
+            <strong>Claude</strong>
+            <p class="hint"><span id="claude-state"></span> <button type="button" class="link" id="claude-revoke" hidden>Revoke</button></p>
+          </div>
+          <button type="button" class="primary" id="claude-copy" aria-label="Copy Prompt for Claude">Copy Prompt</button>
+        </div>
+        <div class="ai-row">
+          <div>
+            <strong>ChatGPT</strong>
+            <p class="hint" id="chatgpt-state"></p>
+          </div>
+          <button type="button" class="primary" id="chatgpt-copy" aria-label="Copy Prompt for ChatGPT" hidden>Copy Prompt</button>
+        </div>
+      </section>
       <div class="tracking">
         <label class="check" for="answer-on-fill"><input type="checkbox" id="answer-on-fill" checked> Answer Written Questions Automatically</label>
         <p class="hint">Fill also drafts each empty written question. Read each one before you submit.</p>
@@ -98,28 +116,6 @@
         <label class="check" for="place-page"><input type="radio" name="panel-place" id="place-page" value="page"> On top of the page</label>
         <p class="hint">Covers the page's right edge and folds to a small icon. If it does not show, click the HireLoop toolbar icon.</p>
       </fieldset>
-      <details id="claude">
-        <summary>Connect Claude</summary>
-        <p class="hint">Lets your own Claude read your profile and answer questions. No API key needed.</p>
-        <p class="hint" id="claude-state"></p>
-        <p class="row">
-          <button type="button" id="claude-new">Make a Claude token</button>
-          <button type="button" class="link" id="claude-revoke" hidden>Revoke token</button>
-        </p>
-        <div id="claude-setup" hidden>
-          <p class="hint">Copy these now. A new token replaces this one.</p>
-          <label for="claude-token">Your token</label>
-          <textarea id="claude-token" readonly rows="2"></textarea>
-          <button type="button" data-copy="claude-token">Copy</button>
-          <label for="claude-code">Claude Code: run in a terminal, then paste your token when it asks</label>
-          <textarea id="claude-code" readonly rows="4"></textarea>
-          <button type="button" data-copy="claude-code">Copy</button>
-          <label for="claude-desktop">Claude Desktop: add to claude_desktop_config.json</label>
-          <textarea id="claude-desktop" readonly rows="9"></textarea>
-          <button type="button" data-copy="claude-desktop">Copy</button>
-          <p class="hint">Check the container name with <kbd>docker ps</kbd>. Change <kbd>hireloop-api-1</kbd> if it differs.</p>
-        </div>
-      </details>
       <footer>
         <p class="who">Signed in as <strong id="who"></strong></p>
         <p class="hint">Server: <span id="server-b"></span> <button type="button" class="link" id="change-server-home">Change</button></p>
@@ -145,6 +141,7 @@
   <script src="resume-view.js"></script>
   <script src="../queue.js"></script>
   <script src="sidebar.js"></script>
+  <script src="connect-prompt.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

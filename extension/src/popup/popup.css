@@ -77,17 +77,12 @@ a { color: var(--link); margin-right: 8px; }
 #code-result p { flex: 1; margin: 0; }
 #code-value { font-size: 15px; user-select: all; }
 #copy-code { flex: none; margin: 0; }
-kbd { border: 1px solid var(--edge); border-radius: 4px; padding: 0 4px; background: var(--well); }
-details { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-summary { list-style: none; display: flex; align-items: center; gap: 6px; font-size: 14px; }
-summary::-webkit-details-marker { display: none; }
-summary::after { content: ""; flex: none; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
-  width: 7px; height: 7px; margin: 0 4px 3px auto; transform: rotate(45deg); }
-details[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
-summary:hover { color: var(--link-hover); }
-#claude { margin-bottom: 12px; }
-summary { cursor: pointer; font-weight: 600; }
-textarea { width: 100%; color: inherit; background: var(--panel); font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--edge); border-radius: 8px; padding: 6px; resize: vertical; }
+#connect-ai { margin: 0; border-color: var(--brand); }
+#connect-ai h2 { font-size: 14px; margin: 0; }
+#connect-ai .hint { margin: 2px 0 0; }
+.ai-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ai-row > div { flex: 1; min-width: 0; }
+.ai-row > button { flex: none; margin: 0; }
 
 label.check { display: flex; gap: 9px; align-items: center; font-weight: 600; margin: 0; cursor: pointer; }
 label.check input { flex: none; margin: 0; width: 16px; height: 16px; accent-color: var(--mint); }

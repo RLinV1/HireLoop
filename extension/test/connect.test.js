@@ -37,6 +37,7 @@ async function open(status, { granted = true, kept = {} } = {}) {
   window.takeSidebar = (options) => { onPage = options.page; };
   window.eval("window.sidebar = (options) => { takeSidebar(options); return () => {}; };");
   window.eval(src("src/shared/server.js"));
+  window.eval(src("src/popup/connect-prompt.js"));
   window.eval(src("src/popup/popup.js"));
   await tick();
   const $ = (id) => window.document.getElementById(id);

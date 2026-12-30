@@ -307,7 +307,7 @@ async function panel(t, { signedIn = true, codes = async () => ({ ok: true, data
   };
   Object.defineProperty(window.navigator, "clipboard", { value: { writeText: async (text) => { await clipboard(); copied.push(text); } } });
   window.__jfh = { job: { systemOf: () => null }, panel: { render() {} } };
-  window.eval(["shared/server.js", "queue.js", "popup/sidebar.js", "popup/popup.js"].map(src).join("\n"));
+  window.eval(["shared/server.js", "queue.js", "popup/sidebar.js", "popup/connect-prompt.js", "popup/popup.js"].map(src).join("\n"));
   await tick(30);
   const $ = (id) => window.document.getElementById(id);
   return { $, sent, copied, statuses, window,

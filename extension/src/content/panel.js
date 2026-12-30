@@ -309,7 +309,7 @@
       });
     }
     panel.insertBefore(h(doc, "div", { class: "act" }, h(doc, "div", { class: "mainrow" }, again, cancel),
-      h(doc, "div", {}, "Review every field. This helper never submits."), track && h(doc, "div", {}, track, tracked), status), body);
+      h(doc, "div", {}, "Review every field. HireLoop submits only in Auto Apply, with Submit for Me on."), track && h(doc, "div", {}, track, tracked), status), body);
     shadow.appendChild(panel);
     return shadow;
   }

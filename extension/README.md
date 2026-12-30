@@ -140,7 +140,7 @@ the check.
 | `GET /autofill/ai` | Which model can write answers now (your own API key, your Settings > AI Models writer, the local model answering, your Claude connected, drafts left today), for the **Autofill with HireLoop AI** button. Asks no model. |
 | `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | The Claude path: hand one written question to your own Claude through the MCP server, poll for its answer, stop waiting. |
 | `GET`/`POST /autofill/cover-letter`, `GET /autofill/cover-letter/{id}/file?format=pdf\|docx\|txt` | Cover letters: look up the saved letter for this job (else your default letter), ask your server to write one, and read a letter's file to attach it. |
-| `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Claude: the personal token for Claude Desktop or Claude Code. |
+| `GET`/`POST`/`DELETE /autofill/claude/token` | Connect Your AI: the personal token inside the prompt Copy Prompt copies for Claude. |
 | `GET /autofill/resumes`, `GET /autofill/resumes/{kind}/{id}/file` | Your resumes, the one this page's form gets (tailored for this job, else starred), and its file, for the form and for **View**. A built resume comes as a PDF. |
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
 | `GET /applicants/{id}/applications/next`, `PUT .../{job_id}/fill`, `POST .../{job_id}/finish` | Auto Apply's queue: the next jobs to open, each tab's fill state, and how a run ended (`src/queue.js`). |
@@ -251,7 +251,7 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      Models. A local model answers at once and the letter goes in. With
      Claude the panel shows "Waiting for your Claude", checks for the letter
      (up to 10 minutes) and offers **Use this cover letter** when it is
-     saved. The helper never submits.
+     saved. Fill never submits; only Auto Apply does, with Submit for Me on.
    - **Filled**: everything it filled, outlined on the page. Click a row to
      scroll to the field. Check each one.
 4. On Workday, fill once on the first step. After you press **Save and

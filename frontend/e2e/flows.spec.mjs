@@ -489,17 +489,20 @@ test("a photo is added, removed, brought back and removed for good", async ({
   expect(problems).toEqual([]);
 });
 
-test("a token for Claude is made, copied and revoked", async ({ page, problems, account }) => {
+test("the Claude prompt is copied without showing and can be revoked", async ({
+  page,
+  problems,
+  account,
+}) => {
   await signIn(page, account);
   await page.goto("/settings/ai");
-  await page.getByRole("button", { name: "Make a Token" }).click();
-  await page.getByRole("button", { name: "Copy", exact: true }).first().click();
+  await page.getByRole("button", { name: "Copy Prompt for Claude" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-  const token = await page.evaluate(() => navigator.clipboard.readText());
-  expect(token.length).toBeGreaterThan(20);
-  await page.getByRole("button", { name: "Revoke Token" }).click();
-  await expect(page.getByRole("button", { name: "Revoke Token" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Make a Token" })).toBeVisible();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  const token = prompt.match(/Bearer (hl_[\w-]+)/)[1];
+  await expect(page.locator("body")).not.toContainText(token);
+  await page.getByRole("button", { name: "Revoke" }).click();
+  await expect(page.getByRole("button", { name: "Revoke" })).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 

@@ -19,7 +19,7 @@ calling process's env (a Claude Desktop "env" entry) so the bare
 `-e HIRELOOP_TOKEN` inherits it, or use `docker exec --env-file <chmod 600
 file>`. Never write `-e HIRELOOP_TOKEN=hl_...`.
 
-HIRELOOP_TOKEN    a personal token (the extension's popup, Connect Claude)
+HIRELOOP_TOKEN    a personal token (the extension's panel, Connect Your AI)
 HIRELOOP_MCP_URL  the server, default http://localhost:8080/mcp (inside the
                   API's container); http://localhost:8000/mcp from the host
 """
@@ -79,7 +79,7 @@ def forward(url: str, token: str, line: str) -> None:
         with urllib.request.urlopen(request, timeout=TIMEOUT_S) as res:
             body, kind = res.read(), res.headers.get("Content-Type", "")
     except urllib.error.HTTPError as exc:
-        hint = " Make a new token in the extension's popup (Connect Claude)." if exc.code == 401 else ""
+        hint = " Copy a new prompt in the extension's Settings (Connect Your AI)." if exc.code == 401 else ""
         _error(msg_id, f"HireLoop answered {exc.code}.{hint}")
         return
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -96,7 +96,7 @@ def main() -> int:
     token = os.environ.get("HIRELOOP_TOKEN", "").strip()
     url = os.environ.get("HIRELOOP_MCP_URL", DEFAULT_URL).strip()
     if not token:
-        sys.stderr.write("Set HIRELOOP_TOKEN to a personal token from the extension's popup (Connect Claude).\n")
+        sys.stderr.write("Set HIRELOOP_TOKEN to the token in the prompt from the extension's Settings (Connect Your AI).\n")
         return 2
     for line in sys.stdin:
         if line.strip():
