@@ -78,6 +78,9 @@ when the screens change.
   `ASWebAuthenticationSession` and trades the code that comes back
   (`docs/auth.md`). When a website tab lands on `/login`, an app signed in
   that way hands it a session through `/app-session`, at most once a minute.
+  `WebHolder` checks the address on each change of `webView.url` (KVO) as
+  well as at `didFinish`: the website's own router moves to `/login` with no
+  new load (Android's `doUpdateVisitedHistory`).
 - **One host, no redirects.** `ServerAddress` takes `https://` anywhere and
   `http://` only for private addresses. `URLSessionTransport` is ephemeral
   (no cookies, no cache) and refuses every redirect, since one would carry
@@ -96,7 +99,8 @@ when the screens change.
   one at a time in swipe order (`SerialLock`), and Undo waits for them. A
   network failure puts the card back with the reason; a 404 drops it with
   the server's sentence. Undo only takes back a swipe that changed the
-  stage; offline, Undo stays. A swipe that fails leaves the one before it
+  stage; one that changed nothing ("already in your queue") leaves the
+  Undo before it, as on Android; offline, Undo stays. A swipe that fails leaves the one before it
   undoable (the server never changed), and Undo is off while a swipe is
   being written. A failed load keeps its reason (`DeckState.loadError`)
   for the empty deck after the toast goes. A refill that read the server
@@ -106,8 +110,11 @@ when the screens change.
   refill asked for once the deck is full again reads nothing (as Android's).
 - **Unsent swipes and Undo outlive a kill** (`SavedDeck`): the deck hands
   `onSave` its swipes not yet written and its Undo at each change, and
-  `AppModel` keeps them in the settings (`savedDeck`, job postings only, no
-  token) with the server and applicant they belong to. The next sign-in to
+  `AppModel` keeps them in the Keychain beside the session
+  (`KeychainDeckStore`, ThisDeviceOnly, so not in backups, as Android
+  encrypts them; job postings only, no token) with the server and applicant
+  they belong to. An app older than that kept them in UserDefaults; the
+  first read moves them, and the first launch after an install drops them. The next sign-in to
   that account sends the unsent swipes, in order, in one turn of the write
   lock before its first deal, says "Sent 2 swipes from before." (#348,
   counting only the ones it sent; nothing when it sent none), and offers Undo
@@ -124,7 +131,8 @@ when the screens change.
   the Auto Apply tab reads its numbers again (`AppModel.cameBack`).
 - **Only the newest answer shows**: statistics reads go through `Latest`,
   and sign-out drops every read in flight. A request that ends after the
-  client changed writes nothing (`api === client`).
+  client changed writes nothing (`api === client`), the website's address
+  from `/autofill/config` included.
 - **Auto Apply switches save one at a time** (`AutoApplyPanel`, the
   Android app's rules): a switch flips at once and goes back if the save
   fails; a tap while a save is on its way sends nothing (even one that

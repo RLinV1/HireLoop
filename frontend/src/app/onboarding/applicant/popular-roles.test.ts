@@ -3,7 +3,13 @@ import { test } from "node:test";
 
 import type { FeedFilters } from "@/app/(seeker)/jobs/filter-query";
 
-import { hasMoreRole, MORE_ROLES, POPULAR_ROLES, roleTiles } from "./popular-roles.ts";
+import {
+  hasMoreRole,
+  MORE_ROLES,
+  offeredRoles,
+  POPULAR_ROLES,
+  roleTiles,
+} from "./popular-roles.ts";
 import { previewJobs } from "./preview-jobs.ts";
 
 const option = (value: string) => ({ value, label: value });
@@ -64,4 +70,21 @@ test("every tile's preview has employers of its own", () => {
       slug,
     );
   }
+});
+
+test("the tiles come from every role, so a role with no posting today still shows", () => {
+  const every = [
+    { value: "software_engineer", label: "Software Engineer", jobs: 40 },
+    { value: "accountant", label: "Accountant", jobs: 0 },
+    { value: "nurse", label: "Nurse", jobs: 0 },
+    { value: "teacher", label: "Teacher", jobs: 0 },
+  ];
+  const withJobs = every.filter((role) => role.jobs > 0);
+  const tiles = roleTiles(offeredRoles(every, withJobs), false).map((role) => role.label);
+  assert.deepEqual(tiles, ["Software Engineer", "Accountant", "Nurse", "Teacher"]);
+});
+
+test("without the full role list, the roles with postings are offered", () => {
+  const withJobs = [option("software_engineer")];
+  assert.deepEqual(offeredRoles([], withJobs), withJobs);
 });

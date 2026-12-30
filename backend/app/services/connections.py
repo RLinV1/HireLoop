@@ -222,6 +222,42 @@ def team_lead(title: str | None) -> str:
     return "hiring manager"
 
 
+_RECRUITS = re.compile(r"\b(?:recruit\w*|talent|sourcer|campus|early careers?|university (?:relations|programs?))\b", re.IGNORECASE)
+_LEADS = re.compile(
+    r"\b(?:manager|lead|leader|head|director|vp|vice president|chief|group|supervisor)\b", re.IGNORECASE)
+_FOUNDED = re.compile(r"\b(?:co-?)?founder\b(?!['’]s)", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class JobFit:
+    kind: Kind
+    why: str
+    rank: int
+
+
+def _team(title: str) -> int | None:
+    return next((i for i, (pattern, _) in enumerate(_TEAMS) if pattern.search(title)), None)
+
+
+def job_fit(position: str | None, title: str | None) -> JobFit:
+    position, title = position or "", title or ""
+    if _RECRUITS.search(position):
+        return JobFit("recruiter", "Recruits for the company", 0)
+    core = role_core(title).lower()
+    if title and _FOUNDED.search(position):
+        return JobFit("hiring_team", "Founded the company", 1)
+    team = _team(title)
+    if team is not None and _team(position) == team:
+        if _LEADS.search(position.lower().replace(core, " ") if core else position):
+            return JobFit("hiring_team", "May lead the team for this job", 1)
+        if core and core == role_core(position).lower():
+            return JobFit("peers", "Has the same job", 2)
+        return JobFit("peers", "Works in the same field", 3)
+    if core and core == role_core(position).lower():
+        return JobFit("peers", "Has the same job", 2)
+    return JobFit("company", "", 4)
+
+
 def _linkedin(keywords: str) -> str:
     return f"{LINKEDIN_PEOPLE}?{urlencode({'keywords': keywords})}"
 

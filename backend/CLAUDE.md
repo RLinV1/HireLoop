@@ -71,7 +71,7 @@ filters.
 `app/config.py` holds almost every setting as a field on `Settings`. The
 module docstring of each field says what breaks without it. A few switches
 are read from the environment where they are used (`OLLAMA_URL` in
-`services/local_models.py`, `COMPANY_LOGOS`, `JOBS_SNAPSHOT` and
+`services/local_models.py`, `COMPANY_LOGOS`, `ADDRESS_LOOKUP`, `JOBS_SNAPSHOT` and
 `JOBS_SNAPSHOT_URL`, the `jobs` service's `JOBS_*`). Rules:
 
 - **`.env` lives at the repo root.** `ENV_FILE` resolves it from `__file__`,
@@ -153,7 +153,8 @@ Layers, from the outside in. Keep them apart.
 - **Scripts** (`app/scripts/`): commands run by hand with
   `uv run python -m app.scripts.<name>`.
 - **Data** (`data/`): `places.tsv` (from GeoNames; built by
-  `scripts/build_geonames.py`), `schools.tsv` and `fields_of_study.tsv`
+  `scripts/build_geonames.py`), `zips.tsv` (US ZIP, city, state and county,
+  also GeoNames; built by `scripts/build_zips.py`), `schools.tsv` and `fields_of_study.tsv`
   (built by `scripts/build_education.py`) and the committed
   `feed.json` snapshot. Never edit generated files by hand.
 
@@ -514,6 +515,12 @@ marks a senior job as entry level.
 The list keeps its say on title, job type, start term and a level it states: an
 internship whose title never says "intern" would turn into a full-time job.
 
+**Address suggestions** (`services/address_list.py`, `POST /places/address`):
+each Address box on My Profile offers only what fits the others, ZIP first,
+and a pick fills the others in. It is a POST so a home address never reaches a
+URL or an access log; keep it one, and never log the Census request (httpx logs
+URLs at INFO). `ADDRESS_LOOKUP=0` stops the street lookup.
+
 **Company logos** (migration `e4b7c2a9d1f3`, `COMPANY_LOGOS=0` turns them
 off). The cycle reads a board's own page for its logo once, the first time it
 keeps a job (`worker.read_board_logo` over `workit_scraper.logos.fetch`), keeps
@@ -787,8 +794,6 @@ without a decision, and do not delete them in passing:
   `/extension/rules` and `app/apply_prompts/`.
 - **Fill reports** (`routers/fill_reports.py`, `fill_events.py`, the
   `/admin/*` pages): they depend on an engine that was left out.
-- **The desktop download page** in the web app, which reads
-  `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`.
 
 ## Tests
 
@@ -845,7 +850,11 @@ without a decision, and do not delete them in passing:
   (`tests/fixtures/`, expected output in `tests/test_resume_parser.py`).
 - **An auto-apply test seeds a supported hiring system's `apply_url`**
   (Greenhouse in most). The queue refuses hosts not in
-  `app/auto_apply/hosts.py` with a 404.
+  `app/auto_apply/hosts.py` with a 404, and Workday too: `NOT_YET` there
+  leaves out a system the extension fills but Auto Apply can't finish alone
+  (Workday wants an account and an emailed link on each company's site;
+  Raymond's call, 2026-12-30). Take it out of `NOT_YET` once it can. The
+  admins' off switch is not for this: it stops the person's own fills too.
 - **A test that counts rows by day** counts back from the start of a day,
   never from "now" by hours, or it fails between 00:00 and 01:00 UTC.
 - **Tectonic tests** (resume PDFs) skip when Tectonic's package bundle is

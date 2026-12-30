@@ -52,13 +52,13 @@ export const PANEL = "rounded-[1.5rem] sm:rounded-[1.75rem]";
 export const TYPE = {
   /** The hero's h1: 72px from lg, 40px on a phone. */
   display:
-    "text-[2.5rem] leading-[1.05] font-medium tracking-[-0.035em] text-balance sm:text-6xl lg:text-[4.5rem]",
+    "text-[2.5rem] leading-[1.1] font-medium tracking-[-0.02em] [word-spacing:0.05em] text-balance sm:text-6xl lg:text-[4.5rem]",
   /** A chapter's centred h2 (SectionHeading, the closing call to action):
    *  56px from lg, 34px on a phone. */
   chapter:
-    "text-[2.125rem] leading-[1.08] font-medium tracking-[-0.03em] text-balance sm:text-5xl lg:text-[3.5rem]",
+    "text-[2.125rem] leading-[1.15] font-medium tracking-[-0.015em] [word-spacing:0.05em] text-balance sm:text-5xl lg:text-[3.5rem]",
   /** A card's heading: 28px, 24px on a phone. */
-  card: "text-2xl leading-tight font-medium tracking-[-0.015em] text-balance sm:text-[1.75rem]",
+  card: "text-2xl leading-tight font-medium tracking-[-0.01em] [word-spacing:0.05em] text-balance sm:text-[1.75rem]",
   /** A list item's title inside a section (an accordion row). */
   item: "text-lg leading-snug font-medium",
   /** The line under a display or chapter heading. */

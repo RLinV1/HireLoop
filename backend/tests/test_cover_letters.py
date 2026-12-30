@@ -196,7 +196,7 @@ async def test_downloads_come_as_txt_docx_pdf_and_the_original(student, storage,
     original = await client.get(base, params={"format": "original"})
     assert original.content == LETTER.encode() and 'filename="My letter.txt"' in original.headers["content-disposition"]
 
-    monkeypatch.setattr("app.services.cover_letters.compile_document", lambda tex, **_: type("R", (), {"pdf": b"%PDF-made"})())
+    monkeypatch.setattr("app.services.cover_letters.compile_document", lambda tex, **_: type("R", (), {"pdf": b"%PDF-made", "page_count": 1})())
     pdf = await client.get(base, params={"format": "pdf"})
     assert pdf.content == b"%PDF-made" and pdf.headers["content-type"] == "application/pdf"
 

@@ -85,7 +85,9 @@ final class AppModel {
         }
         #endif
         if !settings.installed {
+            // The Keychain outlives a delete of the app: an earlier install's session and swipes go.
             sessions.save(nil)
+            settings.savedDeck = nil
             settings.installed = true
         }
         webAddress = settings.webAddress
@@ -251,6 +253,9 @@ final class AppModel {
     private func findWebAddress(_ client: HireLoopAPI) async {
         guard let server = settings.serverAddress, let config = try? await client.config(),
               let guess = WebAddress.guess(webUrl: config.webUrl, serverAddress: server) else { return }
+        // An answer that ends after sign-out, a switch of server or an address
+        // the user typed meanwhile is dropped (as `loadFilterLists`).
+        guard api === client, webAddress == nil, settings.serverAddress == server else { return }
         settings.webAddress = guess
         webAddress = guess
     }

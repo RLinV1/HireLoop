@@ -79,6 +79,7 @@ export type ActivityItem = {
   resumeUnknown?: boolean;
   /** Its job posting closed: the application can't go out (KAN-424). */
   closed?: boolean;
+  manual?: boolean;
   /** How many of its written questions have no answer yet (./(queue)/page.tsx, from
    *  GET .../written-questions); Up Next's chip counts them. */
   questions?: number;
@@ -106,6 +107,7 @@ export function activityOf(application: Application<RunStage>): ActivityItem {
     // A closed one waits on nothing: its page is gone.
     detail: open ? detail : "Job posting closed",
     closed: !open,
+    manual: open && !job.auto_apply,
     match: application.match ?? null,
     addedAt: application.added_at,
     appliedAt: application.applied_at,

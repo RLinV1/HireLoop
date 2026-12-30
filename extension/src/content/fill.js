@@ -546,6 +546,7 @@
     const closed = d.kind === "listbox" && el.getAttribute("aria-expanded") === "false";
     const pressed = !found.length && (d.kind === "combobox" || closed) && pointerClick(el, closed);
     if (pressed) found = await waitForOptions(el, ctx);
+    if (!found.length && d.kind === "listbox" && !(ctx.lists && ctx.lists.slow)) found = await waitForOptions(el, ctx, 12);
     if (!found.length) {
       if (ctx.lists) ctx.lists.slow = true;
       close();
@@ -561,7 +562,12 @@
       }
     }
     if (done) return done;
-    return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
+    return { status: "needs", reason: noMatch(key, value) };
+  }
+
+  function noMatch(key, value) {
+    const declined = value === "declined" || (Array.isArray(value) && value[0] === "declined");
+    return declined ? "This list has no way to decline: pick an answer yourself" : `No option clearly matches your saved answer (${display(key, value)})`;
   }
 
   function display(key, value) {
@@ -690,6 +696,7 @@
     return Object.keys(facts).filter((key) => /_url$/.test(key)).map((key) => facts[key]).find((link) => /^https?:/i.test(link) && plain(link) === plain(d.el.value)) || null;
   }
 
+  const uploadName = (asked) => text.brief(asked.replace(/([a-z])(?=[A-Z][a-z])/g, "$1 ").replace(/\s*\b(upload|attach|choose|select) (a )?files?\s*(or)?\s*drag\b.*$/i, ""), 120);
   const UNNAMED_FILE = /\b(drop|drag|upload|attach|add|browse|choose|select|attachments?|files?|documents?|additional|other|supporting|optional|misc|miscellaneous|here|your|an?|and|or)\b/g;
 
   const ENTRY_KEYS = new Set([
@@ -729,8 +736,28 @@
     return now && own && own.label !== now.label ? now.label : "";
   }
 
+  const COMPANY_LISTS = new Set(["relatives_at", "referred_at"]);
+
+  function screenerAnswer(key, facts, label) {
+    const saved = (facts.screeners || {})[key];
+    if (saved == null) return null;
+    if (key === "criminal_record") return saved === "no" ? "no" : null;
+    if (!Array.isArray(saved)) return saved;
+    if (!saved.length) return "no";
+    const asked = ` ${text.words(label)} `;
+    return !COMPANY_LISTS.has(key) || saved.some((name) => text.words(name) && asked.includes(` ${text.words(name)} `)) ? "yes" : null;
+  }
+
+  async function fillScreener(d, m, facts, ctx) {
+    const said = screenerAnswer(m.key, facts, d.label || d.aria);
+    if (!said) return fillOne(d, { key: null, via: "none" }, facts, ctx);
+    const r = await fillOne(d, { ...m, via: "saved" }, { ...facts, [m.key]: said }, ctx);
+    return said === "yes" && r.status === "filled" ? { ...r, status: "review", reason: "From your saved Yes: check that it fits this question" } : r;
+  }
+
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
+    if (m.via === "screener") return fillScreener(d, m, facts, ctx);
     const link = ownLinkRefused(d, facts);
     if (link) {
       setText(d.el, link);
@@ -788,7 +815,7 @@
       if (d.filled) return { status: "kept" };
       const asked = (d.near || d.label || "").trim();
       if (!d.required && !text.words(asked).replace(UNNAMED_FILE, "").trim()) return { status: "never" };
-      return { status: "needs", reason: `Not your resume: attach this document yourself (${asked ? asked.slice(0, 120) : "upload"})` };
+      return { status: "needs", reason: `Not your resume: attach this document yourself (${uploadName(asked) || "upload"})` };
     }
     if (key === null) {
       if (d.filled && d.required) return heldAnswer(d);
@@ -830,7 +857,7 @@
 
     if (d.kind === "checkboxes") {
       const picks = options.chooseMany(key, value, d.options, facts);
-      if (!picks.length) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
+      if (!picks.length) return { status: "needs", soft: value === "declined", reason: noMatch(key, value) };
       for (const i of picks) {
         if (!check(d.options[i].el)) return { status: "needs", reason: "This option wouldn't take a click; pick it yourself" };
       }
@@ -841,7 +868,7 @@
       if (d.kind === "select") d.options = Array.from(d.el.options).map((o) => ({ label: text.cleanLabel(o.textContent || ""), value: o.value, el: o }));
       const exact = options.choose(key, value, d.options, facts);
       const index = exact >= 0 ? exact : options.closest(key, value, d.options, facts);
-      if (index < 0) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
+      if (index < 0) return { status: "needs", soft: value === "declined", reason: noMatch(key, value) };
       const opt = d.options[index];
       if (d.kind === "select") selectOption(d.el, opt.el);
       else if (d.kind === "buttons") {

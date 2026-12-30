@@ -37,6 +37,12 @@ concurrency:
 jobs:
   stack:
     name: Desktop app against the Compose stack
+    # Not on the release pull request (release-please--* branches): it only
+    # moves version numbers, GitHub holds its runs for approval, and no
+    # required check comes from this workflow. run-release-checks.mjs
+    # approves the held run so it ends as skipped instead of failing
+    # (docs/ci.md, "Release pull request").
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:

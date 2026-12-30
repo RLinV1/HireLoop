@@ -90,7 +90,7 @@ Python tooling.
   writer). A box with text never gets one, nor do cover letter fields or
   questions that check for a bot. With **Answer Written Questions
   Automatically** (Settings, on by default, Raymond's call, 2026-12-26) Fill
-  also drafts every empty one by itself; off, nothing is drafted until the
+  also drafts every empty one by itself, except a follow-up ("If yes, ..."); off, nothing is drafted until the
   press. A form holding an answer HireLoop AI wrote is never submitted for the
   user (`holdsWritten`), unless they turned on **Submit Without Review**
   (Settings > Auto Apply, off by default, Raymond's call, 2026-12-27). That
@@ -113,7 +113,7 @@ Python tooling.
   `extension/test/never-submit.test.js` enforces it). It ticks terms,
   privacy-policy, data-processing and required agreement boxes, and consent to
   messages about the application, on account pages too, unless Tick Agreement
-  Boxes for Me is off; never marketing or a box that states a fact about the
+  Boxes for Me is off; never marketing, a promise about using AI or a box that states a fact about the
   user (Raymond's calls, 2026-12-25 and 2026-12-27). It presses
   I Agree on a site's own privacy or terms notice, never on anything else
   (`noticeButton`; Raymond's call, 2026-12-27). It fills an emailed
@@ -138,19 +138,20 @@ Python tooling.
   never touches a CAPTCHA, and talks only to the server the user connected to:
   the live site by default, or their own, set in the panel's Settings (Raymond's call, 2026-12-26).
   `extension/README.md`.
-- `android/`: the Android app (Kotlin, Jetpack Compose). Its HireLoop tab
-  is the website itself in an in-app view, so every web page is on the
-  phone. Its own screens: swipe right on a match to queue it for auto apply,
-  left to skip it, and statistics on the applications. It never fills or
+- `android/`: the Android app (Kotlin, Jetpack Compose). Four tabs: Swipe,
+  the main screen (swipe right on a match to queue it for auto apply, left to
+  skip it), Auto Apply (the Submit for me setting and the statistics on the
+  applications), and Documents and Profile, the website's own pages in an
+  in-app view, with Sign out over Profile. It never fills or
   submits an application itself: the extension fills the queue, and submits
   under Submit for me or leaves it to a real person. `android/CLAUDE.md`.
 - `desktop/`: the Mac, Windows and Linux app (Electron, TypeScript): the
   website filling its own window, identical to it, plus a tray icon,
   notifications and Open at Login. Built and tested on all three systems in
   CI. It never fills or submits an application. `desktop/CLAUDE.md`.
-- `ios/`: the iOS app (SwiftUI), the Android app's twin: the HireLoop tab
-  is the website in an in-app view, plus swiping on matches and statistics.
-  Its logic is the `HireLoopCore` Swift package. `ios/CLAUDE.md`.
+- `ios/`: the iOS app (SwiftUI), the Android app's twin, with the same four
+  tabs: Swipe, Auto Apply, Documents and Profile. Its logic is the
+  `HireLoopCore` Swift package. `ios/CLAUDE.md`.
 - `shared/`: the lists the website and the apps share, and the script that
   copies them into each part (`node shared/sync.mjs`). `docs/app-parity.md`.
 - `selfhost/`: the Compose stack, Dockerfiles and self-hosted Supabase.

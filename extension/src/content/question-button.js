@@ -73,6 +73,9 @@
     return BOT_CHECK.test(String(label || "").replace(/\s+/g, " "));
   }
 
+  const FOLLOW_UP = /^if (yes|so|no|not|other|applicable|you (answered|selected|chose|responded|said|attended|were|are|have|had|need|require|heard|applied|worked|previously|would))\b/;
+  const isFollowUp = (d) => FOLLOW_UP.test(text.norm(d.label || d.aria || d.placeholder || ""));
+
   function canWrite(r) {
     return r.status === "question" && !r.coverLetter && r.key !== "cover_letter" && Boolean(r.d && r.d.el) && KINDS.includes(r.d.kind)
       && ![r.d.label, r.d.aria, r.d.placeholder].some(botCheck);
@@ -284,7 +287,7 @@
     state.answerAll = async () => {
       const ai = await state.ready;
       if (state.dead || !ai || !ai.auto) return;
-      const waits = (q) => !q.busy && !q.batch && !boxText(q.r.d.el);
+      const waits = (q) => !isFollowUp(q.r.d) && !q.busy && !q.batch && !boxText(q.r.d.el);
       const left = state.items.filter(waits);
       if (!left.length) return;
       const writer = pickWriter(ai);
@@ -399,5 +402,5 @@
     return (results || []).some((r) => r.d && r.d.el && written.has(r.d.el) && /\[[^\]\n]{1,80}\]/.test(boxText(r.d.el)));
   }
 
-  return { show, remove, answerAll, holdsWritten, holdsGaps, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
+  return { show, remove, answerAll, holdsWritten, holdsGaps, isFollowUp, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
 });

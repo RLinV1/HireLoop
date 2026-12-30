@@ -48,7 +48,7 @@ const WAIT_MS = 150;
  * browsing nobody can do, and promises a closed list where anything typed
  * saves.
  */
-export function SuggestField({
+export function SuggestField<S extends Suggestion>({
   id,
   label,
   labelledBy,
@@ -62,6 +62,7 @@ export function SuggestField({
   keepTyped = false,
   openOnFocus = false,
   browse = false,
+  wait = WAIT_MS,
   placeholder,
   maxLength,
   required,
@@ -76,11 +77,11 @@ export function SuggestField({
   value: string;
   onValueChange: (value: string) => void;
   /** Takes a picked suggestion in place of filling the box with it. */
-  onPick?: (value: string) => void;
+  onPick?: (value: string, item: S) => void;
   /** Enter while the list is closed. */
   onEnter?: () => void;
   /** The suggestions for what is typed, best first; at once or from the API. */
-  suggest: (typed: string) => Suggestion[] | Promise<Suggestion[]>;
+  suggest: (typed: string) => S[] | Promise<S[]>;
   /** Nothing is active until an arrow key or the pointer picks it, so Enter
    *  keeps the words typed ("Texas", not Texas City). */
   keepTyped?: boolean;
@@ -89,13 +90,14 @@ export function SuggestField({
   openOnFocus?: boolean;
   /** A caret that lists every suggestion: for a short list (the degrees). */
   browse?: boolean;
+  wait?: number;
   placeholder?: string;
   maxLength?: number;
   required?: boolean;
 }) {
   const listId = useId();
   const optionId = (i: number) => `${listId}-${i}`;
-  const [items, setItems] = useState<Suggestion[]>([]);
+  const [items, setItems] = useState<S[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [height, setHeight] = useState(LIST_MAX);
@@ -124,7 +126,7 @@ export function SuggestField({
       setItems(shown);
       setActive(current >= 0 || keepTyped ? current : 0);
       setOpen(shown.length > 0);
-    }, WAIT_MS);
+    }, wait);
     return () => {
       stale = true;
       clearTimeout(timer);
@@ -153,8 +155,8 @@ export function SuggestField({
     setHeight(Math.max(LIST_MIN, Math.min(LIST_MAX, room)));
   }, [open]);
 
-  function pick(item: Suggestion) {
-    (onPick ?? onValueChange)(item.name);
+  function pick(item: S) {
+    (onPick ?? onValueChange)(item.name, item);
     setAsked(null);
     setOpen(false);
   }

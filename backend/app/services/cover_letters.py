@@ -19,6 +19,7 @@ from app.auto_apply import question_types, truth
 from app.services import text_extraction
 from app.services.autofill import page_excerpt
 from app.services.resume_render import (
+    PageSettings,
     TectonicUnavailable,
     compile_document,
     escape,
@@ -114,6 +115,13 @@ def paragraphs(text: str) -> list[list[str]]:
     return [[ln.strip() for ln in block.split("\n") if ln.strip()] for block in blocks if block.strip()]
 
 
+_DATE_LINE = re.compile(r"[A-Z][a-z]+ \d{1,2}, \d{4}")
+
+
+def _has_header(blocks: list[list[str]]) -> bool:
+    return len(blocks) > 2 and len(blocks[0]) <= 2 and len(blocks[1]) == 1 and bool(_DATE_LINE.fullmatch(blocks[1][0]))
+
+
 def to_docx(text: str) -> bytes:
     """One plain Word page: a paragraph per block, Calibri 11 pt, 1 inch margins."""
     from docx import Document
@@ -125,11 +133,15 @@ def to_docx(text: str) -> bytes:
     normal = doc.styles["Normal"]
     normal.font.name = "Calibri"
     normal.font.size = Pt(11)
-    for lines in paragraphs(text):
+    blocks = paragraphs(text)
+    for at, lines in enumerate(blocks):
         paragraph = doc.add_paragraph()
         paragraph.paragraph_format.space_after = Pt(10)
         for i, line in enumerate(lines):
             run = paragraph.add_run(line)
+            if at == 0 and i == 0 and _has_header(blocks):
+                run.bold = True
+                run.font.size = Pt(16)
             if i < len(lines) - 1:
                 run.add_break()
     out = BytesIO()
@@ -140,7 +152,11 @@ def to_docx(text: str) -> bytes:
 def latex_body(text: str) -> str:
     """The letter's text as the body of Jake's template: plain paragraphs, no
     indent, a line break where the writer broke a line (a signature)."""
-    blocks = [" \\\\ ".join(escape(line) for line in lines) for lines in paragraphs(text)]
+    parts = paragraphs(text)
+    blocks = [" \\\\ ".join(escape(line) for line in lines) for lines in parts]
+    if _has_header(parts):
+        name, *contact = (escape(line) for line in parts[0])
+        blocks[0] = " \\\\[2pt] ".join([f"{{\\Large\\bfseries {name}}}", *contact])
     return (
         "\\begingroup\\setlength{\\parindent}{0pt}\\setlength{\\parskip}{0.9em}\\linespread{1.08}\\selectfont\n"
         + "\n\n".join(blocks)
@@ -153,7 +169,13 @@ def to_pdf(text: str) -> bytes:
     Raises PdfUnavailable when Tectonic or its cache is missing. Blocking: call
     through `asyncio.to_thread`."""
     try:
-        return compile_document(jakes_document(latex_body(text)), bookmarks=False).pdf
+        body = latex_body(text)
+        for margin in (1.0, 0.75, 0.5):
+            page = PageSettings(side_margin=margin, top_margin=margin)
+            letter = compile_document(jakes_document(body, page), bookmarks=False)
+            if letter.page_count == 1:
+                break
+        return letter.pdf
     except TectonicUnavailable as exc:
         logger.warning("Cover letter PDF unavailable: %s", exc)
         raise PdfUnavailable(str(exc)) from exc
@@ -293,8 +315,8 @@ def framed(body: str, identity: Identity, today: datetime.date, company: str | N
     and the name. Missing details are left out; a missing name stays
     `[name]` for the applicant to see."""
     name = identity.name or "[name]"
-    contact = " | ".join(x for x in (identity.email, identity.phone,
-                                     next((x for x in identity.links if x), None)) if x)
+    link = re.sub(r"^https?://(?:www\.)?", "", next((x for x in identity.links if x), "")).rstrip("/")
+    contact = " | ".join(x for x in (identity.email, identity.phone, link) if x)
     header = name + (f"\n{contact}" if contact else "")
     date = f"{today:%B} {today.day}, {today.year}"
     recipient = "Hiring Manager" + (f"\n{company.strip()}" if company and company.strip() else "")

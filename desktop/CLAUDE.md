@@ -183,10 +183,13 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
 - **Build-tool overrides** (`package.json` `overrides`): electron-builder
   26.18 still asks for tar 7, plist 3, and minimatch 10 and semver 7.7 in
   app-builder-lib and @electron/universal, which carry known advisories
-  (dev only, so CI's `--omit=dev` audit doesn't see them). The overrides
-  move them to tar 8, plist 5 and minimatch 11 (ESM packages with the same
-  named exports, which Node 22 can `require`) and semver 7.8.6. Run plain
-  `npm audit` here after changing a dev dependency. Drop an override once
+  (dev dependencies, but they build the installers, so CI's desktop audit
+  reads the whole lockfile). The overrides move them to tar 8.2.3, plist 5 and
+  minimatch 11.0.31 (ESM packages with the same named exports, which Node 22
+  can `require`) and semver 7.8.6. Run plain `npm audit` here after changing
+  a dev dependency. A security pull request that moves one of these packages
+  fails `npm ci` while the override still names the old range: raise the
+  override instead (minimatch, 2026-12-30). Drop an override once
   electron-builder asks for that version itself; the desktop workflow's
   packaging on all three systems is what checks they still work.
 - **`test-exclude` is overridden too**, here and in `extension/package.json`:

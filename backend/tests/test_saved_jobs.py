@@ -13,7 +13,7 @@ from sqlalchemy import text
 
 from app.deps import get_current_account, get_signed_in_applicant_id
 from app.main import app
-from app.queries.applications import bare_link, eightfold_job
+from app.queries.applications import bare_link, eightfold_job, workday_job
 from app.schemas.auth import AccountType, AuthenticatedAccount
 
 pytestmark = pytest.mark.anyio
@@ -369,6 +369,53 @@ async def test_an_eightfold_form_is_the_job_it_belongs_to(student, database, lis
     assert (res.status_code, res.json().get("job_id")) == (200, str(job))
     for other in (page.format(t=tenant, id=job_id + 1), page.format(t=f"{tenant}x", id=job_id)):
         assert (await client.post("/jobs/listed-by-link", json={"url": other})).status_code == 404
+
+
+@pytest.mark.parametrize(("url", "job"), [
+    ("https://acme.wd5.myworkdayjobs.com/campus/job/Buffalo-NY/XMLNAME-2027-Program_R92036", "acme.wd5.myworkdayjobs.com/campus/R92036"),
+    ("https://acme.wd5.myworkdayjobs.com/en-US/Campus/job/Buffalo-NY/XMLNAME-2027-Program_R92036?source=x#top", "acme.wd5.myworkdayjobs.com/campus/R92036"),
+    ("https://acme.wd5.myworkdayjobs.com/Campus/job/Buffalo-NY/XMLNAME-2027-Program_R92036/apply", "acme.wd5.myworkdayjobs.com/campus/R92036"),
+    ("https://ACME.wd5.myworkdayjobs.com/en-US/campus/job/Program_R92036/apply/applyManually/", "acme.wd5.myworkdayjobs.com/campus/R92036"),
+    ("https://acme.wd5.myworkdayjobs.com/fr/campus/details/Program_R92036", "acme.wd5.myworkdayjobs.com/campus/R92036"),
+    ("https://acme.wd5.myworkdayjobs.com/campus/job/NY/Program_R92036-1", "acme.wd5.myworkdayjobs.com/campus/R92036-1"),
+    ("https://acme.wd5.myworkdayjobs.com/other/job/NY/Program_R92036", "acme.wd5.myworkdayjobs.com/other/R92036"),
+    ("https://wd5.myworkdaysite.com/en-US/recruiting/acme/campus/job/NY/Program_R92036", "wd5.myworkdaysite.com/recruiting/acme/campus/R92036"),
+    ("https://acme.wd5.myworkdayjobs.com/en-US/campus", None),
+    ("https://acme.wd5.myworkdayjobs.com/campus/job/NY/Program", None),
+    ("https://acme.wd5.myworkdayjobs.com/campus/login", None),
+    ("https://myworkdayjobs.com.example.com/campus/job/NY/Program_R92036", None),
+    ("https://notmyworkdayjobs.com/campus/job/NY/Program_R92036", None),
+    ("https://[bad", None),
+    (None, None),
+])
+def test_a_workday_link_names_its_site_and_job(url, job):
+    assert workday_job(url) == job
+
+
+@pytest.mark.parametrize("page", [
+    "https://{t}.wd5.myworkdayjobs.com/en-US/Campus/job/Buffalo-NY/2027-Program_R92036",
+    "https://{t}.wd5.myworkdayjobs.com/Campus/job/Buffalo-NY/2027-Program_R92036/apply/applyManually?source=x",
+])
+async def test_the_panel_knows_a_listed_workday_job_in_any_link_form(student, database, page):
+    client, _ = student
+    tenant = f"t{uuid.uuid4().hex}"
+    async with database() as session:
+        job = await session.scalar(
+            text(
+                "INSERT INTO job_postings (id, title, status, company_name, apply_url, experience_level)"
+                " VALUES (gen_random_uuid(), 'Intern', 'published', 'Acme', :url, 'student') RETURNING id"
+            ),
+            {"url": f"https://{tenant}.wd5.myworkdayjobs.com/campus/job/Buffalo-NY/2027-Program_R92036"},
+        )
+        await session.commit()
+
+    url = page.format(t=tenant)
+    listed = await client.post("/jobs/listed-by-link", json={"url": url})
+    assert (listed.status_code, listed.json().get("job_id")) == (200, str(job))
+    panel = await client.get("/autofill/resumes", params={"page_url": url})
+    assert (panel.status_code, panel.json()["job_posting_id"]) == (200, str(job))
+    other = await client.get("/autofill/resumes", params={"page_url": url.replace("R92036", "R92037")})
+    assert other.json()["job_posting_id"] is None
 
 
 @pytest.mark.parametrize("page", [

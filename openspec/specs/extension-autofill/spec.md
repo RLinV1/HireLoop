@@ -1778,8 +1778,9 @@ The extension SHALL match a label without its "(required)".
 ### Requirement: A submitted queue tab closes by itself
 Four seconds after the server records a queue tab's submit, the extension SHALL
 close that tab. It SHALL leave the tab open when the server did not record the
-submit or when the tab went to another site meanwhile. It SHALL close even as
-the only tab in its window.
+submit or when the tab went to another site or another job meanwhile. A change
+after the `?` of the same page that names no other job SHALL NOT keep it open.
+It SHALL close even as the only tab in its window.
 
 #### Scenario: Submitted
 - **WHEN** the applicant submits a queue tab's form and the server records it
@@ -1792,6 +1793,14 @@ the only tab in its window.
 #### Scenario: Alone in its window
 - **WHEN** the submitted tab is the only one in its window
 - **THEN** the tab closes, and its window with it
+
+#### Scenario: The page changes the end of its address
+- **WHEN** a submitted form shows its thank-you and drops `step=application` from its address
+- **THEN** the tab closes
+
+#### Scenario: Another job on the same page
+- **WHEN** the applicant opens a job named by a different `jobId` within the four seconds
+- **THEN** the tab stays open
 
 ### Requirement: The Auto Apply count follows the queue
 The web app's sidebar SHALL read the number of queued jobs again when the page
@@ -2031,6 +2040,18 @@ The panel SHALL offer Add to Tracker, before and after a fill, only on a page th
 #### Scenario: A job HireLoop has
 - **WHEN** the open page is a job on the Jobs page or on the user's Tracker
 - **THEN** the panel shows no Add to Tracker
+
+#### Scenario: A listed Workday job at another address
+- **WHEN** the Jobs page lists a Workday job and the user opens it with a language, another letter case or an application step in its address
+- **THEN** the panel shows no Add to Tracker
+
+#### Scenario: A listed job at another address on any hiring system
+- **WHEN** the Jobs page lists a job by its employer's link and the user opens the same job at another of its addresses, such as its form, another language or another site of the same company
+- **THEN** the panel shows no Add to Tracker
+
+#### Scenario: Another job on the same site
+- **WHEN** the open page has a different job id from every listed job
+- **THEN** the panel offers Add to Tracker
 
 ### Requirement: Add to Tracker saves only the job's own text
 The job text Add to Tracker saves SHALL leave out the page's menus, footers, forms and cookie notices, and SHALL be the page as it was before HireLoop filled it, when HireLoop filled it at that address.
@@ -2507,3 +2528,68 @@ The review SHALL tell the user to review every field, and that HireLoop submits 
 #### Scenario: Read the review's footer
 - **WHEN** a page's review is shown
 - **THEN** its footer does not claim that HireLoop never submits
+
+### Requirement: A pick hint is not the question
+When a choice group's own label only says how to pick ("Select all that apply"), the extension SHALL also read the question above it.
+
+#### Scenario: The hint sits with the boxes
+- **WHEN** "I identify my ethnicity as" stands above a fieldset whose legend is "Select all that apply" and the saved race is Asian
+- **THEN** the Asian box is ticked
+
+### Requirement: A saved decline the form does not offer
+When the applicant saved that they decline and a select, radio group, button group or checkbox group has no such option, a fill SHALL tick nothing. It SHALL leave an optional question unmarked and list a required one under Needs you.
+
+#### Scenario: Optional ethnicity boxes with no decline option
+- **WHEN** the saved race is declined and an optional ethnicity question lists only races
+- **THEN** it stays blank with no red outline
+
+#### Scenario: The same question, required
+- **WHEN** the form requires an answer
+- **THEN** it is listed under Needs you
+
+### Requirement: An empty Workday search ends at once
+When a Workday search box answers with "No Items" and keeps saying so for about half a second, the extension SHALL end that search and go on to the next name or field. It SHALL keep waiting while results may still replace it.
+
+#### Scenario: A major Workday does not list
+- **WHEN** the extension searches a major's first name and Workday says "No Items"
+- **THEN** it searches the next name without waiting the full 4 seconds
+
+#### Scenario: Results follow
+- **WHEN** Workday shows "No Items" for a moment and then lists the school
+- **THEN** the school is picked from that same search
+
+### Requirement: Screening questions come from the saved Screener Facts
+A fill SHALL answer a yes or no screening question about relatives at the company, a relative in public office, government work, agreements with an employer, other offers, a referral, being asked to leave a job, outside work or a criminal record only from the applicant's saved Screener Facts. With no saved fact it SHALL leave the question empty.
+
+#### Scenario: None of these apply
+- **WHEN** the applicant saved No to every Screener Fact and a form asks whether they have a relative at the company, a contract that limits them, or a conviction
+- **THEN** each is answered No
+
+#### Scenario: Nothing saved
+- **WHEN** the form asks whether they were ever convicted and nothing is saved
+- **THEN** the question stays empty and is listed under Needs you
+
+#### Scenario: A relative at another company
+- **WHEN** the applicant saved a relative at Globex and Initech's form asks about relatives at Initech
+- **THEN** the question is left to the applicant
+
+### Requirement: A saved Yes to a screening question is the applicant's to check
+A fill SHALL mark a screening answer from a saved Yes to check, and SHALL leave a criminal record question to the applicant when their saved answer is Yes. It SHALL NOT use the Screener Facts for a question that is worded the other way round, asks about arrests or pending charges, or asks for consent.
+
+#### Scenario: A saved criminal record
+- **WHEN** the applicant saved Yes for a criminal record and the form asks about convictions
+- **THEN** the question stays empty and is listed under Needs you
+
+### Requirement: Not Specified is a way to decline
+When the applicant saved that they decline, a fill SHALL pick an option worded "Not Specified", "Not Disclosed" or "Undisclosed". When a list has no way to decline, the panel SHALL say so and SHALL NOT pick another answer.
+
+#### Scenario: Ethnicity with Not Specified
+- **WHEN** the saved race is declined and the list offers "Not Specified (United States of America)"
+- **THEN** that option is picked
+
+### Requirement: A list button that opens slowly is still answered
+A fill SHALL wait about three seconds more for the first list button on a page that shows no options before it leaves the question to the applicant.
+
+#### Scenario: Options appear after two seconds
+- **WHEN** "Are you at least 18 years old?" opens its options two seconds after the press
+- **THEN** the saved answer is picked

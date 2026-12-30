@@ -354,7 +354,7 @@ apply stays in.
 Every posting carries `auto_apply`, true when its `apply_url`, or the `form_url` its
 own job list names (iCIMS behind a company's careers site), is on a hiring system
 the extension can fill (worked out from the URL, never stored: every hiring system the fill engine fills,
-`SYSTEM_HOSTS` in `backend/app/auto_apply/hosts.py`).
+`SYSTEM_HOSTS` in `backend/app/auto_apply/hosts.py`, less `NOT_YET`: Workday, for now).
 
 **Filters** (`GET /jobs`, `/jobs/count`): several values in one filter mean any of
 them; different filters combine with and. `location` (a place row, or a remote

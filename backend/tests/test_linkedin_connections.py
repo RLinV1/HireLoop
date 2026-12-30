@@ -16,6 +16,7 @@ from app.queries import linkedin_connections as store
 from app.queries.linkedin_connections import people_at
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.services import linkedin_import as imports
+from app.services.connections import job_fit
 from tests.test_saved_jobs import _seed_posting, student  # noqa: F401
 
 pytestmark = pytest.mark.anyio
@@ -163,13 +164,13 @@ class SpellingsThenPeople:
     [(["ABC 商事"], ["ABC 商事"]), (["ABC 商事", "ABC, Inc."], ["ABC 商事", "ABC"])],
 )
 async def test_people_at_reads_only_the_matching_spellings_and_a_few_people(names, expected):
-    person = SimpleNamespace(name="Ada Quill")
+    person = SimpleNamespace(name="Ada Quill", position="Dev")
     session = SpellingsThenPeople(["ABC 商事", "ABC", "ABC 銀行"], [(person, 30_000)])
-    assert await people_at(session, uuid.uuid4(), *names) == ([person], 30_000)
+    assert await people_at(session, uuid.uuid4(), *names) == ([(person, job_fit("Dev", ""))], 30_000)
     spellings, people = session.asked
     assert store.SPELLINGS_READ in spellings.params.values()
     assert expected in people.params.values()
-    assert store.SHOWN in people.params.values()
+    assert store.PEOPLE_READ in people.params.values()
 
 
 async def test_people_at_asks_for_no_one_when_no_spelling_matches():
@@ -301,6 +302,44 @@ async def test_people_at_a_company_match_the_fold_and_not_a_near_name(student): 
     await _upload(client, export("Mei,Sato,,,ABC 商事,Dev,", "Ken,Ito,,,ABC 銀行,Dev,"))
     trading = await _known(client, me, "ABC 商事")
     assert [p["name"] for p in trading["known"]] == ["Mei Sato"] and trading["known_total"] == 1
+
+
+@pytest.mark.parametrize(("position", "title", "kind"), [
+    ("Senior Technical Recruiter", "Software Engineer Intern", "recruiter"),
+    ("University Talent Partner", "Data Analyst", "recruiter"),
+    ("Engineering Manager", "Software Engineer Intern", "hiring_team"),
+    ("Director of Data Science", "Data Scientist", "hiring_team"),
+    ("Co-Founder & CEO", "Marketing Intern", "hiring_team"),
+    ("Founder's Associate", "Marketing Intern", "company"),
+    ("Founder’s Office", "Marketing Intern", "company"),
+    ("Software Engineer II", "Software Engineer Intern, Summer 2027", "peers"),
+    ("Backend Developer", "Software Engineer", "peers"),
+    ("Product Manager", "Product Manager Intern", "peers"),
+    ("Group Product Manager", "Associate Product Manager", "hiring_team"),
+    ("Account Executive", "Software Engineer", "company"),
+    ("Strategic Sourcing Analyst", "Software Engineer", "company"),
+    ("Product Manager", "Software Engineer", "company"),
+    ("", "Software Engineer", "company"),
+    ("Engineering Manager", "", "company"),
+])
+def test_how_a_known_person_relates_to_the_job(position, title, kind):
+    fit = job_fit(position, title)
+    assert fit.kind == kind
+    assert bool(fit.why) is (kind != "company")
+
+
+async def test_people_related_to_the_job_come_before_newer_ones(student):  # noqa: F811
+    client, me = student
+    rows = [f"Gil{i},Reed,,,Acme,Account Executive,0{i % 9 + 1} Mar 2026" for i in range(12)]
+    await _upload(client, export(
+        *rows, "Ann,Lee,,,Acme,Software Engineer,01 Jan 2020", "Bo,Diaz,,,Acme,Backend Developer,01 Jan 2021",
+        "Cam,Fox,,,Acme,Engineering Manager,01 Jan 2019", "Dee,Orr,,,Acme,Technical Recruiter,01 Jan 2018"))
+
+    acme = await _known(client, me, "Acme")
+
+    assert [p["name"] for p in acme["known"]][:4] == ["Dee Orr", "Cam Fox", "Ann Lee", "Bo Diaz"]
+    assert [p["kind"] for p in acme["known"]][:5] == ["recruiter", "hiring_team", "peers", "peers", "company"]
+    assert len(acme["known"]) == 10 and acme["known_total"] == 16
 
 
 def _returns(value):

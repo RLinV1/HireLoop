@@ -82,6 +82,9 @@ export type AutofillAnswers = {
   referred_at: string[] | null;
   prior_government_work: YesNo | null;
   non_compete: YesNo | null;
+  involuntary_discharge: YesNo | null;
+  outside_work: YesNo | null;
+  criminal_record: YesNo | null;
   pending_offers: string[] | null;
   age_18_or_over: YesNo | null;
   /** Dollars an hour, the student's own figure. */
@@ -166,6 +169,9 @@ export const NO_ANSWERS: AutofillAnswers = {
   referred_at: null,
   prior_government_work: null,
   non_compete: null,
+  involuntary_discharge: null,
+  outside_work: null,
+  criminal_record: null,
   pending_offers: null,
   age_18_or_over: null,
   expected_hourly_pay: null,
@@ -480,7 +486,10 @@ export type ScreenerKey =
   | "referred_at"
   | "prior_government_work"
   | "non_compete"
-  | "pending_offers";
+  | "pending_offers"
+  | "involuntary_discharge"
+  | "outside_work"
+  | "criminal_record";
 
 /** A screener fact: a yes/no, or a list of companies whose Yes asks which
  *  (`companies`, the follow-up's label). */
@@ -496,7 +505,7 @@ export const SCREENERS: Screener[] = [
   {
     key: "relatives_at",
     label: "Relatives at a Company",
-    question: "Does a relative of yours work at a company you might apply to?",
+    question: "Does a relative or partner of yours work at a company you might apply to?",
     companies: "Which companies?",
   },
   {
@@ -513,18 +522,37 @@ export const SCREENERS: Screener[] = [
   {
     key: "prior_government_work",
     label: "Government Work",
-    question: "Have you ever worked for a government or a government agency?",
+    question:
+      "Have you ever held public office, or worked for a government or a government agency?",
   },
   {
     key: "non_compete",
-    label: "Non-Compete",
-    question: "Are you bound by a non-compete or a similar agreement?",
+    label: "Agreements With an Employer",
+    question:
+      "Are you bound by a non-compete, non-solicitation, confidentiality or similar agreement that could limit a new job?",
   },
   {
     key: "pending_offers",
     label: "Pending Offers",
     question: "Do you hold an offer from another employer that is still open?",
     companies: "Which employers?",
+  },
+  {
+    key: "involuntary_discharge",
+    label: "Asked to Leave a Job",
+    question: "Have you ever been fired or asked to resign, other than in a layoff?",
+  },
+  {
+    key: "outside_work",
+    label: "Outside Work",
+    question:
+      "Would you keep another job, business or board seat while working for a new employer?",
+  },
+  {
+    key: "criminal_record",
+    label: "Criminal Record",
+    question:
+      "Have you ever been convicted of, or pleaded guilty to, a crime, tax fraud or other fraud included?",
   },
 ];
 

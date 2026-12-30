@@ -407,7 +407,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dir: [frontend, extension, desktop]
+        # The web app and the extension ship their runtime dependencies, so
+        # dev tools are left out. The desktop app has none: Electron and
+        # electron-builder are devDependencies that end up inside the
+        # installers, so its row reads the whole lockfile.
+        include:
+          - dir: frontend
+            omit: --omit=dev
+          - dir: extension
+            omit: --omit=dev
+          - dir: desktop
+            omit: ""
     defaults:
       run:
         working-directory: ${{ matrix.dir }}
@@ -420,7 +430,7 @@ jobs:
           node-version-file: .nvmrc
       - name: npm audit
         # Reads package-lock.json; nothing is installed.
-        run: npm audit --audit-level=high --omit=dev
+        run: npm audit --audit-level=high ${{ matrix.omit }}
 
   trivy:
     name: Trivy config scan (infra)

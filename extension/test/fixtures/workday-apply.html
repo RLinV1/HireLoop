@@ -341,6 +341,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
       W.searches.push({ id: id, q: input.value, at: Date.now() });
       var q = input.value;
       if (f.remote && W.search.blank) show([], false, true);
+      if (f.remote && W.search.early) show([], false);
       setTimeout(function () { show(search(q), false); }, f.remote ? W.search.delay + W.search.blank : 0);   // the remote search answers a moment later
     });
     box.appendChild(pills);

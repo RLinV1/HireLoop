@@ -5,9 +5,16 @@ import { CONTAINER, TYPE } from "./layout-parts";
 
 const SECONDS_PER_REVIEW = 9;
 
+/**
+ * The reviews row. The track is the one landmark named "What people say":
+ * it takes keyboard focus so the row can be paused and scrolled by hand. The
+ * section around it is left unnamed, so screen readers list one "What people
+ * say" region, not two (2026-12-30: both were named by the h2, which the
+ * website tour's region lookup found twice).
+ */
 export function Reviews() {
   return (
-    <section aria-labelledby="reviews-title" className="overflow-hidden py-16 sm:py-24">
+    <section className="overflow-hidden py-16 sm:py-24">
       <div className={CONTAINER}>
         <h2 id="reviews-title" className={cn(TYPE.chapter, "text-ink")}>
           What people say
@@ -32,7 +39,7 @@ export function Reviews() {
               {reviews.map((review) => (
                 <li key={review.name} className="flex w-[min(25rem,82vw)] shrink-0">
                   <figure className="bg-well flex w-full flex-col justify-between gap-10 rounded-3xl p-7 sm:p-9">
-                    <blockquote className="font-display text-ink text-xl leading-snug font-medium tracking-[-0.01em] text-pretty sm:text-2xl">
+                    <blockquote className="font-display text-ink text-xl leading-snug font-medium text-pretty [word-spacing:0.05em] sm:text-2xl">
                       “{review.quote}”
                     </blockquote>
                     <figcaption className="flex items-center gap-3">

@@ -153,7 +153,8 @@ the check.
 (`POST /jobs/added-by-link` with `track_only` and `description`). It shows
 only on a page whose address looks like a job (`JOB_ADDRESS` in
 `src/popup/sidebar.js`) and that HireLoop neither lists nor tracks
-(`job_posting_id` from `GET /autofill/resumes`). `trackPage` in `src/background.js` injects only
+(`job_posting_id` from `GET /autofill/resumes`, which knows a job in
+any form of its link: `docs/extension-resume.md`). `trackPage` in `src/background.js` injects only
 `src/content/job.js` to read the link, company, title and job text. `jobText`
 takes the page's own `JobPosting` data when there is exactly one and it names
 the open job, else the page's text without menus, footers, forms and cookie
@@ -229,6 +230,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      the score uses the job you saved in HireLoop when the address matches.
    - **Needs you**: required fields your data does not answer, with the reason.
      Answer one on the page and **Fill again** drops it from the list.
+     A decline you saved that the form does not offer is listed only when the
+     question is required; an optional one stays blank.
      A question that only looks like a saved answer is left to you, not guessed:
      work authorization or sponsorship for another country (or on a job that
      looks to be outside the United States, unless the question names it), a
@@ -340,6 +343,8 @@ button and its note are the only other things drawn on the page.
   another, once your saved answers from last time are back. The first draft
   that fails, or a spent daily limit, stops the rest and says why under its
   box. Pressing Fill again, or signing out, stops them too. Closing the panel does not.
+  A follow-up to another answer ("If yes, ...", `isFollowUp`) waits for a press,
+  and a box for another person's name, email or phone is never drafted.
 - **A form with an answer HireLoop AI wrote is never submitted for you**, even
   with Submit for me on: it waits for you to read it. A queued form that is
   complete without its optional questions is submitted with them blank, as
@@ -471,8 +476,9 @@ your server didn't record the submit or you went to another site in it. A
 queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
-the queue. On Workday, each next step fills itself once you press Save and
-Continue, and the tab's mark follows. The extension never presses Next for
+the queue. The queue takes no Workday jobs for now (`NOT_YET` in
+`backend/app/auto_apply/hosts.py`): open one yourself, press Fill, and each next
+step fills itself once you press Save and Continue. The extension never presses Next for
 you unless Submit Without Review is on, presses Create Account only as Create Accounts for Me says, and Submit
 only as Submit for me says above.
 
@@ -731,10 +737,19 @@ storage. The code box finder is `src/content/code.js`, the wait is
   page opened is watched for 60 seconds: a frame of a hiring system (only
   those hosts) that shows up in that time is filled too, once its fields have
   settled, when Chrome lets the extension into it.
+- Screening questions (relatives at the company, agreements with an employer,
+  government work, being fired, outside work, a criminal record and so on) are
+  answered only from the Screener Facts on My Profile (`SCREENERS` in
+  `src/content/matcher.js`), never by default. A saved Yes is marked to check,
+  and a criminal record Yes is left to you. Arrests and pending charges are
+  not convictions, so those questions are left to you too.
+- When you decline to say, "Not Specified" counts as declining. A list with no
+  way to decline is left for you, never answered with a guess.
 - Custom dropdowns are best effort. If a list does not open or no option
   clearly matches, the closest one is picked and marked to check for the
   facts in `CLOSEST` (`src/content/options.js`); any other field is left for
-  you. A New York City borough also tries "New York City". Lists are opened with a whole
+  you. An option that rules the saved field out ("Engineering (Non-Computer
+  Science)") is never its match. A New York City borough also tries "New York City". Lists are opened with a whole
   press (pointer and mouse down and up, then click), because Greenhouse's
   live forms ignore a lone mousedown or ArrowDown, and a searching list is
   pressed open before typing, because Greenhouse searches its schools and

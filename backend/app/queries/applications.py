@@ -24,6 +24,7 @@ from app.models.sent_resume import Sent_Resume
 from app.queries.jobs.filters import LISTED, OPEN
 from app.services.added_logos import added_logo
 from app.services.autofill import named_form_links
+from app.services.job_links import page_path, posting_name, same_page
 from app.services.postings import ADDED, tracked_by, typed_text
 
 # mark_applied's default: leave the application's sent resume as it is.
@@ -318,23 +319,59 @@ def eightfold_job(url: str | None) -> str | None:
     return f"{host}/{pid}" if re.match(r"/careers(?:/|$)", parts.path) and pid.isdigit() else None
 
 
+_WORKDAY_JOB = re.compile(
+    r"/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?P<site>[^/]+(?:/[^/]+)*?)/(?:job|details)/(?:[^/]+/)?[^/]*_(?P<id>[^/_]+)"
+    r"(?:/apply(?:/.*)?)?/?",
+    re.IGNORECASE,
+)
+
+
+def workday_job(url: str | None) -> str | None:
+    if not url:
+        return None
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return None
+    if not any(host.endswith(f".{known}") for known in SYSTEM_HOSTS["workday"]):
+        return None
+    m = _WORKDAY_JOB.fullmatch(parts.path)
+    return f"{host}/{m['site'].lower()}/{m['id']}" if m else None
+
+
 def hiring_system_job(url: str | None) -> str | None:
     '''the job a link names by its hiring system's own id, whatever the link's form, or None'''
-    return greenhouse_job(url) or eightfold_job(url)
+    return greenhouse_job(url) or eightfold_job(url) or workday_job(url) or posting_name(url)
 
 
 async def same_job_where(db: AsyncSession, url: str, where) -> uuid.UUID | None:
-    '''the posting in `where` whose apply link names the same job as `url` (hiring_system_job), or None'''
+    '''
+    the posting in `where` whose apply link or form names the same job as
+    `url` (hiring_system_job), or, for a link that holds no job id, is the
+    same page (same_page); None otherwise
+    '''
     job = hiring_system_job(url)
-    if job is None:
+    path = page_path(url)
+    if job is None and path.count("/") < 2:
         return None
     # The id appears in every form of the link; the LIKE narrows to a few rows, hiring_system_job decides.
-    job_id = job.rpartition("/")[2]
+
+    def near(link):
+        if job is None:
+            return link.icontains(path, autoescape=True)
+        host = job.partition("/")[0] if "/" in job else ""
+        return and_(link.icontains(host, autoescape=True), link.icontains(job.rpartition("/")[2], autoescape=True))
+
+    def is_it(link: str | None) -> bool:
+        return hiring_system_job(link) == job if job else same_page(link, url)
+
     rows = (await db.execute(
-        select(Job_Post.id, Job_Post.apply_url).where(Job_Post.apply_url.contains(job_id, autoescape=True), where)
+        select(Job_Post.id, Job_Post.apply_url, Job_Post.form_url)
+        .where(or_(near(Job_Post.apply_url), near(Job_Post.form_url)), where)
         .order_by(Job_Post.id)
     )).all()
-    return next((row.id for row in rows if hiring_system_job(row.apply_url) == job), None)
+    return next((row.id for row in rows if is_it(row.apply_url) or (row.form_url and is_it(row.form_url))), None)
 
 
 async def _job_by_link(db: AsyncSession, url: str, where) -> uuid.UUID | None:
@@ -364,7 +401,7 @@ async def listed_job_by_link(db: AsyncSession, url: str) -> uuid.UUID | None:
     '''
     the feed's job whose apply link is the page at `url` (the toolbar popup's
     Save to HireLoop, KAN-401; the panel's Track on HireLoop, KAN-424), the same
-    link first, else the same Greenhouse or Eightfold job in any link form (KAN-526), else
+    link first, else the same Greenhouse, Eightfold or Workday job in any link form (KAN-526), else
     the form the posting's own job list names (form_url), else
     the same page without its scheme, www., query, fragment or trailing slash, in any
     case (KAN-542), but only when exactly one listed job has it; None otherwise

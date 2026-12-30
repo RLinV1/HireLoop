@@ -133,7 +133,7 @@ values to the containers. The repository's root `.env` is not used.
 
 - After a change, run `docker compose -f selfhost/docker-compose.yml up -d`.
 - Values the web app is built with (`SITE_URL`, the keys, `TURNSTILE_SITE_KEY`,
-  `BRANDFETCH_CLIENT_ID`, `EXTENSION_INSTALL_URL`, `DESKTOP_DOWNLOAD_URL`) need
+  `BRANDFETCH_CLIENT_ID`, `EXTENSION_INSTALL_URL`) need
   `up -d --build`.
 - `generate-keys.sh` fills only the secrets and never overwrites one that is
   set. `--rotate-jwt` makes a new signing key and signs everyone out.

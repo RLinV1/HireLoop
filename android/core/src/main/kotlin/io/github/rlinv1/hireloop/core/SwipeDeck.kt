@@ -286,7 +286,8 @@ class SwipeDeck(
                     cards = listOf(card) + it.cards,
                     returns = it.returns + 1,
                     undo = null,
-                    queuedCount = it.queuedCount - if (direction == Swipe.RIGHT) 1 else 0,
+                    // An Undo kept from before a kill takes back a swipe this deck never counted.
+                    queuedCount = (it.queuedCount - if (direction == Swipe.RIGHT) 1 else 0).coerceAtLeast(0),
                 )
             }
         } catch (e: ApiException) {

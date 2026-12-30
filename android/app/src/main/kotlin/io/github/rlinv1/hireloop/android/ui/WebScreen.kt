@@ -16,6 +16,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
@@ -42,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +87,28 @@ class WebHolder {
     var filePick: ValueCallback<Array<Uri>>? = null
     /** The file-saving script, for the website's origin of the moment. */
     var saveScript: ScriptHandler? = null
+    /** Bumped when the view's renderer is gone, so the screen builds a new view in its place. */
+    var renders by mutableIntStateOf(0)
+
+    /**
+     * The web view's renderer crashed or Android reclaimed it: the view is
+     * dead and must go. A new one is made, and opens the tab's page again,
+     * the next time the tab draws (now, if it is showing).
+     */
+    fun rendererGone(view: WebView) {
+        if (view !== this.view) return
+        filePick?.onReceiveValue(null)
+        filePick = null
+        // The script belongs to the dead view; the new view adds its own.
+        saveScript = null
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.destroy()
+        this.view = null
+        loadedFor = null
+        canGoBack = false
+        progress = 100
+        renders++
+    }
 }
 
 @Composable
@@ -111,35 +135,38 @@ fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
 
     BackHandler(enabled = holder.canGoBack) { holder.view?.goBack() }
     Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                val view = holder.view ?: newWebView(ctx).also { holder.view = it }
-                (view.parent as? ViewGroup)?.removeView(view)
-                view
-            },
-            update = { view ->
-                view.webViewClient = SiteClient(web, holder, context) {
-                    model.signWebsiteIn(web, path) { url -> view.loadUrl(url) }
-                }
-                view.webChromeClient = Chrome(holder) { intent ->
-                    try {
-                        picker.launch(intent)
-                        true
-                    } catch (_: ActivityNotFoundException) {
-                        false
+        // A new key after the renderer is gone drops the dead view and makes a new one.
+        key(holder.renders) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    val view = holder.view ?: newWebView(ctx).also { holder.view = it }
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    view
+                },
+                update = { view ->
+                    view.webViewClient = SiteClient(web, holder, context) {
+                        model.signWebsiteIn(web, path) { url -> if (view === holder.view) view.loadUrl(url) }
                     }
-                }
-                view.setDownloadListener { url, userAgent, disposition, mime, _ ->
-                    download(context, web, url, userAgent, disposition, mime)
-                }
-                if (holder.loadedFor != web) {
-                    holder.loadedFor = web
-                    allowFiles(view, holder, web, context)
-                    view.loadUrl("$web$path")
-                }
-            },
-        )
+                    view.webChromeClient = Chrome(holder) { intent ->
+                        try {
+                            picker.launch(intent)
+                            true
+                        } catch (_: ActivityNotFoundException) {
+                            false
+                        }
+                    }
+                    view.setDownloadListener { url, userAgent, disposition, mime, _ ->
+                        download(context, web, url, userAgent, disposition, mime)
+                    }
+                    if (holder.loadedFor != web) {
+                        holder.loadedFor = web
+                        allowFiles(view, holder, web, context)
+                        view.loadUrl("$web$path")
+                    }
+                },
+            )
+        }
         if (holder.progress < 100) {
             LinearProgressIndicator(
                 progress = { holder.progress / 100f },
@@ -226,6 +253,16 @@ private class SiteClient(
         }
     }
 
+    /**
+     * The renderer crashed, or Android ended it to free memory. Returning
+     * false (the default) closes the whole app, so the dead view is dropped
+     * and the tab makes a new one, as iOS reloads in the same case.
+     */
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        holder.rendererGone(view)
+        return true
+    }
+
     @SuppressLint("WebViewClientOnReceivedSslError")
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
         handler.cancel()
@@ -290,7 +327,13 @@ private const val SAVE_BLOBS = """
 })();
 """
 
-private const val MAX_FILE_BYTES = 25 * 1024 * 1024
+/**
+ * The largest file the website can hand the app. The message arrives as base64
+ * text, which the app holds a few times over while it decodes it (the string,
+ * the JSON copy, the bytes), so a lower cap keeps a phone with a small heap from
+ * running out of memory. The website's own uploads stop at 5 MB.
+ */
+private const val MAX_FILE_BYTES = 10 * 1024 * 1024
 
 private fun allowFiles(view: WebView, holder: WebHolder, web: String, context: Context) {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
@@ -338,7 +381,10 @@ private fun saveFile(context: Context, text: String) {
             java.io.File(dir, name).writeBytes(bytes)
             toast(context, "Saved $name in HireLoop's own Downloads folder.")
         }
-    } catch (_: Exception) {
+    } catch (_: OutOfMemoryError) {
+        // A plain thread's uncaught error closes the app; a file too big for memory is a sentence.
+        toast(context, "That file is too big to save here.")
+    } catch (_: Throwable) {
         toast(context, "Couldn't save that file. Try again.")
     }
 }

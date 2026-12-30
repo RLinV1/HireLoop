@@ -88,6 +88,8 @@ The frontend and extension parts are built against the contract below.
   DOCX is one plain page (python-docx). PDF is the letter set in Jake's
   template through the resume renderer's Tectonic (`services/resume_render`);
   without the Tectonic binary the answer is 501 with a clear message.
+  Margins are 1 inch, then 0.75 and 0.5 only when the letter would need a second
+  page. A letter with HireLoop's header (`_has_header`) shows the name in bold.
   `original` is the uploaded file as it was (uploads only; 404 otherwise).
 - **The extension.** `GET /autofill/cover-letter?page_url=&company=&title=&job_id=`
   answers `{letter, match}`: a ready letter for the job (posting id, else page

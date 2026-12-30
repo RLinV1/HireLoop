@@ -702,3 +702,9 @@ def test_in_experiences_names_only_missing_keywords_the_bank_shows():
     ]
 
     assert keywords.in_experiences(everything, missing) == ["Prototype", "Figma"]
+
+
+def test_tailor_and_the_ats_score_read_a_skill_the_same_way():
+    from app.services import ats_score, keywords
+
+    assert keywords.shows is ats_score.shows

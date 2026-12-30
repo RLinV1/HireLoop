@@ -98,6 +98,23 @@ final class SwipeDeckTests: XCTestCase {
         XCTAssertEqual(deck.state.message, "You already applied to Job a at Co a.")
     }
 
+    func testASwipeThatChangedNothingKeepsTheEarlierUndo() async {
+        let src = FakeDeckSource([cards("a", "b", "c", "d")])
+        src.stages["b"] = Stages.needsYou
+        let deck = SwipeDeck(source: src)
+        await deck.load()
+        await deck.swipe(.left)
+        XCTAssertEqual(deck.state.undo?.card.id, "a")
+        await deck.swipe(.right)
+        XCTAssertEqual(deck.state.message, SwipeDeck.alreadyMessage(cards("b")[0], Stages.needsYou))
+        // b was already in the queue, so a's skip is still the one to take back (as on Android).
+        XCTAssertEqual(deck.state.undo?.card.id, "a")
+        XCTAssertEqual(deck.state.undo?.direction, .left)
+        await deck.undo()
+        XCTAssertEqual(deck.state.cards.first?.id, "a")
+        XCTAssertEqual(src.log, ["pass a", "queue b", "unpass a"])
+    }
+
     func testUnreachablePutsTheCardBack() async {
         let src = FakeDeckSource([cards("a", "b", "c", "d")])
         let deck = SwipeDeck(source: src)

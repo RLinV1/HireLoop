@@ -6,6 +6,7 @@ database and no model, so these run anywhere.
 
 import datetime
 import io
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -76,7 +77,7 @@ def test_the_pdf_compiles_through_the_resume_renderer(monkeypatch):
 
     def compile_(tex, **kwargs):
         seen["tex"], seen["kwargs"] = tex, kwargs
-        return type("Rendered", (), {"pdf": b"%PDF-1"})()
+        return type("Rendered", (), {"pdf": b"%PDF-1", "page_count": 1})()
 
     monkeypatch.setattr(letters, "compile_document", compile_)
     assert letters.to_pdf("Hello") == b"%PDF-1"
@@ -133,7 +134,7 @@ def test_the_letter_is_framed_like_a_professional_template():
     identity = Identity(name="Sam Seeker", email="sam@example.com", phone="555-0100", links=(None, "https://sam.dev"))
     out = letters.framed("First paragraph.\n\nSecond.", identity, datetime.date(2026, 12, 12), "Initech")
     assert out == (
-        "Sam Seeker\nsam@example.com | 555-0100 | https://sam.dev\n\nDecember 12, 2026\n\n"
+        "Sam Seeker\nsam@example.com | 555-0100 | sam.dev\n\nDecember 12, 2026\n\n"
         "Hiring Manager\nInitech\n\nDear Hiring Manager,\n\nFirst paragraph.\n\nSecond.\n\nSincerely,\nSam Seeker")
     bare = letters.framed("Body.", Identity(), datetime.date(2026, 1, 5))
     assert bare.startswith("[name]\n\nJanuary 5, 2026\n\nHiring Manager\n\nDear") and bare.endswith("Sincerely,\n[name]")
@@ -239,3 +240,26 @@ def test_a_degree_written_out_is_the_one_the_resume_shortens():
         assert not any("Master" in c.text for c in found), own
     assert letters.claims(body, ["BS Computer Science"], company=None, title=None) == []
     assert [c.text for c in letters.claims(body, ["Computer Science"], company=None, title=None)] == ["Bachelor of Science"]
+
+
+def test_the_name_leads_a_framed_letter_and_a_plain_one_stays_plain():
+    identity = Identity(name="Sam Seeker", email="sam@example.com", links=("https://www.linkedin.com/in/sam/",))
+    text = letters.framed("Body.", identity, datetime.date(2026, 12, 12), "Initech")
+
+    assert "sam@example.com | linkedin.com/in/sam\n" in text
+    assert letters.latex_body(text).count("bfseries") == 1
+    first = Document(io.BytesIO(letters.to_docx(text))).paragraphs[0].runs
+    assert first[0].bold and not first[1].bold
+    assert "bfseries" not in letters.latex_body("Dear team,\n\nHello.\n\nSincerely,\nSam")
+
+
+def test_a_long_letter_gets_narrower_margins_before_a_second_page(monkeypatch):
+    tried = []
+
+    def compiled(tex, *, bookmarks):
+        tried.append(tex)
+        return SimpleNamespace(pdf=b"%PDF", page_count=1 if len(tried) == 2 else 2)
+
+    monkeypatch.setattr(letters, "compile_document", compiled)
+    assert letters.to_pdf("Hello") == b"%PDF"
+    assert len(set(tried)) == 2

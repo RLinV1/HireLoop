@@ -144,3 +144,69 @@ def spoken_spellings() -> tuple[str, ...]:
     found = [s for name in _spoken() for s in _spellings().get(name, (name,))]
     return tuple(sorted(found, key=len, reverse=True))
 
+
+EVERYDAY = frozenset(
+    ["make", "can", "solid", "spark", "electron", "swift", "express", "rest", "chef", "puppet", "flask", "salt", "ember", "gin", "echo", "jest", "mocha", "ant", "shell", "unity", "access", "outlook", "teams", "office", "notion", "slack", "go", "r", "c", "d", "dart", "rust", "ruby", "next", "nest", "storm", "hive", "pig", "beam", "vault", "consul", "nomad", "helm", "compose", "less", "assembly", "spring"]
+)
+_AMBIGUOUS = frozenset({"cv"})
+_SEASONS = r"(?:summer|fall|autumn|winter)"
+_SEASON_BEFORE_RE = re.compile(rf"\b{_SEASONS}\s*(?:[-/,&]|or|and)\s*$", re.IGNORECASE)
+_WORD_AFTER = r"[\s-]+(?!(?:and|or|for)\b)\w"
+_NOT_THE_SKILL = {
+    name: re.compile(after, re.IGNORECASE)
+    for name, after in {
+        "go": r"[\s-]+(?:to|beyond|live|above|further|the|with|through|on)\b",
+        "make": _WORD_AFTER,
+        "less": _WORD_AFTER,
+        "assembly": _WORD_AFTER,
+        "word": r"\s+of\b",
+        "networking": r"\s+(?:events?|opportunit\w+|sessions?|lunch\w*)\b",
+        "ts": r"\s*/\s*SCI\b|\s+clearance\b",
+        "r": r"\s*&\s*D\b",
+        "spring": r"\s*(?:'?\d{2,4}\b|semester|term|break|quarter|season|internship|co-?op)"
+                  rf"|\s*(?:[-/,&]|or|and)\s*{_SEASONS}\b",
+    }.items()
+}
+_EXCEL_VERB_RE = re.compile(r"\s+(?:at|in)\b")
+_LIST_BEFORE_RE = re.compile(r"(?:^|[,|/;:(•·*-])\s*$")
+_LIST_AFTER_RE = re.compile(r"\s*(?:$|[,|/;)•·])")
+
+
+def listed(line: str, start: int, end: int) -> bool:
+    return bool(_LIST_BEFORE_RE.search(line[:start]) and _LIST_AFTER_RE.match(line[end:]))
+
+
+def means_skill(line: str, start: int, end: int, name: str) -> bool:
+    found, before, after = line[start:end], line[:start], line[end:]
+    low = found.lower()
+    if low in _AMBIGUOUS or len(found) == 1 and (before.endswith("&") or after.startswith("&")):
+        return False
+    if low in _NOT_THE_SKILL and _NOT_THE_SKILL[low].match(after):
+        return False
+    if low == "spring" and _SEASON_BEFORE_RE.search(before) or found == "excel" and _EXCEL_VERB_RE.match(after):
+        return False
+    if low in EVERYDAY or len(found) <= 2:
+        return found in (spelled(found) or name, found.upper()) or listed(line, start, end)
+    return True
+
+
+@functools.cache
+def _name_patterns(keyword: str) -> tuple[tuple[str, re.Pattern[str]], ...]:
+    out = []
+    for spelling in spellings(keyword):
+        words = r"[\s-]+".join(re.escape(w) for w in spelling.split())
+        after = r"(?![\w+#])" if spelling[-1:].isalnum() else r"(?![^\W\d]|[+#])"
+        out.append((spelling, re.compile(rf"(?<!\w){words}{after}", re.IGNORECASE)))
+    return tuple(out)
+
+
+def shows(text: str, keyword: str) -> bool:
+    for spelling, pattern in _name_patterns(keyword):
+        for match in pattern.finditer(text):
+            start = text.rfind("\n", 0, match.start()) + 1
+            end = text.find("\n", match.end())
+            line = text[start:] if end < 0 else text[start:end]
+            if means_skill(line, match.start() - start, match.end() - start, spelling):
+                return True
+    parts = [part.strip() for part in keyword.split("/")]
+    return len(parts) > 1 and all(parts) and all(shows(text, part) for part in parts)

@@ -204,6 +204,15 @@ final class HireLoopAPITests: XCTestCase {
         XCTAssertEqual(t.sent, ["GET /applicants/me1/auto-apply/settings", "PUT /applicants/me1/auto-apply/settings"])
     }
 
+    func testAutoApplySettingsTakeTheDefaultsForMissingKeys() throws {
+        let decode = { (json: String) in try JSONDecoder().decode(AutoApplySettings.self, from: Data(json.utf8)) }
+        // An older server sends only some keys; a newer one adds keys the app doesn't know.
+        XCTAssertEqual(try decode("{}"), AutoApplySettings())
+        XCTAssertEqual(try decode(#"{"submit_for_me":false}"#), AutoApplySettings(submitForMe: false))
+        XCTAssertEqual(try decode(#"{"swipe_deck":true,"create_account_for_me":false}"#), AutoApplySettings(swipeDeck: true))
+        XCTAssertThrowsError(try decode(#"{"submit_for_me":"yes"}"#), "a wrong type still fails")
+    }
+
     func testExpiredTokenRefreshedOnceForConcurrentCalls() async throws {
         let t = FakeTransport()
         t.on("POST", "/autofill/session/refresh", #"{"access_token":"a2","refresh_token":"r2","expires_at":99999}"#)

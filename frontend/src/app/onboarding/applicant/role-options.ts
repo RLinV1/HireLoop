@@ -1,8 +1,10 @@
 import "server-only";
 
 import { seasonLabel } from "@/app/(seeker)/jobs/filter-query";
-import { getJobFacets, getJobLocations } from "@/app/(seeker)/jobs/listings";
+import { getJobFacets, getJobLocations, getJobRoles } from "@/app/(seeker)/jobs/listings";
 import type { PickOption } from "@/components/filter-controls";
+
+import { offeredRoles } from "./popular-roles";
 
 /** The month each season starts, 0 for January. */
 const SEASON_START: Record<string, number> = { winter: 0, spring: 2, summer: 5, fall: 8 };
@@ -19,18 +21,30 @@ function upcoming({ value }: { value: string }) {
 
 /**
  * The Role step's picker options (./role-step), for onboarding and
- * Settings' Job Preferences alike: what the Jobs page's filters offer, from
- * the same cached API calls. Either list comes back empty when the API is
- * down, and its picker then says nothing matches.
+ * Settings' Job Preferences alike. Roles are every `job_roles` role
+ * (GET /jobs/roles, with their counts), not only the ones with a posting
+ * today: the Role question's hand-picked tiles (./popular-roles) are drawn
+ * from this list, and until 2026-12-30 a stack with no nursing or teaching
+ * postings showed no Nurse or Teacher tile. Places and seasons are what the
+ * Jobs page's filters offer, from the same cached API calls. A list comes
+ * back empty when the API is down, and its picker then says nothing matches.
  */
 export async function getRoleOptions(): Promise<{
   roles: PickOption[];
   places: PickOption[];
   seasons: PickOption[];
 }> {
-  const [facets, locations] = await Promise.all([getJobFacets(), getJobLocations()]);
+  const [facets, locations, every] = await Promise.all([
+    getJobFacets(),
+    getJobLocations(),
+    getJobRoles(),
+  ]);
   return {
-    roles: facets.role.map((r) => ({ value: r.value, label: r.label, count: r.jobs })),
+    roles: offeredRoles(every, facets.role).map((r) => ({
+      value: r.value,
+      label: r.label,
+      count: r.jobs,
+    })),
     places: locations.map((p) => ({
       value: p.code,
       label: p.label,

@@ -72,6 +72,24 @@ application steps (`.../en-US/careers/job/X_R1/apply/applyManually`). Only
 a posting the Jobs page lists or the user tracks matches; the longest
 address wins.
 
+When no address matches, `queries/applications.same_job_where` compares what
+the two links name, for the apply link and the form link:
+
+- **A job id in the path** (`services/job_links.posting_name`, and the
+  Greenhouse, Eightfold and Workday rules beside `same_job_where`). Lever,
+  Ashby, Rippling, Pinpoint, Workable, SmartRecruiters, Jobvite, Paylocity and
+  Amazon ids are unique everywhere. Oracle, iCIMS, JazzHR, BambooHR, TikTok
+  and Google ids, and those on a company's own careers site (SuccessFactors,
+  TalentBrew, Phenom, iCIMS), count only with the host. An id keeps its letter
+  case: Jobvite and JazzHR tell jobs apart by it.
+- **No job id in the path** (`same_page`: BrassRing, IBM): the same host and
+  path, and the same job in the query. Tracking and language parts of a query
+  are ignored; `?icims=1`, which HireLoop's scraper adds, is one.
+
+A new hiring system needs a line in `job_links.py` and a pair of its links in
+`tests/test_job_links.py`. A Jobright listing links to jobright.ai, not the
+employer, so no rule here can match it to the employer's page.
+
 The page address always comes from Chrome (`sender.url`), never from the
 page's message.
 

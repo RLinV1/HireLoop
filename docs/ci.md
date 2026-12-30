@@ -16,7 +16,7 @@ each one yourself.
 | Android | the app's `core` unit tests and a debug APK, kept as the run's artifact (`.github/workflows/android.yml`, only when `android/` changes) | `android/CLAUDE.md` |
 | Compose stack | both Docker images build, the whole stack starts and is healthy, the smoke test, the extension end to end | below |
 | Terraform | `fmt` and `validate` for `infra/` | `terraform fmt -check -recursive infra`, then in each of `infra/aws`, `infra/aws/bootstrap`, `infra/gcp` and `infra/gcp/bootstrap`: `terraform init -backend=false && terraform validate` |
-| Secrets, audits, Trivy | gitleaks (blocks); dependency audits (`frontend`, `extension`, `desktop`, Python) and the Terraform config scan (report only) | the comments in `ci.yml` |
+| Secrets, audits, Trivy | gitleaks (blocks); dependency audits (`frontend` and `extension` without dev tools, `desktop` with them, since Electron and electron-builder are what its installers are built from; Python) and the Terraform config scan (report only) | the comments in `ci.yml` |
 
 ## Other workflows
 
@@ -35,7 +35,7 @@ each one yourself.
 | Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
 | Auto-merge (`auto-merge.yml`) | when Raymond opens a pull request to `main`, or marks a draft ready | turns on squash auto-merge ("Auto-merge" below) |
 | Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch |
-| Release (`release.yml`) | each push to `main`, and weekly | the release pull request and GitHub Release (`docs/releases.md`) |
+| Release (`release.yml`) | each push to `main`, and weekly | the release pull request and GitHub Release, with the extension zip and the unsigned desktop installers for Mac, Windows and Linux attached (`docs/releases.md`) |
 | Deploy, Deploy (Google Cloud) | a green CI run on `main`, only in `RLinV1/HireLoop` | the live site (`infra/aws/README.md`, `infra/gcp/README.md`) |
 
 ## Test coverage: at least 80%
@@ -141,6 +141,38 @@ while CI was red or still running, as #196 did.
   reports, and they wait forever.
 - The release pull request gets its results from the Release workflow
   (`docs/releases.md`, "One-time setup on GitHub").
+
+## The release pull request
+
+Release Please updates the release pull request on every push to `main`. It
+changes `desktop/` and `extension/` version numbers, so Desktop app, Desktop
+app against the Compose stack and Extension in Chromium start on it too, and
+GitHub holds each run for approval. Their jobs skip on `release-please--*`
+branches (`if: ${{ !startsWith(github.head_ref, 'release-please--') }}`):
+a version raise needs no desktop or extension build, and none of them is a
+required check. Before the weekly merge, `run-release-checks.mjs` approves
+the held runs of these three on the release commit too, without waiting for
+them, so they end as skipped. Left unapproved, they ended as failures with no
+jobs once the pull request merged (34 of the 40 Desktop app runs before
+2026-12-30 were such held runs). The older head commits' runs stay as
+"action required"; nothing reads them.
+
+A new workflow that starts for `desktop/**`, `extension/**`, `frontend/**`,
+the root `package.json` or `CHANGELOG.md` also starts on the release pull
+request: give its jobs the same `if`, and add it to `SKIPPED` in
+`run-release-checks.mjs`.
+
+## Dependabot
+
+`.github/dependabot.yml` opens weekly `chore` pull requests for the action
+pins, the base images in `selfhost/*.Dockerfile`, the images in the Compose
+files (`selfhost/`, `infra/aws/host/`, `infra/gcp/host/`) and the Terraform
+providers (`infra/aws`, `infra/gcp` and their `bootstrap`). It has no npm
+entries: GitHub's npm security updates still open on their own. One for
+`desktop/` fails `npm ci` when it moves a package that `overrides` in
+`desktop/package.json` pins to another range (minimatch, 2026-12-30): close
+it and raise the override instead. An `ignore` list can only hang on an npm
+entry, and adding one would also open version updates for every package.
 
 ## The Compose stack job
 

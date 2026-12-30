@@ -506,6 +506,21 @@ class SavedSwipesTest {
     }
 
     @Test
+    fun undoingASwipeFromBeforeTheKillNeverCountsBelowZero() = runTest {
+        val source = FakeSource(listOf("a", "b"))
+        source.stages["a"] = Stages.QUEUED
+        val store = killedWith(emptyList(), undo = SavedSwipe(card("a"), Swipe.RIGHT))
+        val deck = SwipeDeck(source, refillBelow = 0, saved = SavedSwipes(store, owner))
+        deck.load()
+        assertEquals(0, deck.state.value.queuedCount)
+        deck.undo()
+        assertEquals(0, deck.state.value.queuedCount)
+        // A swipe after it counts from zero again.
+        deck.swipe(Swipe.RIGHT)
+        assertEquals(1, deck.state.value.queuedCount)
+    }
+
+    @Test
     fun anUndoSavedOverADayAgoIsDroppedAndItsUnsentSwipesAreKept() = runTest {
         val day = 24 * 60 * 60 * 1000L
         val undo = SavedSwipe(card("a"), Swipe.RIGHT)
