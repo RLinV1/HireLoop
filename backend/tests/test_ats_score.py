@@ -346,3 +346,99 @@ def test_digits_inside_an_email_or_a_link_are_no_phone(text):
 def test_a_written_phone_still_counts():
     assert ats_score.from_upload("Jane Doe\n(631) 555-0100").has_phone
     assert ats_score.from_upload("Jane Doe\n+1 631.555.0100 | jane@example.com").has_phone
+
+
+@pytest.mark.parametrize(("keyword", "line"), [
+    ("C", "Wrote C++ and C# services"), ("C", "Interned at S&C Electric"), ("R", "Worked in R&D"),
+    ("Go", "Ran the go to market plan"), ("Go", "Led Go-To-Market planning"), ("REST", "Trained the rest of the team"),
+    ("Swift", "Gave a swift response"), ("Excel", "I excel at teamwork"), ("Spring", "Spring 2025 semester"),
+    ("Spring", "Spring/Summer 2025"), ("Make", "Make a difference"), ("TypeScript", "Active TS/SCI clearance"),
+])
+def test_a_resume_line_that_only_looks_like_the_skill_does_not_show_it(keyword, line):
+    assert not ats_score.shows(line, keyword)
+
+
+@pytest.mark.parametrize(("keyword", "line"), [
+    ("C", "Languages: C, C++, Python"), ("C", "C/C++"), ("C/C++", "C, C++"), ("Go", "python, go, rust"), ("Go", "Go"),
+    ("Go", "Built services in Go"), ("REST", "Built REST APIs"), ("CI/CD", "Set up CI / CD pipelines"),
+    ("Spring", "Java, Spring, JUnit"), ("Excel", "Built models in excel"), ("Pandas", "Cleaned data with pandas"),
+    ("SQL", "SKILLS: SQL"), ("Node.js", "NodeJS"), ("C++", "C++17"),
+])
+def test_a_resume_line_that_names_the_skill_shows_it(keyword, line):
+    assert ats_score.shows(line, keyword)
+
+
+@pytest.mark.parametrize("line", [
+    "Active TS/SCI clearance", "Work with R&D to test parts", "Join S&C Electric today", "Our Go-To-Market Team",
+    "A Place to Make Your Mark", "Pay is 10% or less", "Engineering Co-op (Spring/Summer 2027)",
+    "Graduating in the spring or summer 2028", "Regional networking opportunities", "Develop fixtures and assembly aids",
+    "Careful documentation habits", "Assist with ongoing monitoring of loans", "Those who excel in teams",
+])
+def test_a_posting_line_that_only_looks_like_a_skill_adds_no_keyword(line):
+    assert ats_score.posting_keywords("Analyst", line) == []
+
+
+def test_a_posting_that_accepts_any_of_several_skills_asks_for_one():
+    text = "Requirements:\n- Experience with Python, Java, or C++\n- SQL"
+    found = ats_score.posting_keywords("Engineer", text)
+    either = ats_score.alternatives(text)
+
+    one = ats_score.score(ats_score.from_upload("Skills\nPython, SQL"), "Engineer", found, either)
+    none = ats_score.score(ats_score.from_upload("Skills\nSQL"), "Engineer", found, either)
+
+    assert {k.keyword for k in one.keywords} == {"Python", "SQL"}
+    assert next(c for c in one.checks if c.id == "keywords").points == 45
+    assert next(c for c in none.checks if c.id == "keywords").points == 22.5
+    assert any("Python, Java or C++" in s.text for s in none.suggestions)
+
+
+@pytest.mark.parametrize(("line", "names"), [
+    ("- At least one of the following: SQL, R, Microsoft Power BI, Python, or another tool", {"SQL", "R", "Power BI", "Python"}),
+    ("- Python, SQL and Tableau", set()), ("- Excel, PowerPoint, Word, and Outlook, or other tools", set()),
+    ("- Basic knowledge of Git, Linux, Python or C++", {"Git", "Linux", "Python", "C++"}),
+])
+def test_only_a_list_joined_by_or_is_a_choice(line, names):
+    assert set().union(*ats_score.alternatives(line)) == names
+
+
+@pytest.mark.parametrize("phone", ["+44 20 7946 0958", "+91 98765 43210", "+49 151 23456789", "+33 1 23 45 67 89"])
+def test_a_phone_from_another_country_counts(phone):
+    assert ats_score.from_upload(phone).has_phone
+
+
+@pytest.mark.parametrize(("heading", "names"), [
+    ("Research Experience", {"experience"}), ("Internships", {"experience"}), ("Technical Experience", {"experience"}),
+    ("Experience & Projects", {"experience", "projects"}), ("Education & Honors", {"education"}),
+    ("Technical Projects", {"projects"}), ("Programming Languages", {"skills"}),
+    ("Languages & Technologies", {"skills"}), ("E X P E R I E N C E", {"experience"}),
+    ("Experience with Python", set()), ("5 years experience", set()),
+])
+def test_headings_students_write_are_read(heading, names):
+    assert ats_score.from_upload(heading).sections == names
+
+
+@pytest.mark.parametrize(("bullet", "measured"), [
+    ("Built apps in Python 3", False), ("Stored files in AWS S3 and EC2", False), ("Interned in 2024", False),
+    ("Wrote HTML5 pages", False), ("Printed 3D parts", False),
+    ("Cut load time by 40%", True), ("Led a team of five engineers", True), ("Doubled test coverage", True),
+    ("Served 2000 users", True), ("Saved $2M a year", True), ("Ranked in the top-10 of the class", True),
+])
+def test_a_result_is_a_measure_and_not_a_version_or_a_year(bullet, measured):
+    check = ats_score._impact(ats_score.from_upload(f"• {bullet}"))
+    assert check.points == (10 if measured else 0)
+
+
+def test_a_wrapped_bullet_keeps_its_number():
+    text = "• Rebuilt the import service that every sales team in the company uses\nand cut its run time by 40%\nAcme Corp"
+    assert ats_score.from_upload(text).bullets == (
+        "Rebuilt the import service that every sales team in the company uses and cut its run time by 40%",)
+
+
+@pytest.mark.parametrize(("title", "line"), [
+    ("Software Engineering Intern", "Software Engineer at Acme"), ("Software Engineer Intern", "Software Engineering Intern"),
+    ("Data Analyst (Remote) - Class of 2029", "Data Analyst"), ("Software Engineer - New York, NY", "Software Engineer"),
+    ("Backend Developer", "Back-end developer"), ("Full Stack Engineer", "Full-Stack Engineer"),
+    ("Frontend Engineer", "Front End Engineer"),
+])
+def test_the_same_job_title_written_another_way_earns_every_point(title, line):
+    assert ats_score._title(ats_score.from_upload(line), title).points == 10

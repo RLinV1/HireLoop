@@ -37,6 +37,7 @@ from app.schemas.keywords import Keyword
 from app.services import skill_catalog
 from app.services.keywords import is_degree, resume_case
 from app.services.matching.embeddings import job_part
+from app.services.skill_catalog import shows
 
 MAX = {"keywords": 45, "title": 10, "sections": 20, "parsing": 15, "impact": 10}
 # At most this many keywords from the catalog scan, most mentioned first.
@@ -94,11 +95,12 @@ class Report:
 # Headings a hiring system files a resume's parts under. Matched on a line
 # alone, so "Experience with Python" in a bullet is no heading.
 SECTION_NAMES = {
-    "experience": r"(?:work |professional |relevant |employment )?(?:experience|employment(?: history)?|work history)",
+    "experience": r"(?:(?:work|professional|relevant|employment|research|internship|industry|technical|engineering|teaching"
+                  r"|leadership|clinical|related|additional) )?(?:experiences?|employment(?: history)?|work history)|internships?",
     "education": r"education(?: (?:and|&) (?:training|certifications?))?|academics?",
-    "skills": r"(?:technical |core |key )?(?:skills|competencies|technologies|tech stack|tools)"
+    "skills": r"(?:technical |core |key )?(?:skills|competencies|proficiencies|technologies|tech stack|tools)|programming languages"
               r"(?: (?:and|&) (?:tools|technologies|interests|certifications))?",
-    "projects": r"(?:personal |academic |selected )?projects",
+    "projects": r"(?:(?:personal|academic|selected|technical|side|course|engineering|software|research|key|relevant) )?projects",
     "summary": r"summary|profile|objective|about(?: me)?|professional summary",
 }
 _HEADING_RE = {
@@ -112,9 +114,16 @@ _URL_RE = re.compile(r"(?:https?://)?(?:www\.)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:
 # (?<!\d) and the email/URL strip in from_upload keep a long digit run, such
 # as the one in jordan.rivera.1797067080756@example.com, from reading as a
 # phone, as in resume_contact.py (2026-12-12).
-_PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)")
+_PHONE_RE = re.compile(r"(?<!\d)\+\d{1,3}(?:[\s.()-]*\d){7,12}(?!\d)|(?<!\d)(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)")
 _BULLET_RE = re.compile(r"^\s*(?:[•·▪◦‣∙●○■□➢➤►▶✓✔*-]|\d+[.)])\s+")
-_NUMBER_RE = re.compile(r"\d")
+_VERSION_RE = re.compile(
+    r"\b[A-Za-z]+\d[\w.]*|\b[A-Z][A-Za-z]*-\d[\w.]*|\b\d+D\b"
+    r"|(?<![$€£\d,.])\b(?:19|20)\d{2}\b(?![%+,.]?\d|[%+]|\s+[a-z]+s\b)")
+_AFTER_NAME_RE = re.compile(r"([A-Za-z][\w+#.]*)\s+v?\d+(?:\.\d+)*(?![\w%+,]|\s+[a-z]+s\b)")
+_MEASURE_RE = re.compile(
+    r"\d|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozens?|twenty|thirty|forty|fifty|sixty"
+    r"|seventy|eighty|ninety|hundreds?|thousands?|millions?|doubl(?:ed|ing)|tripl(?:ed|ing)|quadrupled|halved|half)\b",
+    re.IGNORECASE)
 _MONTHS = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?"
 _DATE_RE = re.compile(
     rf"\b{_MONTHS}\s+\d{{4}}\b|\b\d{{1,2}}/\d{{4}}\b|\b(?:19|20)\d{{2}}\s*[-–—]\s*(?:(?:19|20)\d{{2}}|present|current)\b",
@@ -138,15 +147,49 @@ _PREFERRED_RE = re.compile(
 # --- reading a resume -------------------------------------------------------
 
 
+def _headed(line: str) -> set[str]:
+    if re.fullmatch(r"\W*(?:\w ){3,}\w\W*", line):
+        line = line.replace(" ", "")
+    whole = {name for name, pattern in _HEADING_RE.items() if pattern.match(line)}
+    if whole:
+        return whole
+    parts = re.split(r"\s*(?:&|\band\b)\s*", line, flags=re.IGNORECASE)
+    if len(parts) != 2 or not line[:1].isupper() or line.endswith(".") or any(len(p.split()) > 3 for p in parts):
+        return set()
+    return {name for part in parts for name, pattern in _HEADING_RE.items() if pattern.match(part)}
+
+
+_WRAPPED_RE = re.compile(r"[a-z(%$+&]|\d")
+
+
+def _bullet_lines(lines: list[str]) -> tuple[str, ...]:
+    bullets: list[str] = []
+    in_bullet = False
+    for line in lines:
+        if _BULLET_RE.match(line):
+            bullets.append(_BULLET_RE.sub("", line))
+            in_bullet = True
+        elif in_bullet and _WRAPPED_RE.match(line) and not _headed(line) and not _DATE_RE.search(line):
+            bullets[-1] += " " + line
+        else:
+            in_bullet = False
+    return tuple(bullets)
+
+
+def _measured(bullet: str) -> bool:
+    text = _VERSION_RE.sub(" ", bullet)
+    text = _AFTER_NAME_RE.sub(lambda m: " " if skill_catalog.spelled(m[1]) else m[0], text)
+    return bool(_MEASURE_RE.search(text))
+
+
 def from_upload(raw_text: str | None) -> ResumeText:
     """An upload, from the text read from its file (`resumes.raw_text`)."""
     text = raw_text or ""
     lines = [line.strip() for line in text.splitlines()]
     sections = frozenset(
-        name for line in lines if 0 < len(line) <= 40
-        for name, pattern in _HEADING_RE.items() if pattern.match(line)
+        name for line in lines if 0 < len(line) <= 40 for name in _headed(line)
     )
-    bullets = tuple(_BULLET_RE.sub("", line) for line in lines if _BULLET_RE.match(line))
+    bullets = _bullet_lines(lines)
     if not bullets:
         # Some PDFs drop the bullet glyph: a long line that starts with a
         # capital word is the next best sign of one.
@@ -229,31 +272,22 @@ def _is_heading(line: str) -> bool:
 # Skills that are also everyday words: each counts only in the catalog's
 # own case and not as a line's first word, so "make sure", "you can",
 # "a solid grasp" and "Go to market" are no skills.
-_EVERYDAY = frozenset(
-    ["make", "can", "solid", "spark", "electron", "swift", "express", "rest", "chef", "puppet", "flask", "salt", "ember", "gin", "echo", "jest", "mocha", "ant", "shell", "unity", "access", "outlook", "teams", "office", "notion", "slack", "go", "r", "c", "d", "dart", "rust", "ruby", "pandas", "keras", "next", "nest", "storm", "hive", "pig", "beam", "airflow", "terraform", "vault", "consul", "nomad", "helm", "compose"]
-)
+_EVERYDAY = skill_catalog.EVERYDAY | {
+    "pandas", "keras", "airflow", "terraform", "word", "documentation", "monitoring"}
 
 
-# Spellings a posting uses for something else far more often than the
-# skill: "send your CV" is a resume, not computer vision.
-_AMBIGUOUS = frozenset({"cv"})
-# "Spring 2027", "Spring semester": a season, not the Java framework.
-_SEASON_RE = re.compile(r"\s*(?:'?\d{2,4}\b|semester|term|break|quarter|internship|co-?op)", re.IGNORECASE)
-
-
-def _counts(found: str, line: str, start: int) -> bool:
+def _counts(line: str, start: int, end: int) -> bool:
     """Whether a catalog spelling found in a posting's line is the skill."""
-    if found.lower() in _AMBIGUOUS:
-        return False
-    if found.lower() == "spring" and _SEASON_RE.match(line, start + len(found)):
-        return False
+    found = line[start:end]
     spelled = skill_catalog.spelled(found)
+    if not skill_catalog.means_skill(line, start, end, spelled or found):
+        return False
+    everyday = found.lower() in _EVERYDAY or len(found) <= 2
     acronym = spelled is not None and spelled.isupper() and len(spelled) <= 5
-    if found.lower() in _EVERYDAY or len(found) <= 2 or acronym:
-        if spelled != found:
-            return False
-        if found.lower() in _EVERYDAY or len(found) <= 2:
-            return bool(_BULLET_RE.sub("", line[:start]).strip())
+    if (everyday or acronym) and spelled != found:
+        return False
+    if everyday:
+        return bool(_BULLET_RE.sub("", line[:start]).strip()) or skill_catalog.listed(line, start, end)
     return True
 
 
@@ -282,7 +316,7 @@ def posting_keywords(title: str, description: str | None, company: str | None = 
         preferred = section_preferred or bool(_PREFERRED_RE.search(line))
         for match in pattern.finditer(line):
             found = match[0]
-            if not _counts(found, line, match.start()):
+            if not _counts(line, match.start(), match.end()):
                 continue
             name = skill_catalog.canonical(found)
             if not name or is_degree(name):
@@ -299,50 +333,113 @@ def posting_keywords(title: str, description: str | None, company: str | None = 
     return [Keyword(keyword=shown[n], kind=kinds[n]) for n in ranked]
 
 
+_OR_RE = re.compile(r"\s*(?:,\s*(?:(?:and/)?or\s+)?|\s(?:and/)?or\s+)(?:(?:Microsoft|MS|Apache|Amazon|Google|Adobe)\s+)?",
+                    re.IGNORECASE)
+_OR_WORD_RE = re.compile(r"\bor\b", re.IGNORECASE)
+_OR_OTHERS_RE = re.compile(r"\s*,?\s*(?:and/)?or\s+(?:an)?(?:other|equivalent|similar|a similar)\b", re.IGNORECASE)
+
+
+def alternatives(description: str | None) -> list[frozenset[str]]:
+    groups: list[frozenset[str]] = []
+    alone: set[str] = set()
+    for line in job_part(description, keep_headings=True).splitlines():
+        named = [(m, skill_catalog.canonical(m[0])) for m in _catalog_pattern().finditer(line)
+                 if _counts(line, m.start(), m.end())]
+        run: list[str] = []
+        joined = False
+        for i, (match, name) in enumerate(named):
+            run.append(name)
+            gap = line[match.end():named[i + 1][0].start()] if i + 1 < len(named) else ""
+            if gap and _OR_RE.fullmatch(gap):
+                joined = joined or bool(_OR_WORD_RE.search(gap))
+                continue
+            joined = joined or bool(_OR_OTHERS_RE.match(line[match.end():]))
+            if joined and len(set(run)) > 1:
+                groups.append(frozenset(run))
+            else:
+                alone.update(run)
+            run, joined = [], False
+    return [group for group in groups if not group & alone]
+
+
+_PLACE_END_RE = re.compile(r"[A-Z]{2}|USA|United States|Canada")
+_SAME_WORD = {"engineering": "engineer", "engineers": "engineer", "development": "developer", "developers": "developer",
+              "analysts": "analyst", "designers": "designer", "scientists": "scientist", "managers": "manager"}
+_JOINED_RE = re.compile(r"\b(back|front|full)[\s-]+(end|stack)\b", re.IGNORECASE)
+
+
+def _job_words(text: str) -> list[str]:
+    words = [w.lower().strip(".-") for w in _WORD_RE.findall(_JOINED_RE.sub(r"\1\2", text))]
+    return [_SAME_WORD.get(w, w) for w in words if w]
+
+
+def _title_parts(title: str) -> list[list[str]]:
+    plain = re.sub(r"\(.*?\)|\bclass of \d{4}", " ", title, flags=re.IGNORECASE)
+    parts = [p.strip() for p in re.split(r"[,|–—]|\s-\s", plain)]
+    for i, part in enumerate(parts):
+        if i and _PLACE_END_RE.fullmatch(part):
+            parts[i] = ""
+            if i > 1:
+                parts[i - 1] = ""
+    found = []
+    for part in parts:
+        words = [w.lower().strip(".-") for w in _WORD_RE.findall(part)]
+        if kept := [w for w in words if w and w not in _LEVEL_WORDS and not w.isdigit()]:
+            found.append(kept)
+    return found
+
+
 def title_words(title: str) -> list[str]:
     """The posting title's words that name the job: "Senior Data Analyst
     II (Remote)" -> ["data", "analyst"]."""
-    words = [w.lower().strip(".-") for w in _WORD_RE.findall(re.sub(r"\(.*?\)", " ", title))]
-    return list(dict.fromkeys(w for w in words if w and w not in _LEVEL_WORDS and not w.isdigit()))
+    return list(dict.fromkeys(w for part in _title_parts(title) for w in part))
 
 
 # --- scoring ----------------------------------------------------------------
 
 
-def shows(text: str, keyword: str) -> bool:
-    """Whether the text shows the keyword or another spelling of it, as a
-    whole word or phrase, ignoring case ("React.js" shows "React")."""
-    for spelling in skill_catalog.spellings(keyword):
-        words = r"[\s-]+".join(re.escape(w) for w in spelling.split())
-        if re.search(rf"(?<!\w){words}(?!\w)", text, re.IGNORECASE):
-            return True
-    return False
+def _choices(hits: list[KeywordHit], either: Iterable[frozenset[str]]) -> tuple[list[KeywordHit], list[list[KeywordHit]]]:
+    dropped: set[str] = set()
+    open_choices: list[list[KeywordHit]] = []
+    taken: set[str] = set()
+    for group in either:
+        members = [h for h in hits if h.keyword not in taken and skill_catalog.canonical(h.keyword) in group]
+        if len(members) < 2:
+            continue
+        taken |= {h.keyword for h in members}
+        if any(h.found for h in members):
+            dropped |= {h.keyword for h in members if not h.found}
+        else:
+            open_choices.append(members)
+    return [h for h in hits if h.keyword not in dropped], open_choices
 
 
-def _keywords(resume: ResumeText, keywords: list[Keyword]) -> tuple[Check | None, list[KeywordHit]]:
-    ordered = sorted((k for k in keywords if not is_degree(k.keyword)), key=lambda k: k.kind != "required")
-    hits = [KeywordHit(k.keyword, k.kind, shows(resume.text, k.keyword)) for k in ordered]
+def _keywords(hits: list[KeywordHit], open_choices: list[list[KeywordHit]]) -> Check | None:
     if not hits:
-        return None, hits
+        return None
+    share = {h.keyword: 1 / len(group) for group in open_choices for h in group}
     weight = {"required": 2, "preferred": 1}
-    total = sum(weight[h.kind] for h in hits)
+    total = sum(weight[h.kind] * share.get(h.keyword, 1) for h in hits)
     got = sum(weight[h.kind] for h in hits if h.found)
     found = sum(h.found for h in hits)
     return Check("keywords", "Keyword Match", MAX["keywords"] * got / total, MAX["keywords"],
-                 f"{found} of {len(hits)} keywords from the posting"), hits
+                 f"{found} of {len(hits)} keywords from the posting")
 
 
 def _title(resume: ResumeText, title: str) -> Check | None:
     words = title_words(title)
     if not words:
         return None
-    phrase = r"\s+".join(re.escape(w) for w in words)
-    if re.search(rf"(?<!\w){phrase}(?!\w)", resume.text, re.IGNORECASE):
-        share, detail = 1.0, f'Your resume says "{" ".join(words)}"'
+    lines = [f" {' '.join(_job_words(line))} " for line in resume.text.splitlines()]
+    wanted = list(dict.fromkeys(_job_words(" ".join(words))))
+    found = [w for w in wanted if any(f" {w} " in line for line in lines)]
+    phrase = _job_words(" ".join(_title_parts(title)[0]))
+    whole = any(f" {' '.join(phrase)} " in line for line in lines)
+    share = 0.7 * len(found) / len(wanted) + (0.3 if whole else 0)
+    if whole and len(found) == len(wanted):
+        share, detail = 1.0, f'Your resume names the job, "{" ".join(words)}"'
     else:
-        found = [w for w in words if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", resume.text, re.IGNORECASE)]
-        share = 0.7 * len(found) / len(words)
-        detail = f"{len(found)} of {len(words)} words of the job title"
+        detail = f"{len(found)} of {len(wanted)} words of the job title"
     return Check("title", "Job Title", MAX["title"] * share, MAX["title"], detail)
 
 
@@ -393,20 +490,21 @@ def _parsing(resume: ResumeText) -> Check:
 def _impact(resume: ResumeText) -> Check | None:
     if not resume.bullets:
         return Check("impact", "Measurable Results", 0, MAX["impact"], "No bullet points found")
-    share = sum(bool(_NUMBER_RE.search(b)) for b in resume.bullets) / len(resume.bullets)
+    share = sum(_measured(b) for b in resume.bullets) / len(resume.bullets)
     return Check("impact", "Measurable Results", MAX["impact"] * min(1.0, share / IMPACT_TARGET), MAX["impact"],
                  f"{round(share * 100)}% of bullets have a number")
 
 
-def _suggestions(resume: ResumeText, checks: dict[str, Check], hits: list[KeywordHit], title: str) -> list[Suggestion]:
+def _suggestions(resume: ResumeText, checks: dict[str, Check], hits: list[KeywordHit], title: str,
+                 open_choices: list[list[KeywordHit]]) -> list[Suggestion]:
     out: list[Suggestion] = []
     if (c := checks.get("parsing")) and c.points == 0:
         out.append(Suggestion("high", "A hiring system can't read text from this file. Upload a PDF made from a "
                               "text document, not a scan or image, or build one in HireLoop."))
-    missing_required = [h.keyword for h in hits if h.kind == "required" and not h.found]
-    missing_preferred = [h.keyword for h in hits if h.kind == "preferred" and not h.found]
+    missing_required = _missing(hits, open_choices, "required")
+    missing_preferred = _missing(hits, open_choices, "preferred")
     if missing_required:
-        them = "it" if len(missing_required) == 1 else "them"
+        them = "it" if len(missing_required) == 1 and not missing_required[0].startswith("one of ") else "them"
         out.append(Suggestion("high", "The posting asks for " + _list(missing_required[:6]) + f". If you have used "
                               f"{them}, name {them} in your Skills and in the bullet where you used {them}."))
     if missing_preferred:
@@ -440,15 +538,28 @@ def _suggestions(resume: ResumeText, checks: dict[str, Check], hits: list[Keywor
     return out
 
 
-def _list(items: list[str]) -> str:
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+def _missing(hits: list[KeywordHit], open_choices: list[list[KeywordHit]], kind: str) -> list[str]:
+    choice = {h.keyword: group for group in open_choices for h in group}
+    names = [
+        "one of " + _list([h.keyword for h in choice[hit.keyword]], "or") if hit.keyword in choice else hit.keyword
+        for hit in hits if hit.kind == kind and not hit.found
+    ]
+    return list(dict.fromkeys(names))
 
 
-def score(resume: ResumeText, title: str, keywords: list[Keyword]) -> Report:
+def _list(items: list[str], word: str = "and") -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + f" {word} " + items[-1]
+
+
+def score(
+    resume: ResumeText, title: str, keywords: list[Keyword], either: Iterable[frozenset[str]] = (),
+) -> Report:
     """The report for this resume against a posting with this title and
-    these keywords (`cached` or `posting_keywords`)."""
-    keyword_check, hits = _keywords(resume, keywords)
-    found = [keyword_check, _title(resume, title), _sections(resume), _parsing(resume), _impact(resume)]
+    these keywords (`cached` or `posting_keywords`). Of the skills in one
+    `either` group (`alternatives`), the posting asks for any one."""
+    ordered = sorted((k for k in keywords if not is_degree(k.keyword)), key=lambda k: k.kind != "required")
+    hits, open_choices = _choices([KeywordHit(k.keyword, k.kind, shows(resume.text, k.keyword)) for k in ordered], either)
+    found = [_keywords(hits, open_choices), _title(resume, title), _sections(resume), _parsing(resume), _impact(resume)]
     checks = {c.id: c for c in found if c is not None}
     total = sum(c.max for c in checks.values())
     value = round(100 * sum(c.points for c in checks.values()) / total)
@@ -459,5 +570,5 @@ def score(resume: ResumeText, title: str, keywords: list[Keyword]) -> Report:
         score=max(0, min(100, value)),
         checks=rounded,
         keywords=tuple(hits),
-        suggestions=tuple(_suggestions(resume, checks, hits, title)),
+        suggestions=tuple(_suggestions(resume, checks, hits, title, open_choices)),
     )

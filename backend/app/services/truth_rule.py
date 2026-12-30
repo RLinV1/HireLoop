@@ -29,7 +29,8 @@ import re
 from collections.abc import Iterable
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-_WORD = re.compile(r"\.?[A-Za-z][\w.+#]*[\w+#]|[A-Za-z]")
+_WORD = re.compile(r"(?<!\w)(?:\.?[A-Za-z][\w.+#]*[\w+#]|[A-Za-z])")
+_AMOUNT = re.compile(r"(?<![\w.])\d[\d.,]*[A-Z]\w*")
 _SENTENCE_END = re.compile(r"[.!?:;]\s*$")
 
 
@@ -63,6 +64,9 @@ def invented(variant: str, original: str, skills: Iterable[str], tools: Iterable
         number = match[0].replace(",", "")
         if number not in known and number not in found:
             found.append(number)
+    for match in _AMOUNT.finditer(variant):
+        if not _present(match[0], given.replace("+", " ")) and match[0] not in found:
+            found.append(match[0])
     for match in _WORD.finditer(variant):
         word = match[0]
         leads = not variant[: match.start()].strip() or bool(_SENTENCE_END.search(variant[: match.start()]))
