@@ -71,6 +71,14 @@ A bad or used link goes to `/login?error=...`, which says so above the form.
 Password reset: `/login/reset-password` sends the email and always shows
 "Check your email". The link lands on `/auth/confirm`, then
 `/login/new-password`, where `updateUser({ password })` sets the new one.
+Only a session an email link opened in the last 30 minutes may do that: the
+token's signed `amr` claim must say `recovery` (the PKCE code exchange) or
+`otp` (a `token_hash` link) with a recent timestamp
+(`lib/recovery-session.ts`). Without that check, anyone holding a signed-in
+session (a shared computer left signed in, a copied cookie) could set a new
+password there without the old one, which Settings > Sign-In & Security asks
+for. A signed-in visitor without such a session is sent to Settings >
+Sign-In & Security; the form's action refuses it too.
 The new password is saved before `GET /auth/me` picks the page to open, so an
 API that gives no answer there sends the student to `/home` and keeps the
 session.
