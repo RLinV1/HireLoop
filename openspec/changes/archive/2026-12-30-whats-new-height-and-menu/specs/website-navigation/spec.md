@@ -19,12 +19,20 @@ Chrome extension, and how to fill an application.
 
 The signed-in web app's top bar SHALL show a What's New icon beside Help on
 screens at least 640 pixels wide, and the slide-out menu on screens under 768
-pixels SHALL have a What's New row at its foot. The account menu SHALL NOT have
-a What's New row. Both SHALL open a window over the current page, 640 pixels
-tall where the screen has the room. It SHALL list the releases, newest first,
-by date and headline beside the picked release, which shows its date, version
-and at most five short lines in plain English, the first as its headline. It
-SHALL open on the newest release.
+pixels SHALL have a What's New row at its foot. Both SHALL open a window over
+the current page. It SHALL list the releases, newest first, by date and headline
+beside the picked release: its date, version and at most five short lines in
+plain English, the first as its headline.
+
+#### Scenario: The account menu
+
+- **WHEN** the user opens the account menu at any width
+- **THEN** it has no What's New row
+
+#### Scenario: The window's height
+
+- **WHEN** What's New opens on a screen with the room
+- **THEN** the window is 640 pixels tall and shows the newest release
 
 #### Scenario: Opening What's New from the bar
 
