@@ -792,13 +792,17 @@ try {
     const panel = () => page.frames().find((f) => f.url().endsWith("/src/popup/popup.html"));
     const size = async () => (panel() ? panel().evaluate(() => [innerWidth, innerHeight]) : [0, 0]);
     const shown = () => page.evaluate(() => document.elementFromPoint(900, 700)?.id === "jfh-page-panel-host");
-    const pressIcon = () => page.mouse.click(1200 - 22, 110);
+    // The folded icon sits 22 px in from the page's right edge. Measured, not
+    // fixed at the window's 1200 px, so a page with a classic scrollbar (CI
+    // runners differ) still gets the click on the icon.
+    const pressIcon = async () => page.mouse.click((await page.evaluate(() => document.documentElement.clientWidth)) - 22, 110);
 
     await page.goto("chrome://version/");
     const opened = context.waitForEvent("page");
     await toolbar();
     const own = await opened;
-    await own.waitForSelector("#ready:not([hidden])", { timeout: 5000 });
+    // A slow CI runner can take more than 5 s to start the extension's own tab.
+    await own.waitForSelector("#ready:not([hidden])", { timeout: 15000 });
     await own.close();
     await page.goto(url);
     await page.bringToFront();
@@ -826,7 +830,8 @@ try {
     await page.screenshot({ path: path.join(work, "on-page-folded.png") });
     await pressIcon();
     await until(shown, "the icon to open the panel");
-    assert.equal(await mainButton(), "Fill again", "folding keeps the review");
+    // Read until it shows: the frame redraws the review a moment after the host is back.
+    await until(async () => (await mainButton()) === "Fill again", "folding to keep the review");
 
     await page.reload();
     await until(shown, "the panel after a reload");
