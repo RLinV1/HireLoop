@@ -255,6 +255,9 @@ async function clearSession() {
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
     "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", "codeSignUps", ...CODE_KEYS,
+    // Workday tabs a fill follows from step to step: signed out, a reload
+    // there would only show a Sign in error.
+    "followed",
   ]);
   await deleteSecret("refreshToken");
   await local.remove(["refreshToken", "email", "carried", "createPressed"]);
@@ -716,6 +719,16 @@ function setPending(tabId, value) {
     const all = await pendingSubmits();
     if (value) all[tabId] = value;
     else delete all[tabId];
+    await session.set({ pendingSubmits: all });
+  });
+}
+
+/** Puts a pending submit back for a tab that has none now. */
+function keepPending(tabId, value, asked) {
+  return locked("pendingSubmits", async () => {
+    const all = await pendingSubmits();
+    if (all[tabId] || asked !== sessionsEnded) return;
+    all[tabId] = value;
     await session.set({ pendingSubmits: all });
   });
 }
@@ -1243,6 +1256,7 @@ async function confirmSubmit(tabId, fallback) {
     if (jobId && noted.job && saved) queue.closeApplied(tabId, from).catch(() => {});
     return done;
   }
+  const asked = sessionsEnded;
   const pending = (await pendingSubmits())[tabId];
   const job = (pending && pending.job) || fallback;
   const kept = pending && pending.answers;
@@ -1259,6 +1273,10 @@ async function confirmSubmit(tabId, fallback) {
     return true;
   } catch (err) {
     await unmarkTracked(job.url);
+    // Keep the submit pending, so the next page load (checkTab) tries again
+    // with the same answers, unless a newer submit took its place or the
+    // person signed out meanwhile (the next person's tracker never gets it).
+    if (pending) await keepPending(tabId, pending, asked);
     badge(tabId, "!", `HireLoop couldn't track this application: ${err && err.message ? err.message : err}`);
     return false;
   }
