@@ -40,18 +40,18 @@
     "typescript": "5.9.3"
   },
   "overrides": {
-    "tar": "^8.1.12",
+    "tar": "^8.2.3",
     "plist": "^5.0.1",
     "app-builder-lib": {
       "semver": "^7.8.6",
-      "minimatch": "^11.0.22"
+      "minimatch": "^11.0.31"
     },
     "@electron/universal": {
-      "minimatch": "^11.0.22"
+      "minimatch": "^11.0.31"
     },
     "test-exclude": {
       "glob": "^15.0.14",
-      "minimatch": "^11.0.27"
+      "minimatch": "^11.0.31"
     }
   }
 }

@@ -1,4 +1,5 @@
-# Keeps the workflows' action pins current. Every third-party action in
+# Keeps the workflows' action pins, the Docker images and the Terraform
+# providers current. Every third-party action in
 # .github/workflows/ is pinned to a full commit SHA with its version as a
 # trailing comment (uses: owner/repo@<40-char sha> # vX.Y.Z), because a tag
 # can be moved to other code and these workflows hold deploy and write
@@ -10,6 +11,44 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The base images of the api and web images (selfhost/*.Dockerfile).
+  - package-ecosystem: docker
+    directory: /selfhost
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The images the Compose files start: the self-hosted stack and the two
+  # live hosts' Caddy. HireLoop's own images are built here, so they are not
+  # updated.
+  - package-ecosystem: docker-compose
+    directories:
+      - /selfhost
+      - /infra/aws/host
+      - /infra/gcp/host
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The Terraform providers' version constraints. A change here runs
+  # `terraform validate` in CI and, for infra/aws, the plan comment
+  # (docs/ci.md).
+  - package-ecosystem: terraform
+    directories:
+      - /infra/aws
+      - /infra/aws/bootstrap
+      - /infra/gcp
+      - /infra/gcp/bootstrap
     schedule:
       interval: weekly
     commit-message:
