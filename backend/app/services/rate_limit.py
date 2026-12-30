@@ -24,6 +24,7 @@ class FailedAttempts:
         self.window = window_seconds
         self._clock = clock
         self._seen: dict[str, deque[float]] = {}
+        self._since_sweep = 0
 
     def _recent(self, key: str) -> int:
         times = self._seen.get(key)
@@ -55,9 +56,23 @@ class FailedAttempts:
         once then each see the others, so they cannot all pass `check`
         while the first is still out."""
         self._recent(key)
+        self._sweep()
         at = self._clock()
         self._seen.setdefault(key, deque()).append(at)
         return at
+
+    #: Every this many tries, keys whose tries have all left the window are
+    #: dropped. A key was pruned only when it came back, so emails and
+    #: addresses tried once stayed in memory until a restart.
+    SWEEP_EVERY = 256
+
+    def _sweep(self) -> None:
+        self._since_sweep += 1
+        if self._since_sweep < self.SWEEP_EVERY:
+            return
+        self._since_sweep = 0
+        for key in list(self._seen):
+            self._recent(key)
 
     def forgive(self, key: str, at: float) -> None:
         """Take back one try counted by `begin` at `at`: it was not refused

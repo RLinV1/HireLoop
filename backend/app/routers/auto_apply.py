@@ -253,7 +253,7 @@ async def queue_job(
 @router.get("/applications", response_model=list[Application])
 async def list_applications(
     applicant_id: uuid.UUID,
-    stage: list[application_stage] = Query([]),
+    stage: list[application_stage] = Query([], max_length=20),
     scored: bool = Query(False),
     account: AuthenticatedAccount = Depends(get_current_account),
     db: AsyncSession = Depends(get_session),
