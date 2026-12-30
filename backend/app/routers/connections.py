@@ -11,7 +11,8 @@ GET  /jobs/{job_id}/connections   -> Connections
      searches. 404 for any other job, another applicant's tracked job
      included. Reads only. Signed in, `known` holds the people the applicant
      imported from their own LinkedIn connections who work at the company
-     (routers/linkedin_connections.py), at most 10 of `known_total`.
+     (routers/linkedin_connections.py), at most 10 of
+     `known_total`, those related to the job first (`kind`, `why`).
 
 POST /connections/note   NoteRequest -> NoteReply
      A short first message to one possible connection, written by the
@@ -107,8 +108,11 @@ def _applicant(account: AuthenticatedAccount) -> uuid.UUID:
 
 
 async def add_known(session: AsyncSession, applicant_id: uuid.UUID, answer: Connections, *names: str) -> None:
-    people, answer.known_total = await people_at(session, applicant_id, *names)
-    answer.known = [KnownPersonOut.model_validate(person) for person in people]
+    people, answer.known_total = await people_at(session, applicant_id, *names, title=answer.title)
+    answer.known = [
+        KnownPersonOut.model_validate(person).model_copy(update={"kind": fit.kind, "why": fit.why})
+        for person, fit in people
+    ]
     answer.can_import = not people and not (await summary(session, applicant_id))[0]
 
 
