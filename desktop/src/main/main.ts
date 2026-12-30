@@ -1,4 +1,4 @@
-// HireLoop for Mac and Windows: the main process. It owns the window, the
+// HireLoop for Mac, Windows and Linux: the main process. It owns the window, the
 // website view that fills it, the tray icon and the menu. desktop/CLAUDE.md has the rules.
 
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -20,7 +20,7 @@ import { APPEARANCE_LABELS, APPEARANCES, backgroundFor, type Appearance } from "
 import { AUTOSTART_FILE, autostartEntry, autostartOn } from "../core/autostart.ts";
 import { parseCounts, type Counts } from "../core/alerts.ts";
 import { Freshness } from "../core/freshness.ts";
-import { InvalidAddress, parseServerAddress } from "../core/server-address.ts";
+import { InvalidAddress, addressCandidates, parseServerAddress } from "../core/server-address.ts";
 import { LINK_SCHEME, WebSignIn } from "../core/web-sign-in.ts";
 import { reachable } from "../core/window-bounds.ts";
 import { Channels, type AppState, type WebStatus } from "../shared/ipc.ts";
@@ -277,7 +277,9 @@ function createWindow() {
     (address) => void shell.openExternal(webSignIn.start(address)),
   );
   // Started at login on Windows: the window waits until the tray icon opens it.
-  const startHidden = process.argv.includes(HIDDEN_ARG) && !shownOnce;
+  // With no server saved there is no tray icon (createTray waits for one), so
+  // a hidden start would leave the app running with nothing on screen.
+  const startHidden = process.argv.includes(HIDDEN_ARG) && !shownOnce && !!settings.get().webAddress;
   // Maximized when it was closed: maximized again (before showing, since that shows it on Windows).
   pendingMaximize = !!bounds && settings.get().maximized;
   win.once("ready-to-show", () => {
@@ -411,9 +413,18 @@ function registerIpc() {
   handle<{ address: unknown }, string | null>(Channels.connect, async (a) => {
     try {
       if (typeof a.address !== "string" || a.address.length > 2048) throw new InvalidAddress("Enter your address.");
-      const address = parseServerAddress(a.address);
-      if (!(await isHireLoop(address))) {
-        return `${address} isn't a HireLoop website. Enter the address you open in your browser.`;
+      let address = "";
+      const typed = parseServerAddress(a.address);
+      // A page's address pasted from the browser (https://host/jobs) is the
+      // site at its origin: try the address as typed, then its origin.
+      for (const candidate of addressCandidates(typed)) {
+        if (await isHireLoop(candidate).catch((e) => (candidate === typed ? Promise.reject(e) : false))) {
+          address = candidate;
+          break;
+        }
+      }
+      if (!address) {
+        return `${typed} isn't a HireLoop website. Enter the address you open in your browser.`;
       }
       const before = settings.get().webAddress;
       if (before && before !== address) {

@@ -35,6 +35,22 @@ export function parseServerAddress(input: string): string {
   return `${scheme}://${url.host.toLowerCase()}${path}`;
 }
 
+/**
+ * The addresses to check for a HireLoop website, in order: the one typed, then
+ * its origin when it has a path. A page's address pasted from the browser
+ * (https://host/jobs) is then still found, while a site served under a path
+ * (https://host/hireloop) keeps its path.
+ */
+export function addressCandidates(address: string): string[] {
+  let origin: string;
+  try {
+    origin = new URL(address).origin;
+  } catch {
+    return [address];
+  }
+  return origin === address ? [address] : [address, origin];
+}
+
 function bareScheme(address: string): "http" | "https" {
   try {
     return isPrivateHost(new URL(`http://${address}`).hostname) ? "http" : "https";

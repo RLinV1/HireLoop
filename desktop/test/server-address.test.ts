@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { InvalidAddress, isPrivateHost, parseServerAddress } from "../src/core/server-address.ts";
+import { InvalidAddress, addressCandidates, isPrivateHost, parseServerAddress } from "../src/core/server-address.ts";
 
 test("https anywhere, with no trailing slash", () => {
   assert.equal(parseServerAddress("https://hireloop.example.com/"), "https://hireloop.example.com");
@@ -68,4 +68,16 @@ test("private hosts", () => {
   for (const h of ["172.32.0.1", "11.0.0.1", "example.com", "fc.example.com", "256.1.1.1", "1.2.3"]) {
     assert.ok(!isPrivateHost(h), h);
   }
+});
+
+test("a pasted page address is also tried at its origin", () => {
+  assert.deepEqual(addressCandidates("https://hire.example/jobs"), [
+    "https://hire.example/jobs",
+    "https://hire.example",
+  ]);
+  assert.deepEqual(addressCandidates("http://localhost:3000/settings/notifications"), [
+    "http://localhost:3000/settings/notifications",
+    "http://localhost:3000",
+  ]);
+  assert.deepEqual(addressCandidates("https://hire.example"), ["https://hire.example"]);
 });
