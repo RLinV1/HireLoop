@@ -54,6 +54,7 @@ from app.queries.jobs.listings import LISTING_COLUMNS, to_listing
 from app.schemas.applications import (
     Application,
     NamedFact,
+    StageRow,
     WrittenAnswer,
     WrittenQuestion,
 )
@@ -237,6 +238,14 @@ async def fetch_applications(
         )
     )
     return [_to_application(row) for row in rows]
+
+
+async def fetch_stages(db: AsyncSession, applicant_id: uuid.UUID) -> list[StageRow]:
+    rows = await db.execute(
+        select(Job_Application.job_id, Job_Application.stage, Job_Application.applied_at)
+        .where(Job_Application.applicant_id == applicant_id)
+    )
+    return [StageRow(job_id=row.job_id, stage=row.stage, applied_at=row.applied_at) for row in rows]
 
 
 async def queue_counts(db: AsyncSession, applicant_id: uuid.UUID) -> dict[application_stage, int]:

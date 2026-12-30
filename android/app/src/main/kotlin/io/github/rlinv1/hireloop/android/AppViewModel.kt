@@ -431,7 +431,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         statsJob?.cancel()
         statsJob = viewModelScope.launch {
             try {
-                val stats = Stats.from(client.applications(account.id))
+                val stats = Stats.from(client.stages(account.id))
                 _stats.value = StatsState(stats = stats)
             } catch (e: IOException) {
                 _stats.update { it.copy(loading = false, error = e.message ?: "Couldn't load your statistics.") }

@@ -384,7 +384,7 @@ final class AppModel {
         let request = statsReads.begin()
         Task {
             do {
-                let read = Stats.from(try await client.applications(applicantId: account.id))
+                let read = Stats.from(try await client.stages(applicantId: account.id))
                 if statsReads.isNewest(request) { stats = read }
             } catch {
                 guard statsReads.isNewest(request) else { return }

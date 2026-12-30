@@ -269,6 +269,8 @@ class Api(BaseHTTPRequestHandler):
                 within = query.get("posted_within", [None])[0]
                 size = int(query.get("size", ["20"])[0])
                 return self.reply(200, recent_matches(int(within) if within else None, size, query))
+            if method == "GET" and rest == ["applications", "stages"]:
+                return self.reply(200, [{"job_id": k, "stage": a["stage"], "applied_at": a["applied_at"]} for k, a in apps.items()])
             if method == "GET" and rest == ["applications"]:
                 return self.reply(200, list(apps.values()))
             if method == "POST" and rest == ["applications"]:

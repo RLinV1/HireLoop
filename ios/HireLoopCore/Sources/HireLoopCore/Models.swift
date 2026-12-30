@@ -205,6 +205,18 @@ public struct Application: Decodable, Equatable, Sendable {
     }
 }
 
+public struct StageRow: Decodable, Equatable, Sendable {
+    public var stage: String
+    public var appliedAt: String?
+
+    public init(stage: String, appliedAt: String? = nil) {
+        self.stage = stage
+        self.appliedAt = appliedAt
+    }
+
+    enum CodingKeys: String, CodingKey { case stage, appliedAt = "applied_at" }
+}
+
 /// Where one job's application stands after a write.
 public struct ApplicationStage: Decodable, Equatable, Sendable {
     public var jobId: String

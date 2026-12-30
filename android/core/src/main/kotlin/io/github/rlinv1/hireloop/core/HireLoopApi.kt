@@ -258,7 +258,14 @@ class HireLoopApi(
         return decode(send(Request.Builder().url(url("/applicants/$applicantId/auto-apply/settings")).put(body.toString().toRequestBody(JSON_TYPE))))
     }
 
-    /** Every application, any stage: what the statistics count. */
+    suspend fun stages(applicantId: String): List<StageRow> = try {
+        decode(send(get("/applicants/$applicantId/applications/stages")))
+    } catch (e: ApiException) {
+        if (e.status != 422 && !e.olderServer) throw e
+        decode(send(get("/applicants/$applicantId/applications")))
+    }
+
+    /** Every application, any stage, with its job posting. */
     suspend fun applications(applicantId: String): List<Application> =
         decode(send(get("/applicants/$applicantId/applications")))
 

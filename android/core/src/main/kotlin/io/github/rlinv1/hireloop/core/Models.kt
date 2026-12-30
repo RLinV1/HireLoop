@@ -85,6 +85,12 @@ data class Application(
     val open: Boolean = true,
 )
 
+@Serializable
+data class StageRow(
+    val stage: String,
+    @SerialName("applied_at") val appliedAt: String? = null,
+)
+
 /** Where one job's application stands after a write. */
 @Serializable
 data class ApplicationStage(

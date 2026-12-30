@@ -71,8 +71,8 @@ when the screens change.
 ## Rules
 
 - **The API is the source of truth**, with the Android app's routes: the
-  matches, queue, pass and their `DELETE`s, the applications list for
-  statistics, and the extension's sign-in (`/autofill/session`, refresh,
+  matches, queue, pass and their `DELETE`s, the applications' stages for
+  statistics (the full list on a server older than that route), and the extension's sign-in (`/autofill/session`, refresh,
   logout) after `/autofill/config` says the address is HireLoop.
 - **Sign In on the Website** opens `/app-sign-in` in an
   `ASWebAuthenticationSession` and trades the code that comes back

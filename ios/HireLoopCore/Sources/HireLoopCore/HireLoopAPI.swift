@@ -150,7 +150,15 @@ public actor HireLoopAPI {
         return try decode(try await send(req))
     }
 
-    /// Every application, any stage: what the statistics count.
+    public func stages(applicantId: String) async throws -> [StageRow] {
+        do {
+            return try decode(try await send(request("GET", "/applicants", applicantId, "applications", "stages")))
+        } catch let e as ApiError where e.status == 422 || e.olderServer {
+            return try decode(try await send(request("GET", "/applicants", applicantId, "applications")))
+        }
+    }
+
+    /// Every application, any stage, with its job posting.
     public func applications(applicantId: String) async throws -> [Application] {
         try decode(try await send(request("GET", "/applicants", applicantId, "applications")))
     }

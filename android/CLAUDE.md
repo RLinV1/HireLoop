@@ -75,7 +75,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   no application yet), queues with `POST /applicants/{id}/applications`,
   skips with `POST .../applications/{job_id}/pass`, and undoes with the
   matching `DELETE`s (`backend/app/routers/auto_apply.py`). Statistics are
-  worked out from `GET /applicants/{id}/applications` (every stage); there is
+  worked out from `GET /applicants/{id}/applications/stages` (every stage; a
+  server without it answers 422 and the app reads the full list); there is
   no stats route. A new count belongs in `core/Stats.kt` with a test.
 - **The web app's wording and grouping win.** Statistics counts a saved job
   as In progress, as the Tracker does
