@@ -211,9 +211,20 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   `electron-builder.yml` and `hardenedRuntime` back on). Windows needs a
   code-signing certificate (or Azure Trusted Signing) and `win.signtoolOptions`
   or `azureSignOptions`. Both cost money, so the project owner decides.
-- **No auto-update or GitHub Release** yet. Publishing the packages with each
-  weekly release would mean a step in the Release workflow; auto-update
-  (electron-updater) needs signed builds on the Mac.
+- **No auto-update** yet. The Release workflow uploads the unsigned
+  installers to each GitHub Release (`.github/workflows/release.yml`,
+  `desktop-apps`), and the website's Download page links to the newest; the
+  links answer 404 for the minutes between a release and its uploads.
+  Auto-update (electron-updater) needs signed builds on the Mac.
+- **Open at Login with no server saved:** a login start with `--hidden`
+  shows the window anyway, since the tray icon only appears once a server is
+  saved (an app with neither would run with nothing on screen).
+- **A pasted page address** (`https://host/jobs`) is checked as typed, then at
+  its origin (`addressCandidates`), so it connects; a site under a path keeps
+  its path.
+- The website view needs no `plugins: true` for PDFs: Electron 45 shows a PDF
+  in a frame with its built-in viewer as is (checked 2026-12-30 with a PDF in
+  an iframe under xvfb).
 - Windows shows notifications for the installed app (its Start menu
   shortcut carries the app id); the `.zip` copy may show none.
 - A `.zip` copy moved after its first start keeps the old place in the

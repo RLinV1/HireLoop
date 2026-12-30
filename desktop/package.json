@@ -4,7 +4,7 @@
   "desktopName": "hireloop.desktop",
   "version": "0.19.0",
   "private": true,
-  "description": "HireLoop for Mac and Windows: the HireLoop website, swiping on auto-apply matches, and statistics.",
+  "description": "HireLoop for Mac, Windows and Linux: the HireLoop website in its own window, with a tray icon and notifications.",
   "license": "MIT",
   "author": "HireLoop",
   "homepage": "https://github.com/RLinV1/HireLoop/tree/main/desktop",

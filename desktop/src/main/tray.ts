@@ -24,7 +24,7 @@ export interface TrayHooks {
   openAutoApply(): void;
   notify(): boolean;
   setNotify(on: boolean): void;
-  /** Null where the system has no login items the app can set (Linux). */
+  /** Null where the app can't set Open at Login (a copy that isn't installed). */
   openAtLogin(): boolean | null;
   setOpenAtLogin(on: boolean): void;
 }
