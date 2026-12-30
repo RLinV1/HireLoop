@@ -51,9 +51,9 @@ What the app can still contact on the network:
 | `scout/` | Job assistant and LLM layer (Python package used by the API) |
 | `scraper/` | Scraper for company job boards (Python package used by the API) |
 | `extension/` | Chrome extension (MV3) that fills applications for review |
-| `android/` | Android app: the whole web app in its HireLoop tab, plus swiping on matches to fill the auto-apply queue, and statistics |
+| `android/` | Android app with four tabs: Swipe (right queues a match for auto apply, left skips it), Auto Apply (Submit for me and the statistics), and Documents and Profile, which show the website's own pages |
 | `desktop/` | Mac, Windows and Linux app: the website in its own window, with a tray icon and notifications ([desktop/README.md](desktop/README.md)) |
-| `ios/` | iOS app: the same three tabs as the Android app (the website, swiping on matches, statistics) |
+| `ios/` | iOS app: the same four tabs as the Android app (Swipe, Auto Apply, Documents, Profile) |
 | `selfhost/` | Docker Compose stack, Dockerfiles, self-hosted Supabase |
 | `infra/` | Terraform and deploy files for AWS and Google Cloud |
 | `openspec/` | How each feature behaves today, and the change each pull request makes |

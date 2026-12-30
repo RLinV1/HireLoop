@@ -794,8 +794,6 @@ without a decision, and do not delete them in passing:
   `/extension/rules` and `app/apply_prompts/`.
 - **Fill reports** (`routers/fill_reports.py`, `fill_events.py`, the
   `/admin/*` pages): they depend on an engine that was left out.
-- **The desktop download page** in the web app, which reads
-  `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`.
 
 ## Tests
 

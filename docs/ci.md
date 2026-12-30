@@ -35,7 +35,7 @@ each one yourself.
 | Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
 | Auto-merge (`auto-merge.yml`) | when Raymond opens a pull request to `main`, or marks a draft ready | turns on squash auto-merge ("Auto-merge" below) |
 | Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch |
-| Release (`release.yml`) | each push to `main`, and weekly | the release pull request and GitHub Release (`docs/releases.md`) |
+| Release (`release.yml`) | each push to `main`, and weekly | the release pull request and GitHub Release, with the extension zip and the unsigned desktop installers for Mac, Windows and Linux attached (`docs/releases.md`) |
 | Deploy, Deploy (Google Cloud) | a green CI run on `main`, only in `RLinV1/HireLoop` | the live site (`infra/aws/README.md`, `infra/gcp/README.md`) |
 
 ## Test coverage: at least 80%

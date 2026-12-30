@@ -174,7 +174,6 @@ jobs:
             NEXT_PUBLIC_SITE_URL=${{ vars.HIRELOOP_SITE_URL }}
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.TURNSTILE_SITE_KEY }}
             NEXT_PUBLIC_BRANDFETCH_CLIENT_ID=
-            NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL=
             NEXT_PUBLIC_EXTENSION_INSTALL_URL=
           secret-files: |
             extra_ca=selfhost/no-extra-ca.pem
