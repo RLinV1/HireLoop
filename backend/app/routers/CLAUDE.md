@@ -33,6 +33,11 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
   `stored_files.upload_name`: no folder path, no control characters, at most
   255 characters. A resume's facts are never client-supplied: the upload is
   read on the server.
+- **A cap counted before an insert takes a lock first.** Count-then-insert
+  lets requests sent at once all see room (8 of 8 passed a cap of 3 in
+  `test_requests_sent_at_once_never_pass_the_open_cap`). Take
+  `pg_advisory_xact_lock` on a key from the owner's id before counting, as
+  `claude_requests.create_request` does; it ends with the commit.
 - **Clean up on failure.** If the commit fails after a Storage upload, delete
   the orphaned file before returning the error.
 - **Storage buckets** are made by the Compose `supabase-buckets` service, not

@@ -431,3 +431,20 @@ async def test_claude_saves_people_to_contact(running, applicant):
         assert [p["name"] for p in row.people] == ["Dana Park"]
         assert await saved_people(db, uuid.uuid4(), "Initech") is None
         assert await saved_people(db, applicant, "Initrode") is None
+
+
+async def test_requests_sent_at_once_never_pass_the_open_cap(running, applicant, monkeypatch):
+    """The count and the insert were not serialized, so requests sent at once
+    could all see room under MAX_OPEN and all be added."""
+    import asyncio
+
+    from app.routers import claude_requests
+
+    monkeypatch.setattr(claude_requests, "MAX_OPEN", 3)
+    _signed_in_as(applicant)
+    body = {"page_url": "https://boards.greenhouse.io/initech/jobs/1", "questions": QUESTIONS}
+    async with _api() as api:
+        answers = await asyncio.gather(*(api.post("/autofill/claude/requests", json=body) for _ in range(8)))
+    codes = sorted(res.status_code for res in answers)
+    assert codes.count(201) == 3, codes
+    assert codes.count(429) == 5, codes

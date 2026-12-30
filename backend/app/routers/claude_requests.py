@@ -122,6 +122,11 @@ async def _own_resume(session: AsyncSession, applicant_id: uuid.UUID, kind: str 
     return next((r for r in await resume_rows(session, applicant_id) if r.kind == kind and r.id == resume_id), None)
 
 
+def _lock_key(applicant_id: uuid.UUID) -> int:
+    """A signed 64-bit advisory lock key for one applicant's Claude requests."""
+    return int.from_bytes(applicant_id.bytes[:8], "big", signed=True)
+
+
 @router.post("/requests", response_model=Created, status_code=status.HTTP_201_CREATED)
 async def create_request(
     body: RequestIn,
@@ -134,6 +139,10 @@ async def create_request(
     ids = [q.id for q in body.questions]
     if len(set(ids)) != len(ids):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Each question needs its own id.")
+    # One request at a time per applicant from the count to the insert, so
+    # requests sent at once can't all pass MAX_OPEN. The lock ends with the
+    # transaction (the commit below).
+    await session.execute(select(func.pg_advisory_xact_lock(_lock_key(applicant_id))))
     since = datetime.datetime.now(datetime.UTC) - WAIT
     await session.execute(delete(Claude_Request).where(
         Claude_Request.applicant_id == applicant_id, Claude_Request.created_at < since,

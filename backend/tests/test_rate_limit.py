@@ -61,3 +61,15 @@ def test_a_try_counts_from_its_start_and_can_be_forgiven():
     lim.forgive("a", first)  # forgiving twice takes back nothing more
     assert lim._recent("a") == 1
     lim.forgive("nobody", 0.0)
+
+
+def test_keys_tried_once_are_swept_once_their_window_passes():
+    now = [0.0]
+    limiter = FailedAttempts(limit=5, window_seconds=10, clock=lambda: now[0])
+    for n in range(100):
+        limiter.failed(f"once-{n}@example.com")
+    assert len(limiter._seen) == 100
+    now[0] = 20.0
+    for n in range(FailedAttempts.SWEEP_EVERY):
+        limiter.failed("busy@example.com")
+    assert set(limiter._seen) == {"busy@example.com"}

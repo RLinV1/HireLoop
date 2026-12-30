@@ -131,6 +131,12 @@ def test_list_reads_the_stages_asked_for(client, monkeypatch):
     assert calls[0][1]["score_for"] is None  # the queue's reads never score
 
 
+def test_list_takes_a_limited_number_of_stages(client, monkeypatch):
+    step(monkeypatch, "list_applications", [])
+    assert client.get(BASE + "/applications?" + "&".join(["stage=queued"] * 21)).status_code == 422
+    assert client.get(BASE + "/applications?" + "&".join(["stage=queued"] * 20)).status_code == 200
+
+
 def test_list_scores_for_the_signed_in_applicant_on_request(client, monkeypatch):
     calls = step(monkeypatch, "list_applications", [])
     assert client.get(BASE + "/applications?stage=saved&scored=true").status_code == 200
