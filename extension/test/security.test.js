@@ -951,3 +951,54 @@ test("a page can't start the website sign-in, and it needs the website's permiss
   assert.equal(refused.answer.ok, false);
   assert.deepEqual(refused.w.created, []);
 });
+
+function badges(options) {
+  const w = worker({ timers: false, ...options });
+  const shown = {};
+  w.chrome.action.setBadgeText = async ({ tabId, text }) => { shown[tabId] = text; };
+  w.chrome.action.setTitle = async ({ tabId, title }) => { shown[`${tabId} title`] = title; };
+  const filled = async (statuses, tab = 3, frameId = 0) => {
+    await send(w, { type: "reviewReady", results: statuses.map((status) => ({ status })) }, { ...page("https://jobs.acme.example/apply", tab), frameId });
+    await settle();
+  };
+  return { w, shown, filled };
+}
+
+test("the toolbar badge counts the fields that still need the person, then shows a check mark", async () => {
+  const { shown, filled } = badges();
+  await filled(["filled", "needs", "question", "kept", "unmatched"]);
+  assert.equal(shown[3], "2");
+  assert.equal(shown["3 title"], "HireLoop: 2 fields need you");
+  await filled(["filled", "kept", "question", "kept", "unmatched"]);
+  assert.equal(shown["3 title"], "HireLoop: 1 field needs you");
+  await filled(["filled", "kept", "review"]);
+  assert.equal(shown[3], "✓");
+});
+
+test("an embedded form's fields count with its page's, and an empty review says nothing", async () => {
+  const { shown, filled } = badges();
+  await filled([]);
+  assert.equal(shown[3], undefined);
+  await filled(["needs"], 3, 0);
+  await filled(["needs", "needs"], 3, 5);
+  assert.equal(shown[3], "3");
+  await filled(["filled"], 3, 5);
+  assert.equal(shown[3], "1");
+});
+
+test("a new page or a sign-out takes the count off, and Auto Apply's tabs keep their own mark", async () => {
+  const session = { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, queueTabs: { 4: { jobId: "x", state: "ready" } } };
+  const { w, shown, filled } = badges({ session });
+  await filled(["needs"], 4);
+  assert.equal(shown[4], undefined);
+  await filled(["needs"], 3);
+  w.listeners.updated(3, { status: "loading" });
+  w.listeners.updated(4, { status: "loading" });
+  await settle();
+  assert.equal(shown[3], "");
+  assert.equal(shown[4], undefined);
+  await filled(["needs"], 3);
+  await send(w, { type: "signOut" }, POPUP);
+  assert.equal(shown[3], "");
+  assert.equal((await w.chrome.storage.session.get("fieldsLeft")).fieldsLeft, undefined);
+});

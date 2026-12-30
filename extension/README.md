@@ -196,6 +196,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    or sign out. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
    `chrome://extensions/shortcuts`).
+   With the panel closed, the toolbar icon shows how many fields and written
+   questions still need you, or `✓` when none do, until the tab opens another page.
    Pick the panel's **Appearance** in its Settings: System (the default, the
    same as this computer), Light or Dark.
    Beside a Workday page, Settings also has **Answer No to Have You Worked Here
