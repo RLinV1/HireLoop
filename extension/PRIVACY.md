@@ -92,9 +92,9 @@ The extension never connects to Gmail. Your server does, and only if you turn on
 HireLoop, off by default) and sign in with Google. Where the
 server does not offer it, the panel has no envelope button. The
 extension asks your server whether the setting is on, which reads no email. Google
-asks you for two permissions: to read your mail (`gmail.readonly`, read-only,
-your whole mailbox) and to send mail (`gmail.send`), which HireLoop uses only for
-notification emails to you. For codes, your server reads your mail at two times
+asks you to let HireLoop read your mail (`gmail.readonly`, read-only, your whole
+mailbox). It asks to send mail (`gmail.send`) only on a self-hosted server where
+you also get notification emails from your own Gmail. For codes, your server reads your mail at two times
 only:
 
 1. After HireLoop fills a Create Account form: in that tab, on the same host

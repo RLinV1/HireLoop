@@ -10,6 +10,7 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -45,6 +46,9 @@ class ApplicantProfileResponse(BaseModel):
     # KAN-298: the Settings opt-in for the daily job-match digest (bell and
     # email alike). Off until the student turns it on.
     job_alerts_enabled: bool
+    notify_submitted: bool = False
+    notify_needs_input: bool = False
+    notify_errors: bool = False
     follow_up_days: int
 
     @model_validator(mode="after")
@@ -144,6 +148,9 @@ class ApplicantProfileUpdate(BaseModel):
     # The resume header's Additional line (KAN-436): one short line
     resume_header_extra: str | None = Field(None, max_length=RESUME_HEADER_EXTRA_MAX)
     job_alerts_enabled: bool | None = None
+    notify_submitted: bool | None = None
+    notify_needs_input: bool | None = None
+    notify_errors: bool | None = None
     follow_up_days: int | None = Field(None, ge=0, le=60)
 
     @field_validator(
@@ -172,13 +179,13 @@ class ApplicantProfileUpdate(BaseModel):
             raise ValueError("follow_up_days must be a number of days, 0 for off")
         return value
 
-    @field_validator("job_alerts_enabled")
+    @field_validator("job_alerts_enabled", "notify_submitted", "notify_needs_input", "notify_errors")
     @classmethod
-    def _alerts_on_or_off(cls, value: bool | None) -> bool | None:
+    def _alerts_on_or_off(cls, value: bool | None, info: ValidationInfo) -> bool | None:
         # Left out means "no change"; an explicit null would reach the NOT NULL
         # column and come back as a 500 instead of a 422.
         if value is None:
-            raise ValueError("job_alerts_enabled must be true or false")
+            raise ValueError(f"{info.field_name} must be true or false")
         return value
 
 

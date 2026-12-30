@@ -257,7 +257,8 @@ does not read enough of Gmail to fill it (`docs/email_tracker.md`).
 Emails a user gets from their own Gmail, to their own address, when an
 application is submitted, needs their input or fails. The user connects
 Gmail with an app password or OAuth; the secret is stored encrypted
-(`docs/gmail-notifications.md`). Sending only. HireLoop reads Gmail only when
+(`docs/gmail-notifications.md`). The live site sends them from its own
+address instead. Sending only. HireLoop reads Gmail only when
 the user turns on suggested stage changes or verification codes
 (`docs/email_tracker.md`).
 

@@ -38,6 +38,7 @@ import ssl
 import uuid
 from dataclasses import dataclass
 from email.message import EmailMessage
+from email.utils import formataddr
 from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
@@ -48,6 +49,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.gmail_connection import GmailConnection
+from app.models.profiles import Applicant_Profile
+from app.services.daily_caps import Capped, OverDailyCap, take_daily
+from app.services.notices import is_suppressed
+from app.services.waitlist_email import deliver
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +65,7 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
-OAUTH_SCOPES = "openid email https://www.googleapis.com/auth/gmail.send"
+SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 STATE_MINUTES = 5
 _GOOGLE_ISSUERS = {"https://accounts.google.com", "accounts.google.com"}
@@ -111,6 +116,11 @@ def decrypt(token: str) -> str:
         raise GmailRefused(
             "The saved Gmail sign-in can't be read (the server's key changed). Connect Gmail again."
         ) from exc
+
+
+def server_sends() -> bool:
+    s = get_settings()
+    return bool(s.notice_from_email and s.smtp_host)
 
 
 def oauth_available() -> bool:
@@ -168,7 +178,7 @@ def build_notice(
     if link:
         # The host on its own line, so the student sees where the link goes.
         parts.append(f"Link goes to: {_host(link)}\n{link}")
-    parts.append("You get this because you connected Gmail in HireLoop's Settings > Notifications.")
+    parts.append("You can turn these emails off in HireLoop's Settings > Notifications.")
     # Folded to one line: a title with a line break must never add a header.
     subject = " ".join(f"HireLoop: {subject}".split())[:200]
     return Notice(kind=kind, subject=subject, body="\n\n".join(parts), link=link)
@@ -241,7 +251,7 @@ def _state_key() -> bytes:
     return hashlib.sha256(b"hireloop-gmail-oauth-state:" + get_settings().gmail_encryption_key.encode()).digest()
 
 
-def oauth_url(applicant_id: uuid.UUID, *, read: bool = False, codes: bool = False) -> str:
+def oauth_url(applicant_id: uuid.UUID, *, send: bool = True, read: bool = False, codes: bool = False) -> str:
     """Google's consent page for this applicant. `state` is signed and lasts
     STATE_MINUTES, so the callback, which has no sign-in, knows whose Gmail it is."""
     if not oauth_available():
@@ -249,7 +259,7 @@ def oauth_url(applicant_id: uuid.UUID, *, read: bool = False, codes: bool = Fals
     _fernet()  # refuse before Google if the token could not be stored
     now = datetime.datetime.now(datetime.UTC)
     state = jwt.encode(
-        {"sub": str(applicant_id), "purpose": "gmail", "read": read, "codes": codes, "exp": now + datetime.timedelta(minutes=STATE_MINUTES)},
+        {"sub": str(applicant_id), "purpose": "gmail", "send": send, "read": read, "codes": codes, "exp": now + datetime.timedelta(minutes=STATE_MINUTES)},
         _state_key(),
         algorithm="HS256",
     )
@@ -257,7 +267,7 @@ def oauth_url(applicant_id: uuid.UUID, *, read: bool = False, codes: bool = Fals
         "client_id": get_settings().google_oauth_client_id,
         "redirect_uri": redirect_uri(),
         "response_type": "code",
-        "scope": f"{OAUTH_SCOPES} {READ_SCOPE}" if read or codes else OAUTH_SCOPES,
+        "scope": " ".join(["openid", "email"] + [SEND_SCOPE] * send + [READ_SCOPE] * (read or codes)),
         "access_type": "offline",
         # Always ask, so Google sends a refresh token even on a second connect.
         "prompt": "consent",
@@ -281,6 +291,10 @@ def read_state(state: str) -> uuid.UUID:
     return uuid.UUID(_state_claims(state)["sub"])
 
 
+def asks_to_send(state: str) -> bool:
+    return bool(_state_claims(state).get("send", True))
+
+
 def asks_to_read(state: str) -> bool:
     return bool(_state_claims(state).get("read"))
 
@@ -294,7 +308,7 @@ def _http() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=20)
 
 
-async def exchange_code(code: str, *, read: bool = False) -> tuple[str, str]:
+async def exchange_code(code: str, *, send: bool = True, read: bool = False) -> tuple[str, str]:
     """Trades the callback's code for (refresh_token, address). The id token
     comes straight from Google's token endpoint over TLS, so its claims are
     read without a signature check (OpenID Connect Core 3.1.3.7)."""
@@ -324,9 +338,9 @@ async def exchange_code(code: str, *, read: bool = False) -> tuple[str, str]:
     refresh, id_token = data.get("refresh_token"), data.get("id_token")
     if not refresh or not id_token:
         raise GmailRefused("Google sent no lasting sign-in. Remove HireLoop at myaccount.google.com/permissions and connect again.")
-    if "gmail.send" not in data.get("scope", ""):
+    if send and "gmail.send" not in data.get("scope", ""):
         raise GmailRefused("Allow HireLoop to send email when Google asks, then try again.")
-    if read and READ_SCOPE not in data["scope"].split():
+    if read and READ_SCOPE not in data.get("scope", "").split():
         raise GmailRefused("Allow HireLoop to read email when Google asks, then try again.")
     try:
         claims = jwt.decode(id_token, options={"verify_signature": False, "verify_aud": False, "verify_exp": False})
@@ -420,6 +434,23 @@ async def send_and_record(session: AsyncSession, row: GmailConnection, notice: N
     return error
 
 
+async def _notify_from_server(session: AsyncSession, applicant_id: uuid.UUID, notice: Notice) -> bool:
+    profile = await session.get(Applicant_Profile, applicant_id)
+    flag = _FLAG.get(notice.kind)
+    if profile is None or not flag or not getattr(profile, flag) or await is_suppressed(session, profile.email):
+        return False
+    try:
+        await take_daily(session, applicant_id, Capped.SERVER_NOTICE)
+    except OverDailyCap:
+        return False
+    await session.commit()
+    settings = get_settings()
+    message = _message(profile.email, notice)
+    message.replace_header("From", formataddr((settings.smtp_sender_name, settings.notice_from_email)))
+    await asyncio.to_thread(deliver, message)
+    return True
+
+
 async def notify(applicant_id: uuid.UUID, notice: Notice) -> bool:
     """Emails the applicant when they connected Gmail and left this kind on.
     Opens its own session, so it runs after the request's response (a
@@ -428,8 +459,10 @@ async def notify(applicant_id: uuid.UUID, notice: Notice) -> bool:
 
     try:
         async with get_sessionmaker()() as session:
+            if server_sends():
+                return await _notify_from_server(session, applicant_id, notice)
             row = await session.get(GmailConnection, applicant_id)
-            if row is None:
+            if row is None or not row.can_send:
                 return False
             flag = _FLAG.get(notice.kind)
             if flag and not getattr(row, flag):

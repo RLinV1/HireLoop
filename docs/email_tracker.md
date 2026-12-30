@@ -110,8 +110,9 @@ Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):
 `services/gmail_reading.py`, off until the user presses **Turn On With
 Google** in Settings > Notifications.
 
-- **Permission.** Google's consent asks for `gmail.readonly` beside
-  `gmail.send`. The narrower `gmail.metadata` scope does not work: it allows
+- **Permission.** Google's consent asks for `gmail.readonly`. It asks for
+  `gmail.send` too only while the user's own Gmail also sends their
+  notifications (`oauth_start` in `routers/gmail.py`). The narrower `gmail.metadata` scope does not work: it allows
   no search and no message text, and a rejection's subject rarely says it is
   one. An app password is never used to read, because it opens the whole
   account. Reading needs the server's own Google client, and is not offered on
