@@ -310,6 +310,8 @@ async def test_people_at_a_company_match_the_fold_and_not_a_near_name(student): 
     ("Engineering Manager", "Software Engineer Intern", "hiring_team"),
     ("Director of Data Science", "Data Scientist", "hiring_team"),
     ("Co-Founder & CEO", "Marketing Intern", "hiring_team"),
+    ("Founder's Associate", "Marketing Intern", "company"),
+    ("Founder’s Office", "Marketing Intern", "company"),
     ("Software Engineer II", "Software Engineer Intern, Summer 2027", "peers"),
     ("Backend Developer", "Software Engineer", "peers"),
     ("Product Manager", "Product Manager Intern", "peers"),

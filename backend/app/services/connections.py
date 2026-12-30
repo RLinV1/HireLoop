@@ -225,7 +225,7 @@ def team_lead(title: str | None) -> str:
 _RECRUITS = re.compile(r"\b(?:recruit\w*|talent|sourcer|campus|early careers?|university (?:relations|programs?))\b", re.IGNORECASE)
 _LEADS = re.compile(
     r"\b(?:manager|lead|leader|head|director|vp|vice president|chief|group|supervisor)\b", re.IGNORECASE)
-_FOUNDED = re.compile(r"\b(?:co-?)?founder\b", re.IGNORECASE)
+_FOUNDED = re.compile(r"\b(?:co-?)?founder\b(?!['’]s)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
