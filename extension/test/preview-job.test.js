@@ -34,3 +34,8 @@ test("a page whose first heading is only the company's name is titled by its nex
   assert.deepEqual(pageJob(page(banner)), { company: "IBM", title: "Entry Level Hardware Developer 2027 -Poughkeepsie", system: null });
   assert.equal(pageJob(page("<h1>IBM</h1>", "Data Analyst - IBM")).title, "Data Analyst");
 });
+
+test("a Workday address's XMLNAME mark, put before a title that starts with a number, is not in the title", () => {
+  const url = "https://initech.wd5.myworkdayjobs.com/en-US/campus/job/Buffalo-NY/XMLNAME-2027-Technology-Program_R92036/apply";
+  assert.equal(previewJob(url, "Sign In").title, "2027 Technology Program");
+});

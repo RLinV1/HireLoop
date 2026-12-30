@@ -318,9 +318,36 @@ def eightfold_job(url: str | None) -> str | None:
     return f"{host}/{pid}" if re.match(r"/careers(?:/|$)", parts.path) and pid.isdigit() else None
 
 
+_WORKDAY_JOB = re.compile(
+    r"/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?P<site>[^/]+(?:/[^/]+)*?)/(?:job|details)/(?:[^/]+/)?[^/]*_(?P<id>[^/_]+)"
+    r"(?:/apply(?:/.*)?)?/?",
+    re.IGNORECASE,
+)
+
+
+def workday_job(url: str | None) -> str | None:
+    '''
+    the Workday job a link names, as its host, career site and id
+    ("acme.wd5.myworkdayjobs.com/campus/R92036"), or None: the posting with or
+    without a language (/en-US/campus/job/<place>/<title>_<id>), its /details/
+    form, or a step of its form (.../apply/...). The site's name matches in any case
+    '''
+    if not url:
+        return None
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return None
+    if not any(host.endswith(f".{known}") for known in SYSTEM_HOSTS["workday"]):
+        return None
+    m = _WORKDAY_JOB.fullmatch(parts.path)
+    return f"{host}/{m['site'].lower()}/{m['id']}" if m else None
+
+
 def hiring_system_job(url: str | None) -> str | None:
     '''the job a link names by its hiring system's own id, whatever the link's form, or None'''
-    return greenhouse_job(url) or eightfold_job(url)
+    return greenhouse_job(url) or eightfold_job(url) or workday_job(url)
 
 
 async def same_job_where(db: AsyncSession, url: str, where) -> uuid.UUID | None:
@@ -364,7 +391,7 @@ async def listed_job_by_link(db: AsyncSession, url: str) -> uuid.UUID | None:
     '''
     the feed's job whose apply link is the page at `url` (the toolbar popup's
     Save to HireLoop, KAN-401; the panel's Track on HireLoop, KAN-424), the same
-    link first, else the same Greenhouse or Eightfold job in any link form (KAN-526), else
+    link first, else the same Greenhouse, Eightfold or Workday job in any link form (KAN-526), else
     the form the posting's own job list names (form_url), else
     the same page without its scheme, www., query, fragment or trailing slash, in any
     case (KAN-542), but only when exactly one listed job has it; None otherwise

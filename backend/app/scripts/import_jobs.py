@@ -453,7 +453,7 @@ async def _take_over_added(conn: AsyncConnection, urls: list[str], report: Repor
     moves each job a student added (KAN-515, KAN-542, ADR 0008) whose job is
     in the feed under another form of its link onto the feed's link, so the
     upsert's ON CONFLICT fills it in and clears added_by_student: the posting, and the student's
-    application on it, stay one row. The same Greenhouse or Eightfold job (hiring_system_job)
+    application on it, stay one row. The same Greenhouse, Eightfold or Workday job (hiring_system_job)
     first, else the same bare link (bare_link) when exactly one feed job has
     it, as listed_job_by_link decides. A feed link another posting already
     holds is left alone: moving onto it would break the unique apply_url. A
