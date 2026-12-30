@@ -28,11 +28,11 @@ Pure functions; the same resume and posting always get the same score.
 
 | Check | Points | What it reads |
 |---|---|---|
-| Keyword Match | 45 | The posting's keywords the resume shows, as a whole word or another spelling the skills catalog knows ("ReactJS" shows "React"). Required keywords count twice. |
-| Job Title | 10 | The posting title's words without level words ("Senior", "II", "Intern", seasons). The whole phrase earns all 10; single words earn up to 7. |
-| Sections and Contact | 20 | Email 4, phone 2, Experience 6 (Projects alone earn 3), Education 4, Skills 4. An upload's headings are read from its text, a built resume's from its sections. Digits inside an email address or a link never count as a phone. |
+| Keyword Match | 45 | The posting's keywords the resume shows, as a whole word or another spelling the skills catalog knows ("ReactJS" shows "React"), by the shared matcher below. Required keywords count twice. In a list joined by "or" any one is enough. |
+| Job Title | 10 | The posting title's words without level words ("Senior", "II", "Intern", seasons). The whole phrase earns all 10; single words earn up to 7. "Engineering" and "engineer", "back-end" and "backend" are the same; a place or class year after the title is left out. |
+| Sections and Contact | 20 | Email 4, phone 2, Experience 6 (Projects alone earn 3), Education 4, Skills 4. An upload's headings are read from its text, a built resume's from its sections. Headings such as "Research Experience", "Internships" and "Education & Honors" count. A phone may be from any country. Digits inside an email address or a link never count as a phone. |
 | Readable by a Hiring System | 15 | Readable text (150+ words), a usual length (250 to 1,000 words), no broken characters, dates an upload states. |
-| Measurable Results | 10 | The share of bullets with a number; 40% earns all 10. |
+| Measurable Results | 10 | The share of bullets with a measure; 40% earns all 10. "five engineers" and "doubled" are measures; a version ("Python 3"), a name ("S3") and a year are not. A wrapped bullet is read whole. |
 
 A check that cannot apply (a posting with no keywords found) is left out, and
 the score is taken over the rest. A file with almost no readable text scores
@@ -45,6 +45,19 @@ in the posting's job part (the company's own name is no skill: "Acme Robotics" i
 preferred, a plus or nice to have makes a keyword preferred. Skills that are
 also everyday words ("Make", "Go", "Solid", "Spring 2027") count only in the
 catalog's own case and not as a line's first word; "CV" never counts.
+
+**One matcher.** `skill_catalog.shows` decides whether text names a skill, for
+the score, Tailor's keyword match, missing skills and Fit to One Page. Never
+write a second one: Tailor once called React missing on a resume that said
+ReactJS while the score found it, and both read C++ as C. `means_skill` holds
+the traps: `R&D`, `S&C`, `TS/SCI`, "go to market", "the rest", "less than",
+"Spring/Summer 2027". A word that is also English counts in the catalog's own
+case, or alone in a list ("python, go, rust"). Postings are read more strictly
+(`_counts`): lowercase "documentation" and "monitoring" are duties, not skills.
+
+**Either one.** `alternatives` reads "Python, Java, or C++" as one ask. With one
+of them on the resume, the others are not listed as missing. With none, the
+group weighs as one keyword. A skill also asked for alone is never in a group.
 
 **Suggestions** come from the checks that fell short, most urgent first. A
 missing skill is always "if you have used it": the score never tells anyone

@@ -1,6 +1,7 @@
 """The applicant's own imported LinkedIn connections (docs/connections.md)."""
 
 import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -12,6 +13,8 @@ class KnownPersonOut(BaseModel):
     profile_url: str | None = None
     position: str = ""
     connected_on: datetime.date | None = None
+    kind: Literal["recruiter", "hiring_team", "peers", "company"] = "company"
+    why: str = ""
 
 
 class MyConnections(BaseModel):

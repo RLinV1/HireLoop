@@ -28,7 +28,8 @@ export function PeopleYouKnow({
             key={index}
             name={person.name}
             title={person.position}
-            kind="known"
+            kind={person.kind && person.kind !== "company" ? person.kind : "known"}
+            why={person.why}
             href={profileHref(person.profile_url)}
             company={company}
             logo={logo}

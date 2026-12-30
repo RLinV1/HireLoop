@@ -1778,8 +1778,9 @@ The extension SHALL match a label without its "(required)".
 ### Requirement: A submitted queue tab closes by itself
 Four seconds after the server records a queue tab's submit, the extension SHALL
 close that tab. It SHALL leave the tab open when the server did not record the
-submit or when the tab went to another site meanwhile. It SHALL close even as
-the only tab in its window.
+submit or when the tab went to another site or another job meanwhile. A change
+after the `?` of the same page that names no other job SHALL NOT keep it open.
+It SHALL close even as the only tab in its window.
 
 #### Scenario: Submitted
 - **WHEN** the applicant submits a queue tab's form and the server records it
@@ -1792,6 +1793,14 @@ the only tab in its window.
 #### Scenario: Alone in its window
 - **WHEN** the submitted tab is the only one in its window
 - **THEN** the tab closes, and its window with it
+
+#### Scenario: The page changes the end of its address
+- **WHEN** a submitted form shows its thank-you and drops `step=application` from its address
+- **THEN** the tab closes
+
+#### Scenario: Another job on the same page
+- **WHEN** the applicant opens a job named by a different `jobId` within the four seconds
+- **THEN** the tab stays open
 
 ### Requirement: The Auto Apply count follows the queue
 The web app's sidebar SHALL read the number of queued jobs again when the page
@@ -2030,6 +2039,10 @@ The panel SHALL offer Add to Tracker, before and after a fill, only on a page th
 
 #### Scenario: A job HireLoop has
 - **WHEN** the open page is a job on the Jobs page or on the user's Tracker
+- **THEN** the panel shows no Add to Tracker
+
+#### Scenario: A listed Workday job at another address
+- **WHEN** the Jobs page lists a Workday job and the user opens it with a language, another letter case or an application step in its address
 - **THEN** the panel shows no Add to Tracker
 
 ### Requirement: Add to Tracker saves only the job's own text
@@ -2507,3 +2520,32 @@ The review SHALL tell the user to review every field, and that HireLoop submits 
 #### Scenario: Read the review's footer
 - **WHEN** a page's review is shown
 - **THEN** its footer does not claim that HireLoop never submits
+
+### Requirement: A pick hint is not the question
+When a choice group's own label only says how to pick ("Select all that apply"), the extension SHALL also read the question above it.
+
+#### Scenario: The hint sits with the boxes
+- **WHEN** "I identify my ethnicity as" stands above a fieldset whose legend is "Select all that apply" and the saved race is Asian
+- **THEN** the Asian box is ticked
+
+### Requirement: A saved decline the form does not offer
+When the applicant saved that they decline and a select, radio group, button group or checkbox group has no such option, a fill SHALL tick nothing. It SHALL leave an optional question unmarked and list a required one under Needs you.
+
+#### Scenario: Optional ethnicity boxes with no decline option
+- **WHEN** the saved race is declined and an optional ethnicity question lists only races
+- **THEN** it stays blank with no red outline
+
+#### Scenario: The same question, required
+- **WHEN** the form requires an answer
+- **THEN** it is listed under Needs you
+
+### Requirement: An empty Workday search ends at once
+When a Workday search box answers with "No Items" and keeps saying so for about half a second, the extension SHALL end that search and go on to the next name or field. It SHALL keep waiting while results may still replace it.
+
+#### Scenario: A major Workday does not list
+- **WHEN** the extension searches a major's first name and Workday says "No Items"
+- **THEN** it searches the next name without waiting the full 4 seconds
+
+#### Scenario: Results follow
+- **WHEN** Workday shows "No Items" for a moment and then lists the school
+- **THEN** the school is picked from that same search

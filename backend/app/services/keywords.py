@@ -33,6 +33,7 @@ from app.schemas.keywords import Keyword, KeywordReading
 from app.services import skill_catalog
 from app.services.matching.embeddings import job_part
 from app.services.resume_view import ResumeView
+from app.services.skill_catalog import shows
 
 MAX_KEYWORDS = 20
 _MAX_LENGTH = 60
@@ -208,21 +209,14 @@ def _shown_text(view: ResumeView) -> str:
     return "\n".join(p for p in parts if p)
 
 
-def _shows(text: str, keyword: str) -> bool:
-    # Whole words only, so "Go" is not found in "Django"; the lookarounds,
-    # not \b, so a keyword ending in a symbol ("C++", "C#") still matches.
-    words = r"\s+".join(re.escape(w) for w in keyword.split())
-    return re.search(rf"(?<!\w){words}(?!\w)", text, re.IGNORECASE) is not None
-
-
 def match(view: ResumeView, keywords: list[Keyword]) -> tuple[list[Keyword], list[Keyword]]:
     """(matched, missing), each with the required keywords first. A degree
     keyword a posting's cached reading still holds is in neither
     (`is_degree`), so Tailor never offers it as a skill to add."""
     text = _shown_text(view)
     ordered = sorted((k for k in keywords if not is_degree(k.keyword)), key=lambda k: k.kind != "required")
-    matched = [k for k in ordered if _shows(text, k.keyword)]
-    missing = [k for k in ordered if not _shows(text, k.keyword)]
+    matched = [k for k in ordered if shows(text, k.keyword)]
+    missing = [k for k in ordered if not shows(text, k.keyword)]
     return matched, missing
 
 
@@ -236,4 +230,4 @@ def in_experiences(everything: ResumeView, missing: list[Keyword]) -> list[str]:
     shown, so picking one claims nothing new. Nothing picks them in bulk: a
     pick is still the student's own click (frontend/docs/screens.md)."""
     text = _shown_text(everything)
-    return [k.keyword for k in missing if _shows(text, k.keyword)]
+    return [k.keyword for k in missing if shows(text, k.keyword)]

@@ -112,7 +112,7 @@
         path = String(url || "");
       }
       const m = path.match(/\/job\/[^/?#]+\/([^/?#]+?)(?:_[A-Za-z]*\d[\w-]*)?(?:[/?#]|$)/);
-      if (m) title = pretty(m[1]);
+      if (m) title = pretty(m[1].replace(/^XMLNAME-/, ""));
     }
     return { company: found.company, title };
   }

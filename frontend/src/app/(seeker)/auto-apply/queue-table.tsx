@@ -81,7 +81,7 @@ export function groupOf(
 
 /** Whether Auto Apply can open the row: no tab open on it, and its posting open. */
 export function canOpen(row: QueueRow): boolean {
-  return row.tab == null && !row.closed;
+  return row.tab == null && !row.closed && !row.manual;
 }
 
 export function canApply(row: QueueRow): boolean {
@@ -609,6 +609,10 @@ function Status({
     return byStatus ? null : (
       <PlainStatus Icon={ProhibitIcon} label="Posting Closed" ink="text-ink" />
     );
+  }
+
+  if (row.manual && !row.tab) {
+    return <PlainStatus Icon={PencilLineIcon} label="Apply Yourself" ink="text-ink" />;
   }
 
   let label: string;

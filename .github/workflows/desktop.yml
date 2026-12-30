@@ -33,6 +33,12 @@ concurrency:
 jobs:
   desktop:
     name: Desktop (${{ matrix.name }})
+    # Not on the release pull request (release-please--* branches): it only
+    # moves version numbers, GitHub holds its runs for approval, and no
+    # required check comes from this workflow. run-release-checks.mjs
+    # approves the held run so it ends as skipped instead of failing
+    # (docs/ci.md, "Release pull request").
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:

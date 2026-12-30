@@ -3,6 +3,8 @@ export type KnownPerson = {
   profile_url: string | null;
   position: string;
   connected_on: string | null;
+  kind?: "recruiter" | "hiring_team" | "peers" | "company";
+  why?: string;
 };
 
 export type MyConnections = {

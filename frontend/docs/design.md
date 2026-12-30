@@ -23,6 +23,7 @@ The tokens live in `src/shared-ui/tokens.css` and `src/app/globals.css`. The liv
 
   `text-display`, `text-figure` and `text-hero` are for numbers and onboarding's question only, never a heading.
 - **Reading text is 12px or larger, and body copy is 14px.** Any sentence, value, hint, error or status is `text-note` or larger. 11px holds a date, a count or a caption only.
+- **A marketing heading takes its spacing from `TYPE`** (`(landing)/layout-parts.tsx`): never tighter than -0.02em, with 0.05em of word spacing. At -0.03em Jakarta's word gaps closed up and the home page looked cramped (Raymond, 2026-12-30).
 - **Four weights, one job each:** 400 body, 450 labels, 600 block names, 700 page names. A section heading is never bold.
 - **Contrast.** Reading text holds 4.5:1. Large text (24px, or 18.66px at 700), borders that mark a control and informative icons hold 3:1. Pick the ink by its measured ratio:
 
