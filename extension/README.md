@@ -256,7 +256,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      (up to 10 minutes) and offers **Use this cover letter** when it is
      saved. Fill never submits; only Auto Apply does, with Submit for Me on.
    - **Filled**: everything it filled, outlined on the page. Click a row to
-     scroll to the field. Check each one.
+     scroll to the field. Check each one. A list
+     answer the page dropped is picked once more. A box that stays empty is
+     listed as needing you, never as filled.
 4. On Workday, fill once on the first step. After you press **Save and
    Continue**, the next step fills by itself (closing the panel pauses this until you open it again).
    On a Workday application page the extension waits up to 30 seconds for
