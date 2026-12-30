@@ -151,7 +151,7 @@ export function ApprovedLink() {
       Already approved?{" "}
       <Link
         href="/signup"
-        className="text-ink relative font-medium underline decoration-ink-meta/50 underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:decoration-current"
+        className="text-ink decoration-ink-meta/50 relative font-medium underline underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:decoration-current"
       >
         Create Your Account
       </Link>
