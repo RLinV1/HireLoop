@@ -2,6 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { JSDOM } = require("jsdom");
 const { load, sampleData } = require("./helpers.js");
 const { scan } = require("../src/content/scan.js");
 const { fillAll, fillPage, attach } = require("../src/content/fill.js");
@@ -1028,4 +1029,89 @@ test("a required question that appears during the fill already answered is told 
 test("a required list still on its placeholder is not answered, whatever the placeholder's value", async () => {
   const { results } = await leftOn('<form><label>Which office suits you?*<select required><option value="0">- Select -</option><option value="1">New York</option></select></label><button>Submit</button></form>');
   assert.equal(results[0].status, "needs");
+});
+
+function locationSearch(afterPick, chip = false) {
+  const { window } = new JSDOM(`<form><div id="box"><label for="loc">Location *</label><input id="loc" role="combobox" aria-required="true" aria-expanded="false" aria-controls="list"><span id="chip"></span><div id="list" role="listbox"></div></div>
+    <label for="site">LinkedIn Link</label><input id="site"></form>`, { pretendToBeVisual: true });
+  const { document } = window;
+  const input = document.getElementById("loc");
+  const list = document.getElementById("list");
+  let picks = 0;
+  input.addEventListener("input", () => {
+    list.innerHTML = input.value ? `<div role="option">Stony Brook, NY, USA</div>` : "";
+    input.setAttribute("aria-expanded", String(Boolean(input.value)));
+    if (!input.value) return;
+    list.firstChild.addEventListener("click", () => {
+      picks++;
+      const label = "Stony Brook, NY, USA";
+      list.innerHTML = "";
+      input.setAttribute("aria-expanded", "false");
+      input.value = chip ? "" : label;
+      if (chip) document.getElementById("chip").textContent = label;
+      window.setTimeout(() => afterPick(input, picks), 1);
+    });
+  });
+  return { document, input, picks: () => picks, wait: () => new Promise((r) => window.setTimeout(r, 4)) };
+}
+
+async function fillLocation(page) {
+  const results = await fillPage(() => scan(page.document), buildFacts(sampleData()), { wait: page.wait });
+  return results.find((r) => r.d.el === page.input);
+}
+
+test("a location the page dropped once is picked again", async () => {
+  const page = locationSearch((input, picks) => { if (picks === 1) input.value = ""; });
+  const result = await fillLocation(page);
+  assert.equal(page.input.value, "Stony Brook, NY, USA");
+  assert.equal(result.status, "filled");
+  assert.equal(page.input.getAttribute("data-jfh"), "filled");
+});
+
+test("a location the page keeps dropping needs the person, never reads as filled", async () => {
+  const page = locationSearch((input) => { input.value = ""; });
+  const result = await fillLocation(page);
+  assert.equal(page.input.value, "");
+  assert.equal(result.status, "needs");
+  assert.equal(result.value, undefined);
+  assert.match(result.reason, /dropped the answer/);
+  assert.equal(page.input.getAttribute("data-jfh"), "needs");
+});
+
+test("a pick shown beside its emptied search box still counts as filled", async () => {
+  const page = locationSearch(() => {}, true);
+  const result = await fillLocation(page);
+  assert.equal(page.input.value, "");
+  assert.equal(result.status, "filled");
+});
+
+test("a text box the page keeps emptying needs the person", async () => {
+  const { window } = new JSDOM(`<form><label for="loc">Location *</label><input id="loc" required></form>`, { pretendToBeVisual: true });
+  const input = window.document.getElementById("loc");
+  input.addEventListener("blur", () => { input.value = ""; });
+  const result = await fillLocation({ document: window.document, input, wait: () => Promise.resolve() });
+  assert.equal(result.status, "needs");
+  assert.equal(input.getAttribute("data-jfh"), "needs");
+});
+
+test("stopping the fill still tells an emptied box apart from a filled one", async () => {
+  let stop = false;
+  const page = locationSearch((input) => { input.value = ""; stop = true; });
+  const results = await fillPage(() => scan(page.document), buildFacts(sampleData()), { wait: page.wait, stopped: () => stop });
+  const result = results.find((r) => r.d.el === page.input);
+  assert.equal(page.picks(), 1, "nothing is picked after the stop");
+  assert.equal(result.status, "needs");
+});
+
+test("a box the person changed is not picked again for them", async () => {
+  const page = locationSearch((input) => { input.value = ""; globalThis.__jfhTypedAt.set(input, Date.now()); });
+  const result = await fillLocation(page);
+  assert.equal(page.picks(), 1);
+  assert.equal(result.status, "needs");
+});
+
+test("part of another word beside the box is not the pick", async () => {
+  const page = locationSearch((input) => { input.value = ""; });
+  page.document.getElementById("chip").textContent = "West Stony Brook, NY, USAF base";
+  assert.equal((await fillLocation(page)).status, "needs");
 });

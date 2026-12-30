@@ -1062,6 +1062,7 @@
     // A country code box and its phone box found on different passes.
     dropRepeatedCode(results, facts);
     if (!(ctx.stopped && ctx.stopped())) await refillLost(results, ctx);
+    await checkDropped(results, facts, ctx);
     if (results.length) await removeUnnamedLicenses(results[0].d.el.ownerDocument, results, ctx);
     for (const r of results) {
       if (r.d.kind !== "combobox" || !r.d.el.isConnected || !r.d.el.classList.contains("cx-select-input")) continue;
@@ -1099,6 +1100,40 @@
       const lost = typed.filter((r) => r.d.el.isConnected && (!String(r.d.el.value || "").trim() || (ctx.overwrite !== false && !submit.typed(r.d.el) && !sameAnswer(r.key, r.value, r.d.el.value))));
       if (!lost.length) return;
       for (const r of lost) setText(r.d.el, r.value);
+    }
+  }
+
+  function showsPick(el, value) {
+    for (let box = el.parentElement; box && box !== el.ownerDocument.body; box = box.parentElement) {
+      if (Array.from(box.querySelectorAll("input:not([type='hidden']), select, textarea")).some((c) => c !== el)) return false;
+      const copy = box.cloneNode(true);
+      copy.querySelectorAll("[role='listbox'], [role='option']").forEach((n) => n.remove());
+      if (` ${text.words(copy.textContent || "")} `.includes(` ${text.words(value)} `)) return true;
+    }
+    return false;
+  }
+
+  function dropped(r) {
+    const { d, value } = r;
+    if (!went(r) || typeof value !== "string" || !value || !d.el.isConnected || !shown(d.el)) return false;
+    if (!["INPUT", "TEXTAREA"].includes(d.el.tagName) || d.el.classList.contains("cx-select-input")) return false;
+    if (d.kind === "combobox") return !scan.filledNow(d) && !showsPick(d.el, value);
+    return TEXT_KINDS.has(d.kind) && !String(d.el.value || "").trim();
+  }
+
+  async function checkDropped(results, facts, ctx) {
+    for (const r of results.filter(dropped)) {
+      if (r.d.kind === "combobox" && !submit.typed(r.d.el) && !(ctx.stopped && ctx.stopped())) {
+        const again = await fillOne({ ...r.d, filled: false }, { key: r.key, via: r.via }, facts, ctx);
+        await (ctx.wait || wait)(600);
+        if (went(again) && !dropped({ ...r, ...again })) {
+          Object.assign(r, { value: again.value }, again.status === "review" ? { status: "review", reason: again.reason } : {});
+          if (ctx.mark !== false) mark(r.d, r.status);
+          continue;
+        }
+      }
+      Object.assign(r, { status: "needs", value: undefined, reason: "This page dropped the answer; fill it in yourself" });
+      if (ctx.mark !== false) mark(r.d, "needs");
     }
   }
 
