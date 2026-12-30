@@ -198,6 +198,20 @@ and a stand-in DNS. Status: all pass. `test_the_request_goes_to_the_address_that
 was the rebinding finding, an `xfail(strict=True)` until #104 pinned the
 connection; it is now a plain test.
 
+### Company logo reads could tie up the API (Medium, fixed 2026-12-30)
+
+Gap: each cache miss on the public logo route ran a read of up to
+`DEADLINE_S` (20 s) in the default thread pool, with no cap and no sharing,
+so a burst of requests for many known domains could hold every thread that
+uploads and PDF rendering use. A large robots.txt also took tens of seconds to
+parse (`scraper/workit_scraper/polite.py`, fixed the same day).
+Where: `backend/app/services/company_logos.py` (`_read_icon`).
+
+Fix: logo reads run in their own pool of `LOGO_READS_AT_ONCE` (4) threads,
+requests for one domain share one read, and past `MAX_LOGO_READS_WAITING` (32)
+a miss is answered as unreachable with no read. Tests in
+`backend/tests/test_company_logos.py`.
+
 ### Resume rendering (Low, finding)
 
 Gap: `test_latex_escape.py` checks each character, not attack strings.
