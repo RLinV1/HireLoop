@@ -734,7 +734,8 @@ storage. The code box finder is `src/content/code.js`, the wait is
 - Custom dropdowns are best effort. If a list does not open or no option
   clearly matches, the closest one is picked and marked to check for the
   facts in `CLOSEST` (`src/content/options.js`); any other field is left for
-  you. A New York City borough also tries "New York City". Lists are opened with a whole
+  you. An option that rules the saved field out ("Engineering (Non-Computer
+  Science)") is never its match. A New York City borough also tries "New York City". Lists are opened with a whole
   press (pointer and mouse down and up, then click), because Greenhouse's
   live forms ignore a lone mousedown or ArrowDown, and a searching list is
   pressed open before typing, because Greenhouse searches its schools and

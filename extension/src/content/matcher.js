@@ -84,6 +84,8 @@
   const NEEDS_PERMIT = /\b(do|will|would) you\b[^?.]*\b(require|need) authori[sz]ation to (legally |lawfully )?work\b/;
   const TWO_QUESTIONS = /\b(authori[sz]ed|eligible|entitled|right|permitted) to work\b[^?]*\?.*\bsponsor/;
   const NO_SPONSOR_NOTICE = /\b(authori[sz]ed|eligible|entitled|right|permitted) to (legally |lawfully )?work\b[^?]*\? (?!(do|does|will|would|are|is|have|can|could|if)\b)[^?]*\b(no|not|unable|cannot)\b[^?]*\bsponsor[^?]*$/;
+  const EXAMPLES = /\bthis includes but is not limited to\b.*$/;
+  const OTHER_CHOICE = /^if (you )?(have )?(select(ed)?|chose|choose|chosen|pick(ed)?|answer(ed)?) other\b/;
   const ABOUT_JOB = /\b(reasons?|why|leav(e|ing)|left|duties|responsibilities|contact|supervisor|manager|salary)\b/;
   const YES_NO_KEYS = new Set([
     "located_in_us", "work_authorized_us", "needs_sponsorship", "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person",
@@ -209,12 +211,13 @@
     { key: "gender", any: /\bgender\b|\bsex\b/, not: /\btransgender\b|\borientation\b/, kinds: EEO },
     { key: "hispanic_latino", any: /\bhispanic\b|\blatin[oax]\b/, not: /\brace\b/, kinds: EEO },
     { key: "race", any: /\brace\b|\bethnicit(y|ies)\b|\bracial\b|\bethnic (group|background|origin|category|identity)\b/, kinds: EEO },
-    { key: "veteran_status", any: /\bveteran\b|\bmilitary\b|\barmed forces\b|\bprotected vet/, not: /\bcivilian\b|\bspouse\b|\bgovernment employee\b/, kinds: EEO },
+    { key: "veteran_status", any: /\bveteran\b|\bmilitary\b|\barmed forces\b|\bprotected vet/, not: /\bcivilian\b|\bspouse\b|\bgovernment employee\b|^(?!.*\bveteran\b).*\bgovernment\b/, kinds: EEO },
     { key: "accommodation_details", any: /\baccommodation\b.*\b(type|enter|write|put|indicate) (n a|none)\b/, kinds: TEXTUAL },
     { key: "needs_accommodation", any: /\b(request|requesting|need|require|requiring)( for)?( an?| any)?( (reasonable|special|workplace|disability|religious|medical|ada|or))* accommodations?\b/, not: /\b(perform|essential|functions?|with or without|contact|describe|list|details)\b/, kinds: ["select", "radio", "buttons", "combobox", "listbox"] },
     { key: "disability_status", any: /\bdisabilit(y|ies)\b|\bdisabled\b/, kinds: EEO },
 
     { key: "current_company", strict: true, any: /\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b|^(company|employer|organi[sz]ation)( name)?$|^org$/, not: ABOUT_JOB, kinds: TEXTUAL },
+    { key: "current_company", any: /^where (do|did|have) you (currently |most recently |last )work(ed)?\b\W*$/, kinds: TEXTUAL },
     { key: "current_title", strict: true, any: /\b(current|present|most recent|latest) (job )?(title|role|position)\b|^(job )?title$|^job function$|^position( title)?$|\bheadline\b/, not: ABOUT_JOB, kinds: TEXTUAL },
     // A long question naming the school ("Which university are you currently attending or did you last attend?", Lever, Palantir 2026-12-13).
     { key: "school", any: /\b(which|what) (university|college|school)\b.*\battend/, not: /\bmasters?\b|\bph ?d\b|\bhigh ?school\b/, kinds: ["select", "combobox", "listbox", "text"] },
@@ -301,7 +304,7 @@
       if (!allowed(rule, d)) continue;
       if (rule.strict && skipStrict) continue;
       if (!rule.any.test(textToTest)) continue;
-      if (rule.not && rule.not.test(all)) continue;
+      if (rule.not && rule.not.test(rule.key === "needs_sponsorship" ? all.replace(EXAMPLES, "") : all)) continue;
       if (!fitsBox(rule, d, textToTest) || !fitsFact(rule, d, textToTest)) continue;
       return rule;
     }
@@ -475,6 +478,7 @@
 
   /** A written question: a free-text box whose label asks something. */
   function isQuestion(d, h) {
+    if (OTHER_CHOICE.test(h.primary)) return false;
     if (d.kind === "textarea" || d.kind === "editable") return h.primary.length > 0 || h.secondary.length > 0;
     if (d.kind === "text") return h.primary.length >= 25 && QUESTION_WORDS.test(h.primary);
     // "How many years of relevant work experience do you have?" in a number
