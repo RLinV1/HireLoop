@@ -111,6 +111,17 @@ variable "snapshot_retention_days" {
   default     = 7
 }
 
+variable "alert_email" {
+  description = "Where Google Cloud sends alerts when the site is down, slow, failing or low on memory or disk (README.md, \"Monitoring\"). Empty: no monitoring is set up."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.alert_email == "" || can(regex("^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$", var.alert_email))
+    error_message = "alert_email must be an email address, or empty."
+  }
+}
+
 variable "https_source_ranges" {
   description = "IPv4 ranges that may reach the site over HTTPS. Anyone who can reach it can sign up, so set your own address (\"203.0.113.7/32\") to keep the instance private (README.md, \"Who can sign up\")."
   type        = list(string)

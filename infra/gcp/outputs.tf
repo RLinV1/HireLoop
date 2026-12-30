@@ -48,6 +48,11 @@ output "secret_name" {
   value       = google_secret_manager_secret.selfhost_env.secret_id
 }
 
+output "dashboard_url" {
+  description = "The monitoring dashboards. Empty without alert_email."
+  value       = local.monitored ? "https://console.cloud.google.com/monitoring/dashboards?project=${var.project_id}" : ""
+}
+
 output "dns_records" {
   description = "A records to create at your DNS host. Empty when dns_managed_zone is set."
   value = local.manage_dns ? [] : [

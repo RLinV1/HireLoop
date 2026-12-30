@@ -21,6 +21,7 @@ locals {
       "sts.googleapis.com",
     ],
     local.manage_dns ? ["dns.googleapis.com"] : [],
+    local.monitored ? ["logging.googleapis.com", "monitoring.googleapis.com"] : [],
   ))
 }
 

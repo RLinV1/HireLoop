@@ -65,6 +65,7 @@ resource "google_compute_instance" "host" {
     startup-script = templatefile("${path.module}/templates/startup.sh.tftpl", {
       data_device_name = local.data_device_name
       swap_size_gb     = var.swap_size_gb
+      ops_agent        = local.monitored
     })
   }
 
