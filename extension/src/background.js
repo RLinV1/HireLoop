@@ -625,6 +625,10 @@ async function restorePagePanel(tabId) {
   await showPagePanel(tabId, Boolean(open));
 }
 
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "next-field" && tab?.id != null) chrome.tabs.sendMessage(tab.id, { type: "nextNeed" }).catch(() => {});
+});
+
 async function clickedOnPage(tab) {
   if (!(await panelOnPage())) return;
   await showPagePanel(tab.id, "toggle").catch(() => chrome.tabs.create({ url: PANEL_PATH }));

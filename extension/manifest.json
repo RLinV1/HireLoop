@@ -52,6 +52,13 @@
     }
   ],
   "commands": {
+    "next-field": {
+      "suggested_key": {
+        "default": "Alt+Shift+N",
+        "mac": "Alt+Shift+N"
+      },
+      "description": "Go to the next field that needs you"
+    },
     "fill-form": {
       "suggested_key": {
         "default": "Alt+Shift+F",

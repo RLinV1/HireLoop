@@ -194,7 +194,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    and **Fill again** finishes it. There is no End review button: closing the panel keeps the review, and
    opening it again shows what was filled. The review ends when you leave the page
    or sign out. Press **Fill**, or press **Alt+Shift+F** on the page,
-   which opens the side panel and fills in one step (change it at
+   which opens the side panel and fills in one step. **Next** under **Needs you**, or
+   **Alt+Shift+N** on the page, goes to the next field that still needs an answer, in
+   page order (change both keys at
    `chrome://extensions/shortcuts`).
    Pick the panel's **Appearance** in its Settings: System (the default, the
    same as this computer), Light or Dark.

@@ -88,6 +88,7 @@
     .act { padding: 12px 18px 14px; border-bottom: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--muted); }
     .mainrow { display: flex; gap: 8px; margin: 0 0 8px; }
     .act .quiet { flex: none; min-height: 48px; padding: 0 16px; font-size: 14px; border-radius: 10px; background: var(--panel); color: var(--ink); }
+    .next { min-height: 36px; margin: 0 0 12px; padding: 0 16px; border-radius: 10px; }
     .add-job { width: 100%; min-height: 36px; margin: 8px 0 4px; border-radius: 10px; }
     .act button.primary { display: block; flex: 1; min-width: 0; min-height: 48px; margin: 0; padding: 11px; font-size: 14px; border-radius: 10px; box-shadow: 0 6px 16px -8px rgb(75 61 245 / .55); }
     .act button.primary:disabled { opacity: 1; background: var(--off); border-color: var(--off); color: var(--muted); box-shadow: none; }
@@ -236,6 +237,9 @@
         h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot needs" }), label(doc, view, r)),
         h(doc, "div", { class: "reason" }, r.reason || ""),
       ]);
+      if (needs.length && view.onNext) {
+        needsSection.querySelector("summary").after(h(doc, "button", { type: "button", class: "next", title: "Go to the next field that needs you", onclick: view.onNext }, "Next"));
+      }
       body.appendChild(needsSection);
       const writtenSection = section(doc, view, "Written questions", questions, true, (r) => [
         h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot question" }), label(doc, view, r)),

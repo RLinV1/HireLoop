@@ -247,6 +247,7 @@ function sidebar({ resetPage, page = () => {}, say, send, fill, allow, framed = 
     globalThis.__jfh.panel.render(document, {
       ...message,
       onShow: (index) => call("show", index).catch(report),
+      onNext: () => call("next").catch(report),
       onPassword: (index) => call("password", index).catch(report),
       onRefill: () => call("refill").catch(report),
       onTrack: track(tabId, frameId),
