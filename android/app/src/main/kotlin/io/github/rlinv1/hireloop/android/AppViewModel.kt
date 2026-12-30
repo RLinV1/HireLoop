@@ -285,6 +285,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val server = settings.serverAddress ?: return
         try {
             val guess = WebAddress.guess(client.config().webUrl, server) ?: return
+            // Signed out (or a new client took over) while the config was on its way: the
+            // old server's website must not come back for the next sign-in.
+            if (api !== client) return
             settings.webAddress = guess
             _webAddress.value = guess
         } catch (_: IOException) {
@@ -329,14 +332,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { d.restart() }
     }
 
+    /** Counts filter-list reads; sign-out bumps it, so a read from before can't land. */
+    private var filterReads = 0
+
     /** Reads the Location, Role and Start Date choices once per sign-in; again only after a failure. */
     fun loadFilterOptions() {
         val client = api ?: return
         val now = _filterOptions.value
         if (now.loading || now.loaded) return
         _filterOptions.value = now.copy(loading = true, error = null)
+        val read = ++filterReads
         viewModelScope.launch {
-            _filterOptions.value = try {
+            val result = try {
                 val places = FilterChoices.places(client.locations())
                 val facets = client.facets()
                 FilterOptions(
@@ -350,6 +357,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: IOException) {
                 FilterOptions(error = e.message ?: Unreachable.MESSAGE)
             }
+            // Sign-out reset the lists while this was on its way: keep them reset.
+            if (read != filterReads) return@launch
+            // A new client (Try again after Offline) took over: read again from it next time,
+            // never with the old client's lists marked loaded.
+            _filterOptions.value = if (api === client) result else FilterOptions()
         }
     }
 
@@ -474,6 +486,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun leave() {
         clientStore?.retire()
         clientStore = null
+        // The saved tokens go too, straight from the encrypted store (the retired client's
+        // store no longer writes): a 401 from /auth/me after a refresh that worked would
+        // otherwise leave them for the next launch to open again.
+        sessions.save(null)
         websiteSignedInAt = null
         // The account's unsent swipes go with its session; one still on its way can't save them again.
         savedSwipes?.retire()
@@ -481,6 +497,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         sessions.deck.write(null)
         statsJob?.cancel()
         statsJob = null
+        filterReads++
         _filterOptions.value = FilterOptions()
         logos.clear()
         CookieManager.getInstance().removeAllCookies(null)
