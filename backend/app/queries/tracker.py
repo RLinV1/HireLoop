@@ -359,6 +359,22 @@ async def mark_read(
     return True
 
 
+async def delete_application(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> bool:
+    removed = await db.scalar(
+        delete(Job_Application)
+        .where(
+            Job_Application.applicant_id == applicant_id,
+            Job_Application.job_id == job_id,
+            Job_Application.stage != application_stage.skipped,
+        )
+        .returning(Job_Application.job_id)
+    )
+    if removed is None:
+        return False
+    await db.commit()
+    return True
+
+
 async def delete_event(db: AsyncSession, applicant_id: uuid.UUID, event_id: uuid.UUID) -> bool:
     '''deletes one of the events the applicant added by hand; False when they
     have no such event. One read from an email is never deleted: every email

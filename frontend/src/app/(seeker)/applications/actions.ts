@@ -62,6 +62,16 @@ export async function setApplicationStage(jobId: string, stage: PickableStage) {
   });
 }
 
+export async function deleteApplication(jobId: string) {
+  const { error, status } = await applicantCall<unknown>(
+    `/applications/${encodeId(jobId)}/record`,
+    {
+      method: "DELETE",
+    },
+  );
+  return { error: status === 404 ? null : error };
+}
+
 export async function dismissFollowUp(jobId: string) {
   return send(`/applications/${encodeId(jobId)}/follow-up/dismiss`, { method: "POST" });
 }

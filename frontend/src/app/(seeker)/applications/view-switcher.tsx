@@ -30,20 +30,20 @@ export function useApplicationsQuery() {
  * one the URL names, so the new layout appears with the thumb instead of a
  * round trip after it.
  *
- * List View leads because it is the default (KAN-256), so the row reads in the
- * order a new user meets them. Board View closes the row.
+ * Board View leads because it is the default (Raymond, 2026-12-30), so the row
+ * reads in the order a new user meets them.
  *
  * Switching keeps the filters, so a search survives a change of layout. It
  * closes the detail panel, which belongs to the view it was opened from.
  */
 const OPTIONS = [
+  viewOption("board", "board"),
   // List View, the app's one name and glyph for rows (components/views.tsx):
   // it was "Table View" with a table glyph until 2026-11-11, a second name
   // for Documents' List View. "list" stays its URL value.
   viewOption("list", "list"),
   // "grid" stays its URL value, so old links open the cards (./cards.tsx).
   viewOption("cards", "grid"),
-  viewOption("board", "board"),
 ];
 
 export function ViewSwitcher() {

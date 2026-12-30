@@ -21,6 +21,11 @@ PUT    /applicants/{id}/applications/{job_id}/stage  {"stage": "interviewing"}
        though GET /jobs/{id}/applied reads no date until it is applied
        again. saved, skipped and queued are 422 (queued is the batch apply
        queue: the extension would fill the application).
+DELETE /applicants/{id}/applications/{job_id}/record
+       The Tracker's Delete: takes the application off the Tracker at any
+       stage, with its events, sent answers and drafted answers (they
+       cascade): 204. The sent resume stays in Documents. 404 with no
+       application, or one that is only skipped.
 PUT    /applicants/{id}/applications/{job_id}/apply-by  {"apply_by": "2026-11-10"}
        A saved job's Apply by (KAN-429), the student's own day to apply by,
        or null to clear it: 204. 404 with no application.
@@ -87,6 +92,7 @@ from app.queries.tracker import (
     NotProposed,
     accept_event,
     add_event,
+    delete_application,
     delete_event,
     dismiss_event,
     dismiss_follow_up,
@@ -131,6 +137,17 @@ async def put_stage(
     if stage is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
     return StageSet(job_id=job_id, stage=stage)
+
+
+@router.delete("/applications/{job_id}/record", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_application(
+    job_id: uuid.UUID,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    if not await delete_application(db, applicant_id, job_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/applications/{job_id}/apply-by", status_code=status.HTTP_204_NO_CONTENT)

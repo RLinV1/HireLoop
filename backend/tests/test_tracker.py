@@ -108,6 +108,44 @@ def test_an_event_moves_its_application_forward_only():
     assert advance(stage.applied, kind.other) is None
 
 
+# --- Delete ---
+
+
+async def test_delete_takes_an_application_off_the_tracker_with_its_events(student, database):
+    client, me = student
+    gone, kept = await _applied(client, database), await _applied(client, database)
+    for job in (gone, kept):
+        assert (await client.post(f"/applicants/{me}/applications/{job}/events", json=INTERVIEW)).status_code == 201
+
+    assert (await client.delete(f"/applicants/{me}/applications/{gone}/record")).status_code == 204
+
+    assert await _row(database, me, gone) is None
+    assert (await _row(database, me, kept)).stage == "interviewing"
+    events = (await client.get(f"/applicants/{me}/events")).json()
+    assert [event["job_id"] for event in events] == [kept]
+    assert (await client.delete(f"/applicants/{me}/applications/{gone}/record")).status_code == 404
+
+
+async def test_delete_is_only_for_the_applicants_own_application(student, database):
+    client, me = student
+    job = await _applied(client, database)
+    assert (await client.delete(f"/applicants/{uuid.uuid4()}/applications/{job}/record")).status_code in (403, 404)
+    assert await _row(database, me, job) is not None
+
+
+async def test_delete_leaves_a_skipped_job_skipped(student, database):
+    client, me = student
+    job = await _seed_posting(database)
+    async with database() as session:
+        await session.execute(
+            text("INSERT INTO job_applications (applicant_id, job_id, stage) VALUES (:a, :j, 'skipped')"),
+            {"a": me, "j": job},
+        )
+        await session.commit()
+    assert (await client.delete(f"/applicants/{me}/applications/{job}/record")).status_code == 404
+    assert (await _row(database, me, job)).stage == "skipped"
+
+
 # --- The stage menu ---
 
 
