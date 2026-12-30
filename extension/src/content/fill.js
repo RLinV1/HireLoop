@@ -830,7 +830,7 @@
 
     if (d.kind === "checkboxes") {
       const picks = options.chooseMany(key, value, d.options, facts);
-      if (!picks.length) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
+      if (!picks.length) return { status: "needs", soft: value === "declined", reason: `No option clearly matches your saved answer (${display(key, value)})` };
       for (const i of picks) {
         if (!check(d.options[i].el)) return { status: "needs", reason: "This option wouldn't take a click; pick it yourself" };
       }
@@ -841,7 +841,7 @@
       if (d.kind === "select") d.options = Array.from(d.el.options).map((o) => ({ label: text.cleanLabel(o.textContent || ""), value: o.value, el: o }));
       const exact = options.choose(key, value, d.options, facts);
       const index = exact >= 0 ? exact : options.closest(key, value, d.options, facts);
-      if (index < 0) return { status: "needs", reason: `No option clearly matches your saved answer (${display(key, value)})` };
+      if (index < 0) return { status: "needs", soft: value === "declined", reason: `No option clearly matches your saved answer (${display(key, value)})` };
       const opt = d.options[index];
       if (d.kind === "select") selectOption(d.el, opt.el);
       else if (d.kind === "buttons") {

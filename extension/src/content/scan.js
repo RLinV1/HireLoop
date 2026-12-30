@@ -354,10 +354,22 @@
     return n;
   }
 
+  const PICK_HINT = /^(please )?(select|check|choose|mark|tick|pick) (all|any)( of the (following|options|boxes))?( (that|which))?( may)? (apply|applies)$/;
+
   function groupLabel(els) {
     const box = commonAncestor(els);
     if (!box) return "";
     const set = box.closest("fieldset, [role='radiogroup'], [role='group']");
+    const label = groupWords(els, box, set);
+    if (!PICK_HINT.test(words(label))) return label;
+    for (let n = set || box, i = 0; n.parentElement && i < 4; n = n.parentElement, i++) {
+      const above = precedingText(n, 1);
+      if (above && !PICK_HINT.test(words(above))) return above.includes(label) ? above : `${above} ${label}`;
+    }
+    return label;
+  }
+
+  function groupWords(els, box, set) {
     if (set) {
       const legend = set.querySelector(":scope > legend");
       if (legend) return labelText(legend);
