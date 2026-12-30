@@ -596,3 +596,41 @@ test("the old feedback address opens the popup on Help", async ({ page, problems
   await expect(dialog).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test("What's New and Help open from the bar, and from the phone's menu", async ({
+  page,
+  problems,
+  account,
+}) => {
+  await signIn(page, account);
+  await page.goto("/jobs");
+  const dialog = page.getByRole("dialog", { name: "What's New" });
+
+  await page.getByRole("button", { name: /account menu/ }).click();
+  await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "What's New" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Help" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "What's New" }).click();
+  await expect(dialog).toBeVisible();
+  await expect.poll(async () => (await dialog.boundingBox()).height).toBeGreaterThan(600);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole("button", { name: "Open Menu" }).click();
+  await page.getByRole("button", { name: "What's New" }).click();
+  await expect(dialog).toBeVisible();
+  const box = await dialog.boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(667);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Open Menu" }).click();
+  await page.getByRole("link", { name: "Help" }).click();
+  await expect(page).toHaveURL(/\/help$/);
+  expect(problems).toEqual([]);
+});

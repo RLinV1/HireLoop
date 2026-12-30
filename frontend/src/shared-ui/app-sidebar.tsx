@@ -417,7 +417,12 @@ export function AppSidebar({
             <SidebarFooter
               className={cn("gap-3 pb-3", rail && (tiles ? "px-2 pb-3" : "px-4 pb-4"))}
             >
-              <GlideMenu items={footer} pathname={pathname} links={links} />
+              <GlideMenu
+                items={footer}
+                pathname={pathname}
+                look={rail && !tiles ? "sheet" : "docked"}
+                links={links}
+              />
             </SidebarFooter>
           )}
 

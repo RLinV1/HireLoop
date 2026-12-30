@@ -1,4 +1,4 @@
-import { GearIcon, QuestionIcon, ShieldIcon, UserIcon } from "@phosphor-icons/react/ssr";
+import { GearIcon, ShieldIcon, UserIcon } from "@phosphor-icons/react/ssr";
 
 import { signOut } from "@/app/actions";
 import type { AccountMenuItem } from "@/components/account-menu";
@@ -20,8 +20,8 @@ import { VersionNote } from "./version-note";
  * name over the email, as the reference dashboard shows its account.
  *
  * The whole block opens the account menu (@/components/account-menu):
- * Settings and Sign Out, everything about the app rather than the work,
- * and Help once its page exists (`HELP_LIVE`). They were the panel's General group; the photo in the corner is
+ * Settings and Sign Out, everything about the app rather than the work.
+ * They were the panel's General group; the photo in the corner is
  * where people look for them, so they live here alone and the panel keeps
  * only the sections of the search. The menu skips the account header where
  * this block already shows the name and email, so it does not repeat it.
@@ -56,11 +56,6 @@ const MENU_ITEMS: AccountMenuItem[] = [
     href: "/settings/personal",
     label: "Settings",
     icon: <GearIcon aria-hidden className="size-4" />,
-  },
-  {
-    href: "/help",
-    label: "Help",
-    icon: <QuestionIcon aria-hidden className="size-4" />,
   },
 ];
 

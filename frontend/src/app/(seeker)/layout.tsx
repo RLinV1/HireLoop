@@ -75,7 +75,7 @@ import {
  * bell, and the photo with the full name and email beside it from lg. It
  * had a "N New Roles Since Yesterday" pill from xl too; it was taken out as
  * a distraction, and a bar message comes back only when it is worth one. That last opens the
- * account menu: Settings, Help and Sign Out, which live there and nowhere
+ * account menu: Settings and Sign Out, which live there and nowhere
  * else.
  *
  * SIGNED OUT, NOTHING HERE RENDERS: the layout sends the visitor to /login
