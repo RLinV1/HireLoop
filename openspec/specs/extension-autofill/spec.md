@@ -3,7 +3,8 @@
 ## Purpose
 
 How HireLoop's Chrome extension fills job applications from the user's own
-HireLoop data, for the user to review. It never submits. Design notes:
+HireLoop data, for the user to review. It submits only in Auto Apply, with
+Submit for me on. Design notes:
 `extension/README.md`.
 
 ## Requirements

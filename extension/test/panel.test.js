@@ -26,7 +26,7 @@ test("the one big button reads Filling… and is disabled while a fill runs, and
   const shadow = panel.render(doc, { results: [], onBusy: (fn) => { set = fn; } });
   const button = shadow.querySelector(".act button.primary");
   assert.equal(button.textContent, "Fill again");
-  assert.equal(shadow.querySelector(".act").children[1].textContent, "Review every field. This helper never submits.");
+  assert.equal(shadow.querySelector(".act").children[1].textContent, "Review every field. HireLoop submits only in Auto Apply, with Submit for Me on.");
   assert.doesNotMatch(shadow.textContent, /End review/);
   set(true);
   assert.equal(button.disabled, true);
@@ -51,7 +51,7 @@ test("the panel lists filled, needs-you and questions, and shows page text as te
   const text = shadow.textContent;
   assert.match(text, /Filled \d+ · needs you \d+ · questions 1/);
   assert.match(text, /Why do you want to work at Initech\?/);
-  assert.match(text, /This helper never submits/);
+  assert.match(text, /HireLoop submits only in Auto Apply, with Submit for Me on/);
   assert.equal(shadow.querySelector("img"), null, "a label's markup is never rendered");
   assert.equal(dom.window.pwned, undefined);
 

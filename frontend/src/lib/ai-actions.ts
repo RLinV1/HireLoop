@@ -144,7 +144,7 @@ export async function getModelDownloads(): Promise<Result<PullStatus[]>> {
 
 /** A new personal token for the user's own Claude (docs/claude-mcp.md),
  *  shown once so they can paste it into Claude Code or Claude Desktop. It
- *  is the same token the extension popup's Connect Claude makes; a new one
+ *  is the same token the extension panel's Connect Your AI makes; a new one
  *  stops the old. */
 export async function makeClaudeToken(): Promise<
   Result<{ token: string; expires_at: string; mcp_url: string }>

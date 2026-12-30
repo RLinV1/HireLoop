@@ -45,14 +45,17 @@ function show(id) {
   drawEnvelope(id === "ready");
   if (id !== "ready") {
     resetCode(codeTab);
-    $("claude").open = false;
-    $("claude-setup").hidden = true;
-    $("claude-code").value = $("claude-desktop").value = "";
+    claudeText = "";
   }
+  drawConnect(id === "ready");
   showReviews(id === "ready");
 }
 
 let envelopeView = 0;
+let connectView = 0;
+let claudeText = "";
+let claudeExpires = 0;
+let mcpUrl = "";
 
 async function drawEnvelope(ready) {
   const view = ++envelopeView;
@@ -229,78 +232,66 @@ async function changeServer() {
   if (await forget()) show("server");
 }
 
-// Connect Claude: a personal token for the HireLoop MCP server, and the two
-// setups that use it (docs/claude-mcp.md). The token is shown once, here
-// only; the service worker refuses these requests from a page.
-const CONTAINER = "hireloop-api-1";
-
-// The Claude Code command holds no token: it waits for the token to be pasted
-// (read -s, nothing shows on screen), passes it from a shell variable and
-// clears it, so the token never lands in shell history. Bash and zsh.
-function claudeCodeSetup(mcpUrl) {
-  return [
-    "printf 'HireLoop token: '",
-    "read -rs HIRELOOP_TOKEN",
-    "echo",
-    `claude mcp add --transport http hireloop ${mcpUrl} --header "Authorization: Bearer $HIRELOOP_TOKEN"`,
-    "unset HIRELOOP_TOKEN",
-  ].join("; ");
-}
-
-function claudeDesktopSetup(token) {
-  const config = {
-    mcpServers: {
-      hireloop: {
-        command: "docker",
-        // "-e HIRELOOP_TOKEN" with no value passes the var from this entry's
-        // env to the container, so the token is never in the command line.
-        args: ["exec", "-i", "-e", "HIRELOOP_TOKEN", CONTAINER, ".venv/bin/python", "-m", "app.connector.stdio"],
-        env: { HIRELOOP_TOKEN: token },
-      },
-    },
-  };
-  return JSON.stringify(config, null, 2);
-}
-
 function drawClaude(state) {
   $("claude-state").textContent = state.has_token
-    ? `A token is active until ${new Date(state.expires_at).toLocaleDateString()}.`
-    : "No token yet.";
-  $("claude-new").textContent = state.has_token ? "Make a new token" : "Make a Claude token";
+    ? `Access until ${new Date(state.expires_at).toLocaleDateString()}.${claudeText ? "" : " A new prompt stops the last one."}`
+    : "Not set up yet.";
   $("claude-revoke").hidden = !state.has_token;
 }
 
-$("claude").addEventListener("toggle", async () => {
-  if (!$("claude").open) return;
+async function drawConnect(ready) {
+  const view = ++connectView;
+  if (!ready) return;
   const reply = await send({ type: "claudeToken" });
-  if (reply.ok) drawClaude(reply.data);
-  else $("claude-state").textContent = reply.error;
-});
+  if (view !== connectView) return;
+  if (!reply.ok) {
+    $("claude-state").textContent = reply.error;
+    return;
+  }
+  drawClaude(reply.data);
+  mcpUrl = reply.data.mcp_url;
+  const open = isPublic(mcpUrl);
+  $("chatgpt-copy").hidden = !open;
+  $("chatgpt-state").textContent = open ? "Signs in on the website." : "Needs a server with a public https address.";
+}
 
-$("claude-new").addEventListener("click", (event) => {
+async function copyPrompt(text, app) {
+  try {
+    await navigator.clipboard.writeText(text);
+    say(`Copied. Now paste it into ${app}.`);
+  } catch {
+    say("Chrome did not copy it. Press Copy Prompt again.", true);
+  }
+}
+
+$("claude-copy").addEventListener("click", (event) => {
   busy(event.currentTarget, async () => {
-    const reply = await send({ type: "claudeNewToken" });
-    if (!reply.ok) return say(reply.error, true);
-    const { token, mcp_url: mcpUrl, expires_at: expiresAt } = reply.data;
-    $("claude-token").value = token;
-    $("claude-code").value = claudeCodeSetup(mcpUrl);
-    $("claude-desktop").value = claudeDesktopSetup(token);
-    $("claude-setup").hidden = false;
-    drawClaude({ has_token: true, expires_at: expiresAt });
-    say("");
+    if (claudeText) {
+      const now = await send({ type: "claudeToken" });
+      if (!now.ok) return say(now.error, true);
+      if (Date.parse(now.data.expires_at) !== claudeExpires) claudeText = "";
+    }
+    if (!claudeText) {
+      const reply = await send({ type: "claudeNewToken" });
+      if ($("ready").hidden) return;
+      if (!reply.ok) return say(reply.error, true);
+      claudeText = claudePrompt(reply.data.mcp_url, reply.data.token);
+      claudeExpires = Date.parse(reply.data.expires_at);
+      drawClaude({ has_token: true, expires_at: reply.data.expires_at });
+    }
+    await copyPrompt(claudeText, "Claude");
   });
 });
+
+$("chatgpt-copy").addEventListener("click", () => copyPrompt(chatgptPrompt(mcpUrl), "ChatGPT"));
 
 $("claude-revoke").addEventListener("click", (event) => {
   busy(event.currentTarget, async () => {
     const reply = await send({ type: "claudeRevokeToken" });
     if (!reply.ok) return say(reply.error, true);
-    $("claude-setup").hidden = true;
-    $("claude-token").value = "";
-    $("claude-code").value = "";
-    $("claude-desktop").value = "";
+    claudeText = "";
     drawClaude({ has_token: false });
-    say("Token revoked. Claude can no longer reach your HireLoop with it.");
+    say("Revoked. Claude can no longer reach your HireLoop with that prompt.");
   });
 });
 
@@ -312,11 +303,6 @@ async function copy(text, select) {
     select();
     say("Press Ctrl+C (or Cmd+C) to copy.");
   }
-}
-
-for (const button of document.querySelectorAll("[data-copy]")) {
-  const area = $(button.dataset.copy);
-  button.addEventListener("click", () => copy(area.value, () => area.select()));
 }
 
 const CODE_STATUS_MS = 2 * 60 * 1000;

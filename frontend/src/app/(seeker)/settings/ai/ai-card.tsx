@@ -29,7 +29,7 @@ import {
 
 import { readingNote } from "@/lib/import-summary";
 
-import { claudeCodeCommand, claudeDesktopConfig, CONTAINER } from "./mcp-setup";
+import { chatgptPrompt, claudePrompt, isPublic } from "./mcp-setup";
 import { formatBytes, needsLine, pickerState, suggestModel } from "./suggest";
 
 const TIERS = [
@@ -56,7 +56,7 @@ const USES: Record<string, string> = {
 
 /**
  * Settings > AI Models, the part that changes: the writer choice, the local
- * model list with downloads, and the Claude token. Downloads run in Ollama;
+ * model list with downloads, and the prompts that connect an AI. Downloads run in Ollama;
  * this polls their progress every 1.5 s while one is running and reads the
  * whole page again when one finishes, so a new model shows as installed.
  *
@@ -69,7 +69,11 @@ export function AICard({ initial }: { initial: AISettings }) {
   const [pulls, setPulls] = useState<PullStatus[]>(initial.pulls);
   const [error, setError] = useState<string | null>(null);
   const [custom, setCustom] = useState("");
-  const [token, setToken] = useState<{ token: string; mcp_url: string } | null>(null);
+  const [claudePromptMade, setClaudePromptMade] = useState<{
+    text: string;
+    expires: string;
+  } | null>(null);
+  const [copied, setCopied] = useState<"claude" | "chatgpt" | null>(null);
   const [provider, setProvider] = useState<KeyProvider>(initial.api_key?.provider ?? "anthropic");
   const [keyText, setKeyText] = useState("");
   const [pending, start] = useTransition();
@@ -152,17 +156,38 @@ export function AICard({ initial }: { initial: AISettings }) {
     });
   }
 
-  function newToken() {
+  async function copyPrompt(app: "claude" | "chatgpt", text: Promise<string>) {
     setError(null);
-    start(async () => {
-      const { data, error } = await makeClaudeToken();
-      if (error || !data) return setError(error ?? "Could not make a token.");
-      setToken({ token: data.token, mcp_url: data.mcp_url });
-      setState((s) => ({
-        ...s,
-        claude: { ...s.claude, has_token: true, expires_at: data.expires_at },
-      }));
-    });
+    try {
+      await copyText(text);
+      setCopied(app);
+      window.setTimeout(() => setCopied(null), 2000);
+    } catch {
+      const failed = await text.then(
+        () => null,
+        (e: Error) => e.message,
+      );
+      setError(failed ?? "Your browser did not copy it. Press Copy Prompt again.");
+    }
+  }
+
+  async function livePrompt() {
+    if (claudePromptMade) {
+      const { data, error } = await getAISettings();
+      if (error || !data) throw new Error(error ?? "Could not check the prompt.");
+      const expires = data.claude.expires_at;
+      if (expires && Date.parse(expires) === Date.parse(claudePromptMade.expires))
+        return claudePromptMade.text;
+    }
+    const { data, error } = await makeClaudeToken();
+    if (error || !data) throw new Error(error ?? "Could not make the prompt.");
+    const text = claudePrompt(data.mcp_url, data.token);
+    setClaudePromptMade({ text, expires: data.expires_at });
+    setState((s) => ({
+      ...s,
+      claude: { ...s.claude, has_token: true, expires_at: data.expires_at },
+    }));
+    return text;
   }
 
   function revoke() {
@@ -170,7 +195,7 @@ export function AICard({ initial }: { initial: AISettings }) {
     start(async () => {
       const { error } = await revokeClaudeToken();
       if (error) return setError(error);
-      setToken(null);
+      setClaudePromptMade(null);
       setState((s) => ({ ...s, claude: { ...s.claude, has_token: false, expires_at: null } }));
     });
   }
@@ -195,6 +220,7 @@ export function AICard({ initial }: { initial: AISettings }) {
     });
   }
 
+  const chatgptReady = isPublic(claude.mcp_url);
   const installedNames = local.installed.map((m) => m.name);
   const isActive = (name: string) => sameModel(local.active_model, name);
   const missingModel =
@@ -213,21 +239,63 @@ export function AICard({ initial }: { initial: AISettings }) {
         </p>
       )}
 
-      {hosted && (
-        <div className="bg-brand-tint/60 rounded-control text-body text-ink px-4 py-3">
-          <p className="font-semibold">Two ways to get answers written</p>
-          <ul className="text-note mt-1 list-disc pl-5">
-            <li>
-              Connect your own <b>Claude or ChatGPT</b> through MCP below. It uses your plan, and
-              you ask it to answer your questions.
-            </li>
-            <li>
-              Or add <b>your own API key</b>. Answers then fill in on their own as you apply, and
-              each one is billed to your Anthropic or OpenAI account.
-            </li>
-          </ul>
+      <section aria-labelledby="ai-connect" className="flex flex-col gap-3">
+        <div>
+          <h4 id="ai-connect" className="text-label text-ink font-semibold">
+            Connect Your AI
+          </h4>
+          <p className="text-note text-ink-meta">
+            Copy the prompt, paste it into your AI, done. Uses your own plan.
+          </p>
         </div>
-      )}
+        <ul className="border-border-subtle divide-border-subtle rounded-control divide-y border">
+          <PromptRow
+            name="Claude"
+            note={
+              claude.has_token && claude.expires_at
+                ? `Access until ${new Date(claude.expires_at).toLocaleDateString()}.${claudePromptMade ? "" : " A new prompt stops the last one."}`
+                : "Not set up yet."
+            }
+          >
+            {claude.has_token && (
+              <Button variant="ghost" size="sm" disabled={pending} onClick={revoke}>
+                Revoke
+              </Button>
+            )}
+            <Button
+              size="sm"
+              disabled={pending}
+              onClick={() => start(() => copyPrompt("claude", livePrompt()))}
+              aria-label={copied === "claude" ? undefined : "Copy Prompt for Claude"}
+            >
+              {copied === "claude" ? "Copied" : "Copy Prompt"}
+            </Button>
+          </PromptRow>
+          <PromptRow
+            name="ChatGPT"
+            note={
+              chatgptReady
+                ? "Signs in on the website."
+                : "Needs a server with a public https address."
+            }
+          >
+            {chatgptReady && (
+              <Button
+                size="sm"
+                onClick={() =>
+                  copyPrompt("chatgpt", Promise.resolve(chatgptPrompt(claude.mcp_url)))
+                }
+                aria-label={copied === "chatgpt" ? undefined : "Copy Prompt for ChatGPT"}
+              >
+                {copied === "chatgpt" ? "Copied" : "Copy Prompt"}
+              </Button>
+            )}
+          </PromptRow>
+        </ul>
+        <p role="status" className="sr-only">
+          {copied && "Copied. Now paste it into your AI."}
+        </p>
+      </section>
 
       {/* Who writes */}
       {!hosted && (
@@ -574,94 +642,6 @@ export function AICard({ initial }: { initial: AISettings }) {
           </form>
         )}
       </section>
-
-      {/* Claude */}
-      <section aria-labelledby="ai-claude" className="flex flex-col gap-3">
-        <div>
-          <h4 id="ai-claude" className="text-label text-ink flex items-center gap-2 font-semibold">
-            {hosted ? "Claude or ChatGPT Through MCP" : "Claude Through MCP"}
-            {claude.has_token && <Badge tone="positive">Token Active</Badge>}
-          </h4>
-          <p className="text-note text-ink-meta">
-            Your own {hosted ? "Claude or ChatGPT" : "Claude app"} connects to HireLoop&apos;s MCP
-            server at {claude.mcp_url}. It reads your profile, the questions you send with Ask
-            Claude and the resumes you tailor, then saves answers, cover letters and tailored
-            resumes back. No API key: it uses your {hosted ? "own plan" : "Claude plan"}.
-          </p>
-        </div>
-        <ol className="text-note text-ink list-decimal pl-5">
-          <li>
-            {hosted
-              ? "For Claude Code, make a token below. It is shown once."
-              : "Make a token below. It is shown once."}
-          </li>
-          <li>
-            {hosted ? (
-              <>
-                Claude Code: run the command in a terminal. Claude (web or Desktop) or ChatGPT: add{" "}
-                {claude.mcp_url} as a custom connector, then sign in to HireLoop and press Allow
-                when it asks. These need no token.
-              </>
-            ) : (
-              <>
-                Claude Code: run the command in a terminal. Claude Desktop: paste the config into
-                claude_desktop_config.json and restart it.
-              </>
-            )}
-          </li>
-          <li>
-            On an application, press <b>Ask Claude</b> in the extension&apos;s panel, or{" "}
-            <b>Write Cover Letter</b> on a job. Then tell{" "}
-            {hosted ? "your Claude or ChatGPT" : "Claude"} &quot;Answer my HireLoop questions&quot;.
-          </li>
-          <li>
-            On a job, press <b>Tailor My Resume</b>, then tell{" "}
-            {hosted ? "your Claude or ChatGPT" : "Claude"} &quot;Tailor my HireLoop resume&quot;.
-            The Tailor screen opens the result once it is saved.
-          </li>
-        </ol>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" disabled={pending} onClick={newToken}>
-            {claude.has_token ? "Make a New Token" : "Make a Token"}
-          </Button>
-          {claude.has_token && (
-            <Button variant="ghost" size="sm" disabled={pending} onClick={revoke}>
-              Revoke Token
-            </Button>
-          )}
-        </div>
-        {claude.has_token && claude.expires_at && !token && (
-          <p className="text-note text-ink-meta">
-            A token is active until {new Date(claude.expires_at).toLocaleDateString()}.
-          </p>
-        )}
-        {token && (
-          <div className="flex flex-col gap-3">
-            <p className="text-note text-warning">
-              Copy what you need now. Making a new token stops this one.
-            </p>
-            <CopyBlock label="Your token" text={token.token} />
-            <CopyBlock
-              label="Claude Code: run in a terminal, then paste your token when it asks"
-              text={claudeCodeCommand(token.mcp_url)}
-            />
-            {hosted ? (
-              <CopyBlock label="Any other MCP app: server URL" text={token.mcp_url} />
-            ) : (
-              <>
-                <CopyBlock
-                  label="Claude Desktop: add to claude_desktop_config.json"
-                  text={claudeDesktopConfig(token.token)}
-                />
-                <p className="text-note text-ink-meta">
-                  Claude Desktop runs a bridge in your API container. Check its name with docker ps
-                  and change {CONTAINER} if it differs.
-                </p>
-              </>
-            )}
-          </div>
-        )}
-      </section>
     </div>
   );
 }
@@ -857,26 +837,40 @@ function PullLine({ pull }: { pull: PullStatus }) {
   );
 }
 
-function CopyBlock({ label, text }: { label: string; text: string }) {
-  const [copied, setCopied] = useState(false);
+async function copyText(text: Promise<string>) {
+  if (window.isSecureContext) {
+    const blob = text.then((value) => new Blob([value], { type: "text/plain" }));
+    return navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+  }
+  const value = await text;
+  const fill = (event: ClipboardEvent) => {
+    event.clipboardData?.setData("text/plain", value);
+    event.preventDefault();
+  };
+  document.addEventListener("copy", fill);
+  try {
+    if (!document.execCommand("copy")) throw new Error("copy refused");
+  } finally {
+    document.removeEventListener("copy", fill);
+  }
+}
+
+function PromptRow({
+  name,
+  note,
+  children,
+}: {
+  name: string;
+  note: string;
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-note text-ink font-semibold">{label}</p>
-      <pre className="bg-surface rounded-control text-note text-ink overflow-x-auto p-3 break-all whitespace-pre-wrap">
-        {text}
-      </pre>
-      <Button
-        variant="secondary"
-        size="sm"
-        className="self-start"
-        onClick={async () => {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 2000);
-        }}
-      >
-        {copied ? "Copied" : "Copy"}
-      </Button>
-    </div>
+    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div className="min-w-0">
+        <p className="text-label text-ink font-semibold">{name}</p>
+        <p className="text-note text-ink-meta">{note}</p>
+      </div>
+      {children && <div className="flex items-center gap-2">{children}</div>}
+    </li>
   );
 }
