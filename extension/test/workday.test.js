@@ -35,11 +35,13 @@ async function flow(edit = () => {}) {
   const W = dom.window.__workday;
   const data = applicant();
   edit(data);
+  W.waited = 0;
+  const counted = (ms) => { W.waited += ms; return wait(ms); };
   const facts = buildFacts(data);
   // jsdom draws nothing, so every element would count as hidden by checkVisibility.
   Object.defineProperty(dom.window.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
   async function run(extra = {}) {
-    const wd = await workday.fillWorkday(doc, data, facts, { now: "2026-12-11T12:00:00", ...extra });
+    const wd = await workday.fillWorkday(doc, data, facts, { now: "2026-12-11T12:00:00", wait: counted, ...extra });
     const own = (d) => !wd.handled.has(d.el) && !(d.els || []).some((el) => wd.handled.has(el)) && ![d.el, ...(d.els || [])].some(workday.inPanel);
     const rest = await fill.fillPage(() => scan(doc).filter(own), facts, { wait: () => Promise.resolve(), getResume: async () => RESUME, ...extra });
     return [...wd.results, ...rest];

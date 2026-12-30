@@ -338,7 +338,7 @@ button[aria-haspopup]{text-align:left;min-width:220px}
     input.addEventListener("keydown", function (e) {
       if (e.key !== "Enter") return;
       e.preventDefault();
-      W.searches.push({ id: id, q: input.value, at: Date.now() });
+      W.searches.push({ id: id, q: input.value, at: W.waited });
       var q = input.value;
       if (f.remote && W.search.blank) show([], false, true);
       if (f.remote && W.search.early) show([], false);

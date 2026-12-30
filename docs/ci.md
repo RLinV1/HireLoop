@@ -70,6 +70,9 @@ loads count as 0%.
   `extension/test/security.test.js`). A 20 ms wait was too short on a slow
   runner on 2026-12-27: CI on `main` failed and held back a deploy. Keep a
   fixed wait only to check that nothing happened.
+- A test that something stops waiting early counts the time the code asked to wait
+  (`W.waited` in `workday.test.js`), never the clock. A 2.5 second limit failed a
+  documentation-only pull request on a slow runner on 2026-12-30.
 
 ## The website tour
 
