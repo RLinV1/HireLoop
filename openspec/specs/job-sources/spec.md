@@ -651,9 +651,7 @@ them has the same title, level and term as a Jobright job in the same place, the
 job SHALL take that posting's link, title and date and become a board job,
 keeping its id. The match SHALL include
 postings the early-career filter drops. In any other case the jobright.ai link
-SHALL stay. HireLoop SHALL NOT request a jobright.ai page. A job already stored
-SHALL take the link as soon as its company's boards are read and stored, without
-waiting for the round to end.
+SHALL stay. HireLoop SHALL NOT request a jobright.ai page.
 
 #### Scenario: The board lists the job
 - **WHEN** a board read finds one posting with the title and city of an open Jobright job
@@ -674,10 +672,6 @@ waiting for the round to end.
 #### Scenario: Two names for one company
 - **WHEN** Jobright names a company differently from HireLoop's catalog, and the name and website are a known pair or the names differ only in spaces or punctuation
 - **THEN** its Jobright jobs are matched to that company's boards
-
-#### Scenario: The round stops early
-- **WHEN** a company's boards were all read and stored, and an update of the site stops the round after that
-- **THEN** that company's jobs already link to the employer and keep those links
 
 ### Requirement: Two postings are one job by title, place and number
 
@@ -1054,3 +1048,12 @@ The page of a job from CareerKernel's or coawp's list SHALL link to that list's 
 #### Scenario: A CareerKernel job
 - **WHEN** a person opens a job whose `source` is `careerkernel`
 - **THEN** the page names CareerKernel with a link to careerkernel.io and a link to the license
+
+### Requirement: Employer links switch during the round
+
+A stored Jobright job SHALL take its employer's link as soon as its company's boards
+are read and stored, without waiting for the round to end.
+
+#### Scenario: The round stops early
+- **WHEN** a company's boards were all read and stored, and an update of the site stops the round after that
+- **THEN** that company's jobs already link to the employer and keep those links
