@@ -68,3 +68,13 @@ def test_each_invented_fact_is_named_once() -> None:
 def test_the_pronoun_i_is_never_a_tool() -> None:
     # A first-person answer the student's Claude writes (auto_apply/written.py) says "I" mid-sentence; no bullet does.
     assert invented("Since then I wrote Python billing services, and I cut invoice errors 40%", ORIGINAL, SKILLS) == []
+
+
+def test_an_amount_the_bullet_holds_is_no_new_tool() -> None:
+    original = "Published a plugin with 50K+ downloads and $2M in sales"
+    assert invented("Shipped a plugin that reached 50K+ downloads and $2M in sales", original, []) == []
+    assert invented("Shipped a plugin that reached 50K downloads", original, []) == []
+
+
+def test_an_amount_with_another_unit_is_invented() -> None:
+    assert invented("Shipped a plugin with 50M downloads", "Published a plugin with 50K+ downloads", []) == ["50M"]

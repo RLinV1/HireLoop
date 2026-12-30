@@ -91,7 +91,7 @@ async def score(
 
     if found is None:
         found = ats_score.posting_keywords(title, description, job.company_name if job is not None else None)
-    report = ats_score.score(resume, title, found)
+    report = ats_score.score(resume, title, found, ats_score.alternatives(description))
     return AtsScoreResponse(
         score=report.score,
         resume_kind=kind,
