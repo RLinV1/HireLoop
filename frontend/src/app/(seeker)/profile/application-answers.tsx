@@ -32,6 +32,7 @@ import {
 import { saveAutofillAnswers } from "@/lib/autofill-answers-actions";
 import { cn } from "@/lib/cn";
 
+import { AddressFields } from "./address-fields";
 import { GROUP_HEADING } from "./field-styles";
 import { useUnsavedChanges } from "../settings/unsaved-changes";
 import { AnsweredCount } from "../auto-apply/info/answered-count";
@@ -244,36 +245,11 @@ export function ApplicationAnswers({
           </Group>
 
           <Group title="Address" answered={groups[3]}>
-            <TextField
-              id="answers-address_line1"
-              label="Street Address"
-              autoComplete="address-line1"
-              value={draft.address_line1 ?? ""}
-              onChange={(e) => set({ address_line1: e.target.value || null })}
-            />
-            <TextField
-              id="answers-address_city"
-              label="City"
-              autoComplete="address-level2"
-              value={draft.address_city ?? ""}
-              onChange={(e) => set({ address_city: e.target.value || null })}
-            />
-            <TextField
-              id="answers-postal_code"
-              label="ZIP or Postal Code"
-              autoComplete="postal-code"
-              value={draft.postal_code ?? ""}
-              onChange={(e) => set({ postal_code: e.target.value || null })}
-            />
-            <TextField
-              id="answers-county"
-              label="County"
-              value={draft.county ?? ""}
-              onChange={(e) => set({ county: e.target.value || null })}
-            />
+            <AddressFields draft={draft} setDraft={setDraft} />
             <Note>
               Your state comes from your location in Contact & Links, on your Profile. So does your
-              city if you leave it empty here.
+              city if you leave it empty here. To suggest streets, HireLoop sends the street and ZIP
+              or city you type to the US Census Bureau.
             </Note>
           </Group>
 

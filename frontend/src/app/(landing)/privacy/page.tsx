@@ -203,6 +203,12 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <p>
+        One connection sends something you type: while you type your street address on My Profile,
+        the server sends the street and your ZIP or city to the{" "}
+        <strong>US Census Bureau&apos;s</strong> address lookup, to suggest the full address. It
+        sends no name, email or account.
+      </p>
+      <p>
         The operator can turn each of these off. Other services (Google sign-in, a sign-up CAPTCHA,
         an email service for alerts) are off unless the operator turns them on. The full list, with
         each setting, is in <code>selfhost/NO-PHONE-HOME.md</code> in the HireLoop source.
