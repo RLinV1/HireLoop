@@ -739,6 +739,14 @@ storage. The code box finder is `src/content/code.js`, the wait is
   page opened is watched for 60 seconds: a frame of a hiring system (only
   those hosts) that shows up in that time is filled too, once its fields have
   settled, when Chrome lets the extension into it.
+- Screening questions (relatives at the company, agreements with an employer,
+  government work, being fired, outside work, a criminal record and so on) are
+  answered only from the Screener Facts on My Profile (`SCREENERS` in
+  `src/content/matcher.js`), never by default. A saved Yes is marked to check,
+  and a criminal record Yes is left to you. Arrests and pending charges are
+  not convictions, so those questions are left to you too.
+- When you decline to say, "Not Specified" counts as declining. A list with no
+  way to decline is left for you, never answered with a guess.
 - Custom dropdowns are best effort. If a list does not open or no option
   clearly matches, the closest one is picked and marked to check for the
   facts in `CLOSEST` (`src/content/options.js`); any other field is left for

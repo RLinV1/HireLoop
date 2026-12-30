@@ -15,7 +15,7 @@
   const { words, isPlaceholder } = text;
 
   const DECLINE =
-    /\b(decline|declined|prefer not|rather not|don t wish|do not wish|not wish to|choose not|not (to )?(say|answer|disclose|specify|self identify)|i don t want|do not want to answer)\b/;
+    /\b(decline|declined|prefer not|rather not|don t wish|do not wish|not wish to|choose not|not (to )?(say|answer|disclose|specify|self identify)|not (specified|disclosed|stated)|undisclosed|i don t want|do not want to answer)\b/;
 
   const YES = /^(yes|y|true)\b/;
   const NO = /^(no|n(?! a\b)|false)\b/;

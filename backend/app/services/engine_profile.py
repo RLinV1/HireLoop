@@ -204,6 +204,9 @@ def _application_facts(answers: dict, place: dict | None) -> dict:
             "prior_us_government_employment": _yes(answers.get("prior_government_work")),
             "non_compete_or_conflicting_agreements": _yes(answers.get("non_compete")),
             "pending_offers": _list(answers.get("pending_offers")),
+            "involuntarily_discharged": _yes(answers.get("involuntary_discharge")),
+            "outside_employment": _yes(answers.get("outside_work")),
+            "criminal_record": _yes(answers.get("criminal_record")),
         }),
     }
 

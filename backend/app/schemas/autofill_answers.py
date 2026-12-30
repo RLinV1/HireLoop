@@ -136,6 +136,9 @@ class AutofillAnswers(BaseModel):
     prior_government_work: YesNo | None = None
     non_compete: YesNo | None = None
     pending_offers: list[Short] | None = None
+    involuntary_discharge: YesNo | None = None
+    outside_work: YesNo | None = None
+    criminal_record: YesNo | None = None
     # age, pay (dollars an hour), the EEO extras, interests and an X link
     age_18_or_over: YesNo | None = None
     expected_hourly_pay: HourlyPay | None = None
