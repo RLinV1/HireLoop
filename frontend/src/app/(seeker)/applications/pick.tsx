@@ -114,8 +114,12 @@ export function TrackerSelectionBar() {
             ? {
                 label: "Undo",
                 onClick: async () => {
-                  await Promise.all(back.map(({ id, from }) => setApplicationStage(id, from)));
+                  const undone = await Promise.all(
+                    back.map(({ id, from }) => setApplicationStage(id, from)),
+                  );
                   router.refresh();
+                  const stuck = undone.filter((result) => result.error).length;
+                  if (stuck > 0) toast.show({ message: `${stuck} couldn't be put back.` });
                 },
               }
             : undefined,
