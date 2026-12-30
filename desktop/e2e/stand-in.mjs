@@ -48,7 +48,7 @@ export function startStandIn() {
     if (url.pathname === "/do-sign-out") {
       return redirect("/login", { "Set-Cookie": "signed-in=; Path=/; Max-Age=0; HttpOnly" });
     }
-    if (url.pathname.startsWith("/applications") && !signedIn) return redirect("/login");
+    if (/^\/(home|applications)(\/|$)/.test(url.pathname) && !signedIn) return redirect("/login");
     res.writeHead(url.pathname === "/applications/gone" ? 404 : 200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(`<!doctype html><title>HireLoop website</title>
       <h1 id=page>${url.pathname.replace(/[^/a-z-]/g, "")}</h1>
