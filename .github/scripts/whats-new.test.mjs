@@ -36,16 +36,22 @@ test("a feature needs a line, and none counts as one", () => {
   );
 });
 
+test("a bug fix needs a line too, and none counts as one", () => {
+  assert.match(noteProblem("fix(web): a typo", ""), /bug fix/);
+  assert.match(noteProblem("fix!: a typo", null), /What's New:/);
+  assert.equal(noteProblem("fix(web): a typo", "What's New: none"), null);
+});
+
 test("other pull requests may leave the line out, but not make it too long", () => {
-  assert.equal(noteProblem("fix(web): a typo", ""), null);
+  assert.equal(noteProblem("docs: a typo", ""), null);
   assert.equal(noteProblem("chore: release 0.20.0", null), null);
   assert.match(
-    noteProblem("fix: a typo", `What's New: ${"a".repeat(101)}`),
-    /100/,
+    noteProblem("fix: a typo", `What's New: ${"a".repeat(241)}`),
+    /240/,
   );
 });
 
-test("a release takes its pull requests' lines, features first, each once", () => {
+test("a release takes its pull requests' lines, bug fixes apart, each once", () => {
   const bodies = {
     1: "What's New: Fills emailed codes.",
     2: "What's New: none",
@@ -68,7 +74,8 @@ test("a release takes its pull requests' lines, features first, each once", () =
     {
       version: "0.20.0",
       date: "2026-12-29",
-      changes: ["Fills emailed codes.", "Forms keep your address."],
+      changes: ["Fills emailed codes."],
+      fixes: ["Forms keep your address."],
     },
   );
 });
@@ -101,6 +108,19 @@ test("a release with nothing to name says so", () => {
   assert.deepEqual(releaseEntry(section, () => "").changes, [
     "Fixes and small improvements.",
   ]);
+});
+
+test("a release of fixes alone still has a headline", () => {
+  const section = [heading, "### Fixes", bullet("a crash", 4)].join("\n");
+  assert.deepEqual(
+    releaseEntry(section, () => "What's New: The Jobs page no longer crashes."),
+    {
+      version: "0.20.0",
+      date: "2026-12-29",
+      changes: ["Fixes and small improvements."],
+      fixes: ["The Jobs page no longer crashes."],
+    },
+  );
 });
 
 test("a release lists at most five changes", () => {

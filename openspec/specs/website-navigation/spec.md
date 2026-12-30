@@ -114,8 +114,8 @@ The signed-in web app's top bar SHALL show a What's New icon beside Help on
 screens at least 640 pixels wide, and the slide-out menu on screens under 768
 pixels SHALL have a What's New row at its foot. Both SHALL open a window over
 the current page. It SHALL list the releases, newest first, by date and headline
-beside the picked release: its date, version and at most five short lines in
-plain English, the first as its headline.
+beside the picked release: its date, version and at most five changes in plain
+English, each a title and what it does, then its bug fixes.
 
 #### Scenario: The account menu
 

@@ -285,7 +285,7 @@ For accounts the API marks as admins. **Scrape Health** shows the scraper's runs
 
 ## What's New
 
-The confetti icon beside the **?** (from sm up) and What's New at the foot of the phone's slide-out menu open one window, up to 40rem tall (`(seeker)/whats-new.tsx`) over the page, laid out like Settings: the releases by date and headline on the left (under the content on a phone), the picked one on the right, the newest first. Each has at most five short lines from `src/lib/whats-new.json`; the first is its headline. Raymond wanted a small changelog, not a blog post, and turned down one long list. The Release workflow writes that file (`../../docs/releases.md`). It replaced the idea of a popup after each release (Raymond, 2026-12-28), so nothing records who has read it.
+The confetti icon beside the **?** (from sm up) and What's New at the foot of the phone's slide-out menu open one window, up to 40rem tall (`(seeker)/whats-new.tsx`) over the page, laid out like Settings: the releases by date and headline on the left (under the content on a phone), the picked one on the right, the newest first. Each has at most five changes from `src/lib/whats-new.json`, a title and a sentence or two (the first title is its headline), and its bug fixes in a list of their own (Raymond, 2026-12-30). Raymond wanted a small changelog, not a blog post, and turned down one long list. The Release workflow writes that file (`../../docs/releases.md`). It replaced the idea of a popup after each release (Raymond, 2026-12-28), so nothing records who has read it.
 
 ## Help (`/help`)
 
