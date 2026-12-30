@@ -364,12 +364,12 @@ async function drawCodeStatus() {
   if (view !== codeView) return;
   const { state, sender, at } = reply.data || {};
   const left = at + CODE_STATUS_MS - Date.now();
-  const line = !(left > 0) ? "" : state === "waiting" ? "Waiting for the code from Gmail"
+  const line = !(left > 0) ? "" : state === "waiting" ? "Waiting for the code from Gmail" : state === "retrying" ? "Still looking for your code"
     : state === "filled" || state === "verified" ? `Filled the code from ${sender || "Gmail"}` : "";
   $("code-status").textContent = line;
   clearTimeout(codeTimer);
   if (!line) return;
-  if (state !== "waiting" || !($("code-value").textContent || codeLink)) showCode();
+  if (!["waiting", "retrying"].includes(state) || !($("code-value").textContent || codeLink)) showCode();
   codeTimer = setTimeout(drawCodeStatus, left);
 }
 

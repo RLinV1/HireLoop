@@ -44,7 +44,8 @@ const CODE_SETTING_MS = 5000;
 const CODE_LOOK_FOR_MS = 2 * 60 * 1000;
 const CODE_LOOK_EVERY_MS = 5000;
 const CODE_LOOK_OPEN_MS = 1000;
-const CODE_STATES = new Set(["waiting", "filled", "verified", "none"]);
+const CODE_RETRY_MS = 10 * 1000;
+const CODE_STATES = new Set(["waiting", "retrying", "filled", "verified", "none"]);
 const CODE_KEYS = ["codePending", "codeStatus", "codePressed"];
 const BUNDLE_TTL_MS = 2 * 60 * 1000;
 const REFRESH_MARGIN_S = 60;
@@ -188,7 +189,7 @@ async function raw(path, { method = "GET", body, token, accept = "json", base: c
       cache: "no-store",
     });
   } catch {
-    throw new ApiError("Couldn't reach your server. Is it running?", 0);
+    throw Object.assign(new ApiError("Couldn't reach your server. Is it running?", 0), { offline: true });
   }
   if (accept === "bytes" && res.ok) return res;
   let data = null;
@@ -1040,6 +1041,7 @@ async function codeLook(sender) {
   if (!since) throw new ApiError("HireLoop isn't waiting for a code on this page.", 0);
   try {
     const found = await api(`/applicants/${await applicantId()}/gmail/code`, { method: "POST", body: { url: senderPage(sender), since } });
+    await changeCodePending(sender, (entry) => (entry.failedLooks ? { ...entry, failedLooks: 0 } : null));
     if (found) delete found.link;
     if (!found || found.for_page !== true || !found.code) return found;
     if (await sharedSystem(tabId, new URL(senderPage(sender)).hostname) || !(await stillOpen(sender))) return NO_CODE;
@@ -1048,7 +1050,16 @@ async function codeLook(sender) {
     return given ? found : NO_CODE;
   } catch (err) {
     if (err && err.status === 409) return { off: true };
-    throw err;
+    if (!err || !(err.offline || err.status >= 500)) throw err;
+    let again = 0;
+    await changeCodePending(sender, (entry) => {
+      if (entry.since !== since || entry.closed) return null;
+      const failedLooks = (entry.failedLooks || 0) + 1;
+      again = failedLooks > 1 ? 2 * CODE_RETRY_MS : CODE_RETRY_MS;
+      return { ...entry, failedLooks, lookedAt: Date.now() + again - CODE_LOOK_EVERY_MS };
+    });
+    if (!again) throw err;
+    return { retry: true, wait: again };
   } finally {
     openLooks.delete(tabId);
   }

@@ -623,7 +623,8 @@ Your server reads Gmail for a code at two times only:
 
 - **After HireLoop fills a Create Account form.** In that tab, on the same host
   name, for 15 minutes, HireLoop watches for one empty code box. While it shows,
-  the extension asks your server every 5 seconds, for at most 2 minutes. It
+  the extension asks your server every 5 seconds, for at most 2 minutes (after
+  a server error or a lost connection, after 10 seconds, then every 20). It
   fills one code for each sign-up, and a reload does not start the 2 minutes
   again. It stops when you type in the box.
   When two tabs sign up on one hiring system within 15 minutes, it
