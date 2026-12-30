@@ -275,7 +275,7 @@ function Body({
               <SearchField
                 className="shrink-0"
                 id="start-with-search"
-                label="Search resumes"
+                label="Search Resumes"
                 placeholder="Search by name or job"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}

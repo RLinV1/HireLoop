@@ -476,7 +476,7 @@ export function BuiltResumes({
         search={
           <SearchField
             id="resumes-search"
-            label="Search resumes"
+            label="Search Resumes"
             placeholder="Search by name or job"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
