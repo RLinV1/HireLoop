@@ -71,7 +71,7 @@ filters.
 `app/config.py` holds almost every setting as a field on `Settings`. The
 module docstring of each field says what breaks without it. A few switches
 are read from the environment where they are used (`OLLAMA_URL` in
-`services/local_models.py`, `COMPANY_LOGOS`, `JOBS_SNAPSHOT` and
+`services/local_models.py`, `COMPANY_LOGOS`, `ADDRESS_LOOKUP`, `JOBS_SNAPSHOT` and
 `JOBS_SNAPSHOT_URL`, the `jobs` service's `JOBS_*`). Rules:
 
 - **`.env` lives at the repo root.** `ENV_FILE` resolves it from `__file__`,
@@ -153,7 +153,8 @@ Layers, from the outside in. Keep them apart.
 - **Scripts** (`app/scripts/`): commands run by hand with
   `uv run python -m app.scripts.<name>`.
 - **Data** (`data/`): `places.tsv` (from GeoNames; built by
-  `scripts/build_geonames.py`), `schools.tsv` and `fields_of_study.tsv`
+  `scripts/build_geonames.py`), `zips.tsv` (US ZIP, city, state and county,
+  also GeoNames; built by `scripts/build_zips.py`), `schools.tsv` and `fields_of_study.tsv`
   (built by `scripts/build_education.py`) and the committed
   `feed.json` snapshot. Never edit generated files by hand.
 
@@ -513,6 +514,12 @@ read fills a level its description states. Never default one to `new_grad`: that
 marks a senior job as entry level.
 The list keeps its say on title, job type, start term and a level it states: an
 internship whose title never says "intern" would turn into a full-time job.
+
+**Address suggestions** (`services/address_list.py`, `POST /places/address`):
+each Address box on My Profile offers only what fits the others, ZIP first,
+and a pick fills the others in. It is a POST so a home address never reaches a
+URL or an access log; keep it one, and never log the Census request (httpx logs
+URLs at INFO). `ADDRESS_LOOKUP=0` stops the street lookup.
 
 **Company logos** (migration `e4b7c2a9d1f3`, `COMPANY_LOGOS=0` turns them
 off). The cycle reads a board's own page for its logo once, the first time it

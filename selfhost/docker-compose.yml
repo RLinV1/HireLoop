@@ -292,6 +292,7 @@ services:
       # Company logos: the API reads a company website's own icon once and
       # serves it from the database (app/services/company_logos.py). 0 reads none.
       COMPANY_LOGOS: ${COMPANY_LOGOS:-1}
+      ADDRESS_LOOKUP: ${ADDRESS_LOOKUP:-1}
       AUTH_AUTOCONFIRM: ${AUTH_AUTOCONFIRM:-true}
       SIGNUP_ALLOWED_EMAILS: ${SIGNUP_ALLOWED_EMAILS:-}
       GOOGLE_AUTH_ENABLED: ${GOOGLE_AUTH_ENABLED:-false}
