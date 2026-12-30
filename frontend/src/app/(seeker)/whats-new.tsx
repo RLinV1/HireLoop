@@ -25,7 +25,7 @@ export function WhatsNewDialog({
       <DialogContent
         ref={popup}
         initialFocus={popup}
-        className="h-[min(24rem,calc(100dvh-2rem))] gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        className="h-[min(40rem,calc(100dvh-2rem))] gap-0 overflow-hidden p-0 sm:max-w-2xl"
       >
         <DialogHeader className="border-border-subtle border-b px-5 py-3.5">
           <DialogTitle>What&apos;s New</DialogTitle>

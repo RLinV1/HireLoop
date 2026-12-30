@@ -1,13 +1,16 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { ConfettiIcon, QuestionIcon } from "@phosphor-icons/react/ssr";
+import { useState, type ReactNode } from "react";
 
 import { AppSidebar, type SidebarNavGroup } from "@/components/app-sidebar";
+import { useSidebar } from "@/components/shadcn/sidebar";
 
 import { seekerRail } from "../../shared-ui/shell.tsx";
 
 import { CALENDAR_LIVE } from "./calendar/live";
 import { INBOX_LIVE } from "./inbox/live";
+import { WhatsNewDialog } from "./whats-new";
 
 /**
  * The seeker shell's left panel, the rail (see RAIL in
@@ -15,9 +18,11 @@ import { INBOX_LIVE } from "./inbox/live";
  * moves between all through a search, Home first as the home, with no
  * caption over them. These used to be tabs in the top bar.
  *
- * Nothing about the app rather than the work lives here. Settings, Help and
- * Sign Out were a second group, General, under this one; they moved to the
- * menu the bar's photo opens (SeekerAccount in ./account-status.tsx), where
+ * Nothing about the app rather than the work lives here, but for What's New
+ * and Help at the foot of the phone's sheet: the bar has no room for their
+ * icons there, and the user does not want them in the account menu
+ * (2026-12-30). Settings and Sign Out were a second group, General, under
+ * this one; they moved to the menu the bar's photo opens (SeekerAccount in ./account-status.tsx), where
  * people look for them, so the panel holds only the search and each of
  * those has one home. There is no Sign In anywhere in the shell: it only
  * renders for someone signed in, and the layout sends anyone else to
@@ -86,11 +91,31 @@ export function SeekerSidebar({
    *  layout, which reads the queue. */
   queueBadge?: ReactNode;
 }) {
+  const { isMobile } = useSidebar();
+  const [newsOpen, setNewsOpen] = useState(false);
   const groups = GROUPS.map((group) => ({
     ...group,
     items: group.items.map((item) =>
       "href" in item && item.href === "/auto-apply" ? { ...item, badge: queueBadge } : item,
     ),
   }));
-  return <AppSidebar groups={groups} label="Job Search Sections" variant="rail" home="/home" />;
+  return (
+    <>
+      <AppSidebar
+        groups={groups}
+        footer={
+          isMobile
+            ? [
+                { label: "What's New", Icon: ConfettiIcon, action: () => setNewsOpen(true) },
+                { label: "Help", Icon: QuestionIcon, href: "/help" },
+              ]
+            : undefined
+        }
+        label="Job Search Sections"
+        variant="rail"
+        home="/home"
+      />
+      <WhatsNewDialog open={newsOpen} onOpenChange={setNewsOpen} />
+    </>
+  );
 }

@@ -285,10 +285,10 @@ For accounts the API marks as admins. **Scrape Health** shows the scraper's runs
 
 ## What's New
 
-The confetti icon beside the **?** (from sm up) and What's New in the account menu open one small window (`(seeker)/whats-new.tsx`) over the page, laid out like Settings: the releases by date and headline on the left (under the content on a phone), the picked one on the right, the newest first. Each has at most five short lines from `src/lib/whats-new.json`; the first is its headline. Raymond wanted a small changelog, not a blog post, and turned down one long list. The Release workflow writes that file (`../../docs/releases.md`). It replaced the idea of a popup after each release (Raymond, 2026-12-28), so nothing records who has read it.
+The confetti icon beside the **?** (from sm up) and What's New at the foot of the phone's slide-out menu open one window, up to 40rem tall (`(seeker)/whats-new.tsx`) over the page, laid out like Settings: the releases by date and headline on the left (under the content on a phone), the picked one on the right, the newest first. Each has at most five short lines from `src/lib/whats-new.json`; the first is its headline. Raymond wanted a small changelog, not a blog post, and turned down one long list. The Release workflow writes that file (`../../docs/releases.md`). It replaced the idea of a popup after each release (Raymond, 2026-12-28), so nothing records who has read it.
 
 ## Help (`/help`)
 
-Guides to the pages, adding the Chrome extension and filling a form. The **?** beside the bell opens it on every page (from sm up), and so does Help in the account menu. `/help#extension` is where Home's extension suggestion goes until `NEXT_PUBLIC_EXTENSION_INSTALL_URL` is set; then both offer the Chrome Web Store.
+Guides to the pages, adding the Chrome extension and filling a form. The **?** beside the bell opens it on every page (from sm up), and so does Help at the foot of the phone's slide-out menu. Neither has a row in the account menu (Raymond, 2026-12-30). `/help#extension` is where Home's extension suggestion goes until `NEXT_PUBLIC_EXTENSION_INSTALL_URL` is set; then both offer the Chrome Web Store.
 
 **Send Feedback** is a popup (`(seeker)/feedback-dialog.tsx`), not a page. The account menu and Help's last card open it over the page the user is on. Closing it keeps what was typed until the page is left. The old address, `/feedback`, forwards to `/help?feedback=1`, which opens it; keep that forward for old links.
