@@ -70,12 +70,17 @@ export function dedupeNotes(markdown, git) {
     .join("\n");
 }
 
+const newestSpan = (changelog) => {
+  const starts = [...changelog.matchAll(/^## \[?\d/gm)].map((m) => m.index);
+  return [starts[0] ?? changelog.length, starts[1] ?? changelog.length];
+};
+
+export const newestEntry = (changelog) =>
+  changelog.slice(...newestSpan(changelog));
+
 /** Dedupes only the newest release entry of a CHANGELOG.md. */
 export function dedupeChangelog(changelog, git) {
-  const starts = [...changelog.matchAll(/^## \[?\d/gm)].map((m) => m.index);
-  if (starts.length === 0) return changelog;
-  const from = starts[0];
-  const to = starts[1] ?? changelog.length;
+  const [from, to] = newestSpan(changelog);
   return (
     changelog.slice(0, from) +
     dedupeNotes(changelog.slice(from, to), git) +
@@ -114,7 +119,7 @@ export const localGit = {
   },
 };
 
-const gh = (args, input) =>
+export const gh = (args, input) =>
   execFileSync("gh", ["api", ...args], {
     encoding: "utf8",
     input,
@@ -122,20 +127,58 @@ const gh = (args, input) =>
     maxBuffer: 64 * 1024 * 1024,
   });
 
-function main() {
-  const repo = process.env.GITHUB_REPOSITORY;
-  if (!repo) throw new Error("GITHUB_REPOSITORY is not set");
+export function findReleasePull(repo) {
   const pulls = JSON.parse(
     gh([`repos/${repo}/pulls?state=open&base=main&per_page=100`]),
   );
   // The same release pull request the workflow's merge step trusts.
-  const pr = pulls.find(
+  return pulls.find(
     (p) =>
       p.labels.some((l) => l.name === "autorelease: pending") &&
       (p.head.repo?.full_name ?? "").toLowerCase() === repo.toLowerCase() &&
       p.head.ref.startsWith("release-please--branches--main") &&
       p.user.login === "github-actions[bot]",
   );
+}
+
+export function readReleaseFile(repo, pr, path) {
+  const file = JSON.parse(
+    gh([
+      `repos/${repo}/contents/${path}?ref=${encodeURIComponent(pr.head.ref)}`,
+    ]),
+  );
+  return {
+    text: Buffer.from(file.content, "base64").toString("utf8"),
+    sha: file.sha,
+  };
+}
+
+export function commitReleaseFile(repo, pr, { path, text, sha, message }) {
+  const put = JSON.parse(
+    gh(
+      [`repos/${repo}/contents/${path}`, "-X", "PUT", "--input", "-"],
+      JSON.stringify({
+        message,
+        content: Buffer.from(text, "utf8").toString("base64"),
+        sha,
+        branch: pr.head.ref,
+      }),
+    ),
+  );
+  // The merge step reads the pull request's head next; wait until GitHub
+  // shows the new commit there, or that merge would be refused.
+  for (let i = 0; i < 10; i++) {
+    const head = JSON.parse(gh([`repos/${repo}/pulls/${pr.number}`])).head;
+    if (head.sha === put.commit.sha) return;
+    execFileSync("sleep", ["3"]);
+  }
+  console.log("The pull request's head has not caught up yet.");
+}
+
+function main() {
+  const repo = process.env.GITHUB_REPOSITORY;
+  if (!repo) throw new Error("GITHUB_REPOSITORY is not set");
+  const pr = findReleasePull(repo);
   if (!pr) {
     console.log("No release pull request is open: nothing to tidy.");
     return;
@@ -153,35 +196,16 @@ function main() {
     console.log(`#${pr.number}'s notes list each change once already.`);
   }
 
-  const branch = pr.head.ref;
-  const file = JSON.parse(
-    gh([
-      `repos/${repo}/contents/CHANGELOG.md?ref=${encodeURIComponent(branch)}`,
-    ]),
-  );
-  const changelog = Buffer.from(file.content, "base64").toString("utf8");
-  const newChangelog = dedupeChangelog(changelog, localGit);
-  if (newChangelog !== changelog) {
-    const put = JSON.parse(
-      gh(
-        [`repos/${repo}/contents/CHANGELOG.md`, "-X", "PUT", "--input", "-"],
-        JSON.stringify({
-          message: "chore: list each change once in the changelog",
-          content: Buffer.from(newChangelog, "utf8").toString("base64"),
-          sha: file.sha,
-          branch,
-        }),
-      ),
-    );
-    console.log(`Removed repeated lines from CHANGELOG.md on ${branch}.`);
-    // The merge step reads the pull request's head next; wait until GitHub
-    // shows the new commit there, or that merge would be refused.
-    for (let i = 0; i < 10; i++) {
-      const head = JSON.parse(gh([`repos/${repo}/pulls/${pr.number}`])).head;
-      if (head.sha === put.commit.sha) return;
-      execFileSync("sleep", ["3"]);
-    }
-    console.log("The pull request's head has not caught up yet.");
+  const file = readReleaseFile(repo, pr, "CHANGELOG.md");
+  const newChangelog = dedupeChangelog(file.text, localGit);
+  if (newChangelog !== file.text) {
+    commitReleaseFile(repo, pr, {
+      path: "CHANGELOG.md",
+      text: newChangelog,
+      sha: file.sha,
+      message: "chore: list each change once in the changelog",
+    });
+    console.log(`Removed repeated lines from CHANGELOG.md on ${pr.head.ref}.`);
   }
 }
 

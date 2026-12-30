@@ -25,6 +25,7 @@ import { QueueBadge } from "./queue-badge";
 import { ScrollMemory } from "./scroll-memory";
 import { SeekerNotificationsBell } from "./seeker-notifications-bell";
 import { SeekerSidebar } from "./seeker-sidebar";
+import { WhatsNewButton } from "./whats-new";
 import {
   BAR_ICON,
   BAR_TITLE,
@@ -223,6 +224,8 @@ export default async function AppLayout({
             end={
               <>
                 {SCOUT_LAUNCHER_LIVE && <ScoutLauncher className={BAR_ICON} />}
+
+                <WhatsNewButton className={cn(BAR_ICON, "hidden sm:inline-flex")} />
 
                 <Link
                   href="/help"
