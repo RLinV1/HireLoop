@@ -246,7 +246,9 @@ function drawClaude(state) {
 
 async function drawConnect(ready) {
   const view = ++connectView;
-  if (!ready) return;
+  $("connect-ai-here").hidden = framed;
+  $("connect-ai-elsewhere").hidden = !framed;
+  if (!ready || framed) return;
   const reply = await send({ type: "claudeToken" });
   if (view !== connectView) return;
   if (!reply.ok) {

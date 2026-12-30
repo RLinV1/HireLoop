@@ -666,6 +666,21 @@ test("a page that frames the panel by itself gets nothing; the panel HireLoop pu
   await until(async () => assert.equal((await send(w, { type: "status" }, framed)).ok, true));
 });
 
+test("the panel on a website gets no Claude token; HireLoop in its own tab does", async () => {
+  const w = onPage();
+  const tab = { id: 7, url: "https://careers.acme.example/" };
+  w.listeners.clicked({ id: 7, windowId: 1 });
+  await until(async () => assert.equal((await send(w, { type: "status" }, { ...POPUP, tab, frameId: 4 })).ok, true));
+  const before = w.fetches.length;
+  for (const type of ["claudeToken", "claudeNewToken", "claudeRevokeToken"]) {
+    const refused = await send(w, { type }, { ...POPUP, tab, frameId: 4 });
+    assert.equal(refused.ok, false, type);
+    assert.match(refused.error, /side panel/, type);
+  }
+  assert.equal(w.fetches.length, before);
+  assert.equal((await send(w, { type: "claudeToken" }, { ...POPUP, tab: { id: 8 }, frameId: 0 })).ok, true);
+});
+
 test("a page's script can't mark its tab as holding the panel", async () => {
   const w = onPage();
   await send(w, { type: "pagePanelState", open: true }, page("https://careers.acme.example/"));

@@ -669,6 +669,8 @@ async function status() {
   };
 }
 
+const TOKEN_TYPES = new Set(["claudeToken", "claudeNewToken", "claudeRevokeToken"]);
+
 const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
@@ -1658,6 +1660,7 @@ async function handle(message, sender) {
   if (!fromPage && sender.tab && sender.frameId && !(await holdsPagePanel(sender.tab.id))) {
     throw new ApiError("Not allowed from this page.", 0);
   }
+  if (sender.tab && sender.frameId && TOKEN_TYPES.has(message.type)) throw new ApiError("Open HireLoop in Chrome's side panel for this.", 0);
   if (fromPage && POPUP_ONLY.has(message.type)) throw new ApiError("Not allowed from a page.", 0);
   if (fromPage && !frameAllowed(sender)) throw new ApiError("Not allowed from a frame on this page.", 0);
   switch (message.type) {
