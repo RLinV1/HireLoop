@@ -79,11 +79,15 @@ def _setup_needed() -> bool:
     return not gmail.oauth_available() and not get_settings().hireloop_hosted
 
 
+def _notices_from() -> str | None:
+    return get_settings().notice_from_email if gmail.server_sends() else None
+
+
 def _status(row: GmailConnection | None) -> GmailStatus:
     if row is None:
         return GmailStatus(
             connected=False, oauth_available=gmail.oauth_available(), read_available=gmail_reading.available(),
-            setup_needed=_setup_needed())
+            setup_needed=_setup_needed(), notices_from=_notices_from())
     return GmailStatus(
         connected=True,
         oauth_available=gmail.oauth_available(),
@@ -99,6 +103,8 @@ def _status(row: GmailConnection | None) -> GmailStatus:
         read_replies=row.read_replies,
         read_error=row.read_error,
         read_codes=row.read_codes,
+        can_send=row.can_send,
+        notices_from=_notices_from(),
     )
 
 
@@ -108,7 +114,7 @@ def _unavailable(exc: gmail.GmailNotConfigured) -> HTTPException:
 
 async def _save(
     session: AsyncSession, applicant_id: uuid.UUID, method: str, address: str, secret: str, *,
-    read: bool = False, codes: bool = False,
+    send: bool = True, read: bool = False, codes: bool = False,
 ) -> GmailConnection:
     """Upserts the row, keeping the applicant's kind switches on a reconnect."""
     row = await session.get(GmailConnection, applicant_id)
@@ -121,6 +127,7 @@ async def _save(
         session.add(row)
     row.method, row.address, row.secret = method, address, gmail.encrypt(secret)
     row.last_error = row.read_error = row.read_checked_at = None
+    row.can_send = send
     keep = same_grant and (read or codes)
     row.read_replies = read or (keep and row.read_replies)
     row.read_codes = codes or (keep and row.read_codes)
@@ -177,12 +184,22 @@ async def connect_app_password(
 
 @router.get(_PATH + "/oauth/start", response_model=OAuthStart)
 async def oauth_start(
-    read: bool = False, codes: bool = False, applicant_id: uuid.UUID = Depends(owned_applicant)
+    read: bool = False,
+    codes: bool = False,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    session: AsyncSession = Depends(get_session),
 ) -> OAuthStart:
     if read and not gmail_reading.available():
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "This server can't read Gmail.")
+    plain = not (read or codes)
+    if plain and gmail.server_sends():
+        raise HTTPException(status.HTTP_409_CONFLICT, "HireLoop sends your notification emails. They don't need Gmail.")
+    row = await session.get(GmailConnection, applicant_id)
+    send = not gmail.server_sends() and (plain or (row is not None and row.can_send))
+    if plain and row is not None:
+        read, codes = row.read_replies and gmail_reading.available(), row.read_codes
     try:
-        return OAuthStart(url=gmail.oauth_url(applicant_id, read=read, codes=codes))
+        return OAuthStart(url=gmail.oauth_url(applicant_id, send=send, read=read, codes=codes))
     except gmail.GmailNotConfigured as exc:
         raise _unavailable(exc) from exc
 
@@ -217,8 +234,9 @@ async def oauth_complete(
         if body.error or not body.code:
             raise gmail.GmailRefused("Google sign-in was cancelled.")
         read, codes = gmail.asks_to_read(body.state), gmail.asks_for_codes(body.state)
-        refresh, address = await gmail.exchange_code(body.code, read=read or codes)
-        await _save(session, applicant_id, "oauth", address.lower(), refresh, read=read, codes=codes)
+        send = gmail.asks_to_send(body.state)
+        refresh, address = await gmail.exchange_code(body.code, send=send, read=read or codes)
+        await _save(session, applicant_id, "oauth", address.lower(), refresh, send=send, read=read, codes=codes)
     except gmail.GmailRefused as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)[:200]) from exc
     except gmail.GmailNotConfigured as exc:
@@ -302,8 +320,8 @@ async def send_test(
     """Counts against GMAIL_TEST_DAILY_CAP (429 past it), so a loop can't make
     the applicant's own Gmail send without end."""
     row = await session.get(GmailConnection, applicant_id)
-    if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Gmail is not connected.")
+    if row is None or not row.can_send:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Gmail is not connected for sending.")
     # Counted in this session; send_and_record's commit keeps it with the send.
     await take_daily(session, applicant_id, Capped.GMAIL_TEST)
     error = await gmail.send_and_record(session, row, gmail.build_notice("test"))

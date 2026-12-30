@@ -22,6 +22,8 @@ export type GmailStatus = {
   read_replies: boolean;
   read_error: string | null;
   read_codes: boolean;
+  can_send?: boolean;
+  notices_from?: string | null;
 };
 
 export type GmailNotifyFlags = Partial<

@@ -193,7 +193,7 @@ def _row(me: uuid.UUID, **values) -> GmailConnection:
     return GmailConnection(**{
         "applicant_id": me, "method": "oauth", "address": "sam@gmail.com", "secret": gmail.encrypt("rt"),
         "notify_submitted": True, "notify_needs_input": True, "notify_errors": True,
-        "read_replies": False, "read_codes": True} | values)
+        "read_replies": False, "read_codes": True, "can_send": True} | values)
 
 
 def _fake(me: uuid.UUID, row: GmailConnection | None) -> httpx.AsyncClient:
@@ -304,7 +304,8 @@ async def test_the_helper_says_whether_codes_are_on(oauth, inbox, monkeypatch, v
     me = uuid.uuid4()
     row = None if values is None else _row(me, **values)
     profile = Applicant_Profile(
-        id=me, email="sam@example.com", full_name="Sam Seeker", job_alerts_enabled=False, follow_up_days=0)
+        id=me, email="sam@example.com", full_name="Sam Seeker", job_alerts_enabled=False, follow_up_days=0,
+        notify_submitted=False, notify_needs_input=False, notify_errors=False)
 
     class Db(_Db):
         async def get(self, model, ident):

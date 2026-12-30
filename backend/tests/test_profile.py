@@ -29,7 +29,7 @@ def _profile(**fields) -> Applicant_Profile:
     # in on its own.
     return Applicant_Profile(
         id=APPLICANT, email="signin@example.com", full_name="Jake Ryan",
-        job_alerts_enabled=False, follow_up_days=14, **fields
+        job_alerts_enabled=False, notify_submitted=False, notify_needs_input=False, notify_errors=False, follow_up_days=14, **fields
     )
 
 

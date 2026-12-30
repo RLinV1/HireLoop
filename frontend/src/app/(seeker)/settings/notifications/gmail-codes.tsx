@@ -4,7 +4,7 @@ import { useState, useTransition, type Dispatch, type SetStateAction } from "rea
 
 import { setGmailCodes, startGmailOAuth, type GmailStatus } from "@/lib/gmail-actions";
 
-import { codesStep, showCodes } from "./gmail-codes-step";
+import { codesStep, showCodes, waitsForGoogle } from "./gmail-codes-step";
 import { GmailSwitch } from "./gmail-switch";
 
 export function GmailCodes({
@@ -51,6 +51,12 @@ export function GmailCodes({
       disabled={pending}
       onChange={toggle}
     >
+      {waitsForGoogle(status) && (
+        <p className="text-note text-ink-meta">
+          Google hasn&apos;t approved HireLoop yet. It shows a warning, and only 100 people can
+          connect.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-note text-danger">
           {error}

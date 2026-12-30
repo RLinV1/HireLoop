@@ -139,4 +139,4 @@ async def test_auto_apply_emails_arrive_in_mailpit(database, monkeypatch):
         assert m["From"]["Address"] == address
     async with httpx.AsyncClient(base_url=MAILPIT_API, timeout=5) as mailpit:
         body = (await mailpit.get(f"/api/v1/message/{got[0]['ID']}")).json()["Text"]
-    assert "You get this because you connected Gmail" in body
+    assert "You can turn these emails off" in body

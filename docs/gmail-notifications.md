@@ -1,5 +1,15 @@
 # Gmail notifications
 
+**Who sends them.** With `NOTICE_FROM_EMAIL` and `SMTP_HOST` set, HireLoop sends
+notification emails itself, from that address to the user's sign-in email, and
+never asks to send from anyone's Gmail. The live site does this from
+`support@` its own domain (Raymond's call, 2026-12-28;
+`infra/*/host/docker-compose.*.yml`). The three switches then live on the
+profile (`notify_submitted`, `notify_needs_input`, `notify_errors`), start off,
+and send at most 20 emails a day to one person (`SERVER_NOTICE_DAILY_CAP`),
+because sign-up mail shares the same mail service. Without `NOTICE_FROM_EMAIL`,
+the rest of this page applies.
+
 Each HireLoop user can connect their own Gmail in **Settings > Notifications**.
 HireLoop then emails them, from their Gmail to their Gmail, when:
 
@@ -34,10 +44,12 @@ Each user picks which of the three kinds they get, and can send a test email
   HMAC-SHA256) under `GMAIL_ENCRYPTION_KEY`. No API answer returns it, and the
   code never logs it: a failure is logged as the exception's class, and the
   user sees a short reason (`last_error`).
-- **OAuth asks only for `gmail.send`** (plus `openid email` to learn the
-  address). HireLoop can send mail but can never read the user's inbox, unless
+- **OAuth asks only for what is used** (plus `openid email` to learn the
+  address). Connect asks for `gmail.send`: HireLoop can send mail but can never
+  read the user's inbox, unless
   the user turns on **Suggest Stage Changes From Gmail** or **Fill Verification
-  Codes From Gmail**, which ask Google for `gmail.readonly` too
+  Codes From Gmail**, which ask Google for `gmail.readonly`. A Gmail
+  connected only for those cannot send (`can_send`)
   (`email_tracker.md`, "What HireLoop reads today" and "Verification codes").
 - **Disconnect** deletes the row and, for OAuth, revokes the token at Google.
   Deleting the account deletes the row (foreign key cascade).

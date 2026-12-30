@@ -108,18 +108,19 @@ export default function PrivacyPage() {
         <Link href="/docs/mcp">HireLoop Connector for Claude</Link> for the full list.
       </p>
 
-      <h2 id="gmail">Gmail Notifications</h2>
+      <h2 id="gmail">Notifications and Gmail</h2>
       <p>
-        If you connect your own Gmail, HireLoop sends your notification emails from it, to you.
-        Nothing is sent until you connect, and you can disconnect at any time, which deletes the
-        saved sign-in.
+        On the live site, HireLoop sends your notification emails from its own address to your
+        sign-in email, through an email service. They are off until you turn them on. On a copy you
+        run yourself, HireLoop can send them from your own Gmail, to you, once you connect it. You
+        can disconnect Gmail at any time, which deletes the saved sign-in.
       </p>
       <p>
         You can also let HireLoop read your Gmail. Both switches are in Settings &gt; Notifications
         and are off until you turn them on. The live site offers only Fill Verification Codes From
         Gmail. They need Google sign-in. Google asks you to let HireLoop read your mail, which
-        covers your whole mailbox, and send mail, which HireLoop uses only for your notification
-        emails. HireLoop never reads with an app password.
+        covers your whole mailbox. It asks to send mail only on a copy you run yourself where Gmail
+        also sends your notifications. HireLoop never reads with an app password.
       </p>
       <ul>
         <li>

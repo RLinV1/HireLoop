@@ -59,6 +59,8 @@ class GmailStatus(BaseModel):
     read_replies: bool = False
     read_error: str | None = None
     read_codes: bool = False
+    can_send: bool = True
+    notices_from: str | None = None
 
 
 class AppPasswordConnect(BaseModel):

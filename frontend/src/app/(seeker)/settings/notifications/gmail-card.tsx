@@ -19,18 +19,15 @@ import {
 
 import { SettingRow } from "../setting-row";
 import { GmailCodes } from "./gmail-codes";
-import { waitsForGoogle } from "./gmail-codes-step";
 import { GMAIL_SETUP_PROMPT } from "./gmail-setup";
 import { GmailSwitch } from "./gmail-switch";
 import { GmailUpdates } from "./gmail-updates";
+import { NOTICES } from "./notices";
 
-const SWITCHES = [
-  { key: "notify_submitted", title: "Application Submitted" },
-  { key: "notify_needs_input", title: "Needs Your Input" },
-  { key: "notify_errors", title: "Errors" },
-] as const;
-
-const DISCONNECTED: Omit<GmailStatus, "oauth_available" | "read_available" | "setup_needed"> = {
+const DISCONNECTED: Omit<
+  GmailStatus,
+  "oauth_available" | "read_available" | "setup_needed" | "notices_from"
+> = {
   connected: false,
   method: null,
   address: null,
@@ -42,6 +39,7 @@ const DISCONNECTED: Omit<GmailStatus, "oauth_available" | "read_available" | "se
   read_replies: false,
   read_error: null,
   read_codes: false,
+  can_send: true,
 };
 
 /** What Google's callback says on the way back (`?gmail=connected`, or
@@ -179,68 +177,67 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
         oauth_available: current.oauth_available,
         read_available: current.read_available,
         setup_needed: current.setup_needed,
+        notices_from: current.notices_from,
       });
       setTestResult(null);
     });
   }
 
-  const showPassword = !current.connected && (passwordOpen || !current.oauth_available);
+  const ownGmail = !current.notices_from;
+  const sends = current.connected && ownGmail && current.can_send !== false;
+  const showPassword = ownGmail && !current.connected && (passwordOpen || !current.oauth_available);
   const reads = current.oauth_available || current.read_replies || current.read_codes;
 
   return (
     <div className="flex flex-col gap-3" aria-label="Gmail" role="group">
       <ReturnNotice />
       <ul className="divide-border-subtle flex flex-col divide-y">
-        <SettingRow
-          Icon={GmailIcon}
-          label="Gmail"
-          value={
-            <>
-              {current.connected ? (
-                current.address
-              ) : (
-                <span className="break-normal">
-                  Email me about my applications from my own Gmail.
-                </span>
-              )}
-              {current.method === "oauth" && current.read_available && (
-                <span className="block break-normal">
-                  If your Google app is in Testing mode, reconnect every 7 days.
-                </span>
-              )}
-              {waitsForGoogle(current) && (
-                <span className="block break-normal">
-                  Google hasn&apos;t approved HireLoop yet. It shows a warning, and only 100 people
-                  can connect.
-                </span>
-              )}
-            </>
-          }
-        >
-          {current.connected ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={pending}
-              onClick={disconnect}
-            >
-              Disconnect
-            </Button>
-          ) : (
-            current.oauth_available && (
+        {(ownGmail || current.connected) && (
+          <SettingRow
+            Icon={GmailIcon}
+            label="Gmail"
+            value={
+              <>
+                {current.connected ? (
+                  current.address
+                ) : (
+                  <span className="break-normal">
+                    Email me about my applications from my own Gmail.
+                  </span>
+                )}
+                {current.method === "oauth" && current.read_available && (
+                  <span className="block break-normal">
+                    If your Google app is in Testing mode, reconnect every 7 days.
+                  </span>
+                )}
+              </>
+            }
+          >
+            {current.connected ? (
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
                 disabled={pending}
-                onClick={google}
+                onClick={disconnect}
               >
-                Connect
+                Disconnect
               </Button>
-            )
-          )}
-        </SettingRow>
+            ) : (
+              current.oauth_available && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={pending}
+                  onClick={google}
+                >
+                  Connect
+                </Button>
+              )
+            )}
+          </SettingRow>
+        )}
         {showPassword && (
           <li className="py-3 last:pb-0">
             <form onSubmit={connect} className="flex flex-col gap-3" autoComplete="off">
@@ -278,8 +275,15 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
             </form>
           </li>
         )}
-        {current.connected &&
-          SWITCHES.map(({ key, title }) => (
+        {current.connected && ownGmail && !sends && (
+          <SettingRow Icon={GmailIcon} label="Notification Emails" value="Off">
+            <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={google}>
+              Turn On With Google
+            </Button>
+          </SettingRow>
+        )}
+        {sends &&
+          NOTICES.map(({ key, title }) => (
             <GmailSwitch
               key={key}
               id={`gmail-${key}`}
@@ -292,7 +296,7 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
         <GmailUpdates status={current} onChange={setStatus} />
         <GmailCodes status={current} onChange={setStatus} />
       </ul>
-      {current.last_error && (
+      {sends && current.last_error && (
         <p role="alert" className="text-note text-danger">
           Last send failed: {current.last_error}
         </p>
@@ -312,12 +316,12 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
       )}
       {(current.connected || current.oauth_available || current.setup_needed || reads) && (
         <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-          {current.connected && (
+          {sends && (
             <Button type="button" variant="section" disabled={pending} onClick={test}>
               Send Test Email
             </Button>
           )}
-          {!current.connected && current.oauth_available && !passwordOpen && (
+          {ownGmail && !current.connected && current.oauth_available && !passwordOpen && (
             <Button type="button" variant="section" onClick={() => setPasswordOpen(true)}>
               Use an App Password
             </Button>

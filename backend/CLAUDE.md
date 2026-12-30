@@ -641,7 +641,12 @@ filtered out.
     text; anything else is caught last and logged by class name. The
     `id_token` is read unsigned (it comes straight from Google over TLS) but
     its `aud` must be our client id and `iss` Google. State lives 5 minutes.
-  - It talks to Google only. Tests (`tests/test_gmail.py`) fake SMTP and
+  - **With `NOTICE_FROM_EMAIL` and `SMTP_HOST` set, `notify` sends through the
+    server's own mail instead** (`_notify_from_server`), reads the switches from
+    the profile and never asks Google for `gmail.send`. It counts each email
+    against `SERVER_NOTICE_DAILY_CAP`: sign-up mail shares that service, so
+    running it out would stop new sign-ups.
+  - Otherwise it talks to Google only. Tests (`tests/test_gmail.py`) fake SMTP and
     HTTP, so nothing reaches Google.
 - **Reading Gmail** is built for suggested stage changes
   (`services/gmail_reading.py`) and verification codes

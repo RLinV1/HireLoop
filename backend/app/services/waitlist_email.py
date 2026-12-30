@@ -23,7 +23,7 @@ def _message(to: str, subject: str, text: str, action: str, path: str) -> EmailM
     return message
 
 
-def _deliver(message: EmailMessage) -> None:
+def deliver(message: EmailMessage) -> None:
     settings = get_settings()
     context = ssl.create_default_context()
     secure = settings.smtp_port == 465
@@ -70,7 +70,7 @@ async def _send(to: str, subject: str, text: str, action: str, path: str) -> boo
         logger.info("Waitlist email skipped: SMTP_HOST is not set")
         return False
     try:
-        await asyncio.to_thread(_deliver, _message(to, subject, text, action, path))
+        await asyncio.to_thread(deliver, _message(to, subject, text, action, path))
     except (smtplib.SMTPException, OSError, ValueError) as exc:
         logger.warning("Waitlist email failed: %s", type(exc).__name__)
         return False
