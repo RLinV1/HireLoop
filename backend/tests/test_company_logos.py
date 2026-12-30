@@ -227,3 +227,73 @@ async def test_an_icon_too_small_to_show_is_read_again_after_a_week(database, mo
 
     answer = await _get("/company-logos/acme.com")
     assert answer.status_code == 200 and answer.content == PNG
+
+
+async def test_requests_for_one_domain_share_one_read(monkeypatch):
+    import threading
+    import time as clock
+
+    import anyio
+
+    reads: list[str] = []
+    started = threading.Event()
+
+    def slow(domain):
+        reads.append(domain)
+        started.set()
+        clock.sleep(0.2)
+        return (PNG, "image/png")
+
+    monkeypatch.setattr(company_logos, "fetch_icon", slow)
+    answers = []
+
+    async def ask():
+        answers.append(await company_logos._read_icon("acme.example"))
+
+    async with anyio.create_task_group() as tg:
+        for _ in range(5):
+            tg.start_soon(ask)
+    assert reads == ["acme.example"]
+    assert answers == [(PNG, "image/png")] * 5
+    assert company_logos._reading == {}
+
+
+async def test_logo_reads_run_in_their_own_small_pool(monkeypatch):
+    import threading
+    import time as clock
+
+    import anyio
+
+    names: set[str] = set()
+    at_once = 0
+    most = 0
+    lock = threading.Lock()
+
+    def read(domain):
+        nonlocal at_once, most
+        with lock:
+            at_once += 1
+            most = max(most, at_once)
+            names.add(threading.current_thread().name)
+        clock.sleep(0.05)
+        with lock:
+            at_once -= 1
+
+    monkeypatch.setattr(company_logos, "fetch_icon", read)
+    async with anyio.create_task_group() as tg:
+        for n in range(12):
+            tg.start_soon(company_logos._read_icon, f"site{n}.example")
+    assert most <= company_logos.LOGO_READS_AT_ONCE
+    assert all(name.startswith("company-logo") for name in names)
+
+
+async def test_too_many_waiting_reads_are_refused_without_reading(monkeypatch):
+    loop_future = __import__("asyncio").get_running_loop().create_future()
+    reads: list[str] = []
+    monkeypatch.setattr(company_logos, "fetch_icon", lambda domain: reads.append(domain))
+    monkeypatch.setattr(company_logos, "MAX_LOGO_READS_WAITING", 1)
+    monkeypatch.setitem(company_logos._reading, "busy.example", loop_future)
+    with pytest.raises(company_logos.Unreachable):
+        await company_logos._read_icon("other.example")
+    assert reads == []
+    loop_future.cancel()

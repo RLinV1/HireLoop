@@ -61,6 +61,7 @@ import socket
 import struct
 import time
 import urllib.error
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -118,6 +119,17 @@ class Unreachable(Exception):
 # Domain -> when (time.monotonic) it may be read again after an `Unreachable`.
 # In memory: a restart is a fair moment to try again.
 _retry_after: dict[str, float] = {}
+
+#: Logo reads run in a pool of their own, at most this many at once, so a burst
+#: of cache misses on the public logo route (each read can take `DEADLINE_S`)
+#: never fills the default thread pool that uploads, resume parsing and PDF
+#: rendering share. Requests for one domain share one read.
+LOGO_READS_AT_ONCE = 4
+#: Domains whose read may be waiting or running at once; past this a miss is
+#: answered as unreachable (no icon this time, asked again on the next request).
+MAX_LOGO_READS_WAITING = 32
+_logo_pool = ThreadPoolExecutor(max_workers=LOGO_READS_AT_ONCE, thread_name_prefix="company-logo")
+_reading: dict[str, asyncio.Future[tuple[bytes, str] | None]] = {}
 
 
 def _check_host(host: str) -> str:
@@ -436,6 +448,21 @@ def fetch_icon(domain: str) -> tuple[bytes, str] | None:
     return None
 
 
+async def _read_icon(domain: str) -> tuple[bytes, str] | None:
+    """`fetch_icon` in the logos' own pool, one read per domain at a time.
+    Raises `Unreachable` without reading when too many reads are waiting."""
+    loop = asyncio.get_running_loop()
+    pending = _reading.get(domain)
+    if pending is None or pending.get_loop() is not loop:
+        if len(_reading) >= MAX_LOGO_READS_WAITING:
+            raise Unreachable("too many logo reads at once")
+        pending = loop.run_in_executor(_logo_pool, fetch_icon, domain)
+        _reading[domain] = pending
+        pending.add_done_callback(lambda done: _reading.pop(domain, None) if _reading.get(domain) is done else None)
+    # Shielded: one request that gives up must not cancel the read the others wait on.
+    return await asyncio.shield(pending)
+
+
 async def cached_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] | None:
     """The domain's icon as a page should draw it (`drawable`), or None."""
     found = await _kept_logo(session, domain)
@@ -472,8 +499,13 @@ async def _kept_logo(session: AsyncSession, domain: str) -> tuple[bytes, str] | 
         if old:
             return old
         raise Unreachable("tried a moment ago")
+    if domain not in _reading and len(_reading) >= MAX_LOGO_READS_WAITING:
+        # Busy, not broken: no pause is set, so the next request reads it.
+        if old:
+            return old
+        raise Unreachable("too many logo reads at once")
     try:
-        found = await asyncio.to_thread(fetch_icon, domain)
+        found = await _read_icon(domain)
     except Exception as error:
         why = str(error) if isinstance(error, Unreachable) else "the read failed"
         logger.warning(
