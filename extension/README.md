@@ -476,8 +476,9 @@ your server didn't record the submit or you went to another site in it. A
 queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
-the queue. On Workday, each next step fills itself once you press Save and
-Continue, and the tab's mark follows. The extension never presses Next for
+the queue. The queue takes no Workday jobs for now (`NOT_YET` in
+`backend/app/auto_apply/hosts.py`): open one yourself, press Fill, and each next
+step fills itself once you press Save and Continue. The extension never presses Next for
 you unless Submit Without Review is on, presses Create Account only as Create Accounts for Me says, and Submit
 only as Submit for me says above.
 

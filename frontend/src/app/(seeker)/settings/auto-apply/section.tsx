@@ -14,7 +14,7 @@ const ROWS = [
   {
     name: "submit_without_review",
     title: "Submit Without Review",
-    line: "Send queued jobs without you reading them first, while Submit for Me is on. That includes answers HireLoop AI wrote, and Workday forms, step by step. You can't take an application back once it is sent. CAPTCHAs, a code the application asks for and questions HireLoop has no answer for still wait for you.",
+    line: "Send queued jobs without you reading them first, while Submit for Me is on. That includes answers HireLoop AI wrote. You can't take an application back once it is sent. CAPTCHAs, a code the application asks for and questions HireLoop has no answer for still wait for you.",
   },
   {
     name: "create_account_for_me",

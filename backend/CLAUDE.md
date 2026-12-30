@@ -850,7 +850,11 @@ without a decision, and do not delete them in passing:
   (`tests/fixtures/`, expected output in `tests/test_resume_parser.py`).
 - **An auto-apply test seeds a supported hiring system's `apply_url`**
   (Greenhouse in most). The queue refuses hosts not in
-  `app/auto_apply/hosts.py` with a 404.
+  `app/auto_apply/hosts.py` with a 404, and Workday too: `NOT_YET` there
+  leaves out a system the extension fills but Auto Apply can't finish alone
+  (Workday wants an account and an emailed link on each company's site;
+  Raymond's call, 2026-12-30). Take it out of `NOT_YET` once it can. The
+  admins' off switch is not for this: it stops the person's own fills too.
 - **A test that counts rows by day** counts back from the start of a day,
   never from "now" by hours, or it fails between 00:00 and 01:00 UTC.
 - **Tectonic tests** (resume PDFs) skip when Tectonic's package bundle is

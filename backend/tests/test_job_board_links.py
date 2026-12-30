@@ -104,3 +104,29 @@ async def test_a_named_form_on_no_hiring_system_is_refused(student, database):
 
     assert res.status_code == 404
     assert res.json()["detail"] == "Auto Apply can't fill this job's hiring system yet."
+
+
+async def test_a_workday_job_is_not_queued_yet_and_says_why(student, database):
+    client, me = student
+    job = await _seed(database, "https://acme.wd5.myworkdayjobs.com/en-US/External/job/Remote/Engineer_R123")
+
+    res = await client.post(f"{me}/applications", json={"job_id": job})
+
+    assert res.status_code == 404
+    assert res.json()["detail"].startswith("Auto Apply doesn't take Workday jobs yet")
+
+
+async def test_a_workday_job_queued_before_is_never_opened(student, database):
+    client, me = student
+    job = await _seed(database, "https://job-boards.greenhouse.io/acme/jobs/8")
+    await client.post(f"{me}/applications", json={"job_id": job})
+    async with database() as session:
+        await session.execute(
+            text("UPDATE job_postings SET apply_url = :url WHERE id = :id"),
+            {"url": "https://acme.wd5.myworkdayjobs.com/en-US/External/job/Remote/Engineer_R124", "id": job},
+        )
+        await session.commit()
+
+    assert (await client.get(f"{me}/applications/next")).json() is None
+    assert (await client.get(f"{me}/applications/next", params={"only": job})).json() is None
+    assert (await client.get(f"{me}/applications/{job}")).json()["job"]["auto_apply"] is False

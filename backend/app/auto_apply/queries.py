@@ -275,12 +275,13 @@ async def fetch_next_application(
 ) -> Application | None:
     """The oldest queued application whose job posting is still open, or
     None when nothing is left to fill. A closed one is passed over: its page
-    is gone. So is each job in `skip`: batch apply's tabs already open. With
+    is gone. So is one auto apply does not take (AUTO_APPLY_SUPPORTED), as a
+    Workday job queued before Workday was left out. So is each job in `skip`: batch apply's tabs already open. With
     `only`, just those jobs count: the ones the student picked in Up Next,
     which may be needs_you too (a form filled before whose tab was closed:
     Up Next's Reopen)."""
     stages = (application_stage.queued, application_stage.needs_you) if only else (application_stage.queued,)
-    query = _applications(applicant_id).where(Job_Application.stage.in_(stages), OPEN)
+    query = _applications(applicant_id).where(Job_Application.stage.in_(stages), OPEN, AUTO_APPLY_SUPPORTED)
     if skip:
         query = query.where(Job_Application.job_id.not_in(skip))
     if only:
