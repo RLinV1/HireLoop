@@ -280,7 +280,7 @@ export function ResumeLists({
       <div className="grid grid-cols-2 items-center gap-2 @xl:flex">
         <SearchField
           id={`${name}-search`}
-          label="Search resumes"
+          label="Search Resumes"
           placeholder="Search by name or job"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
