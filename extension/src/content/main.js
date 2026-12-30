@@ -559,6 +559,21 @@
         if (cleared) setTimeout(() => run(), 0);
         return cleared ? `${line} Refilling your name, contact and jobs from ${option.name}.` : line;
       },
+      onClear: async () => {
+        if (ns.running) throw new Error("HireLoop is still filling. Press Cancel first, or wait.");
+        ns.stopFill();
+        ns.questionButton.remove();
+        submitFor = handsOff = false;
+        const { cleared, left } = ns.fill.clearFilled(results, ns.questionButton.written);
+        const names = left.slice(0, 5).map((r) => ns.text.brief(r.d.label || r.d.aria || r.d.name || "a field", 60));
+        view.notice = [
+          cleared ? `Cleared ${cleared} field${cleared === 1 ? "" : "s"}.` : "Nothing to clear.",
+          left.length ? `Change ${left.length === 1 ? "this one" : "these"} yourself: ${names.join("; ")}${left.length > names.length ? ` and ${left.length - names.length} more` : ""}.` : null,
+        ].filter(Boolean).join(" ");
+        if (recount) recount(true);
+        ns.questionButton.show(document, results, writer);
+        ns.review.show(view);
+      },
       onScore: async ({ resume, refine }) => {
         const page = globalThis.jfhAts.pageRequest({ title: job.title, text: pageText() });
         const reply = await ask({ type: "atsScore", ...page, resume, refine: Boolean(refine) });
@@ -599,8 +614,8 @@
       if (page && reply.ok && reply.data && !ctl.stopped) awaitForm();
       return reply.ok ? reply.data : null;
     });
-    recount = () => {
-      if (ctl !== ns.control || ctl.stopped) return;
+    recount = (cleared = false) => {
+      if (ctl !== ns.control || (ctl.stopped && !cleared)) return;
       counts = tally();
       if (!counts.submit) report();
     };

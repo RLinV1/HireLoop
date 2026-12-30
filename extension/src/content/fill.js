@@ -320,6 +320,77 @@
     return text.slice(0, max);
   }
 
+  const bare = (value) => String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const boxValue = (el) => String((el.isContentEditable || el.getAttribute("contenteditable") === "true" ? el.textContent : el.value) ?? "").trim();
+
+  function untick(input) {
+    if (input.checked) safeClick(input);
+    if (input.checked && input.labels && input.labels[0]) safeClick(input.labels[0]);
+    tickedHere.delete(input);
+    return !input.checked;
+  }
+
+  function blank({ d, value, drafted }) {
+    const { el } = d;
+    if (TEXT_KINDS.has(d.kind) || (d.kind === "combobox" && boxValue(el) && bare(boxValue(el)) === bare(value))) {
+      const now = boxValue(el);
+      if (!now) return null;
+      if (drafted ? submit.typed(el) : bare(now) !== bare(value)) return submit.typed(el) ? null : false;
+      setText(el, "");
+      return !boxValue(el);
+    }
+    if (d.kind === "select") {
+      const now = el.selectedOptions[0];
+      if (!now || bare(now.textContent) !== bare(value)) return null;
+      const empty = Array.from(el.options).find((o) => o !== now && !o.disabled && (!o.value || text.isPlaceholder(o.textContent)));
+      if (!empty) return false;
+      selectOption(el, empty);
+      return el.selectedOptions[0] === empty;
+    }
+    if (d.kind === "checkbox") return el.checked ? untick(el) : null;
+    if (d.kind === "checkboxes") {
+      const ours = d.options.filter((o) => o.el.checked && (value === "Ticked" || `; ${value}; `.includes(`; ${o.label}; `)));
+      return ours.length ? ours.map((o) => untick(o.el)).every(Boolean) : null;
+    }
+    if (d.kind === "radio") {
+      const now = d.options.find((o) => o.el.checked);
+      return now && now.label === value ? false : null;
+    }
+    if (d.kind === "file") {
+      const now = el.files && el.files[0];
+      if (now && now.name !== value) return null;
+      const W = win(el);
+      if (!now || !W.DataTransfer) return false;
+      el.files = new W.DataTransfer().files;
+      fire(el, "input");
+      fire(el, "change");
+      return !el.files.length && !showsFile(uploadBox(el), value);
+    }
+    return false;
+  }
+
+  function clearFilled(results, written = new WeakSet()) {
+    let cleared = 0;
+    const left = [];
+    for (const r of results) {
+      if (!r.d || !r.d.el || !r.d.el.isConnected || r.d.kind === "notice") continue;
+      const drafted = written.has(r.d.el);
+      if (!drafted && !["filled", "review"].includes(r.status)) continue;
+      const out = blank({ d: r.d, value: r.value, drafted });
+      if (out === false) left.push(r);
+      if (!out) continue;
+      cleared += 1;
+      written.delete(r.d.el);
+      targetOf(r.d).removeAttribute("data-jfh");
+      Object.assign(r, {
+        value: undefined, ticked: undefined, preset: undefined,
+        ...(drafted ? { status: "question", reason: undefined } : r.d.required ? { status: "needs", reason: "You cleared this" } : { status: "unmatched", reason: undefined }),
+      });
+      if (r.status !== "unmatched") mark(r.d, r.status);
+    }
+    return { cleared, left };
+  }
+
   function clearMarks(doc) {
     doc.querySelectorAll("[data-jfh]").forEach((n) => n.removeAttribute("data-jfh"));
   }
@@ -1206,7 +1277,7 @@
   }
 
   return {
-    countLeft, answered, watchAnswers, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
+    countLeft, clearFilled, answered, watchAnswers, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
     setText, setNativeValue, cutTo, typeInto, fire, shown, changedSince, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });
