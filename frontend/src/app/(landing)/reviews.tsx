@@ -32,7 +32,7 @@ export function Reviews() {
               {reviews.map((review) => (
                 <li key={review.name} className="flex w-[min(25rem,82vw)] shrink-0">
                   <figure className="bg-well flex w-full flex-col justify-between gap-10 rounded-3xl p-7 sm:p-9">
-                    <blockquote className="font-display text-ink text-xl leading-snug font-medium tracking-[-0.01em] text-pretty sm:text-2xl">
+                    <blockquote className="font-display text-ink text-xl leading-snug font-medium text-pretty [word-spacing:0.05em] sm:text-2xl">
                       “{review.quote}”
                     </blockquote>
                     <figcaption className="flex items-center gap-3">

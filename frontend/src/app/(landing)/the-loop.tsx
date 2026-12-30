@@ -173,7 +173,7 @@ export function TheLoop() {
             </p>
             <p
               key={turn}
-              className="play-in font-display text-ink mt-1 text-2xl leading-[1.1] font-medium tracking-[-0.03em] text-balance md:mt-3 md:text-[2.625rem]"
+              className="play-in font-display text-ink mt-1 text-2xl leading-[1.15] font-medium tracking-[-0.015em] text-balance [word-spacing:0.05em] md:mt-3 md:text-[2.625rem]"
             >
               {STEPS[step].line}
             </p>
