@@ -34,3 +34,14 @@ export function roleTiles<Role extends { value: string }>(roles: Role[], more: b
 }
 
 export const hasMoreRole = (picked: string[]) => picked.some((slug) => MORE_ROLES.includes(slug));
+
+/**
+ * The roles the Role question and Job Preferences offer: every `job_roles`
+ * role (GET /jobs/roles), those with no posting today included, so a tile
+ * such as Nurse or Teacher is there on a stack whose postings hold none.
+ * Falls back to the Role filter's roles (GET /jobs/facets, only those with a
+ * posting) when the full list did not come.
+ */
+export function offeredRoles<Role>(every: Role[], withJobs: Role[]): Role[] {
+  return every.length > 0 ? every : withJobs;
+}

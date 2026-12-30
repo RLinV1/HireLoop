@@ -329,6 +329,19 @@ export type FacetCount = { value: string; jobs: number };
  *  slug, as GET /jobs?role= takes it, and `label` its name. */
 export type JobRoleOption = FacetCount & { label: string };
 
+/** Every `job_roles` role, those with no posting included, with its count
+ *  (`GET /jobs/roles`): what onboarding's Role question and Job Preferences
+ *  offer (onboarding/applicant/role-options). Empty when the API is down. */
+export async function getJobRoles(): Promise<JobRoleOption[]> {
+  await connection();
+  try {
+    const res = await apiGet("/jobs/roles");
+    return res.ok ? ((await res.json()) as JobRoleOption[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Every filter option's count across the whole feed (not narrowed by the
  *  other filters), and the start terms postings name, in calendar order.
  *  `role` is also the Role filter's options: the roles that tag a job, in
