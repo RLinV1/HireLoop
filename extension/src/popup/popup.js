@@ -48,11 +48,14 @@ function show(id) {
     claudeText = "";
   }
   drawConnect(id === "ready");
+  drawEmail(id === "ready");
   showReviews(id === "ready");
 }
 
 let envelopeView = 0;
 let connectView = 0;
+let emailView = 0;
+let emailUrl = "";
 let claudeText = "";
 let claudeExpires = 0;
 let mcpUrl = "";
@@ -110,10 +113,12 @@ function draw(status) {
       ai.hidden = false;
       autoApply.href = new URL("/auto-apply", web).href;
       autoApply.hidden = false;
+      emailUrl = new URL("/settings/notifications", web).href;
     } else {
       link.hidden = true;
       ai.hidden = true;
       autoApply.hidden = true;
+      emailUrl = "";
     }
     show("ready");
   }
@@ -255,6 +260,35 @@ async function drawConnect(ready) {
   $("chatgpt-state").textContent = open ? "Signs in on the website." : "Needs a server with a public https address.";
 }
 
+function emailLine({ connected, address, canSend, error, from, on }) {
+  if (from) return on ? [`HireLoop emails you from ${from}.`, "Manage"] : ["Off. HireLoop can email you when a job is submitted or needs you.", "Turn On Emails"];
+  if (!connected) return ["HireLoop can email you from your own Gmail when a job is submitted or needs you.", "Connect Gmail"];
+  if (!canSend) return [`Connected as ${address}, but HireLoop can't send emails from it.`, "Manage"];
+  if (error) return [`Connected as ${address}. Last send failed: ${error}`, "Manage"];
+  return [on ? `Connected as ${address}.` : `Connected as ${address}, but every email is turned off.`, "Manage"];
+}
+
+async function drawEmail(ready) {
+  const view = ++emailView;
+  if (!ready) {
+    $("email-state").textContent = "";
+    $("email-open").hidden = true;
+    return;
+  }
+  const reply = await send({ type: "emailNotifications" });
+  if (view !== emailView) return;
+  const [line, label] = reply.ok ? emailLine(reply.data) : ["Couldn't check your email notifications.", ""];
+  $("email-state").textContent = label && !emailUrl ? `${line} ${label} in HireLoop's Settings > Notifications.` : line;
+  $("email-open").textContent = label;
+  $("email-open").hidden = !label || !emailUrl;
+}
+
+function refreshEmail() {
+  if (!document.hidden && !$("ready").hidden && !$("home").hidden) drawEmail(true);
+}
+
+$("email-open").addEventListener("click", () => chrome.tabs.create({ url: emailUrl }));
+
 async function copyPrompt(text, app) {
   try {
     await navigator.clipboard.writeText(text);
@@ -368,6 +402,9 @@ function drawWorkday(address) {
 
 const framed = window.top !== window;
 const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage(tabId) { say(""); resetCode(tabId); }, page: drawWorkday });
+window.addEventListener("focus", refreshEmail);
+document.addEventListener("visibilitychange", refreshEmail);
+$("settings").addEventListener("click", refreshEmail);
 
 const CHOICES = {
   "answer-on-fill": "answerOnFill", "overwrite-site": "overwriteSite", "tick-agreements": "tickAgreements", "never-worked-here": "neverWorkedHere", "workday-skills": "workdaySkills",

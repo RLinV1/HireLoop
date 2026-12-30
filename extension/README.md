@@ -144,6 +144,7 @@ the check.
 | `GET /autofill/resumes`, `GET /autofill/resumes/{kind}/{id}/file` | Your resumes, the one this page's form gets (tailored for this job, else starred), and its file, for the form and for **View**. A built resume comes as a PDF. |
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
 | `GET /applicants/{id}/applications/next`, `PUT .../{job_id}/fill`, `POST .../{job_id}/finish` | Auto Apply's queue: the next jobs to open, each tab's fill state, and how a run ended (`src/queue.js`). |
+| `GET /applicants/{id}/gmail`, `GET /applicants/{id}/profile` | Email Notifications in Settings: whether the emails are connected, from which address, and whether any kind is on. The profile is read only when your server sends the emails itself. The panel gets only what the card shows. |
 | `POST /applicants/{id}/gmail/notify` | Asks your server to email you from your own Gmail about a tab that needs you or failed. Quietly not sent when Gmail is not connected or past `GMAIL_NOTICE_DAILY_CAP`. |
 | `POST /applicants/{id}/gmail/code` | Asks your server to look in your Gmail once for the verification code of the page at an address (see "Verification codes from Gmail"). 409 while the switch is off. |
 | `POST /site-accounts/typed` | The email and password you typed on a Create Account form yourself, sent when you press its button. |
@@ -598,6 +599,15 @@ Routes (`backend/app/routers/site_accounts.py`):
 | `POST /site-accounts/for-page` | the account for a Create Account form (made and saved first, or the site's existing one) |
 | `POST /site-accounts/sign-in` | the site's saved accounts, for its Sign In form |
 | `GET /site-accounts`, `POST /site-accounts`, `GET /site-accounts/{id}/password`, `PATCH`, `DELETE` | the Password Manager's list, Add, Show, Change and Remove |
+
+## Email notifications
+
+**Email Notifications** in the panel's Settings shows whether HireLoop can email
+you, and from which address. Its button opens Settings > Notifications on your
+HireLoop website, where you connect. Never add an app password box here or call
+the Google sign-in route from the extension: the sign-in is checked against the
+website's session (`../docs/gmail-notifications.md`). The card reads the state
+again when you open Settings or come back to the panel.
 
 ## Verification codes from Gmail
 
