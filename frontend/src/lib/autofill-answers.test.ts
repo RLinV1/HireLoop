@@ -19,6 +19,9 @@ test("None of these apply answers only the unanswered screeners", () => {
     relative_public_official: "no",
     prior_government_work: "no",
     pending_offers: [],
+    involuntary_discharge: "no",
+    outside_work: "no",
+    criminal_record: "no",
   });
 });
 

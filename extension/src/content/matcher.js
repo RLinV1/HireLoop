@@ -88,6 +88,30 @@
   const EXAMPLES = /\bthis includes but is not limited to\b.*$/;
   const OTHER_CHOICE = /^if (you )?(have )?(select(ed)?|chose|choose|chosen|pick(ed)?|answer(ed)?) other\b/;
   const ABOUT_JOB = /\b(reasons?|why|leav(e|ing)|left|duties|responsibilities|contact|supervisor|manager|salary)\b/;
+  const SCREENER_KINDS = ["select", "radio", "buttons", "combobox", "listbox"];
+  const SCREENER_NOT = /\b(never|not|neither|nor|cannot|you or|friends?|acquaintances?)\b|n['’]t\b/;
+  const RELATIVE = /\b(relatives?|family members?|members? of your family)\b|\brelated (by \w+( or \w+)? )?to (a|an|any|anyone|someone)\b/;
+  const SCREENERS = [
+    { key: "relative_public_official", all: [RELATIVE, /\b(public|government|elected|political) (officials?|office|figure)\b|\bpolitically exposed\b/] },
+    { key: "relatives_at", all: [RELATIVE, /\b(works?|working|employed|employees?)\b/], not: /\b(government|officials?|politic\w*|military|names?|competitors?|clients?|vendors?|suppliers?|auditors?|refer\w*|ever|former\w*|previously|past)\b/ },
+    { key: "involuntary_discharge", all: [/\binvoluntarily (discharged|terminated|separated|dismissed)\b|\b(been|were you)( ever)? (fired|discharged|dismissed|terminated)\b|\b(asked|forced) to resign\b|\bresign(ed)? in lieu\b/], not: /\b(military|armed forces|honou?rabl\w*|contracts?|relatives?)\b/ },
+    { key: "outside_work", all: [/\b(do|will|would|are) you\b/, /\b(intend|intending|plan|planning|continue|hold|engage|engaged|keep|maintain)\b/, /\boutside (entity|employment|business\w*|positions?|activit\w+|jobs?|work|interests?|affiliations?)\b|\b(other|secondary|second|additional) (employment|jobs?|business\w*)\b|\bboard of (directors|a|an|any)\b/], not: /\b(offers?|relocat\w*|appl(y|ied)|interviews?|consider\w*|ever|previous\w*|sponsor\w*|visa|hours|licen[sc]es?|certif\w*)\b/ },
+    { key: "prior_government_work", all: [/\b(have|were|are|did) you\b/, /\b(employed by|work(ed)? (for|at)|employee of|served as|held)\b.*\b(government(al)?|public (official|office)|elected)\b|\b(current or )?former( \w+){0,2} government employee\b/], not: /\b(military|contractors?|contracts?|state owned|publicly funded|currently|clearance|competitors?|vendors?)\b/ },
+    { key: "non_compete", all: [/\b(are|have|do) you\b/, /\bnon ?(compet\w+|solicit\w*)\b|\brestrictive covenants?\b|\b(contracts?|agreements?)\b.*\b(restrict\w*|limit\w*|affect\w*|prevent\w*|prohibit\w*|interfere\w*)\b/], not: /\b(willing|agree to|able to sign|visa|sponsor\w*|authori[sz]\w*|union|collective|lease|notice|bonus|repay\w*)\b/ },
+    { key: "criminal_record", all: [/\b(have|were|are|do) you\b/, /\bconvict(ed|ions?)\b|\b(pled|pleaded|plead) (guilty|no contest)\b|\bfound guilty\b|\bcriminal record\b|\b(committed|engaged in) (\w+ ){0,3}(fraud|tax evasion|embezzlement)\b/], not: /\b(arrest\w*|charged|charges|pending|accused|indict\w*|investigat\w*|relatives?|consent|background check|experience|report\w*|required)\b/ },
+    { key: "referred_at", all: [/^(were|have|are|did) (you|an?)\b/, /\b(you (been )?(personally )?referred( to \w+( \w+){0,4})? by|refer(red)? you)\b/, /\bemployee\b/], not: /\b(names?|agency|recruiters?)\b/ },
+    { key: "pending_offers", all: [/\b(do|have|are) you\b/, /\b(pending|outstanding|competing|other|existing) (job |employment )?offers?\b/] },
+  ];
+
+  function screenerOf(d) {
+    const label = String(d.label || d.aria || "");
+    if (!SCREENER_KINDS.includes(d.kind) || !label.includes("?") || FOLLOW_UP.test(norm(label))) return null;
+    const asked = norm(questionOf(label));
+    if (SCREENER_NOT.test(asked)) return null;
+    const rule = SCREENERS.find((s) => s.all.every((re) => re.test(asked)) && !(s.not && s.not.test(asked)));
+    return rule ? rule.key : null;
+  }
+
   const YES_NO_KEYS = new Set([
     "located_in_us", "work_authorized_us", "needs_sponsorship", "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person",
     "willing_to_relocate", "near_or_relocate", "onsite_ok", "age_18_or_over", "age_16_or_over", "is_student",
@@ -430,6 +454,9 @@
     if (EEO.includes(d.kind) && ((/^(i|by)\b/.test(h.primary) && CONSENT.test(h.primary)) || /\b(agree|consent) to (receiv(e|ing)|be(ing)? contacted)\b/.test(h.primary))) {
       return { key: "consent", via: "rule" };
     }
+
+    const screener = screenerOf(d);
+    if (screener) return { key: screener, via: "screener" };
 
     if (OTHER_PERSON.test(h.primary) || OTHER_PERSON.test(h.secondary)) {
       // A written question about someone else is still drafted on request

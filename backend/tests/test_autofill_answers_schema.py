@@ -46,6 +46,9 @@ def test_application_answers_read_back_and_a_wrong_shape_reads_as_unanswered():
         "relatives_at": [],
         "pending_offers": "none",
         "non_compete": "no",
+        "involuntary_discharge": "no",
+        "outside_work": "yes",
+        "criminal_record": "maybe",
     }
     answers = answers_from_bank(bank)
     assert answers.onsite_ok == "yes"
@@ -56,6 +59,9 @@ def test_application_answers_read_back_and_a_wrong_shape_reads_as_unanswered():
     assert answers.relatives_at == []
     assert answers.pending_offers is None
     assert answers.non_compete == "no"
+    assert answers.involuntary_discharge == "no"
+    assert answers.outside_work == "yes"
+    assert answers.criminal_record is None
     assert answers.referred_at is None
 
 
