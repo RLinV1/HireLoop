@@ -1,12 +1,10 @@
-import { DownloadSimpleIcon } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 
-import { DESKTOP_DOWNLOAD_URL } from "@/lib/auto-apply-desktop";
 import { cn } from "@/lib/cn";
 import { SHARE_DEFAULTS, SHARE_IMAGE } from "@/lib/share-card";
 
-import { PrimaryButton, SecondaryButton } from "./buttons";
+import { PrimaryButton } from "./buttons";
 import { ClosingCta } from "./closing-cta";
 import { ClosingOrbit } from "./closing-orbit";
 import { getStarted, hero, homeDescription, site } from "./data";
@@ -93,10 +91,9 @@ export default function LandingPage() {
                   both are drawn, and landing.css shows one by <html
                   data-signed-in>, so the page stays prerendered). The hero
                   offered "Sign up" to a student the header already greeted
-                  with Open HireLoop (2026-11-21). Then Download for Mac
-                  (KAN-922) as a `SecondaryButton`, only while there is a
-                  build. The row wraps, so a third button needs no other
-                  change. */}
+                  with Open HireLoop (2026-11-21). The apps are offered on the
+                  Download page, not here (2026-12-28). The row wraps, so
+                  another button needs no other change. */}
               <div
                 className="hero-reveal mt-7 flex w-full flex-col flex-wrap items-center justify-center gap-3 sm:flex-row"
                 style={{ "--rd": ".4s" } as CSSProperties}
@@ -119,12 +116,6 @@ export default function LandingPage() {
                     </PrimaryButton>
                   }
                 />
-                {DESKTOP_DOWNLOAD_URL && (
-                  <SecondaryButton href={site.download.href}>
-                    <DownloadSimpleIcon aria-hidden className="size-5" />
-                    Download for Mac
-                  </SecondaryButton>
-                )}
                 <SessionSwap
                   signedOut={
                     <div className="w-full text-center sm:basis-full">
