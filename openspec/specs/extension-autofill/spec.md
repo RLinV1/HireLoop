@@ -226,7 +226,7 @@ toolbar icon and its keyboard shortcut, unless the user chose to open it on
 top of the page. In the side panel it SHALL draw nothing over the page except
 the Autofill with HireLoop AI button and note. The panel SHALL offer connecting
 to the server, signing in, the review with its Fill button, and Settings
-(where HireLoop opens, tracking, Autofill button, Auto Apply, Connect Claude,
+(where HireLoop opens, tracking, Autofill button, Auto Apply, Connect Your AI,
 account links).
 
 #### Scenario: Open from the toolbar
@@ -2489,3 +2489,10 @@ After the automatic fill of a code, the extension SHALL press Verify only in a t
 #### Scenario: The form asks for more
 - **WHEN** the form also has another box to fill in, a password box or a CAPTCHA
 - **THEN** nothing is pressed
+
+### Requirement: The review says when HireLoop submits
+The review SHALL tell the user to review every field, and that HireLoop submits only in Auto Apply with Submit for Me on.
+
+#### Scenario: Read the review's footer
+- **WHEN** a page's review is shown
+- **THEN** its footer does not claim that HireLoop never submits
