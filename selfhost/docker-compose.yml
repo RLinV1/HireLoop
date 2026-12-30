@@ -192,7 +192,7 @@ services:
 
   # The Supabase gateway (SUPABASE_URL): /auth/v1 -> auth, /storage/v1 -> storage
   supabase:
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     restart: unless-stopped
     depends_on:
       auth:
