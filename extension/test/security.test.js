@@ -393,6 +393,13 @@ test("a new server or account ends the reviews in every tab, from the worker", a
   changed({ apiUrl: { newValue: "https://new.example" } }, "local");
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(JSON.parse(JSON.stringify(w.tabMessages)), [{ tabId: 3, message: { type: "reviewReset" } }, { tabId: 4, message: { type: "reviewReset" } }]);
+  w.tabMessages.length = 0;
+  changed({ accessToken: { oldValue: "a", newValue: "b" } }, "session");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(w.tabMessages.length, 0, "a renewed session keeps every review");
+  changed({ accessToken: { oldValue: "b" } }, "session");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(w.tabMessages.length, 2, "signing out ends every review");
 });
 
 test("Forget server takes back the host access asked for the server and the web app", async () => {

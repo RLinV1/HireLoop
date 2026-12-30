@@ -209,6 +209,26 @@ try {
     return page;
   }
 
+  await check("closing the panel and opening it again shows the same review", async () => {
+    const page = await fill("greenhouse-like.html?reopen");
+    await page.bringToFront();
+    const read = () => popup.evaluate(() => {
+      const shown = document.querySelector(".review:not([hidden])");
+      return { id: shown?.dataset.review, chips: [...(shown?.querySelector("#jfh-panel-host")?.shadowRoot.querySelectorAll(".chip") || [])].map((c) => c.textContent) };
+    });
+    await until(async () => Boolean((await read()).id), "the review");
+    const before = await read();
+    await popup.goto("about:blank");
+    await page.waitForTimeout(500);
+    assert.ok(await page.locator("[data-jfh]").count(), "the fields stay marked");
+    await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
+    await page.bringToFront();
+    await until(async () => Boolean((await read()).id), "the review again");
+    assert.deepEqual(await read(), before);
+    await page.close();
+    await popup.bringToFront();
+  });
+
   await check("a failed fill gives back an enabled Fill button", async () => {
     const page = await context.newPage();
     await page.goto("chrome://version/");
