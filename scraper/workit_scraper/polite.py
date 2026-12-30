@@ -33,6 +33,12 @@ DEFAULT_DELAY_S = 0.1
 #: "Crawl-delay: 86400" would hold a lane for a day.
 MAX_CRAWL_DELAY_S = 60.0
 
+#: How much of a robots.txt is read: Google's limit of 500 KiB (RFC 9309 section
+#: 2.5 asks for at least 500 KiB), and at most this many lines of it. The rest is
+#: ignored, as Google ignores it, so a huge file can't stall a run or the API.
+MAX_ROBOTS_BYTES = 500 * 1024
+MAX_ROBOTS_LINES = 50_000
+
 #: Providers that give each company its own subdomain (`acme.bamboohr.com`,
 #: `Provider.subdomains`): one origin, and one robots.txt, per board, but one
 #: provider's servers behind them all. Their origins share one pace, so a lane of
@@ -134,10 +140,14 @@ class _Rules(RobotFileParser):
     """
 
     def parse(self, lines: Iterable[str]) -> None:
-        lines = list(lines)
+        # urllib's own parser is never run: `can_fetch` and `crawl_delay` read
+        # only `_groups` and `_delays`, and on Python 3.13 urllib merges
+        # repeated agents in a way that took minutes on a hostile file (the
+        # API reads robots.txt for a company logo, a public route).
+        lines = list(lines)[:MAX_ROBOTS_LINES]
         self._delays = _crawl_delays(lines)
         self._groups = _groups(lines)
-        super().parse(lines)
+        self.modified()
 
     def can_fetch(self, useragent: str, url: str) -> bool:
         parts = urlsplit(url)
@@ -165,20 +175,30 @@ class _Rules(RobotFileParser):
         for agent, seconds in delays.items():
             if agent and agent != "*" and agent in token:
                 return seconds
-        if "*" in delays:
-            return delays["*"]
-        stated = super().crawl_delay(useragent)
-        return float(stated) if stated is not None else None
+        return delays.get("*")
 
 
 def _crawl_delays(lines: Iterable[str]) -> dict[str, float | None]:
     """Each user agent a robots.txt names, with its group's Crawl-delay in seconds
     (None when the group states none, or no number). A group is its run of
     User-agent lines and the rules after them, as urllib reads it; an agent named in
-    two groups keeps the first delay stated."""
+    two groups keeps the first delay stated.
+
+    Linear in the file's length: each group's first Crawl-delay is found once and
+    given to its agents when the group ends, where a loop over the group's agents
+    for every rule line took tens of seconds on a large file."""
     delays: dict[str, float | None] = {}
     agents: list[str] = []
+    stated: float | None = None
     in_rules = False
+
+    def close() -> None:
+        if stated is None:
+            return
+        for agent in agents:
+            if delays[agent] is None:
+                delays[agent] = stated
+
     for line in lines:
         field, colon, value = line.split("#", 1)[0].partition(":")
         if not colon:
@@ -186,15 +206,16 @@ def _crawl_delays(lines: Iterable[str]) -> dict[str, float | None]:
         field, value = field.strip().lower(), value.strip()
         if field == "user-agent":
             if in_rules:
-                agents, in_rules = [], False
+                close()
+                agents, stated, in_rules = [], None, False
             agents.append(value.lower())
             delays.setdefault(value.lower(), None)
         elif agents and field in ("allow", "disallow", "crawl-delay", "request-rate"):
             in_rules = True
-            seconds = _seconds(value) if field == "crawl-delay" else None
-            for agent in agents:
-                if delays[agent] is None:
-                    delays[agent] = seconds
+            if field == "crawl-delay" and stated is None:
+                stated = _seconds(value)
+    if in_rules:
+        close()
     return delays
 
 
@@ -232,7 +253,7 @@ def _read_robots(origin: str, get: Get | None = None) -> RobotFileParser | None:
         return None
     except (OSError, ValueError):  # DNS, refused, timeout, body too large: unreachable
         return None
-    text = body.decode("utf-8", "replace")
+    text = body[:MAX_ROBOTS_BYTES].decode("utf-8", "replace")
     parser.parse((text.lower() if _folds(origin) else text).splitlines())
     return parser
 

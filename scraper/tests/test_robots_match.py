@@ -151,3 +151,40 @@ def test_a_hostile_file_finishes_fast() -> None:
     parser.parse(text.splitlines())
     assert parser.can_fetch("hireloop-scraper", "https://example.test/" + "a" * 10_000)
     assert time.monotonic() - began < 5
+
+
+def test_a_huge_file_is_read_fast_and_only_its_first_500_kib() -> None:
+    # Many agents, then many rules: the Crawl-delay pass once looped over every
+    # agent for every rule line, which took tens of seconds at this size.
+    group = "User-agent: bot\n" * 20_000 + "Disallow: /private\n" * 20_000 + "Crawl-delay: 2\n"
+    body = (group + "User-agent: *\nDisallow: /late\n" + "#" * 2_000_000).encode()
+    began = time.monotonic()
+    parser = polite._read_robots("https://example.test", get=lambda url, timeout: body)
+    assert parser is not None
+    assert time.monotonic() - began < 5
+    assert not parser.can_fetch("bot", "https://example.test/private")
+    assert parser.crawl_delay("bot") is None, "the Crawl-delay past 500 KiB is ignored"
+
+
+def test_crawl_delay_is_the_groups_first_number() -> None:
+    parser = polite._Rules()
+    parser.parse(
+        [
+            "User-agent: a",
+            "User-agent: b",
+            "Disallow: /x",
+            "Crawl-delay: soon",
+            "Crawl-delay: 1.5",
+            "Crawl-delay: 9",
+            "User-agent: a",
+            "Crawl-delay: 4",
+            "User-agent: c",
+            "Disallow: /",
+            "User-agent: d",
+        ]
+    )
+    assert parser.crawl_delay("a") == 1.5, "an agent named twice keeps the first delay"
+    assert parser.crawl_delay("b") == 1.5
+    assert parser.crawl_delay("c") is None
+    assert parser.crawl_delay("d") is None
+    assert parser.crawl_delay("other") is None
