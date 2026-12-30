@@ -12,6 +12,8 @@ The app adds:
   Need Me** in the icon's menu. On a Mac, the Dock icon shows the count.
 - **Open at Login** in the icon's menu, so the notifications keep coming.
 - **View > Appearance**: System, Light or Dark.
+- **The last page**: the app opens on the page you left, while you are still
+  signed in.
 - **File > Change Server**: signs you out (the session ends on the server
   too) and asks for another address.
 

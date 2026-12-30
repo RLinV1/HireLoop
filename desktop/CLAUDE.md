@@ -173,6 +173,12 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   the desktop's autostart entry, `~/.config/autostart/hireloop.desktop`
   (`core/autostart.ts`, the path quoted as the Desktop Entry spec asks),
   starting the AppImage's own file when run from one (`APPIMAGE`).
+- **The last page** (`src/core/last-page.ts`): a start opens the page the person
+  left, kept in `settings.json`. Only the applicant's own pages, and only the
+  path, never what follows `?`. Any other page, the sign-in page too, clears it,
+  so the next person to sign in never opens someone else's. A page the website
+  answers with an error opens `/go-home`. A new top-level website page needs its
+  name in the list there.
 - **Light and dark** (View > Appearance: System, Light, Dark, kept in
   settings). It sets `nativeTheme.themeSource`, so every page in the app
   reports that theme through `prefers-color-scheme`: the website follows on

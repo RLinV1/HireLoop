@@ -17,6 +17,8 @@ import { isProviderSignIn } from "../core/web-sign-in.ts";
 import type { WebStatus } from "../shared/ipc.ts";
 import { canKeep } from "./keeps-secrets.ts";
 
+const START_PAGE = "/go-home";
+
 export class Website {
   private view: WebContentsView | null = null;
   private status: WebStatus = { phase: "none", address: null };
@@ -66,9 +68,9 @@ export class Website {
     return this.status;
   }
 
-  open(address: string) {
+  open(address: string, page = START_PAGE) {
     this.destroyView();
-    this.createView(address);
+    this.createView(address, page);
   }
 
   close() {
@@ -99,7 +101,7 @@ export class Website {
     if (wc) wc.setZoomLevel(step === 0 ? 0 : wc.getZoomLevel() + step * 0.5);
   }
 
-  private createView(address: string) {
+  private createView(address: string, page: string) {
     const view = new WebContentsView({
       webPreferences: {
         partition: Website.partition(),
@@ -158,6 +160,9 @@ export class Website {
       if (this.status.phase !== "shown") this.set({ phase: "shown", address });
     });
     wc.on("did-navigate", (_e, url) => this.moved(url));
+    wc.once("did-navigate", (_e, _url, code) => {
+      if (page !== START_PAGE && code >= 400) void wc.loadURL(`${address}${START_PAGE}`).catch(() => {});
+    });
     wc.on("did-navigate-in-page", (_e, url, isMainFrame) => {
       if (isMainFrame) this.moved(url);
     });
@@ -180,7 +185,7 @@ export class Website {
       Menu.buildFromTemplate(items).popup({ window: this.win });
     });
     this.set({ phase: "loading", address });
-    void wc.loadURL(`${address}/go-home`).catch(() => {
+    void wc.loadURL(`${address}${page}`).catch(() => {
       // did-fail-load reports it.
     });
   }
