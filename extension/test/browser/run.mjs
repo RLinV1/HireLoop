@@ -86,6 +86,7 @@ const api = http.createServer((req, res) => {
         suggestions: [{ priority: "high", text: "The posting asks for Go. If you have used it, name it in your skills.", by: "rules" }],
       });
     }
+    if (req.url === "/autofill/claude/token") return json(res, 200, { has_token: false, expires_at: null, mcp_url: `http://localhost:${API_PORT}/mcp` });
     if (req.url === "/autofill/ai") return json(res, 200, { writer: "local", local: true, claude: false, drafts_left: 9 });
     if (req.url === "/autofill/draft") return json(res, 200, { answer: "At Acme I built a billing service in Python.", missing: [], placeholders: [], uses_left: 9 });
     if (req.url === "/site-accounts/for-page" && req.method === "POST") {
@@ -831,7 +832,7 @@ try {
   await check("the API saw only the extension's own calls, all authenticated after sign-in", async () => {
     const paths = new Set(seen.map((s) => s.url.split("?")[0].replace(/[0-9a-f-]{36}/g, ":id")));
     assert.deepEqual([...paths].sort(), [
-      "/applicants/:id/applications/:id/sent", "/applicants/:id/gmail/notify", "/autofill/ai", "/autofill/ats-score", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
+      "/applicants/:id/applications/:id/sent", "/applicants/:id/gmail/notify", "/autofill/ai", "/autofill/ats-score", "/autofill/claude/token", "/autofill/config", "/autofill/cover-letter", "/autofill/draft", "/autofill/me", "/autofill/resumes",
       "/autofill/resumes/built/:id/file", "/autofill/resumes/uploaded/:id/file",
       "/autofill/session", "/jobs/:id/applied", "/jobs/added-by-link", "/site-accounts/for-page", "/site-accounts/sign-in",
     ]);
