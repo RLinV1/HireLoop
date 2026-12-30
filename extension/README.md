@@ -229,6 +229,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      the score uses the job you saved in HireLoop when the address matches.
    - **Needs you**: required fields your data does not answer, with the reason.
      Answer one on the page and **Fill again** drops it from the list.
+     A decline you saved that the form does not offer is listed only when the
+     question is required; an optional one stays blank.
      A question that only looks like a saved answer is left to you, not guessed:
      work authorization or sponsorship for another country (or on a job that
      looks to be outside the United States, unless the question names it), a
