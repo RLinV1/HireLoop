@@ -90,7 +90,7 @@ Python tooling.
   writer). A box with text never gets one, nor do cover letter fields or
   questions that check for a bot. With **Answer Written Questions
   Automatically** (Settings, on by default, Raymond's call, 2026-12-26) Fill
-  also drafts every empty one by itself; off, nothing is drafted until the
+  also drafts every empty one by itself, except a follow-up ("If yes, ..."); off, nothing is drafted until the
   press. A form holding an answer HireLoop AI wrote is never submitted for the
   user (`holdsWritten`), unless they turned on **Submit Without Review**
   (Settings > Auto Apply, off by default, Raymond's call, 2026-12-27). That
@@ -113,7 +113,7 @@ Python tooling.
   `extension/test/never-submit.test.js` enforces it). It ticks terms,
   privacy-policy, data-processing and required agreement boxes, and consent to
   messages about the application, on account pages too, unless Tick Agreement
-  Boxes for Me is off; never marketing or a box that states a fact about the
+  Boxes for Me is off; never marketing, a promise about using AI or a box that states a fact about the
   user (Raymond's calls, 2026-12-25 and 2026-12-27). It presses
   I Agree on a site's own privacy or terms notice, never on anything else
   (`noticeButton`; Raymond's call, 2026-12-27). It fills an emailed

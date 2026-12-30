@@ -342,6 +342,8 @@ button and its note are the only other things drawn on the page.
   another, once your saved answers from last time are back. The first draft
   that fails, or a spent daily limit, stops the rest and says why under its
   box. Pressing Fill again, or signing out, stops them too. Closing the panel does not.
+  A follow-up to another answer ("If yes, ...", `isFollowUp`) waits for a press,
+  and a box for another person's name, email or phone is never drafted.
 - **A form with an answer HireLoop AI wrote is never submitted for you**, even
   with Submit for me on: it waits for you to read it. A queued form that is
   complete without its optional questions is submitted with them blank, as
@@ -736,7 +738,8 @@ storage. The code box finder is `src/content/code.js`, the wait is
 - Custom dropdowns are best effort. If a list does not open or no option
   clearly matches, the closest one is picked and marked to check for the
   facts in `CLOSEST` (`src/content/options.js`); any other field is left for
-  you. A New York City borough also tries "New York City". Lists are opened with a whole
+  you. An option that rules the saved field out ("Engineering (Non-Computer
+  Science)") is never its match. A New York City borough also tries "New York City". Lists are opened with a whole
   press (pointer and mouse down and up, then click), because Greenhouse's
   live forms ignore a lone mousedown or ArrowDown, and a searching list is
   pressed open before typing, because Greenhouse searches its schools and

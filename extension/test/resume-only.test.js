@@ -49,6 +49,13 @@ test("a Workday transcript upload stays empty and is reported", async () => {
   assert.match(r.reason, /transcript/i);
 });
 
+test("an upload's note leaves out the box's own button words", async () => {
+  const { doc } = page(`<h2>Documents</h2>${dropZone("u1", "Additional AttachmentsCover Letter, Portfolio, etcUpload Fileor drag and drop here")}`);
+  const results = await run(doc);
+  const reason = results.find((x) => x.d.el.id === "u1").reason;
+  assert.match(reason, /Additional Attachments Cover Letter, Portfolio, etc\)$/);
+});
+
 test("the Resume/CV upload still gets the resume", async () => {
   const { doc, attached } = page(`<h2>My Experience</h2>${dropZone("resumeAttachments", "Resume/CV")}`);
   const results = await run(doc);
