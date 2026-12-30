@@ -673,7 +673,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeStatusOf", "gmailCodes",
+  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeStatusOf", "gmailCodes", "emailNotifications",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -947,6 +947,22 @@ async function gmailCodes() {
   const asked = sessionsEnded;
   const { gmail_codes: said } = await api("/autofill/me");
   return asked === sessionsEnded && ["on", "off"].includes(said) ? said : null;
+}
+
+async function emailNotifications() {
+  const asked = sessionsEnded;
+  const id = await applicantId();
+  const gmail = await api(`/applicants/${id}/gmail`);
+  const kinds = gmail.notices_from ? await api(`/applicants/${id}/profile`) : gmail;
+  if (asked !== sessionsEnded) throw new ApiError("Sign in from the HireLoop side panel first.", 401);
+  return {
+    connected: gmail.connected,
+    address: gmail.address,
+    canSend: gmail.can_send !== false,
+    error: gmail.last_error,
+    from: gmail.notices_from || null,
+    on: Boolean(kinds.notify_submitted || kinds.notify_needs_input || kinds.notify_errors),
+  };
 }
 
 async function startCodeWait(tabId, url, kept) {
@@ -1766,6 +1782,8 @@ async function handle(message, sender) {
       return ((await session.get("codeStatus")).codeStatus || {})[tabOf(message, sender)] || null;
     case "gmailCodes":
       return gmailCodes();
+    case "emailNotifications":
+      return emailNotifications();
     case "codeCheckNow":
       return codeCheckNow(tabOf(message, sender));
     case "siteAccountTyped":
