@@ -110,7 +110,7 @@ export function ListingCard({
         timing: job.posted_at ? formatPosted(job.posted_at) : NOT_LISTED,
         ...listingFacts(job),
       }}
-      // The card's top right: Not Interested (while it is live) and Save, as
+      // The card's top right: Not Interested and Save, as
       // bare glyphs on the white card, then "⋯" with Already Applied? and
       // Share (./job-more-menu). Save sat in the action row beside Tailor
       // and Apply until 2026-11-09; the user wanted the quick verdicts apart
@@ -118,7 +118,7 @@ export function ListingCard({
       headerAction={
         <div className="flex items-center gap-4">
           <AskScoutButton id={job.id} title={job.title} company={job.company} quiet />
-          <NotInterestedButton title={job.title} quiet />
+          <NotInterestedButton jobId={job.id} title={job.title} stage={stage} />
           <SaveJobButton jobId={job.id} title={job.title} stage={stage} quiet />
           <JobMoreMenu
             jobId={job.id}

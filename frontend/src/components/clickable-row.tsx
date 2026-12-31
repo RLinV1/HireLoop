@@ -57,6 +57,7 @@ export function ClickableRow({
     <TableRow
       onClick={open}
       data-pending={pending || undefined}
+      data-shortcut-row
       className={cn(
         "group/row data-pending:bg-hover data-pending:*:bg-hover cursor-pointer",
         className,

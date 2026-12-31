@@ -3,6 +3,7 @@
 import { addedJobCall, applicantCall, encodeId } from "@/lib/applicant-call";
 
 import type { ApplicationStage } from "../auto-apply/actions";
+import type { Offer } from "./offers";
 
 /**
  * The Applications Tracker's own writes (KAN-413), through the API's routes
@@ -140,6 +141,13 @@ export async function acceptUpdate(eventId: string, jobId: string | null) {
   });
 }
 
+export async function saveOffer(jobId: string, offer: Offer) {
+  return send(`/applications/${encodeId(jobId)}/offer`, {
+    method: "PUT",
+    body: JSON.stringify(offer),
+  });
+}
+
 /** An update's dismiss cross (POST
  *  .../events/{event_id}/dismiss): it stays off the tracker. */
 export async function dismissUpdate(eventId: string) {
@@ -163,5 +171,12 @@ export async function setApplyBy(jobId: string, applyBy: string | null) {
   return send(`/applications/${encodeId(jobId)}/apply-by`, {
     method: "PUT",
     body: JSON.stringify({ apply_by: applyBy }),
+  });
+}
+
+export async function saveNotes(jobId: string, notes: string) {
+  return send(`/applications/${encodeId(jobId)}/notes`, {
+    method: "PUT",
+    body: JSON.stringify({ notes }),
   });
 }

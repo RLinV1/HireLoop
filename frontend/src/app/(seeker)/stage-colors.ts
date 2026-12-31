@@ -144,6 +144,7 @@ export const STAGE_COLOR: Record<
 export const KIND_STAGE: Record<EventKind, StageKey> = {
   applied: "applied",
   "apply-by": "applied",
+  "answer-by": "offer",
   closes: "in_progress",
   interview: "interviewing",
   assessment: "interviewing",
@@ -162,6 +163,7 @@ export const KIND_STAGE: Record<EventKind, StageKey> = {
 export const KIND_ICON: Record<EventKind, ComponentType<{ className?: string }>> = {
   applied: STAGE_ICON.applied,
   "apply-by": FlagIcon,
+  "answer-by": HourglassMediumIcon,
   closes: HourglassMediumIcon,
   interview: STAGE_ICON.interviewing,
   assessment: ClipboardTextIcon,

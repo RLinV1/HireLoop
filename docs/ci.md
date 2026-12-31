@@ -13,7 +13,7 @@ each one yourself.
 | Scraper | ruff, tests, and that `python3 -m workit_scraper` starts with nothing installed | `cd scraper && uvx ruff check . && uvx pytest && python3 -m workit_scraper --help` |
 | Extension | the syntax check, unit tests, the store zip, and the browser tests in a real headless Chrome against a stand-in API | `cd extension && npm run lint && npm test && npm run package && CHROME_PATH=... npm run test:browser` |
 | Frontend | App parity (copies match `shared/`), ESLint, Prettier, TypeScript, unit tests | `node shared/sync.mjs --check`, then `cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test` |
-| Android | the app's `core` unit tests and a debug APK, kept as the run's artifact (`.github/workflows/android.yml`, only when `android/` changes) | `android/CLAUDE.md` |
+| Android | the app's `core` unit tests a debug APK, kept as the run's artifact, and an unsigned release build (`.github/workflows/android.yml`, only when `android/` changes) | `android/CLAUDE.md` |
 | Compose stack | both Docker images build, the whole stack starts and is healthy, the smoke test, the extension end to end | below |
 | Terraform | `fmt` and `validate` for `infra/` | `terraform fmt -check -recursive infra`, then in each of `infra/aws`, `infra/aws/bootstrap`, `infra/gcp` and `infra/gcp/bootstrap`: `terraform init -backend=false && terraform validate` |
 | Secrets, audits, Trivy | gitleaks (blocks); dependency audits (`frontend` and `extension` without dev tools, `desktop` with them, since Electron and electron-builder are what its installers are built from; Python) and the Terraform config scan (report only) | the comments in `ci.yml` |
@@ -185,7 +185,9 @@ It starts HireLoop the way a new user does (`README.md`):
    `.env.example`.
 2. `docker compose config` checks the Compose file, and `docker compose build`
    builds the api and web images. Before the build it validates both live
-   hosts' Caddyfiles, which no other check reads before a deploy.
+   hosts' Caddyfiles, which no other check reads before a deploy, and the
+   Compose file for a release's own images. The web image is built with no
+   settings, as a release's is; the smoke test checks that they reach the pages.
 3. `docker compose up -d --wait` starts every service and waits for each health
    check. Ollama and the monitoring sit behind Compose profiles, so they are
    left out.

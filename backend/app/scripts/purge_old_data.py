@@ -1,7 +1,7 @@
 """
 Deletes data past its retention period (KAN-482): the periods and tables
-are app/services/retention.py's RETENTION. Run daily by
-.github/workflows/retention-purge.yml. Logs how many rows it deleted per
+are app/services/retention.py's RETENTION. The `jobs` service does the same
+after each round (job_refresh.py); this runs it by hand. Logs how many rows it deleted per
 table, never their contents. `--dry-run` counts what it would delete and
 deletes nothing.
 

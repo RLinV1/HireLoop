@@ -109,6 +109,13 @@
             continue;
           }
           if (isControl(node) && node.tagName !== "BUTTON") buffer = [];
+          if (drawnAnswer(node)) {
+            buffer = [];
+            let next = walker.nextSibling();
+            while (!next && walker.parentNode()) next = walker.nextSibling();
+            node = next;
+            continue;
+          }
           if (node.tagName === "LABEL" && node.control && node.control !== el && !el.contains(node.control)) {
             // Another control's label: its words are that control's.
             buffer = [];
@@ -331,6 +338,59 @@
     return !el.disabled && !el.readOnly && el.getAttribute("aria-disabled") !== "true" && el.getAttribute("aria-readonly") !== "true";
   }
 
+  function drawnAnswer(el) {
+    return el.getAttribute("role") === "radio" && !["INPUT", "BUTTON"].includes(el.tagName) && !el.querySelector("input");
+  }
+
+  function namelessSet(el) {
+    const nameless = "input[type='radio']:not([name]), input[type='radio'][name='']";
+    for (let n = el.parentElement; n && !/^(FORM|BODY)$/.test(n.tagName); n = n.parentElement) {
+      if (n.querySelectorAll(nameless).length > 1) return n;
+    }
+    return null;
+  }
+
+  function radioSet(el) {
+    for (let n = el; n; n = n.getRootNode().host) {
+      const set = n.closest("[role='radiogroup']");
+      if (set) return set.querySelector("input[type='radio']") ? null : set;
+    }
+    return null;
+  }
+
+  const saysRequired = (label) => /\brequired$|[^\s\w]required$/i.test(label);
+  const plainLabel = (label) => label.replace(/\s*required$/i, "").replace(/^\d{1,2}[.)]\s+/, "");
+
+  function drawnRadios(set) {
+    const said = byIds(set, "aria-labelledby") || cleanLabel(set.getAttribute("aria-label") || "") || precedingText(set, 6);
+    const d = base(set, "buttons", plainLabel(said));
+    d.aria = "";
+    d.required = d.required || saysRequired(said) || Boolean(set.closest("[required]"));
+    return d;
+  }
+
+  function drawnOption(el) {
+    const label = cleanLabel(el.getAttribute("aria-label") || "") || textOf(el) || (el.shadowRoot ? cleanLabel(Array.from(el.shadowRoot.querySelectorAll("label, slot")).map((n) => n.textContent).join(" ")) : "") || cleanLabel(el.getAttribute("label") || "");
+    return { label, value: label, el };
+  }
+
+  function shadowList(el) {
+    if (el.getAttribute("role") !== "button" || !el.hasAttribute("aria-expanded")) return null;
+    const root = el.getRootNode();
+    return root.host ? root.querySelector("[role='listbox']") : null;
+  }
+
+  function shadowSelect(el) {
+    const root = el.getRootNode();
+    const names = (el.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean)
+      .map((id) => root.getElementById(id)).filter((n) => n && !el.contains(n));
+    const said = cleanLabel(names.map(labelText).join(" ")) || cleanLabel(root.host.getAttribute("label") || "") || precedingText(root.host, 6);
+    const d = base(el, "listbox", plainLabel(said));
+    d.required = d.required || saysRequired(said) || root.host.hasAttribute("required") || shadowList(el).getAttribute("aria-required") === "true";
+    d.filled = listFilled(el);
+    return d;
+  }
+
   function drawnRadio(input) {
     return input.type === "radio" && input.parentElement ? input.parentElement.closest("[role='radio']") : null;
   }
@@ -496,7 +556,7 @@
   }
 
   function pressed(el) {
-    return el.getAttribute("aria-pressed") === "true" || /\b(active|selected|is-selected|checked)\b/.test(el.className);
+    return el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-checked") === "true" || /\b(active|selected|is-selected|checked)\b/.test(el.className);
   }
 
   function filledNow(d) {
@@ -566,11 +626,28 @@
     const out = [];
     const grouped = new Map();
     const answerGroups = new Set();
+    const radioSets = new Map();
     const elements = allElements(root.body || root);
 
     for (const el of elements) {
       if (insidePanel(el)) continue;
       const tag = el.tagName;
+      if (drawnAnswer(el)) {
+        const set = radioSet(el);
+        if (!set || !visible(el) || el.getAttribute("aria-disabled") === "true") continue;
+        if (!radioSets.has(set)) {
+          radioSets.set(set, drawnRadios(set));
+          out.push(radioSets.get(set));
+        }
+        const d = radioSets.get(set);
+        d.options.push(drawnOption(el));
+        d.filled = d.filled || pressed(el);
+        continue;
+      }
+      if (shadowList(el)) {
+        if (visible(el) && usable(el)) out.push(shadowSelect(el));
+        continue;
+      }
       if ((tag === "SELECT" || (tag === "INPUT" && !/^(checkbox|radio|file|password|hidden)$/i.test(el.type))) && jobAlert(el)) continue;
       if (tag === "INPUT") {
         const type = (el.type || "text").toLowerCase();
@@ -591,7 +668,7 @@
           if (el.disabled || answerGroups.has(el.parentElement)) continue;
           const form = el.form || el.closest("form") || doc;
           const box = type === "checkbox" && checkboxGroup(el);
-          const key = box ? box : el.name ? `${type}:${el.name}` : `${type}:#${out.length}:${Math.random()}`;
+          const key = box || (el.name ? `${type}:${el.name}` : (type === "radio" && namelessSet(el)) || el);
           let bucket = grouped.get(form);
           if (!bucket) grouped.set(form, (bucket = new Map()));
           if (!bucket.has(key)) bucket.set(key, { type, els: [], at: out.length });
@@ -714,5 +791,5 @@
     return () => doc.removeEventListener("load", loaded, true);
   }
 
-  return { scan, comboText, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, filledNow, PANEL_HOST_ID, QUESTION_HOST_ID };
+  return { scan, comboText, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, filledNow, pressed, shadowList, PANEL_HOST_ID, QUESTION_HOST_ID };
 });

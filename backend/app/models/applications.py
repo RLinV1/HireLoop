@@ -67,6 +67,7 @@ class Job_Application(Base):
     # scraped postings never publish. A date, not an instant, so it is the
     # same day in every zone. NULL while none is set
     apply_by: Mapped[datetime.date | None] = mapped_column(Date)
+    notes: Mapped[str | None] = mapped_column(Text)
     interview_prep: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
     follow_up_dismissed_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
     # The company and title this student typed when they added the job
@@ -76,6 +77,7 @@ class Job_Application(Base):
     # or queued any other way
     company_name: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str | None] = mapped_column(Text)
+    offer: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     description: Mapped[str | None] = mapped_column(Text, deferred=True)
     keywords: Mapped[list[dict] | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
     keywords_hash: Mapped[str | None] = mapped_column(Text, deferred=True)
@@ -100,6 +102,7 @@ class Job_Application(Base):
             "cardinality(ticked_consents) <= 30",
             name="job_applications_ticked_consents_cap",
         ),
+        CheckConstraint("char_length(notes) <= 5000", name="job_applications_notes_length"),
         # Composite, so the database refuses a link to another applicant's
         # sent resume. Deleting the sent resume clears the link alone (SET
         # NULL on that one column: nulling applicant_id too would break the

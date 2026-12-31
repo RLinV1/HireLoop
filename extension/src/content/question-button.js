@@ -302,6 +302,26 @@
       }
     };
 
+    function holds(box, el) {
+      for (let n = el; n; n = n.getRootNode().host) if (box.contains(n)) return true;
+      return false;
+    }
+
+    function covered(node, el, over) {
+      if (!doc.elementsFromPoint) return false;
+      const r = node.getBoundingClientRect();
+      const outer = (n) => (n.getRootNode().host ? outer(n.getRootNode().host) : n);
+      const top = outer(el);
+      return [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2], [r.right - 2, r.bottom - 2]].some(([x, y]) => {
+        const at = doc.elementsFromPoint(x, y).filter((n) => n !== host);
+        if (over && !at.includes(top) && win.getComputedStyle(top).pointerEvents !== "none") return true;
+        for (let n = at[0]; n && !holds(n, el); n = n.parentElement) {
+          if (["fixed", "sticky"].includes(win.getComputedStyle(n).position)) return true;
+        }
+        return false;
+      });
+    }
+
     function place() {
       if (state.dead) return;
       const view = doc.documentElement;
@@ -329,6 +349,8 @@
         q.note.style.top = `${rect.bottom + 6}px`;
         q.note.style.left = `${Math.max(0, rect.left)}px`;
         q.note.style.width = `${Math.max(rect.width, 220)}px`;
+        if (!q.btn.hidden) q.btn.hidden = covered(q.btn, el, true);
+        q.note.hidden = Boolean(q.note.textContent) && covered(q.note, el, false);
       }
     }
 

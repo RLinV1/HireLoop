@@ -1,3 +1,5 @@
+import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
+
 import { JobsRailFrame } from "./jobs-rail";
 import { FilterOptionsProvider } from "./list-data";
 import { getJobFacets, getJobLocations, getJobsView } from "./listings";
@@ -17,6 +19,7 @@ export default async function JobsLayout({ children }: LayoutProps<"/jobs">) {
   const view = await getJobsView();
   return (
     <FilterOptionsProvider locations={getJobLocations()} facets={getJobFacets()}>
+      <KeyboardShortcuts jobs />
       <JobsRailFrame view={view}>{children}</JobsRailFrame>
     </FilterOptionsProvider>
   );

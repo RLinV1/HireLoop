@@ -6,6 +6,7 @@ import { useEffect, useState, useTransition } from "react";
 import { type FacetOption, FieldFacet } from "@/components/field-facet";
 import { ArrowLeftIcon, CloseIcon } from "@/components/icons";
 import { ShallowLink, useShallowParams, useShallowPush } from "@/components/shallow-routing";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { IconButton } from "@/components/ui/icon-button";
 import { useToast } from "@/components/ui/toast";
@@ -14,7 +15,8 @@ import { cn } from "@/lib/cn";
 import { markEmailsRead } from "../applications/actions";
 import { emailKindGlyph } from "../applications/email-kinds";
 import { StatusIcon } from "../applications/icons";
-import type { Email } from "../applications/tracked";
+import { PAGE, shownOf } from "../applications/pages";
+import type { Email, EmailCounts } from "../applications/tracked";
 import { EmailRowContent, rowFill, type EmailJob } from "./email-row";
 import { NoEmailPicked, ReadingPane } from "./reading-pane";
 import { InboxToolbar, RowCheck } from "./toolbar";
@@ -71,7 +73,15 @@ function picks(raw: string | null): string[] {
  * there the page scrolls once the frame cannot shrink further, rather than
  * leave a sliver of list.
  */
-export function Inbox({ emails, jobs }: { emails: Email[]; jobs: EmailJob[] }) {
+export function Inbox({
+  emails,
+  counts,
+  jobs,
+}: {
+  emails: Email[];
+  counts: EmailCounts | null;
+  jobs: EmailJob[];
+}) {
   const params = useShallowParams();
   const push = useShallowPush();
   const router = useRouter();
@@ -79,6 +89,8 @@ export function Inbox({ emails, jobs }: { emails: Email[]; jobs: EmailJob[] }) {
   const [, start] = useTransition();
   const statuses = picks(params.get("status"));
   const openId = params.get("email");
+  const loaded = shownOf(params.get("shown"));
+  const total = Math.max(counts?.total ?? 0, emails.length);
   const byId = new Map(jobs.map((job) => [job.id, job]));
 
   // What the student marked, ahead of the refreshed read: id → read. The
@@ -123,12 +135,14 @@ export function Inbox({ emails, jobs }: { emails: Email[]; jobs: EmailJob[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId]);
 
-  const href = (next: { statuses?: string[]; email?: string | null }) => {
+  const href = (next: { statuses?: string[]; email?: string | null; shown?: number }) => {
     const query = new URLSearchParams();
     const s = next.statuses ?? statuses;
     if (s.length) query.set("status", s.join(","));
     const e = next.email === undefined ? openId : next.email;
     if (e) query.set("email", e);
+    const count = next.shown ?? loaded;
+    if (count > PAGE) query.set("shown", String(count));
     const text = query.toString();
     return `/inbox${text ? `?${text}` : ""}`;
   };
@@ -158,6 +172,9 @@ export function Inbox({ emails, jobs }: { emails: Email[]; jobs: EmailJob[] }) {
             <CloseIcon />
           </IconButton>
         )}
+        {counts && counts.unread > 0 && (
+          <p className="text-note text-ink-meta ml-auto">{counts.unread} unread</p>
+        )}
       </div>
 
       <Card
@@ -172,7 +189,7 @@ export function Inbox({ emails, jobs }: { emails: Email[]; jobs: EmailJob[] }) {
           onPick={(ids) => setPicked(new Set(ids))}
           onMark={(ids, read) => mark(ids, read, () => setPicked(new Set()))}
           onDone={() => setPicked(new Set())}
-          total={emails.length}
+          total={total}
         />
 
         <div
@@ -225,6 +242,18 @@ export function Inbox({ emails, jobs }: { emails: Email[]; jobs: EmailJob[] }) {
             </ul>
           ) : (
             <p className="text-body text-ink-meta p-6">No emails here.</p>
+          )}
+          {total > emails.length && (
+            <div className="flex justify-center p-3">
+              <ButtonLink
+                href={href({ shown: Math.max(loaded, emails.length) + PAGE })}
+                scroll={false}
+                variant="secondary"
+                size="sm"
+              >
+                Load More
+              </ButtonLink>
+            </div>
           )}
         </div>
 

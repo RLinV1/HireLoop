@@ -253,6 +253,7 @@ export function FeedList({
           <li
             key={job.id}
             data-job-id={job.id}
+            data-shortcut-row
             style={fromSnapshot ? undefined : { animationDelay: `${Math.min(i, 6) * 50}ms` }}
             className={fromSnapshot ? undefined : "animate-rise"}
           >
@@ -264,6 +265,7 @@ export function FeedList({
           <li
             key={job.id}
             data-job-id={job.id}
+            data-shortcut-row
             style={
               fromSnapshot ? undefined : { animationDelay: `${Math.min(i % PAGE_SIZE, 6) * 50}ms` }
             }

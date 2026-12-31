@@ -237,7 +237,9 @@ jobs:
         # As README.md starts it: .env.example plus generated keys.
         run: sh selfhost/supabase/generate-keys.sh
       - name: The Compose file is valid
-        run: $COMPOSE config --quiet
+        run: |
+          $COMPOSE config --quiet
+          $COMPOSE -f selfhost/docker-compose.release.yml config --quiet
       - name: The live hosts' Caddyfiles are valid
         run: |
           for cloud in aws gcp; do

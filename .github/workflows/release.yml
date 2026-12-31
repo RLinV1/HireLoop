@@ -209,3 +209,96 @@ jobs:
             cp "${found[0]}" "upload/$name"
           done <<< "$FILES"
           gh release upload "$TAG" upload/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  android-apk:
+    name: Android app (signed)
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      - name: Say when there is no signing key
+        if: env.KEYSTORE == ''
+        run: echo "::notice::No ANDROID_KEYSTORE_BASE64 secret, so this release has no Android app (docs/releases.md)."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.KEYSTORE != ''
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+      - name: Build the signed APK
+        if: env.KEYSTORE != ''
+        working-directory: android
+        env:
+          HIRELOOP_KEYSTORE: ${{ runner.temp }}/hireloop.jks
+          HIRELOOP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          base64 -d <<<"$KEYSTORE" > "$HIRELOOP_KEYSTORE"
+          ./gradlew --no-daemon --console=plain :app:assembleRelease
+          rm "$HIRELOOP_KEYSTORE"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/HireLoop-android.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify "$RUNNER_TEMP/HireLoop-android.apk"
+      - name: Attach it to the release
+        if: env.KEYSTORE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP/HireLoop-android.apk" --clobber --repo "$GITHUB_REPOSITORY"
+
+  images:
+    name: Images (${{ matrix.name }}, ${{ matrix.arch }})
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [api, web]
+        arch: [amd64, arm64]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+      - name: Build and push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hireloop-$NAME:${TAG#v}-$ARCH"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -f "selfhost/$NAME.Dockerfile" -t "$IMAGE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=${TAG#v}" \
+            --label org.opencontainers.image.licenses=MIT .
+          docker push "$IMAGE"
+
+  image-tags:
+    name: One tag for both processors
+    needs: [release-please, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Join the images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for name in api web; do
+            image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hireloop-$name"
+            docker buildx imagetools create -t "$image:${TAG#v}" -t "$image:latest" \
+              "$image:${TAG#v}-amd64" "$image:${TAG#v}-arm64"
+          done

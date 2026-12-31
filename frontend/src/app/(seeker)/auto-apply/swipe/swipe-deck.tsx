@@ -21,6 +21,8 @@ import {
 
 import type { JobListing } from "../../jobs/listings";
 import { getSwipeMatches, swipePass, swipeQueue, swipeUnpass, swipeUnqueue } from "./actions";
+import { isBusy } from "@/lib/shortcuts";
+
 import { dragSpeed, keyWay, THROW, throwWay, type Way } from "./card";
 import { whenBack } from "./check-again";
 import { refillFrom } from "./refill";
@@ -173,15 +175,7 @@ export function SwipeDeck({
     function onKey(event: KeyboardEvent) {
       // A menu, list or tab row that handled the arrow keeps it.
       if (event.defaultPrevented) return;
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.isContentEditable ||
-          target.closest(
-            "input, textarea, select, [role=dialog], [role=menu], [role=listbox], [role=tablist]",
-          ))
-      )
-        return;
+      if (isBusy(event.target as Element | null, "[role=tablist]")) return;
       const way = keyWay(event);
       if (way) swipe(way);
     }

@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { publicSetting } from "@/lib/public-settings";
 import { sessionCookieWrites } from "@/lib/supabase/cookies";
 
 import { signOutAllowed } from "./allowed";
@@ -27,8 +28,8 @@ export async function POST(request: NextRequest) {
     return new NextResponse(null, { status: 403, headers: HEADERS });
   }
   const response = new NextResponse(null, { status: 204, headers: HEADERS });
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = publicSetting("NEXT_PUBLIC_SUPABASE_URL");
+  const key = publicSetting("NEXT_PUBLIC_SUPABASE_ANON_KEY");
   if (!url || !key) return response;
 
   let pending: { name: string; value: string; options: CookieOptions }[] = [];

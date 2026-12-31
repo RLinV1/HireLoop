@@ -89,6 +89,7 @@ export function CompactJobCard({
 
   return (
     <article
+      data-shortcut-row
       data-current={current || undefined}
       className={cn(
         "hover:bg-hover @container/card relative transition-colors",
@@ -114,7 +115,7 @@ export function CompactJobCard({
           </IntentLink>
         </h3>
         <div className="relative z-2 -mt-1 -mr-1 flex gap-3 justify-self-end">
-          <NotInterestedButton title={job.title} quiet />
+          <NotInterestedButton jobId={job.id} title={job.title} stage={stage} />
           <SaveJobButton jobId={job.id} title={job.title} stage={stage} quiet />
         </div>
         {/* Regular (2026-11-10): at the label's medium the company read as a

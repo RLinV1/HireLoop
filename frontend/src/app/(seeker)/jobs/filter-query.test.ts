@@ -9,6 +9,7 @@ import {
   hidesSites,
   NO_FILTERS,
   preferencesBody,
+  queryParams,
   readFilters,
   roleOptions,
   roleValues,
@@ -133,4 +134,18 @@ test("says sites are hidden only when the setting applies to the list", () => {
   assert.equal(hidesSites(saved, { ...NO_FILTERS, sites: ["lever"] }), false);
   assert.equal(hidesSites({ hidden_job_sites: [] }, NO_FILTERS), false);
   assert.equal(hidesSites(null, NO_FILTERS), false);
+});
+
+test("a saved search brings back the same filters", () => {
+  const filters = {
+    ...NO_FILTERS,
+    places: ["US-CA", "US-NY"],
+    customRoles: ["R&D Engineer"],
+    minPay: 30,
+    payPer: "hour" as const,
+    postedWithin: 7,
+    autoApply: true,
+  };
+  const kept = filtersQuery(filters).slice(1);
+  assert.deepEqual(readFilters(queryParams(kept)), filters);
 });

@@ -70,6 +70,10 @@
           "type": "json",
           "path": "desktop/package-lock.json",
           "jsonpath": "$.packages[''].version"
+        },
+        {
+          "type": "generic",
+          "path": "selfhost/docker-compose.release.yml"
         }
       ]
     }

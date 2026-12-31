@@ -373,6 +373,8 @@ button and its note are the only other things drawn on the page.
   complete without its optional questions is submitted with them blank, as
   before, so nothing is drafted on it.
 - A real press only counts. A script's click does nothing.
+- The button hides while the page's own fixed bar covers its place or its box
+  is scrolled out of view: it once covered ADP's Next button.
 - It uses your own API key first. Otherwise the writer you chose in Settings
   > AI Models, local or Claude, when that one can answer, else the other.
   With the local model each answer is one daily draft. With Claude, a fill
@@ -799,6 +801,13 @@ storage. The code box finder is `src/content/code.js`, the wait is
   `src/content/matcher.js`), never by default. A saved Yes is marked to check,
   and a criminal record Yes is left to you. Arrests and pending charges are
   not convictions, so those questions are left to you too.
+- Working weekends, weeknights or overtime, and contacting your current
+  employer, are answered from Availability on My Profile, only when a question
+  asks that one thing.
+- ADP draws its radio buttons as `role="radio"` elements and its drop-downs
+  inside a shadow root (`drawnRadios` and `shadowSelect` in
+  `src/content/scan.js`). Its older radio inputs have no `name`, so the ones
+  that share a container are one question.
 - Questions and boxes about text messages on your application follow the Text
   Messages answer on My Profile (`textsAnswer` in `src/content/submit.js`). Yes
   answers Yes and ticks the box, even with Tick Agreement Boxes for Me off. No

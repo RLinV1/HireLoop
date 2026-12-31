@@ -50,7 +50,7 @@ uv run alembic heads                            must print exactly one head
 uv run alembic check                            fail if models lack a migration
 uv run python -m app.scripts.import_jobs        feed.json into job_postings (--dry-run rolls back; --allow-mass-close when it refuses to close many)
 uv run python -m app.scripts.scrape_worker      one scraper cycle (--dry-run, --full, --workers N)
-uv run python -m app.scripts.job_refresh       the stack's `jobs` service: a cycle plus local-Ollama keywords now, then every JOBS_REFRESH_HOURS (--once for one round)
+uv run python -m app.scripts.job_refresh       the stack's `jobs` service: a cycle, old rows deleted (app/services/retention.py) and local-Ollama keywords now, then every JOBS_REFRESH_HOURS (--once for one round)
 uv run python -m app.scripts.embed_banks        embed stale banks (--once); needs EMBEDDING_PROVIDER=ollama
 uv run python -m app.scripts.send_job_alerts    the daily job-alert digest (--dry-run)
 uv run python -m app.scripts.purge_old_data     delete rows past app/services/retention.py (--dry-run)
