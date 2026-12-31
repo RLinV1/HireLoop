@@ -8,7 +8,7 @@ final class DeckFiltersTests: XCTestCase {
     func testTheFiltersAreTheJobsPagesInItsOrder() {
         XCTAssertEqual(list.deckFilters.map(\.title), [
             "Location", "Role", "Other Roles", "Job Type", "Workplace", "Experience Level",
-            "Job Site", "Salary", "Start Date", "Visa",
+            "Job Site", "Salary", "Start Date", "Visa", "AI Training Gigs",
         ])
         XCTAssertEqual(list.datePosted.map(\.label), ["Past 24 Hours", "Past 3 Days", "Past Week", "Past 2 Weeks"])
         XCTAssertEqual(list.validDays(3), 3)
