@@ -1284,24 +1284,68 @@ function badge(tabId, text, title) {
 
 const sentAnything = (note) => Boolean(note && ((note.answers && note.answers.length) || note.resume || note.letter));
 
-function drawRecorded(words) {
-  const note = document.createElement("div");
-  note.setAttribute("role", "status");
-  Object.assign(note.style, {
-    position: "fixed", top: "16px", left: "50%", transform: "translateX(-50%)", zIndex: "2147483647",
-    maxWidth: "calc(100vw - 32px)", boxSizing: "border-box", padding: "12px 16px", borderRadius: "8px",
-    background: "#14532d", color: "#ffffff", font: "600 14px/1.4 system-ui, sans-serif", pointerEvents: "none",
-  });
-  document.body.append(note);
-  note.textContent = words;
-  setTimeout(() => note.remove(), 10000);
+function drawSubmitted({ job, closes, link }) {
+  const ID = "jfh-submitted-host";
+  document.getElementById(ID)?.remove();
+  const host = document.createElement("div");
+  host.id = ID;
+  const shadow = host.attachShadow({ mode: "closed" });
+  const add = (parent, tag, text, attrs = {}) => {
+    const el = document.createElement(tag);
+    if (text) el.textContent = text;
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+    parent.append(el);
+    return el;
+  };
+  add(shadow, "style", `
+    dialog { box-sizing: border-box; width: min(400px, calc(100vw - 32px)); margin: auto; padding: 32px 24px 24px; border: 0;
+      border-radius: 16px; background: #fff; color: #0e1320; color-scheme: light; text-align: center; overflow-wrap: anywhere;
+      font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 24px 64px -16px rgb(14 19 32 / .45); }
+    dialog::backdrop { background: rgb(14 19 32 / .5); }
+    .mark { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 50%; background: #15803d; color: #fff; font-size: 28px; line-height: 1; }
+    h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.3; font-weight: 700; }
+    p { margin: 0 0 4px; color: #4a5163; }
+    p.job { color: #0e1320; font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+    .actions > * { box-sizing: border-box; flex: 1 1 140px; min-height: 44px; margin: 0; padding: 10px 16px; border: 1px solid #d5d9e1; border-radius: 10px;
+      background: #fff; color: #0e1320; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .actions > button { border-color: #4b3df5; background: #4b3df5; color: #fff; }
+    .actions > :focus-visible { outline: 2px solid #4b3df5; outline-offset: 2px; }
+    @media (prefers-color-scheme: dark) {
+      dialog { background: #191c26; color: #f8f9fc; color-scheme: dark; }
+      p { color: #c0c7d4; }
+      p.job { color: #f8f9fc; }
+      .actions > a { border-color: #868da0; background: #191c26; color: #f8f9fc; }
+      .actions > :focus-visible { outline-color: #b0a9ff; }
+    }
+  `);
+  const box = add(shadow, "dialog", "", { "aria-labelledby": "title", "aria-describedby": "said", closedby: "any" });
+  add(box, "div", "✓", { class: "mark", "aria-hidden": "true" });
+  add(box, "h2", "Application Submitted", { id: "title" });
+  if (job) add(box, "p", job, { class: "job" });
+  add(box, "p", `HireLoop recorded it in your Tracker.${closes ? " This tab closes by itself." : ""}`, { id: "said" });
+  const actions = add(box, "div", "", { class: "actions" });
+  if (link) add(actions, "a", "View in Tracker", { href: link, target: "_blank", rel: "noopener noreferrer" });
+  const done = add(actions, "button", "Done", { type: "button", autofocus: "" });
+  done.addEventListener("click", () => box.close());
+  box.addEventListener("close", () => host.remove());
+  document.documentElement.append(host);
+  box.showModal();
 }
 
-function sayRecorded(tabId, closes) {
-  const words = `HireLoop recorded this application.${closes ? " This tab closes by itself." : ""}`;
-  return Promise.resolve()
-    .then(() => chrome.scripting.executeScript({ target: { tabId }, func: drawRecorded, args: [words] }))
-    .catch(() => {});
+async function saySubmitted(tabId, jobId, job, closes) {
+  try {
+    const web = await webApp();
+    const { title, company } = job || {};
+    const said = {
+      job: [title, company].filter(Boolean).map((words) => String(words).slice(0, 200)).join(" at "),
+      closes,
+      link: web && REQUEST_ID.test(String(jobId || "")) ? `${web.base}/applications/${jobId}` : null,
+    };
+    await chrome.scripting.executeScript({ target: { tabId }, func: drawSubmitted, args: [said] });
+  } catch {
+    return;
+  }
 }
 
 /** One submit, tracked once: the first sign that it went in wins. */
@@ -1318,7 +1362,7 @@ async function confirmSubmit(tabId, fallback) {
     const jobId = await queue.appliedJob(tabId);
     const saved = !(jobId && sentAnything(noted)) || (await sendAnswers(tabId, jobId, kept, { resume: noted.resume, letter: noted.letter }));
     const closes = Boolean(jobId && noted.job && saved);
-    if (jobId) sayRecorded(tabId, closes);
+    if (jobId) saySubmitted(tabId, jobId, noted.job || fallback, closes);
     if (closes) queue.closeApplied(tabId, from).catch(() => {});
     return done;
   }
@@ -1334,7 +1378,7 @@ async function confirmSubmit(tabId, fallback) {
   try {
     const jobId = await trackApplied(job);
     badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
-    sayRecorded(tabId, false);
+    saySubmitted(tabId, jobId, job, false);
     if (sentAnything(pending)) await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter });
     await notifySubmitted(job);
     return true;

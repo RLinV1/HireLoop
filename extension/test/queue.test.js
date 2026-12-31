@@ -825,11 +825,17 @@ test("a submit on another posting in a queue tab never marks the queued job as s
   assert.ok(other.includes(`/jobs/${job(9)}/applied`));
 });
 
-test("the confirmation page says HireLoop recorded it, and says nothing when the server did not", async () => {
+test("a recorded submit opens Application Submitted on the page, and nothing when the server did not record it", async () => {
   const url = "https://job-boards.greenhouse.io/acme/jobs/111";
   const queued = { jobId: job(1), url, state: "ready", sites: ["greenhouse.io"], landed: true, frames: {} };
-  const submit = async ({ inQueue, refuse }) => {
+  const submit = async ({ inQueue, refuse, webUrl = "https://hire.example", title = "Role" }) => {
     const { window } = new JSDOM("<!doctype html><body><p>Thank you for applying</p></body>", { runScripts: "outside-only" });
+    window.eval(`
+      const attach = Element.prototype.attachShadow;
+      Element.prototype.attachShadow = function (options) { window.shadowMode = options.mode; return (window.shadow = attach.call(this, options)); };
+      HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+      HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
+    `);
     const answers = { "/autofill/me": { applicant_id: APPLICANT }, "/jobs/added-by-link": { job_id: job(9) } };
     const send = worker(async (address) => {
       const { pathname } = new URL(address);
@@ -838,17 +844,35 @@ test("the confirmation page says HireLoop recorded it, and says nothing when the
     }, { chromeExtra: { scripting: { executeScript: async ({ func, args = [] }) => {
       window.eval(`(${func})(...${JSON.stringify(args)})`);
       return [];
-    } } } });
+    } } }, local: { webUrl } });
     if (inQueue) send.store.session.queueTabs = { 5: structuredClone(queued) };
     const tab = { tab: { id: 5, windowId: 7, url } };
-    await send({ type: "submitAttempt", job: { company: "Acme", title: "Role" } }, 5, url, tab);
-    await send({ type: "submitConfirmed", job: { company: "Acme", title: "Role" } }, 5, url, tab);
-    return Array.from(window.document.querySelectorAll("[role='status']"), (n) => n.textContent);
+    await send({ type: "submitAttempt", job: { company: "Acme", title } }, 5, url, tab);
+    await send({ type: "submitConfirmed", job: { company: "Acme", title } }, 5, url, tab);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const box = window.shadow && window.shadow.querySelector("dialog[open]");
+    return box && {
+      window, box,
+      heading: box.querySelector("h2").textContent,
+      lines: Array.from(box.querySelectorAll("p"), (p) => p.textContent),
+      link: box.querySelector("a") && box.querySelector("a").href,
+    };
   };
-  assert.deepEqual(await submit({ inQueue: true }), ["HireLoop recorded this application. This tab closes by itself."]);
-  assert.deepEqual(await submit({ inQueue: false }), ["HireLoop recorded this application."]);
-  assert.deepEqual(await submit({ inQueue: true, refuse: true }), []);
-  assert.deepEqual(await submit({ inQueue: false, refuse: true }), []);
+  const queue = await submit({ inQueue: true });
+  assert.equal(queue.heading, "Application Submitted");
+  assert.deepEqual(queue.lines, ["Role at Acme", "HireLoop recorded it in your Tracker. This tab closes by itself."]);
+  assert.equal(queue.link, `https://hire.example/applications/${job(1)}`);
+  const own = await submit({ inQueue: false });
+  assert.deepEqual(own.lines, ["Role at Acme", "HireLoop recorded it in your Tracker."]);
+  assert.equal(own.link, `https://hire.example/applications/${job(9)}`);
+  assert.equal(own.window.shadowMode, "closed", "the page can't read it, and its words never count as a confirmation");
+  own.box.querySelector("button").click();
+  assert.equal(own.window.document.documentElement.querySelectorAll("#jfh-submitted-host").length, 0, "Done takes it away");
+  const hostile = await submit({ inQueue: false, title: "<img src=x onerror=alert(1)>" });
+  assert.equal(hostile.box.querySelector("img"), null);
+  assert.equal((await submit({ inQueue: false, webUrl: "javascript:alert(1)" })).link, null);
+  assert.ok(!(await submit({ inQueue: true, refuse: true })));
+  assert.ok(!(await submit({ inQueue: false, refuse: true })));
 });
 
 test("formUrl: a Paylocity and a Jobvite posting open on their form", () => {

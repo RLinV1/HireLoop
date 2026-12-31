@@ -476,9 +476,9 @@ moves to **Applied** on your server, which emails you (one email; the
 extension doesn't add its own for a queue job). The tab closes by itself four
 seconds later, and its window with it when it is the only tab there, unless
 your server didn't record the submit or you went to another site in it. Once
-your server has it, a small note on the page says **HireLoop recorded this
-application** for ten seconds, on a form you filled yourself too (`sayRecorded`
-in `src/background.js`). A
+your server has it, an **Application Submitted** pop-up names the job and links
+to it in your Tracker, on a form you filled yourself too (`saySubmitted` in
+`src/background.js`). Done, Esc or a press outside it closes it. A
 queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from

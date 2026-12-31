@@ -1,4 +1,4 @@
-# Say on the confirmation page that HireLoop recorded the application
+# Show Application Submitted once HireLoop recorded it
 
 ## Why
 
@@ -6,9 +6,9 @@ After a submit, the only sign that HireLoop recorded it was a small mark on the 
 
 ## What Changes
 
-- Once the server has recorded a submit, the page shows "HireLoop recorded this application" for ten seconds. In an Auto Apply tab that is about to close, it says so.
+- Once the server has recorded a submit, an Application Submitted pop-up opens over the page. It names the job and links to it in the Tracker. In an Auto Apply tab that is about to close, it says so.
 - Rippling's `step=confirmation` address counts as a confirmation, so its tab closes.
 
 ## Impact
 
-`extension/src/background.js` and `extension/src/content/submitted.js`. The note is a second exception to drawing nothing over a page, which Raymond asked for.
+`extension/src/background.js` and `extension/src/content/submitted.js`. The pop-up is a second exception to drawing nothing over a page, which Raymond asked for.
