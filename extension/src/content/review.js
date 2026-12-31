@@ -80,6 +80,7 @@
         return row.d.el.value;
       }
       case "refill": return view.onRefill();
+      case "clear": return view.onClear();
       case "write": return view.onWriteLetter();
       case "lookup": return view.onLetterLookup(arg);
       case "use": return view.onUseLetter(arg);

@@ -191,7 +191,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    runs it is greyed and reads **Filling…**, and after it, **Fill again**.
    If a fill takes more than 5 seconds, **Cancel** appears beside it. It stops
    the fill: what was filled stays, the rest is listed under **Needs you**,
-   and **Fill again** finishes it. There is no End review button: closing the panel keeps the review, and
+   and **Fill again** finishes it. **Clear What HireLoop Filled**, under the filled
+   fields, blanks what a fill set and you haven't changed, and unticks the boxes it
+   ticked. Some sites' lists, choices and uploads can't be blanked: the panel names
+   those. There is no End review button: closing the panel keeps the review, and
    opening it again shows what was filled. The review ends when you leave the page
    or sign out. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at

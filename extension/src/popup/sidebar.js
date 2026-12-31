@@ -249,6 +249,7 @@ function sidebar({ resetPage, page = () => {}, say, send, fill, allow, framed = 
       onShow: (index) => call("show", index).catch(report),
       onPassword: (index) => call("password", index).catch(report),
       onRefill: () => call("refill").catch(report),
+      onClear: () => call("clear").catch(report),
       onTrack: track(tabId, frameId),
       onListed: listed,
       onBusy: (set) => { r.setBusy = set; set(filling.get(key) || null); },

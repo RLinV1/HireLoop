@@ -91,6 +91,7 @@
     .add-job { width: 100%; min-height: 36px; margin: 8px 0 4px; border-radius: 10px; }
     .act button.primary { display: block; flex: 1; min-width: 0; min-height: 48px; margin: 0; padding: 11px; font-size: 14px; border-radius: 10px; box-shadow: 0 6px 16px -8px rgb(75 61 245 / .55); }
     .act button.primary:disabled { opacity: 1; background: var(--off); border-color: var(--off); color: var(--muted); box-shadow: none; }
+    .clear { width: 100%; min-height: 36px; margin: 12px 0 0; border-radius: 10px; }
     a { color: var(--link-hover); }
     .claude { margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--note); }
     .resume .pick { display: flex; align-items: center; gap: 8px; }
@@ -248,6 +249,11 @@
         h(doc, "div", { class: "row" }, h(doc, "span", { class: `dot ${r.status}` }), label(doc, view, r), h(doc, "span", { class: "value", title: r.value || "" }, r.value || "")),
         r.reason ? h(doc, "div", { class: "reason" }, r.reason) : null,
       ]);
+      if (filled.length && view.onClear) {
+        filledSection.appendChild(h(doc, "button", {
+          type: "button", class: "clear", title: "Blank what HireLoop filled and you haven't changed", onclick: view.onClear,
+        }, "Clear What HireLoop Filled"));
+      }
       body.appendChild(filledSection);
       chips.append(
         jump(doc, "ok", "Filled", filledCount, filled.length ? filledSection : account),
