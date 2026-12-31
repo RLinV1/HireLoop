@@ -2,7 +2,7 @@
 // website filling the window and its guards, the tray, a relaunch and
 // changing the server.
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -323,6 +323,35 @@ test("a relaunch opens the website again, signed in where the system can keep it
   await second.app.close();
 });
 
+test("a relaunch opens the last page, a page that is gone opens Home, and a sign-out forgets it", async () => {
+  const lastPage = () =>
+    JSON.parse(readFileSync(path.join(dataDir, "settings.json"), "utf8")).lastPage as string | null;
+  const first = await launch();
+  const site = await connect(first.app, first.page);
+  await signIn(site);
+  const kept = await first.page.evaluate(async () => (await window.hireloop.state()).sessionKept);
+  await site.goto(`${server.url}/applications?note=private`);
+  await expect.poll(lastPage).toBe("/applications");
+  await first.app.evaluate(({ session }) => session.fromPartition("persist:hireloop-website").cookies.flushStore());
+  await first.app.close();
+
+  const second = await launch();
+  const again = await website(second.app);
+  await expect(again.locator("#page")).toHaveText(kept ? "/applications" : "/login");
+  if (!kept) await signIn(again);
+  await again.goto(`${server.url}/applications/gone`);
+  await expect.poll(lastPage).toBe("/applications/gone");
+  await second.app.close();
+
+  const third = await launch();
+  const home = await website(third.app);
+  await expect(home.locator("#page")).toHaveText(kept ? "/home" : "/login");
+  if (!kept) await signIn(home);
+  await home.click("#sign-out");
+  await expect.poll(lastPage).toBe(null);
+  await third.app.close();
+});
+
 test("Change Server signs the website out here and asks for an address", async () => {
   const { app, page } = await launch();
   await signIn(await connect(app, page));
@@ -438,6 +467,7 @@ test("closing the window keeps the app in the tray, and opening it again brings 
   const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
   await expect.poll(windows).toBe(0);
+  await expect.poll(() => app.windows().length).toBe(0);
   await app.evaluate(({ app }) => {
     app.emit("second-instance", {}, [], "", null);
   });

@@ -6,6 +6,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseAppearance, type Appearance } from "../core/appearance.ts";
+import { parseLastPage } from "../core/last-page.ts";
 import { parseServerAddress } from "../core/server-address.ts";
 
 export interface Bounds {
@@ -17,6 +18,7 @@ export interface Bounds {
 
 export interface Settings {
   webAddress: string | null;
+  lastPage: string | null;
   /** The window's size when not maximized, and where it was. */
   bounds: Bounds | null;
   /** Whether the window was maximized when it closed. */
@@ -29,6 +31,7 @@ export interface Settings {
 
 const EMPTY: Settings = {
   webAddress: null,
+  lastPage: null,
   bounds: null,
   maximized: false,
   notify: true,
@@ -77,6 +80,7 @@ function clean(raw: unknown): Settings {
       : null;
   return {
     webAddress,
+    lastPage: webAddress ? parseLastPage(v.lastPage) : null,
     bounds: bounds && bounds.width >= 400 && bounds.height >= 300 ? bounds : null,
     maximized: v.maximized === true,
     notify: v.notify !== false,
