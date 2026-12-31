@@ -329,6 +329,13 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   holds it.
   Possible Connections are drawn before applying too: the job page's Overview,
   the application page and the company page, never in the Company tab.
+- **An application changed outside this tab shows by itself.** `LiveStages`
+  (`(seeker)/jobs/live-stages-watch.tsx`, in the seeker layout) reads
+  `/api/application-stages` when the tab is shown again and every 15 seconds
+  while it is visible, and passes each changed job to `rememberStage`. Home, the
+  Tracker and Auto Apply are drawn again too (`needsRedraw`). Until 2026-12-30 a
+  job the extension had submitted stayed Queued on the Jobs page. A failed read
+  changes nothing, so it must never answer an empty list.
 - **Hide This Company** (`(seeker)/jobs/use-hide-company.ts`, #364) is in a
   job's menu and on the company's page, for a signed-in applicant. The API
   leaves the jobs out; `rememberHidden` takes them off the lists already on
