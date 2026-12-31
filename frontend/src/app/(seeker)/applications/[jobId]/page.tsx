@@ -36,7 +36,8 @@ import { getCompany, getConnections } from "../../jobs/[jobId]/company-tab";
 import { getJobListing } from "../../jobs/listings";
 import type { Application } from "../../tracker";
 import { ApplicationLink } from "../application-link";
-import { getEmailsOnce, getNow, getTracker } from "../data";
+import { getNow, getTracker } from "../data";
+import { getJobEmails } from "../tracked";
 import { EmailsTab } from "./emails-tab";
 import { InterviewPrepTab } from "./interview-prep";
 import { splitAnswers } from "./key-answers";
@@ -152,17 +153,16 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
       appliedAt: row.appliedOn,
     };
   });
-  const [{ applications, error }, view, { emails }, answers, connections, company] =
-    await Promise.all([
-      tracker,
-      // About the Role alone on its tab, so no Key Requirements read.
-      loadJobView(jobId, { descriptionOnly: true, application: known }),
-      // No emails are read while the Inbox is archived (KAN-428).
-      INBOX_LIVE ? getEmailsOnce() : { emails: null },
-      getSentAnswers(jobId),
-      getConnections(jobId),
-      getCompany(jobId),
-    ]);
+  const [{ applications, error }, view, emails, answers, connections, company] = await Promise.all([
+    tracker,
+    // About the Role alone on its tab, so no Key Requirements read.
+    loadJobView(jobId, { descriptionOnly: true, application: known }),
+    // No emails are read while the Inbox is archived (KAN-428).
+    INBOX_LIVE ? getJobEmails(jobId) : null,
+    getSentAnswers(jobId),
+    getConnections(jobId),
+    getCompany(jobId),
+  ]);
   const { job } = view;
 
   if (applications == null) {
@@ -273,7 +273,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
         emails={
           INBOX_LIVE && (
             <EmailsTab
-              emails={emails?.filter((email) => email.jobId === app.id) ?? null}
+              emails={emails}
               job={{
                 id: app.id,
                 role: app.role,

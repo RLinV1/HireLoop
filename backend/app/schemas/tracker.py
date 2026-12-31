@@ -148,6 +148,11 @@ class EventResponse(BaseModel):
     read_at: datetime.datetime | None = None
 
 
+class EmailCounts(BaseModel):
+    total: int
+    unread: int
+
+
 class EmailsRead(BaseModel):
     """PUT .../emails/read: the Inbox's Mark as Read (`read` true) or Mark
     as Unread on the emails picked. 500 at most, the most a Select All can
