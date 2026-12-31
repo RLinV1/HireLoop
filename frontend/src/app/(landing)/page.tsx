@@ -18,7 +18,6 @@ import { Reviews } from "./reviews";
 import { SessionSwap } from "./session-swap";
 import { SignUpSwap } from "./sign-up-swap";
 import { EmailSignUpLink, SocialSignUpButton } from "./social-sign-up";
-import { Stage3D } from "./stage-3d";
 import { TheLoop } from "./the-loop";
 import { ApprovedLink, WaitlistButton } from "./waitlist-button";
 
@@ -156,11 +155,7 @@ export default function LandingPage() {
           title={getStarted.title}
           subtitle={getStarted.subtitle}
           background={studioGround({ glow: "var(--color-brand)", strength: 22 })}
-          backdrop={
-            <Stage3D name="halo" className="absolute inset-0 -z-10">
-              <ClosingOrbit />
-            </Stage3D>
-          }
+          backdrop={<ClosingOrbit />}
         />
       </div>
     </main>
