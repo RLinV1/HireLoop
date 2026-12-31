@@ -148,7 +148,7 @@ def changes(before: Held, after: Held, resume_id: uuid.UUID, primary: uuid.UUID 
     own_skills = [s for s in before.skills if s.owner == resume_id]
     replaced = bool(own or own_skills)
     old = own if replaced else sorted(
-        sorted(before.entries, key=lambda e: e.created, reverse=True), key=lambda e: e.owner != primary)
+        before.entries, key=lambda e: (primary is not None and e.owner == primary, e.created), reverse=True)
     old_skills = own_skills if replaced else before.skills
     new = [e for e in after.entries if e.owner == resume_id]
     new_skills = [s for s in after.skills if s.owner == resume_id]
