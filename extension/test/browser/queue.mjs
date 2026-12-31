@@ -143,7 +143,7 @@ async function webAppClient() {
     write: false,
     format: "iife",
     nodePaths: [path.join(extensionDir, "node_modules")],
-    define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL": '""' },
+    define: { "process.env.NODE_ENV": '"production"' },
     logLevel: "silent",
   });
   return out.outputFiles[0].text;

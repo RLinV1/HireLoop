@@ -1,6 +1,7 @@
 import "server-only";
 
 import { googleClient } from "@/lib/google-oauth-start";
+import { publicSetting } from "@/lib/public-settings";
 import { ALL_ON, providersFromSettings, type SignInProviders } from "@/lib/sign-in-providers";
 
 const READ_TIMEOUT_MS = 2000;
@@ -10,8 +11,8 @@ const KEEP_FAILED_MS = 10_000;
 let kept: { at: number; ttl: number; flags: SignInProviders | null } | null = null;
 
 async function readSettings(): Promise<SignInProviders | null> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = publicSetting("NEXT_PUBLIC_SUPABASE_URL");
+  const key = publicSetting("NEXT_PUBLIC_SUPABASE_ANON_KEY");
   if (!url || !key) return null;
   try {
     const response = await fetch(`${url.replace(/\/+$/, "")}/auth/v1/settings`, {

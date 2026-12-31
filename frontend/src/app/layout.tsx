@@ -3,6 +3,7 @@ import { Geist_Mono, Inter } from "next/font/google";
 
 import { TooltipProvider } from "@/components/shadcn/tooltip";
 import { ToastProvider } from "@/components/ui/toast";
+import { publicSetting, publicSettingsScript } from "@/lib/public-settings";
 import { SHARE_DEFAULTS, SHARE_IMAGE } from "@/lib/share-card";
 import { SIGNED_IN_HINT } from "@/lib/supabase/cookies";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -38,9 +39,9 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   /** Turns the share card's path into the full URL a crawler needs: this
-   *  deployment's own address (NEXT_PUBLIC_SITE_URL, read at build time).
+   *  deployment's own address (NEXT_PUBLIC_SITE_URL).
    *  Upstream sets https://workitjobs.ai. */
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  metadataBase: new URL(publicSetting("NEXT_PUBLIC_SITE_URL") || "http://localhost:3000"),
   /**
    * Pages set only their own name; the template appends the brand. Tabs get
    * truncated from the right, so the distinguishing word has to come first —
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: publicSettingsScript() }} />
         {/* Before the first paint, so the marketing header shows "Open
             HireLoop" at once for a signed-in visitor (KAN-743): it reads the
             signed-in hint (lib/supabase/cookies.ts), never the session, and

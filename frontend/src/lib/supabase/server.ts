@@ -3,6 +3,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
+import { publicSetting } from "@/lib/public-settings";
 import { sessionCookieWrites } from "@/lib/supabase/cookies";
 
 /**
@@ -22,8 +23,8 @@ import { sessionCookieWrites } from "@/lib/supabase/cookies";
  * Never cache the returned client. Supabase requires a fresh one per render.
  */
 export async function createSupabaseServerClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = publicSetting("NEXT_PUBLIC_SUPABASE_URL");
+  const key = publicSetting("NEXT_PUBLIC_SUPABASE_ANON_KEY");
 
   if (!url || !key) {
     throw new Error(
