@@ -1297,11 +1297,11 @@ The extension SHALL match each filled Workday panel to a saved entry (work by co
 
 ### Requirement: A panel that matches no saved entry is left alone
 
-When a filled Workday panel matches no saved entry, the extension SHALL change nothing in it, add no panel to that section, and report one "needs" result naming how many saved entries were not found.
+When a filled Workday panel matches no saved entry and is not replaced (Workday's misread jobs become saved jobs), the extension SHALL change nothing in it, add no panel to that section, and report one "needs" result naming how many saved entries were not found.
 
 #### Scenario: A job the applicant typed
 
-- **WHEN** a filled Work Experience panel names a company that is not saved
+- **WHEN** the applicant typed in a Work Experience panel whose company is not saved
 - **THEN** the section is left as it is, and one result asks the applicant to check for missing entries
 
 ### Requirement: The general fill never writes inside a Workday panel
@@ -2938,3 +2938,17 @@ The extension SHALL hide the Autofill with HireLoop AI button and its note while
 #### Scenario: A fixed footer
 - **WHEN** a written question's box scrolls under a page's fixed footer
 - **THEN** the button is hidden, and it shows again once the box is clear of the footer
+
+### Requirement: Workday's misread jobs become saved jobs
+
+With Replace What the Site Filled In on, the extension SHALL turn each Work Experience panel that matches no saved job into the next saved job that has no panel. It SHALL clear the title, company, location and description Workday put there first, set "I currently work here" from the saved job, mark each box to check and name the job Workday had there. It SHALL leave alone a panel the applicant typed in, and a panel left over when every saved job has one.
+
+#### Scenario: The employer is in the title and the company is another job's
+
+- **WHEN** Workday filled "IntelHawk - Software Developer" at "Clearwater Analytics" and the saved job without a panel is Software Developer at IntelHawk
+- **THEN** the panel holds the saved title, company, dates and bullets, and no location when none is saved
+
+#### Scenario: Replacing is off
+
+- **WHEN** the applicant turned off Replace What the Site Filled In
+- **THEN** the panel keeps everything Workday put there
