@@ -2439,8 +2439,8 @@ The extension SHALL require `https://*/*` at install and SHALL NOT show a choice
 - **WHEN** no queued job's site may be opened
 - **THEN** nothing opens and the page says how to change Site access
 
-### Requirement: Auto Apply signs in once with the saved account
-In a tab Auto Apply opened, with Create Accounts for Me on, a fill SHALL press Sign In on a form holding the site's one saved account. It SHALL press once for each site and account until that site lets the applicant in. It SHALL NOT press with a CAPTCHA, a code box, an error on the page, somebody typing, more than one Sign In button, or in any other tab.
+### Requirement: A fill signs in once with the saved account
+In a tab where the person pressed Fill or Auto Apply opened the job, with Create Accounts for Me on, a fill SHALL press Sign In on a form holding the site's one saved account. It SHALL press once for each site and account until that site lets the applicant in. It SHALL NOT press with a CAPTCHA, a code box, an error on the page, somebody typing, more than one Sign In button, or in a queue tab that was refilled after a restart.
 
 #### Scenario: A queued job behind a sign-in
 
@@ -2455,7 +2455,12 @@ In a tab Auto Apply opened, with Create Accounts for Me on, a fill SHALL press S
 #### Scenario: A tab the applicant opened
 
 - **WHEN** the applicant presses Fill on a Sign In form outside Auto Apply
-- **THEN** the boxes are filled and Sign In is left to them
+- **THEN** the boxes are filled and Sign In is pressed once
+
+#### Scenario: Workday opens the next page
+
+- **WHEN** Workday loads the application after the press
+- **THEN** that page is filled without another press of Fill
 
 ### Requirement: Submit Without Review sends queued jobs with no one stepping in
 With Submit Without Review and Submit for me both on, read fresh for each form, Auto Apply SHALL submit a queued job's filled form with answers HireLoop AI wrote. On Workday it SHALL press Save and Continue once on each filled step, then Submit. It SHALL stop for a bot check, a password or code box, a field with no known answer, a draft with a blank to fill, or the person typing.

@@ -45,8 +45,8 @@ You stay in charge of every application.
   are yours. "HireLoop AI" is the model your server uses: your own API key,
   Local AI, or your own Claude.
 - It **never presses** Next, except on Workday for **Submit Without Review**
-  (below). It presses Create Account, and Sign In in Auto
-  Apply's tabs, only for **Create Accounts for Me** (below), and Submit only for Auto Apply's
+  (below). It presses Create Account and
+  Sign In only for **Create Accounts for Me** (below), and Submit only for Auto Apply's
   **Submit for me** (below). It never touches
   CAPTCHAs. It fills an emailed code, and presses Verify in Auto Apply's tabs, only with
   **Fill Verification Codes From Gmail** on (below). With **Tick Agreement Boxes for Me** (Settings, on by default) it ticks required
@@ -577,12 +577,12 @@ press **Fill** on such a page:
   you typed when you press the site's Create Account button. It saves nothing
   before that press, or while the two password boxes differ.
 - **Sign In form** (one password box): it fills the saved email and
-  password for this site, if there is one. In a tab Auto Apply opened it then
-  presses **Sign In** (below).
+  password for this site, if there is one, then presses **Sign In** (below).
 - **Change password form** (current + new): left alone.
 
-**Create Accounts for Me** (Settings > Auto Apply on the web app, on by
-default, one choice for every site and browser) presses the Create Account
+**Create Accounts for Me** (Settings > Auto Apply on the web app, or **Create
+Accounts and Sign In for Me** in the panel's Settings; on by default, one
+choice for every site and browser) presses the Create Account
 button for you, once, when all of these hold: you pressed Fill or Auto Apply
 opened the tab; the email and password boxes hold the account your server has
 saved; every required box is filled, and the terms box is ticked; the page has
@@ -596,11 +596,10 @@ an error, the panel repeats it. The panel says when it pressed, or why not.
 
 HireLoop ticks the terms box; untick it if you don't agree.
 
-**Sign In** is pressed for you only in a tab Auto Apply opened, under the same
-setting and the same guards, when the site has one saved account and shows no
+**Sign In** is pressed for you when you pressed Fill or Auto Apply opened the
+tab, under the same setting and the same guards, when the site has one saved account and shows no
 error. It is one press for each site and account: a password the site refused
-is never pressed again until a form past the sign-in opens. Everywhere else you
-press Sign In yourself. You always do any CAPTCHA or emailed link yourself, and any emailed
+is never pressed again until a form past the sign-in opens. You always do any CAPTCHA or emailed link yourself, and any emailed
 code HireLoop does not fill (below). Your saved accounts are in the
 web app's **Password Manager** (**Passwords** in the sidebar, `/passwords`):
 **Show**, **Copy**, **Edit** (after you change it on the site) or **Remove**

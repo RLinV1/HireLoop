@@ -743,9 +743,8 @@ test("a press that never happened is allowed again, for that site and account on
 const signIn = (w, tabId = 3, url = "https://acme.wd5.myworkdayjobs.com/login", login = "sam@example.com") => send(w, { type: "signInPress", login }, page(url, tabId));
 const QUEUED = { queueTabs: { 3: { jobId: "11111111-1111-4111-8111-111111111111", url: "https://acme.wd5.myworkdayjobs.com/job/1", state: "filling" }, 4: { refilled: true } } };
 
-test("Sign In is allowed once, only in Auto Apply's own tabs", async () => {
+test("Sign In is allowed once in any tab, never in a tab refilled after a restart", async () => {
   const w = worker({ answers: ME, session: { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, ...QUEUED } });
-  assert.match((await signIn(w, 1)).data, /only in Auto Apply/);
   assert.match((await signIn(w, 4)).data, /restarted/);
   assert.equal((await signIn(w)).data, "");
   assert.match((await signIn(w)).data, /already pressed/);
@@ -754,6 +753,36 @@ test("Sign In is allowed once, only in Auto Apply's own tabs", async () => {
   assert.match((await signIn(w)).data, /already pressed/, "still on the account page");
   await send(w, { type: "queueFill", counts: { total: 4, needs: 1, questions: 0, account: false }, page: "" }, page("https://acme.wd5.myworkdayjobs.com/apply", 3));
   assert.equal((await signIn(w)).data, "", "it let the applicant in, so a later sign-in may be pressed");
+});
+
+test("Sign In is allowed once in a tab the person opened, and again once the site let them in", async () => {
+  const w = worker({ answers: ME });
+  assert.equal((await signIn(w, 1)).data, "");
+  assert.match((await signIn(w, 1)).data, /already pressed/);
+  await send(w, { type: "queueFill", counts: { total: 4, needs: 1, questions: 0, account: false }, page: "" }, page("https://acme.wd5.myworkdayjobs.com/apply", 1));
+  assert.equal((await signIn(w, 1)).data, "");
+});
+
+const SETTINGS_PATH = "/applicants/11111111-1111-4111-8111-111111111111/auto-apply/settings";
+const OWNER = { applicant_id: "11111111-1111-4111-8111-111111111111" };
+
+test("the panel reads Create Accounts for Me from the server", async () => {
+  for (const [auto_apply, said] of [[{ create_account_for_me: true }, true], [{ create_account_for_me: false }, false], [undefined, null]]) {
+    const w = worker({ answers: { "/autofill/me": { ...OWNER, auto_apply } } });
+    assert.equal((await send(w, { type: "accountChoice" }, POPUP)).data, said);
+  }
+});
+
+test("the panel saves Create Accounts for Me alone, and no page can", async () => {
+  const w = worker({ answers: { "/autofill/me": { ...OWNER, ...ME["/autofill/me"] }, [SETTINGS_PATH]: { create_account_for_me: false } } });
+  for (const type of ["accountChoice", "setAccountChoice"]) {
+    assert.match((await send(w, { type, on: true }, page("https://acme.example/apply"))).error, /Not allowed/);
+  }
+  assert.equal(w.fetches.filter((c) => c.url.endsWith(SETTINGS_PATH)).length, 0);
+  assert.equal((await send(w, { type: "setAccountChoice", on: false }, POPUP)).data, false);
+  const [call] = w.fetches.filter((c) => c.url.endsWith(SETTINGS_PATH));
+  assert.equal(call.init.method, "PUT");
+  assert.deepEqual(call.body, { create_account_for_me: false });
 });
 
 test("Sign In is not pressed with Create Accounts for Me off", async () => {
