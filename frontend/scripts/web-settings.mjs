@@ -33,5 +33,5 @@ export function fillSettings(folder, env) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   console.log(
-    `Settings written into ${fillSettings(".next/server/app", process.env)} built pages.`,
+    `Settings written into ${fillSettings(".next/server", process.env)} built pages.`,
   );
