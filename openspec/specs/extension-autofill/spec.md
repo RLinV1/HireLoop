@@ -1327,6 +1327,17 @@ The extension SHALL, on a Workday skills prompt that already holds pills, add ea
 - **WHEN** every saved skill is already a pill
 - **THEN** nothing is searched or changed
 
+### Requirement: The Claude token never reaches a panel on a website
+The panel on top of a page SHALL NOT show, make, copy or revoke the personal Claude token, and the extension SHALL refuse those requests from a frame. The panel SHALL say to use Chrome's side panel or HireLoop's website instead.
+
+#### Scenario: Settings on top of a job site
+- **WHEN** the person opens Settings in the panel on top of a page
+- **THEN** Connect Your AI has no Copy Prompt button and says where to get the prompt
+
+#### Scenario: The side panel
+- **WHEN** the person opens Settings in Chrome's side panel
+- **THEN** Copy Prompt works as before
+
 ### Requirement: A Workday skill is searched and picked from results of its own search
 
 For each skill the extension SHALL clear the box, open the list, type the skill, search with Enter, and wait up to about 6 seconds for results of that search, through a blank or slow list and results left from the last skill. It SHALL stop at once on a clear "no items" answer, and leave the box empty and the list closed.
