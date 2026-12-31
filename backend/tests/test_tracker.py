@@ -126,6 +126,46 @@ async def test_delete_takes_an_application_off_the_tracker_with_its_events(stude
     assert (await client.delete(f"/applicants/{me}/applications/{gone}/record")).status_code == 404
 
 
+async def test_many_rows_move_in_one_request_and_the_missing_are_named(student, database):
+    client, me = student
+    first, second, other = [await _applied(client, database) for _ in range(3)]
+    missing = str(uuid.uuid4())
+    changes = [
+        {"job_id": first, "stage": "offer"},
+        {"job_id": missing, "stage": "offer"},
+        {"job_id": other, "stage": "needs_you"},
+        {"job_id": second, "stage": "interviewing"},
+    ]
+    res = await client.put(f"/applicants/{me}/tracker/stages", json={"changes": changes})
+    assert (res.status_code, res.json()) == (200, {"failed": [missing, other]})
+    assert [(await _row(database, me, job)).stage for job in (first, second, other)] == [
+        "offer", "interviewing", "applied",
+    ]
+
+
+async def test_many_rows_are_deleted_in_one_request(student, database):
+    client, me = student
+    gone, kept = await _applied(client, database), await _applied(client, database)
+    body = {"job_ids": [gone, str(uuid.uuid4())]}
+    assert (await client.post(f"/applicants/{me}/tracker/delete", json=body)).status_code == 204
+    assert (await _row(database, me, gone)).stage == "skipped"
+    assert (await _row(database, me, kept)).stage == "applied"
+
+
+async def test_a_bulk_request_is_capped_and_only_for_the_applicants_own_rows(student, database):
+    client, me = student
+    job = await _applied(client, database)
+    ids = [str(uuid.uuid4()) for _ in range(201)]
+    assert (await client.post(f"/applicants/{me}/tracker/delete", json={"job_ids": ids})).status_code == 422
+    stages = {"changes": [{"job_id": i, "stage": "offer"} for i in ids]}
+    assert (await client.put(f"/applicants/{me}/tracker/stages", json=stages)).status_code == 422
+    other = uuid.uuid4()
+    assert (await client.post(f"/applicants/{other}/tracker/delete", json={"job_ids": [job]})).status_code in (403, 404)
+    assert (await client.put(f"/applicants/{other}/tracker/stages",
+                             json={"changes": [{"job_id": job, "stage": "offer"}]})).status_code in (403, 404)
+    assert (await _row(database, me, job)).stage == "applied"
+
+
 async def test_delete_forgets_a_job_never_applied_to(student, database):
     client, me = student
     job = await _seed_posting(database)

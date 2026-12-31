@@ -28,7 +28,7 @@ import { useToast } from "@/components/ui/toast";
 import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL } from "../stage-colors";
 import type { Application } from "../tracker";
 import { undoStage } from "./[jobId]/undo";
-import { deleteApplication, setApplicationStage, type PickableStage } from "./actions";
+import { deleteApplications, setApplicationStages, type PickableStage } from "./actions";
 import { StatusIcon } from "./icons";
 
 /** The stages a pick can move to: the stage menu's (`StageMenu`). */
@@ -93,13 +93,15 @@ export function TrackerSelectionBar() {
   function move(next: PickableStage) {
     const moving = rows.filter((row) => row.stage !== next);
     start(async () => {
-      const results = await Promise.all(moving.map((row) => setApplicationStage(row.id, next)));
-      const failed = results.filter((result) => result.error).length;
+      const { failed: stayed } = await setApplicationStages(
+        moving.map((row) => ({ id: row.id, stage: next })),
+      ).catch(() => ({ failed: moving.map((row) => row.id) }));
+      const failed = stayed.length;
       clear();
       router.refresh();
-      const back = moving.flatMap((row, i) => {
-        const from = undoStage(row.storedStage);
-        return from && !results[i].error ? [{ id: row.id, from }] : [];
+      const back = moving.flatMap((row) => {
+        const stage = undoStage(row.storedStage);
+        return stage && !stayed.includes(row.id) ? [{ id: row.id, stage }] : [];
       });
       toast.show({
         message:
@@ -111,11 +113,9 @@ export function TrackerSelectionBar() {
             ? {
                 label: "Undo",
                 onClick: async () => {
-                  const undone = await Promise.all(
-                    back.map(({ id, from }) => setApplicationStage(id, from)),
-                  );
+                  const undone = await setApplicationStages(back).catch(() => ({ failed: back }));
                   router.refresh();
-                  const stuck = undone.filter((result) => result.error).length;
+                  const stuck = undone.failed.length;
                   if (stuck > 0) toast.show({ message: `${stuck} couldn't be put back.` });
                 },
               }
@@ -127,10 +127,8 @@ export function TrackerSelectionBar() {
   function remove() {
     setDeleting(false);
     start(async () => {
-      const results = await Promise.all(
-        rows.map((row) => deleteApplication(row.id).catch(() => ({ error: "offline" }))),
-      );
-      const failed = results.filter((result) => result.error).length;
+      const ids = rows.map((row) => row.id);
+      const failed = (await deleteApplications(ids).catch(() => ({ failed: ids }))).failed.length;
       clear();
       router.refresh();
       toast.show({

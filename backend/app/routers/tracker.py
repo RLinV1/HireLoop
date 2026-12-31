@@ -21,6 +21,13 @@ PUT    /applicants/{id}/applications/{job_id}/stage  {"stage": "interviewing"}
        though GET /jobs/{id}/applied reads no date until it is applied
        again. saved, skipped and queued are 422 (queued is the batch apply
        queue: the extension would fill the application).
+PUT    /applicants/{id}/tracker/stages  {"changes": [{"job_id", "stage"}]}
+       The stage menu on many rows at once, 200 at most, each as the route
+       above moves one. Answers {"failed": [job ids]}: the rows with no
+       application, or already applied for needs_you. The others move.
+POST   /applicants/{id}/tracker/delete  {"job_ids": [...]}
+       The Tracker's Delete on many rows, 200 at most: 204. A row already
+       gone is fine.
 DELETE /applicants/{id}/applications/{job_id}/record
        The Tracker's Delete: takes the application off the Tracker at any
        stage, with its events, sent answers and drafted answers (they
@@ -115,7 +122,10 @@ from app.schemas.tracker import (
     EventResponse,
     ResumeReplies,
     ResumeReplyRow,
+    RowsDelete,
+    RowsFailed,
     StageChange,
+    StageChanges,
     StageSet,
 )
 
@@ -140,6 +150,34 @@ async def put_stage(
     if stage is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
     return StageSet(job_id=job_id, stage=stage)
+
+
+@router.put("/tracker/stages", response_model=RowsFailed)
+async def put_stages(
+    body: StageChanges,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> RowsFailed:
+    failed = []
+    for row in body.changes:
+        try:
+            moved = await set_stage(db, applicant_id, row.job_id, application_stage(row.stage), row.applied_on)
+        except AlreadyApplied:
+            moved = None
+        if moved is None:
+            failed.append(row.job_id)
+    return RowsFailed(failed=failed)
+
+
+@router.post("/tracker/delete", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_applications(
+    body: RowsDelete,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    for job_id in body.job_ids:
+        await delete_application(db, applicant_id, job_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/applications/{job_id}/record", status_code=status.HTTP_204_NO_CONTENT)
