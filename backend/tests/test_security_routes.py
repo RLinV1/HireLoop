@@ -40,7 +40,7 @@ PUBLIC = {
     ("GET", "/health/db"): "database reachability; numbers only on ?timing=true",
     ("POST", "/auth/signup"): "makes the account; Turnstile and Auth's own limits",
     ("GET", "/autofill/config"): "the extension checks an address is a HireLoop API",
-    ("POST", "/autofill/session"): "password sign-in, rate limited (services/rate_limit.py)",
+    ("POST", "/autofill/session"): "password sign-in, rate limited (services/shared_limit.py)",
     ("POST", "/autofill/session/refresh"): "trades a refresh token at Auth",
     ("POST", "/autofill/session/logout"): "revokes the Bearer token it is sent at Auth",
     ("POST", "/apply-app/session"): "trades a one-time code and PKCE verifier",

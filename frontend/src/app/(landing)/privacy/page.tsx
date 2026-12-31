@@ -54,6 +54,11 @@ export default function PrivacyPage() {
           If you connect them: your Gmail sign-in, the job-site passwords in the password manager,
           your own Anthropic or OpenAI API key, and a Claude token.
         </li>
+        <li>
+          If an admin of this server changes or deletes your account, or answers your waitlist
+          request: your email address, what they did and when. The main admin can see this, and it
+          is removed after a year.
+        </li>
       </ul>
       <p>
         All of it lives in the database and file storage of this server&apos;s own Docker Compose

@@ -100,7 +100,8 @@ Python tooling.
   (Settings > Auto Apply, off by default, Raymond's call, 2026-12-27). That
   switch works only with Submit for me, in Auto Apply's own tabs, read fresh
   each time: it sends answers HireLoop AI wrote (never one with a `[blank]`
-  left), presses a Workday step's Save and Continue once (`pressNext`) and
+  left, a link, an email address, a phone number or 12 words in a row copied
+  from the page: `holdsOdd`), presses a Workday step's Save and Continue once (`pressNext`) and
   Workday's Submit. A CAPTCHA, a code box, a password box, a field with no
   known answer or the person typing still stops it. The buttons and tracking have no off setting
   (Raymond's call, 2026-12-27). Otherwise it

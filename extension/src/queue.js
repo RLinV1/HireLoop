@@ -42,9 +42,10 @@
     updated: "HireLoop was updated on this computer. Press Restart HireLoop in the HireLoop side panel, then press Fill.",
     submit_captcha: "This site has a CAPTCHA, so HireLoop can't press Submit for you. Check the form and press Submit yourself.",
     submit_answers: "HireLoop AI wrote answers on this form. Read them, then press Submit yourself.",
+    submit_odd: "An answer HireLoop AI wrote has a link, an email address, a phone number or words copied from the page. Check it, then press Submit yourself.",
     submit_prefilled: "This page filled in some answers by itself. Check them, then press Submit yourself.",
   };
-  const SUBMIT_WAITS = new Set(["submit_captcha", "submit_answers", "submit_prefilled"]);
+  const SUBMIT_WAITS = new Set(["submit_captcha", "submit_answers", "submit_odd", "submit_prefilled"]);
 
   const WAITING = new Set(["press_apply", "bot_check", "press_fill", "site_down"]);
   const COMPANY_UNKNOWN = /(^|\.)(successfactors\.(com|eu)|sapsf\.(com|eu)|myworkdaysite\.com|paylocity\.com)$/;

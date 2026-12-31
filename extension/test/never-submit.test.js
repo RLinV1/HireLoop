@@ -77,7 +77,7 @@ test("src/ never submits a form, and clicks only in safeClick and the checked pr
   assert.match(main, /if \(!handsOff \|\| !workday \|\| state !== "ready"[^;]*!complete\(counts\)[^;]*\) return false;[\s\S]{0,200}pressNext\(document\)/, "only in a Ready queue tab, with nothing left on the step");
   assert.match(main, /counts\.submit = submitFor && [^;]*!unread\(results\) && [^;]*canSubmit\(document, handsOff\);/);
   assert.match(main, /if \(!submitFor [^;]*unread\(ns\.results\)\) return false;/, "an answer HireLoop AI wrote is submitted only with Submit Without Review");
-  assert.match(main, /const unread = \(results\) => \(handsOff \? ns\.questionButton\.holdsGaps\(results\) : ns\.questionButton\.holdsWritten\(results\)\);/);
+  assert.match(main, /const unread = \(results\) => \(handsOff \? ns\.questionButton\.holdsGaps\(results\) \|\| odd\(results\) : ns\.questionButton\.holdsWritten\(results\)\);/);
   assert.match(main, /const submits = counts\.submit && \(await queued\) === "ready";\s*if \([^)]*&& !submits\) ns\.questionButton\.answerAll\(\);/, "a form about to be submitted gets no new answers");
   assert.match(main, /pressSubmit\(/);
   assert.equal((main.match(/pressSubmit\(/g) || []).length, 1, "pressed only from the queue's ask");
