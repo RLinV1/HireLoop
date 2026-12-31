@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon, FileTextIcon } from "@phosphor-icons/react/ssr";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { SparkleIcon } from "@/components/sparkle-icon";
 import { cn } from "@/lib/cn";
@@ -10,6 +10,8 @@ import { matchColor } from "@/lib/match";
 import { FaviconLogo } from "./favicon-logo";
 import { useLoopsHeld, useMediaQuery } from "./hooks";
 import { AnswerIcon, FillIcon, MatchIcon, TailorIcon, TrackIcon } from "./loop-icons";
+import { RINGS } from "./ring-shape";
+import { useScene3D } from "./use-scene-3d";
 
 const STEP_MS = 4200;
 
@@ -100,6 +102,10 @@ const wait = (seconds: number): CSSProperties => ({ animationDelay: `${seconds}s
 
 export function TheLoop() {
   const root = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const stop = useRef(0);
+  const wide = useMediaQuery("(min-width: 48rem)");
   const [turn, setTurn] = useState(0);
   const [inView, setInView] = useState(false);
   const [resting, setResting] = useState(false);
@@ -123,6 +129,17 @@ export function TheLoop() {
     return () => window.clearTimeout(id);
   }, [run, turn]);
 
+  useEffect(() => {
+    stop.current = turn / STEPS.length;
+  }, [turn]);
+
+  const scene = useCallback(async () => {
+    const { ringScene } = await import("./scenes-3d");
+    return (canvas: HTMLCanvasElement) =>
+      ringScene(canvas, wide ? RINGS.wide : RINGS.phone, () => stop.current);
+  }, [wide]);
+  useScene3D(stage, surface, wide === null ? null : scene);
+
   const step = turn % STEPS.length;
   const lap = Math.floor(turn / STEPS.length);
   const job = JOBS[lap % JOBS.length];
@@ -137,60 +154,63 @@ export function TheLoop() {
       onFocus={() => setResting(true)}
       onBlur={() => setResting(false)}
     >
-      <div className="loop-stage">
+      <div ref={stage} className="loop-stage">
         <div className="loop-track" aria-hidden="true" />
-        <div aria-hidden="true">
-          <span
-            className="loop-stop loop-marker"
-            data-step={step}
-            style={{ "--lap": lap } as CSSProperties}
-          />
-          {STEPS.map(({ name, Icon }, i) => (
-            <span key={name} className="loop-stop" data-step={i}>
-              <Icon className="loop-icon" />
-            </span>
-          ))}
-        </div>
-        <ol className="loop-steps">
-          {STEPS.map((item, i) => (
-            <li key={item.name} style={{ "--step": i } as CSSProperties}>
-              <button
-                type="button"
-                aria-current={i === step ? "step" : undefined}
-                onClick={() =>
-                  setTurn((n) => n + ((i - (n % STEPS.length) + STEPS.length) % STEPS.length))
-                }
-              >
-                {item.name}
-              </button>
-            </li>
-          ))}
-        </ol>
-        <div className="loop-core" aria-hidden="true">
-          <div>
-            <p key={job.title} className="play-in text-ink-meta text-xs md:text-lg">
-              {job.title}, <span className="whitespace-nowrap">{job.company}</span>
-            </p>
-            <p
-              key={turn}
-              className="play-in font-display text-ink mt-1 text-2xl leading-[1.15] font-medium tracking-[-0.015em] text-balance [word-spacing:0.05em] md:mt-3 md:text-[2.625rem]"
-            >
-              {STEPS[step].line}
-            </p>
-            <p
-              key={`${turn}-does`}
-              className="play-in text-ink-muted mt-1.5 text-xs leading-snug text-pretty md:mt-4 md:text-lg"
-              style={wait(0.15)}
-            >
-              {STEPS[step].does}
-            </p>
+        <div ref={surface} className="loop-ring" aria-hidden="true" />
+        <div className="loop-tilt">
+          <div className="loop-stops" aria-hidden="true">
+            <span
+              className="loop-stop loop-marker"
+              data-step={step}
+              style={{ "--lap": lap } as CSSProperties}
+            />
+            {STEPS.map(({ name, Icon }, i) => (
+              <span key={name} className="loop-stop" data-step={i}>
+                <Icon className="loop-icon" />
+              </span>
+            ))}
           </div>
-          <div key={turn} className="loop-scene">
-            {step === 0 && <Find job={job} />}
-            {step === 1 && <Tailor job={job} />}
-            {step === 2 && <Fill job={job} />}
-            {step === 3 && <Answer job={job} />}
-            {step === 4 && <Track job={job} />}
+          <ol className="loop-steps">
+            {STEPS.map((item, i) => (
+              <li key={item.name} style={{ "--step": i } as CSSProperties}>
+                <button
+                  type="button"
+                  aria-current={i === step ? "step" : undefined}
+                  onClick={() =>
+                    setTurn((n) => n + ((i - (n % STEPS.length) + STEPS.length) % STEPS.length))
+                  }
+                >
+                  {item.name}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="loop-core" aria-hidden="true">
+            <div>
+              <p key={job.title} className="play-in text-ink-meta text-xs md:text-lg">
+                {job.title}, <span className="whitespace-nowrap">{job.company}</span>
+              </p>
+              <p
+                key={turn}
+                className="play-in font-display text-ink mt-1 text-2xl leading-[1.15] font-medium tracking-[-0.015em] text-balance [word-spacing:0.05em] md:mt-3 md:text-[2.625rem]"
+              >
+                {STEPS[step].line}
+              </p>
+              <p
+                key={`${turn}-does`}
+                className="play-in text-ink-muted mt-1.5 text-xs leading-snug text-pretty md:mt-4 md:text-lg"
+                style={wait(0.15)}
+              >
+                {STEPS[step].does}
+              </p>
+            </div>
+            <div key={turn} className="loop-scene">
+              {step === 0 && <Find job={job} />}
+              {step === 1 && <Tailor job={job} />}
+              {step === 2 && <Fill job={job} />}
+              {step === 3 && <Answer job={job} />}
+              {step === 4 && <Track job={job} />}
+            </div>
           </div>
         </div>
       </div>
