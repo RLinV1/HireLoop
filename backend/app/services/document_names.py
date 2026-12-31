@@ -29,9 +29,8 @@ def numbered(name: str, taken: Iterable[str], *, limit: int, file: bool = False)
         return stem[: limit - len(suffix) - len(ext)].rstrip() + suffix + ext
 
     candidate, n = fitted(""), 2
-    if counted := _COUNTED.fullmatch(stem):
-        if _key(candidate) in used:
-            stem, n = counted[1], int(counted[2]) + 1
+    if _key(candidate) in used and (counted := _COUNTED.fullmatch(stem)):
+        stem, n = counted[1], int(counted[2]) + 1
     while _key(candidate) in used:
         candidate = fitted(f"_{n}")
         n += 1

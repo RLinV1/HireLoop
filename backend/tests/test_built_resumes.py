@@ -888,7 +888,7 @@ async def test_a_copy_prints_as_its_source_and_owns_its_own_skill_and_wording(st
     res = await _copy(client, me, built_resume_id=source)
     assert res.status_code == 201, res.text
     copy = res.json()
-    assert (copy["name"], copy["job_posting_id"], copy["is_default"]) == ("General SWE (Copy)", None, False)
+    assert (copy["name"], copy["job_posting_id"], copy["is_default"]) == ("General SWE_2", None, False)
     assert _docx_lines((await client.get(f"{me}/built-resumes/{copy['id']}/docx")).content) == printed
 
     async with database() as session:
@@ -909,8 +909,8 @@ async def test_a_copy_of_a_tailored_resume_leaves_its_posting_and_is_numbered(st
     tailored = await _tailored(database, me)
     first = (await _copy(client, me, built_resume_id=tailored)).json()
     second = (await _copy(client, me, built_resume_id=tailored)).json()
-    assert (first["name"], first["job_posting_id"]) == ("Tailored (Copy)", None)
-    assert second["name"] == "Tailored (Copy 2)"
+    assert (first["name"], first["job_posting_id"]) == ("Tailored_2", None)
+    assert second["name"] == "Tailored_3"
 
 
 async def test_starting_from_an_upload_shows_only_that_uploads_entries(student, monkeypatch):
@@ -931,7 +931,7 @@ async def test_starting_from_an_upload_shows_only_that_uploads_entries(student, 
     res = await _copy(client, me, uploaded_resume_id=uploads[0])
     assert res.status_code == 201, res.text
     made = res.json()
-    assert made["name"] == "resume (Copy)"  # the file's name, resume.pdf
+    assert made["name"] == "resume_2"  # the file's name, resume.pdf
     lines = _docx_lines((await client.get(f"{me}/built-resumes/{made['id']}/docx")).content)
     assert any("Data Intern" in line for line in lines)
     assert not any("Barista" in line for line in lines)

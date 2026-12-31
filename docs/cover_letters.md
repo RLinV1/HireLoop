@@ -41,6 +41,9 @@ file says what is built and what is planned. Code: `backend/app/routers/cover_le
 
 ## Built: the cover-letter library
 
+A new letter whose name another document of the user has is numbered
+(`resume.md`, "Document names").
+
 The backend part is built (migration `d5a8f2c1e703`, table `cover_letters`).
 The frontend and extension parts are built against the contract below.
 
