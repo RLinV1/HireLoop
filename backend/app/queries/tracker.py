@@ -17,6 +17,7 @@ from sqlalchemy import (
     delete,
     exists,
     func,
+    insert,
     or_,
     select,
     update,
@@ -376,7 +377,7 @@ async def delete_application(db: AsyncSession, applicant_id: uuid.UUID, job_id: 
     if removed.applied_at is not None and not await db.scalar(
         select(Job_Post.id).where(Job_Post.id == job_id, ADDED)
     ):
-        db.add(Job_Application(
+        await db.execute(insert(Job_Application).values(
             applicant_id=applicant_id, job_id=job_id, stage=application_stage.skipped, applied_at=None,
         ))
     await db.commit()
