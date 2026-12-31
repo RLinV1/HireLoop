@@ -7,7 +7,7 @@ Raymond had one Loop job twice in the Tracker: "AI Software Engineer New Grad" f
 - A title ending in the posting's city, a length ("4 Months"), "I" for "1" or "Engineering" for "Engineer" in an internship made two jobs.
 - A company paired to its board by website (JLL, Rocket Lab) no longer matched its own plain name on the other lists.
 - Once any user saved or applied to a Jobright job, it stayed open beside the employer's copy, for everyone.
-- Loop's own job board was not in the catalog.
+- Loop's own job board was not in the catalog, and a bank also named Loop was.
 
 Jobright's public page does not name the employer's link (checked 2026-12-31: it needs a sign-in), so HireLoop still finds it on the other lists and the employers' boards.
 
@@ -16,7 +16,8 @@ Jobright's public page does not name the employer's link (checked 2026-12-31: it
 - Those title differences no longer make two jobs.
 - A Jobright job is also compared by its plain company name with the other lists' jobs, and seven more company names are paired.
 - A Jobright job a user works with takes the link of the one copy that fits, and keeps its id, application and documents. The unused copy closes.
-- Loop's Rippling board joins the catalog. It lists the three New Grad jobs Jobright named.
+- Loop's Rippling board joins the catalog. It lists the three New Grad jobs Jobright named. The bank's board is named Loop Financial, and a dead Greenhouse board named Loop goes.
+- Jobright company names written as `[Name](address )` are read as the name (30 rows).
 
 Measured on the lists of 2026-12-31 (13,498 Jobright jobs from two weeks): 209 match another list's job, up from 160, and none of the 160 is lost.
 

@@ -85,7 +85,7 @@ _MONTHS = {m: i for i, m in enumerate(
     ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 _JOBRIGHT_ID = re.compile(r"/jobs/info/([0-9a-f]{8})[0-9a-f]{16}$")
 _JOBRIGHT_SINCE = dt.datetime(2023, 1, 1, tzinfo=dt.UTC)
-_LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<url>[^)\s]+)\)")
+_LINK = re.compile(r"\[(?P<text>.*?)\]\((?P<url>[^)\s]+)\s*\)")
 
 
 _CELL = re.compile(r"(?<!\\)\|")
