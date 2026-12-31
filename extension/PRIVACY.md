@@ -1,6 +1,6 @@
 # HireLoop extension privacy policy
 
-Last updated: 2026-12-28
+Last updated: 2026-12-31
 
 The HireLoop Chrome extension ("the extension") fills job application forms
 with data from the HireLoop server you connect to. That is the live site,
@@ -34,7 +34,9 @@ receive nothing.
 ## What it does not do
 
 - It sends nothing to any third party. The only server it contacts is the one
-  you connect to, and it contacts none until you press Connect.
+  you connect to, with its website, and it contacts none until you press Connect.
+  Each time the panel opens, it asks that website for the newest extension
+  version. The request holds nothing about you.
 - It has no analytics, tracking, ads or crash reporting.
 - It reads a page's form only when you ask it to fill that page, or in the
   tabs Auto Apply opens from your own queue. With **Fill Verification Codes From

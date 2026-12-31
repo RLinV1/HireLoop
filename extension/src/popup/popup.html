@@ -30,6 +30,10 @@
       <p role="alert">HireLoop was updated on this computer. Press Restart HireLoop, then open this panel and press Fill again.</p>
       <button type="button" id="restart-button" class="primary big">Restart HireLoop</button>
     </section>
+    <div id="new-version" class="code-note" hidden>
+      <p role="status" id="new-version-line"></p>
+      <button type="button" id="get-update">Get the Update</button>
+    </div>
     <section id="connect" hidden>
       <h2>Connect to HireLoop</h2>
       <p class="hint">Opens gethireloop.me to sign you in.</p>
@@ -45,7 +49,7 @@
         <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="http://localhost:8000" required>
         <button type="submit" class="primary big">Connect</button>
       </form>
-      <p class="hint">The extension reaches only this address.</p>
+      <p class="hint">The extension reaches only this server and its website.</p>
     </section>
 
     <section id="sign-in" hidden>
