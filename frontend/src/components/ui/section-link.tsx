@@ -1,4 +1,5 @@
 import Link from "@/components/intent-link";
+import { ShallowLink } from "@/components/shallow-routing";
 import type { ReactNode } from "react";
 
 import { ArrowRightIcon } from "@/components/icons";
@@ -13,19 +14,23 @@ import { ArrowRightIcon } from "@/components/icons";
  * SectionHeader.
  *
  * `label` is for a screen reader when the visible words lean on the heading
- * for context ("View All" of what).
+ * for context ("View All" of what). `shallow` is for a tab the page already
+ * drew (components/shallow-routing.tsx).
  */
 export function SectionLink({
   href,
   label,
+  shallow = false,
   children,
 }: {
   href: string;
+  shallow?: boolean;
   label?: string;
   children: ReactNode;
 }) {
+  const Go = shallow ? ShallowLink : Link;
   return (
-    <Link
+    <Go
       href={href}
       aria-label={label}
       // The arrow leans the way the link goes when the pointer is on it: a
@@ -35,6 +40,6 @@ export function SectionLink({
     >
       {children}
       <ArrowRightIcon className="ease-glide size-3.5 transition-transform duration-200 group-hover/section-link:translate-x-0.5" />
-    </Link>
+    </Go>
   );
 }

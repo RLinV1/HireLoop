@@ -404,7 +404,7 @@ export function ApplicationAnswers({
         <h3 id="section-answers-by-site" className={cn(GROUP_HEADING, "mt-6 scroll-mt-6")}>
           By Site
         </h3>
-        <Note>These apply only on that site. HireLoop does each one until you pick No.</Note>
+        <Note>These apply only on that site.</Note>
         <div className={cn(GROUP_LIST, "mt-3")}>
           {SITE_QUESTIONS.map(({ site, questions }) => (
             <Group key={site} title={site}>
@@ -412,8 +412,9 @@ export function ApplicationAnswers({
                 <Question key={q.key} id={`answers-${q.key}-label`} label={q.question}>
                   <YesNoChips
                     labelledBy={`answers-${q.key}-label`}
-                    value={draft[q.key]}
-                    onChange={(next) => set({ [q.key]: next })}
+                    value={draft[q.key] ?? q.unset}
+                    onChange={(next) => set({ [q.key]: next ?? q.unset })}
+                    labels={q.labels}
                   />
                   <Note>{q.note}</Note>
                 </Question>
