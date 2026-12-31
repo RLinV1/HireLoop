@@ -26,7 +26,7 @@ Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pr
 - Every write asks first or offers Undo in a toast. An error shows where the user acted.
 - Every route group has `loading.tsx` (a skeleton in the page's own shape), `error.tsx` and `not-found.tsx`.
 - Dates print in the viewer's own time zone in the browser (`local-time.tsx`), never the server's.
-- Archived features stay in the code behind a flag. Flags that are off today: `INBOX_LIVE` (`inbox/live.ts`), `CALENDAR_LIVE` (`calendar/live.ts`), `NOT_INTERESTED_LIVE` (`jobs/not-interested-button.tsx`), `PRICING_LIVE` (`(landing)/pricing/live.ts`), `SCOUT_LAUNCHER_LIVE` (`(seeker)/layout.tsx`), `ASK_SCOUT_LIVE` (`components/scout/scout-buttons.tsx`), `FILL_WITH_SCOUT_LIVE` (`components/scout/live.ts`). Flip the flag instead of rebuilding.
+- Archived features stay in the code behind a flag. Flags that are off today: `INBOX_LIVE` (`inbox/live.ts`), `CALENDAR_LIVE` (`calendar/live.ts`), `PRICING_LIVE` (`(landing)/pricing/live.ts`), `SCOUT_LAUNCHER_LIVE` (`(seeker)/layout.tsx`), `ASK_SCOUT_LIVE` (`components/scout/scout-buttons.tsx`), `FILL_WITH_SCOUT_LIVE` (`components/scout/live.ts`). Flip the flag instead of rebuilding.
 
 ## Jobs page (`/jobs`) and `/search`
 
@@ -41,7 +41,8 @@ Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pr
 - **Two views, Cards and Split.** A switch changes the view at once, in the browser. Cards is the wide feed card. Split is a rail of compact cards on the left and the open job on the right, at most 86rem wide and centred. The compact card is one list item with one text edge: a 40px logo, a title of up to two lines, company, place and work style, pay, type and age, Save at the top right and the match as a 48px ring at the right end (`jobs/compact-job-card.tsx`). A fact the posting does not state closes up. Under 26rem of card the title takes up to three lines and the ring sits under Save. The job list has no scrollbar.
 - `/search` has the same Cards or Split choice under the same names. It shows `?q` in the bar's field (`search/query-field.tsx`, a client component, since the layout never gets searchParams). How a query is read is in `../../docs/search.md`.
 - Load More continues whichever order drew the list. The list the user last saw is kept in sessionStorage (`jobs/shown-list.ts`) so the Split rail and Back find it. A list older than 60 minutes is fetched again.
-- Not Interested is not drawn until something stores the choice (`NOT_INTERESTED_LIVE`).
+- Not Interested on a card, or on a job's page, skips the job the way Swipe's left does (`swipePass`), so it leaves the Jobs page, search and the matches. The message has Undo. It is not drawn on a job that is queued or applied.
+- **Keyboard shortcuts** (`components/keyboard-shortcuts.tsx`, on the Jobs page, search results, a job's page and the Tracker): J and K move between cards, `/` goes to the search and `?` lists the keys; on jobs, S saves, A opens Apply and X is Not Interested. They do nothing in a field, a menu or a dialog (`isBusy` in `lib/shortcuts.ts`, which Swipe uses too), and the list has a switch that turns them off. A card joins with `data-shortcut-row`, a button with `data-shortcut`. A never queues a job: on an Auto Apply job it opens the menu of ways to apply.
 
 ## Companies (`/companies`, `/companies/[key]`)
 

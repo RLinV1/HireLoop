@@ -136,6 +136,7 @@ export function ApplyButton({
           same click: a link click opens the tab itself, so no popup blocker
           stops it. The hidden steps are at the end of this file. */}
       <a
+        data-shortcut="apply"
         href={externalHref(applyUrl) ?? undefined}
         target="_blank"
         rel="noopener noreferrer"

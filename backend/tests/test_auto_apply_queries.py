@@ -162,7 +162,7 @@ def test_the_feed_hides_saved_and_applied_jobs_and_keeps_auto_apply_s():
     # a7d3e5f1c2b4 lacks
     (clause,) = matching(JobFilters(tracked_by=APPLICANT))
     sql = _sql(clause)
-    assert "job_applications.stage NOT IN ('queued', 'needs_you', 'skipped')" in sql
+    assert "job_applications.stage NOT IN ('queued', 'needs_you')" in sql
     for later in ("interviewing", "offer", "rejected"):
         assert later not in sql
 
