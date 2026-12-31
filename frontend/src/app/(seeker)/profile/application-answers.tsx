@@ -401,11 +401,11 @@ export function ApplicationAnswers({
           </Group>
         </div>
 
-        <h3 id="section-answers-by-site" className={cn(GROUP_HEADING, "mt-8 scroll-mt-6")}>
+        <h3 id="section-answers-by-site" className={cn(GROUP_HEADING, "mt-6 scroll-mt-6")}>
           By Site
         </h3>
         <Note>These apply only on that site. HireLoop does each one until you pick No.</Note>
-        <div className={GROUP_LIST}>
+        <div className={cn(GROUP_LIST, "mt-3")}>
           {SITE_QUESTIONS.map(({ site, questions }) => (
             <Group key={site} title={site}>
               {questions.map((q) => (
@@ -422,7 +422,13 @@ export function ApplicationAnswers({
           ))}
         </div>
 
-        <SaveRow changed={isChanged} saving={saving} error={error} onDiscard={() => reset(base)} />
+        <SaveRow
+          className="mt-0"
+          changed={isChanged}
+          saving={saving}
+          error={error}
+          onDiscard={() => reset(base)}
+        />
       </form>
     </Card>
   );
