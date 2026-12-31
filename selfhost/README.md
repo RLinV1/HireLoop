@@ -105,7 +105,7 @@ with `--allow-mass-close`.
 | `api` | The Python API (`backend/`). Also serves the Claude connection at `/mcp` and the extension's routes. |
 | `web` | The Next.js app (`frontend/`). It calls the API from its server side. |
 | `jobs` | Scrapes and imports job postings at start and every `JOBS_REFRESH_HOURS` (see "Load some jobs"). |
-| `ollama` | The local model. Runs idle with no model; nothing uses it until you press **Turn On Local AI** in Settings > AI Models. |
+| `ollama` | The local model, off by default (see "A local model with Ollama"). |
 | `alloy`, `prometheus`, `loki`, `grafana` | Optional monitoring, off by default (see "Monitoring"). |
 
 Start order: `db`, then `auth`, then `migrate` and `storage`, then
@@ -164,10 +164,26 @@ JSON; the format is in `.env.example` and `scout/CLAUDE.md`).
 `SCOUT_*` values empty. Qwen on the stack's own Ollama answers without
 thinking first, which is faster; set `SCOUT_REASONING_EFFORT` (for example
 `low`) to turn thinking on. Hosted models get no effort unless you set one,
-because some, such as Gemini and GPT-5, reject `none`. The `ollama` service starts with the stack but stays
-unused, with no model, until you open **Settings > AI Models** and press
-**Turn On Local AI**. Then download a model there with one click (about 3.4
-GB for `qwen3.5:4b`), or from a terminal:
+because some, such as Gemini and GPT-5, reject `none`.
+
+The `ollama` service doesn't start with the stack, because its image is several
+GB. Turn it on by setting this line in `selfhost/.env`, then start it:
+
+```sh
+COMPOSE_PROFILES=local-ai
+```
+
+```sh
+docker compose -f selfhost/docker-compose.yml up -d ollama
+```
+
+To run the monitoring too, write `COMPOSE_PROFILES=local-ai,observability`.
+Without the line, the service still starts with the command above, but a later
+`down` and `up` leaves it out. If you used Local AI before this became a choice,
+set the line once.
+
+Then open **Settings > AI Models** and press **Turn On Local AI**. Download a
+model there with one click (about 3.4 GB for `qwen3.5:4b`), or from a terminal:
 
 ```sh
 docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
@@ -180,8 +196,8 @@ into Ollama and **Use** switches every AI feature to it, with no restart
 (`docs/ai-models.md`). On a machine with 16 GB or more, `qwen3.5:9b` is the
 usual pick. It is better at tool calls. For a GPU, add the usual
 `deploy.resources.reservations.devices` block to the `ollama` service in a
-`docker-compose.override.yml`. With a hosted provider and no wish for a local
-model, stop the idle service with
+`docker-compose.override.yml`. To stop using it, remove `local-ai` from
+`COMPOSE_PROFILES` and run
 `docker compose -f selfhost/docker-compose.yml stop ollama`.
 
 A local model reads an uploaded resume far slower than a hosted one. A
