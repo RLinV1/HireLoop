@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import Link from "@/components/intent-link";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { OPTION_ROW, Radio } from "@/components/ui/radio-row";
 import { useToast } from "@/components/ui/toast";
 import { adminHref } from "@/lib/admin-accounts";
@@ -87,6 +88,7 @@ export function Duplicates({
 function Report({ report }: { report: ReportEntry }) {
   const { busy, act } = useAct();
   const [keep, setKeep] = useState(() => bestToKeep(report.jobs));
+  const [asking, setAsking] = useState(false);
   const drop = report.jobs.filter((job) => !job.merged && job.id !== keep).map((job) => job.id);
 
   return (
@@ -116,29 +118,34 @@ function Report({ report }: { report: ReportEntry }) {
           </div>
         ))}
       </fieldset>
-      <div className="mt-3 flex flex-wrap justify-end gap-2">
-        <Button
-          variant="secondary"
+      {asking && keep ? (
+        <ConfirmButtons
+          act={drop.length > 1 ? `Delete ${drop.length} Jobs` : "Delete Job"}
           size="sm"
-          disabled={busy}
-          onClick={() => act(() => dismissReport(report.id), "Both jobs stay.")}
-        >
-          Not Duplicates
-        </Button>
-        <Button
-          size="sm"
-          disabled={busy || !keep || drop.length === 0}
-          onClick={() =>
-            keep && act(() => mergeJobs(keep, drop, report.id), deletedMessage(drop.length))
-          }
-        >
-          {busy
-            ? "Working…"
-            : drop.length > 1
-              ? `Delete the Other ${drop.length}`
-              : "Delete the Other"}
-        </Button>
-      </div>
+          busy={busy}
+          onKeep={() => setAsking(false)}
+          onAct={() => act(() => mergeJobs(keep, drop, report.id), deletedMessage(drop.length))}
+          className="mt-3"
+        />
+      ) : (
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => act(() => dismissReport(report.id), "Report closed. The jobs stay.")}
+          >
+            Not Duplicates
+          </Button>
+          <Button
+            size="sm"
+            disabled={busy || !keep || drop.length === 0}
+            onClick={() => setAsking(true)}
+          >
+            {drop.length > 1 ? `Delete the Other ${drop.length}` : "Delete the Other"}
+          </Button>
+        </div>
+      )}
     </li>
   );
 }
