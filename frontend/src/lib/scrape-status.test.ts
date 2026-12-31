@@ -7,6 +7,7 @@ import {
   rangeOf,
   statusOf,
   systemName,
+  unreadCauses,
   windowHref,
   windowOf,
 } from "./scrape-status.ts";
@@ -17,6 +18,7 @@ const system = (last_read_at: string | null) => ({
   boards: 100,
   read: 1,
   last_read_at,
+  unread: [],
 });
 const boards = (failing: number) => ({
   boards: 100,
@@ -52,6 +54,25 @@ test("the status is amber when more than 5% of boards are failing, else green", 
   const fresh = [system("2026-11-19T10:00:00Z")];
   assert.equal(statusOf({ boards: boards(6), systems: fresh }, NOW).level, "amber");
   assert.equal(statusOf({ boards: boards(5), systems: fresh }, NOW).level, "green");
+});
+
+test("unread boards are summed by cause, most first", () => {
+  assert.deepEqual(
+    unreadCauses([
+      { reason: "robots.txt", boards: 13 },
+      { reason: "403", boards: 13 },
+      { reason: "401", boards: 2 },
+      { reason: null, boards: 1 },
+      { reason: "unreadable answer", boards: 1 },
+    ]),
+    [
+      { cause: "closed to the public", boards: 15 },
+      { cause: "site asks bots to stay out", boards: 13 },
+      { cause: "not tried yet", boards: 1 },
+      { cause: "unreadable answer", boards: 1 },
+    ],
+  );
+  assert.deepEqual(unreadCauses([]), []);
 });
 
 test("a window keeps a listed period, else 14 days", () => {

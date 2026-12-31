@@ -150,6 +150,29 @@ export function statusOf(
   };
 }
 
+const UNREAD: Record<string, string> = {
+  "robots.txt": "site asks bots to stay out",
+  "401": "closed to the public",
+  "403": "closed to the public",
+  "no such board": "gone",
+  unreachable: "site unreachable",
+  "too large": "too large",
+  incomplete: "list incomplete",
+};
+
+export function unreadCauses(
+  unread: ScrapeHealth["systems"][number]["unread"],
+): { cause: string; boards: number }[] {
+  const by = new Map<string, number>();
+  for (const { reason, boards } of unread) {
+    const cause = reason === null ? "not tried yet" : (UNREAD[reason] ?? reason);
+    by.set(cause, (by.get(cause) ?? 0) + boards);
+  }
+  return [...by]
+    .map(([cause, boards]) => ({ cause, boards }))
+    .sort((a, b) => b.boards - a.boards || a.cause.localeCompare(b.cause));
+}
+
 /** The names the scraper's ids cannot be capitalised into. */
 const NAMES: Record<string, string> = {
   icims: "iCIMS",

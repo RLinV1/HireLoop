@@ -83,6 +83,9 @@ class Rules:
         self.checked.append(url)
         return url != self.deny
 
+    def unread(self, url):
+        return None
+
     def pace(self, url):
         self.paced.append(url)
 

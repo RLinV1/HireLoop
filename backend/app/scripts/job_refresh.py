@@ -284,7 +284,7 @@ async def main(*, once: bool) -> None:
                 # Every board stayed unread, which is no site's doing: the
                 # container cannot reach them over HTTPS. A robots.txt that
                 # cannot be fetched counts as "disallowed", so each board
-                # logs "unread: robots.txt".
+                # logs "unread: unreachable".
                 logger.warning(
                     "No board could be read. Check this container's internet access; behind a "
                     "TLS-intercepting proxy set EXTRA_CA_FILE in selfhost/.env and rebuild "

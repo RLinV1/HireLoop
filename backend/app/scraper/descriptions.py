@@ -214,7 +214,7 @@ def _describe_one(row, robots: Robots) -> tuple[object, Job | None, str | None]:
     try:
         url = providers.job_url(row.ats, row.token, row.external_id)
         if not robots.allows(url):
-            return row, None, "robots"
+            return row, None, "refused" if isinstance(robots.unread(url), Refused) else "robots"
         robots.pace(url)
         job = Job(
             ats=row.ats,

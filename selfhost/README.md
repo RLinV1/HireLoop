@@ -435,7 +435,7 @@ default. How to turn it on and off, and what it needs:
 Behind a TLS-intercepting proxy, set `EXTRA_CA_FILE=/path/to/ca-bundle.crt`
 in `selfhost/.env`, then rebuild (`up -d --build`). The CA is used for the
 build and added to the api image's trust store, so the `jobs` service can read
-company job boards. Without it, every board shows `unread: robots.txt` in
+company job boards. Without it, every board shows `unread: unreachable` in
 `docker logs <project>-jobs-1`, because a robots.txt that cannot be reached
 counts as "disallowed". If Tectonic's downloads are blocked, set
 `TECTONIC_BUILD=skip`: everything works except rendering resume PDFs.

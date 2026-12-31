@@ -17,6 +17,9 @@ class Robots:
     def allows(self, url):
         return self.allowed
 
+    def unread(self, url):
+        return None
+
     def pace(self, url):
         self.paced.append(url)
 

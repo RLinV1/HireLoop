@@ -493,6 +493,10 @@ class LocationResolver:
             countries=countries,
         )
 
+    def names_only_places(self, text: str) -> bool:
+        keys = [key for piece in _PIECE_SPLIT.split(text) if (key := normalize(piece))]
+        return bool(keys) and all(key in self._gaz.cities or self._known(key) for key in keys)
+
     def _known(self, key: str) -> bool:
         own, _alternate = self._gaz.cities.get(key, ([], []))
         return bool(own) or key in self._gaz.regions or key in self._state_regions or (

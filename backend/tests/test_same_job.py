@@ -26,6 +26,12 @@ def places():
     ("Embedded Software Engineer - Entry-Level", "Embedded Software Engineer, Early Career"),
     ("Software Engineer Internship - Summer 2027", "Software Engineer Intern"),
     ("R&D Software Engineer", "R and D Software Engineer"),
+    ("Data Analyst I, Strategic Planning", "Data Analyst 1 - Strategic Planning"),
+    ("Intern, Software Engineering", "Software Engineer Intern"),
+    ("2027 Summer Internship Program - Quality Outcomes", "2027 Summer Internship - Quality Outcomes"),
+    ("Data Science Analyst - Audit AI, Summer 2027 (Co-op/Internship) - 4 Months",
+     "Data Science Analyst Co-op Intern - Audit AI"),
+    ("Data Scientist Intern, Summer 2027 (Co-op/Internship) - 4 months", "Data Scientist Intern Co-op"),
 ])
 def test_noise_does_not_part_one_job(one, other):
     assert read_title(one).same(read_title(other))
@@ -46,6 +52,9 @@ def test_noise_does_not_part_one_job(one, other):
     ("Remote Sensing Engineer", "Sensing Engineer"),
     ("Java Spring Engineer", "Java Engineer"),
     ("New Grad", "Early Career 2027"),
+    ("Business Analyst Intern - 4 Months", "Business Analyst Intern - 8 Months"),
+    ("Software Engineering", "Software Engineer"),
+    ("Internship Program Manager", "Internship Manager"),
 ])
 def test_a_word_that_names_the_job_parts_two(one, other):
     assert not read_title(one).same(read_title(other))
@@ -56,6 +65,24 @@ def test_a_level_only_one_title_states_parts_two_unless_asked():
     stated, silent = read_title("Embedded Software Engineer - Entry-Level"), read_title("Embedded Software Engineer")
     assert not stated.same(silent)
     assert stated.same(silent, any_level=True)
+
+
+@pytest.mark.parametrize(("title", "location", "bare", "place"), [
+    ("2027 New Grad / AI Software Engineer (NY)", "New York, NY, United States", "2027 New Grad / AI Software Engineer",
+     "New York, NY, United States"),
+    ("2027 New Grad | AI Software Engineer (SF)", "San Francisco, CA", "2027 New Grad | AI Software Engineer", "San Francisco, CA"),
+    ("Data Intern - Austin, TX", "Austin, TX", "Data Intern", "Austin, TX"),
+    ("Data Intern (Austin) (TX)", "Austin, TX", "Data Intern", "Austin, TX"),
+    ("Data Intern (Hybrid, Austin)", "Austin, TX", "Data Intern", "Austin, TX"),
+    ("Data Intern (Hybrid)", "Austin, TX", "Data Intern", "Austin, TX"),
+    ("Software Engineer (Starship)", "Austin, TX", "Software Engineer (Starship)", "Austin, TX"),
+    ("Software Engineer (NY)", "Austin, TX", "Software Engineer (NY)", "Austin, TX"),
+    ("Software Engineer (NY)", "New York, NY; San Francisco, CA", "Software Engineer", "New York, NY"),
+    ("Software Engineer (NY)", None, "Software Engineer (NY)", None),
+    ("Software Engineer - Austin Energy", "Austin, TX", "Software Engineer - Austin Energy", "Austin, TX"),
+])
+def test_a_title_drops_only_the_place_its_own_posting_is_in(places, title, location, bare, place):
+    assert places.read(title, location) == (read_title(bare), place)
 
 
 def test_an_internship_list_makes_a_silent_title_an_internship():
@@ -84,6 +111,12 @@ def test_company_key_ignores_spaces_and_punctuation(one, other):
     ("Securitas Security Services USA, Inc.", "securitasinc.com", "Securitas"),
     ("Dollar Tree Stores", "dollartree.com", "Dollar Tree"),
     ("Nestl\u00e9", "nestle.com", "Nestle"),
+    ("Southwest Airline Career Page", "southwest.com", "Southwest Airlines"),
+    ("Gerber Collision & Glass", "gerbercollision.com", "The Boyd Group"),
+    ("N.C. Department of Information Technology", "it.nc.gov", "State of North Carolina"),
+    ("State of Oklahoma", "oklahoma.gov", "Oklahoma State Government"),
+    ("RSM US LLP", "rsmus.com", "RSM"),
+    ("Patterson Companies, Inc.", "pattersoncompanies.com", "Patterson"),
 ])
 def test_a_name_pair_joins_a_company_only_at_its_own_website(listed, website, board):
     assert company_key(listed, website) == company_key(board)
@@ -102,6 +135,13 @@ def test_company_key_drops_only_legal_words_and_the():
     ("CACI International Inc", "CACI"),
     ("SambaNova", "SambaNova Systems"),
     ("General Atomics Aeronautical Systems, Inc.", "General Atomics"),
+    ("BMO Bank", "Bank of Montreal"),
+    ("Atlantic Health System", "Atlantic Health"),
+    ("Woven by Toyota", "Woven"),
+    ("Copart of Connecticut", "Copart"),
+    ("Ferguson Enterprises", "Ferguson"),
+    ("The Charles Stark Draper Laboratory", "Draper"),
+    ("Holmanautogroup", "Holman"),
 ])
 def test_a_company_two_sources_name_differently_is_one(one, other):
     assert company_key(one) == company_key(other)

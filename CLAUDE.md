@@ -109,7 +109,9 @@ Python tooling.
   Workday's Submit. A CAPTCHA, a code box, a password box, a field with no
   known answer or the person typing still stops it. The buttons and tracking have no off setting
   (Raymond's call, 2026-12-27). Otherwise it
-  never presses Next. It presses Sign In once
+  never presses Next. On SmartRecruiters' own form it presses an experience or
+  education entry's Add and Save, which only keep the entry on the page
+  (`src/content/smartrecruiters.js`). It presses Sign In once
   for each site and saved account until that site lets it in, in any tab where
   the person pressed Fill or Auto Apply opened the job, under the same
   setting and guards as Create Account (Raymond's calls, 2026-12-27 and
