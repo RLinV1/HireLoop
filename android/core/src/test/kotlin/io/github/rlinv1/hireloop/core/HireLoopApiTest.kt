@@ -129,11 +129,11 @@ class HireLoopApiTest {
 
     @Test
     fun autoApplySettingsAreReadAndSavedOneSwitchAtATime() = runTest {
-        server.enqueue(json("""{"submit_for_me":true,"submit_without_review":true,"swipe_deck":false}"""))
-        server.enqueue(json("""{"submit_for_me":false,"submit_without_review":true,"swipe_deck":false}"""))
+        server.enqueue(json("""{"submit_for_me":true,"enabled":true,"swipe_deck":false}"""))
+        server.enqueue(json("""{"submit_for_me":false,"enabled":true,"swipe_deck":false}"""))
         val api = api(signedIn())
         val read = api.autoApplySettings(applicant)
-        assertEquals(AutoApplySettings(submitForMe = true, submitWithoutReview = true), read)
+        assertEquals(AutoApplySettings(enabled = true), read)
         val saved = api.saveAutoApplySwitch(applicant, AutoApplySwitch.SUBMIT_FOR_ME, false)
         assertEquals(false, saved.submitForMe)
         assertEquals("GET /applicants/$applicant/auto-apply/settings", server.takeRequest().let { "${it.method} ${it.path}" })

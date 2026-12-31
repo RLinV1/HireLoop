@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -18,6 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rlinv1.hireloop.android.AppViewModel
+import io.github.rlinv1.hireloop.core.AutoApplyPermission
 import io.github.rlinv1.hireloop.core.AutoApplySwitch
 
 /**
@@ -37,6 +42,13 @@ import io.github.rlinv1.hireloop.core.AutoApplySwitch
 fun AutoApplyScreen(model: AppViewModel) {
     val state by model.autoApply.collectAsStateWithLifecycle()
     val stats by model.stats.collectAsStateWithLifecycle()
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (asking) {
+        Permission(onCancel = { asking = false }) {
+            asking = false
+            model.setAutoApply(AutoApplySwitch.ENABLED, true)
+        }
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -71,7 +83,7 @@ fun AutoApplyScreen(model: AppViewModel) {
                         line = switch.line,
                         on = settings.isOn(switch),
                         enabled = !state.saving,
-                    ) { on -> model.setAutoApply(switch, on) }
+                    ) { on -> if (switch == AutoApplySwitch.ENABLED && on) asking = true else model.setAutoApply(switch, on) }
                 }
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -79,6 +91,24 @@ fun AutoApplyScreen(model: AppViewModel) {
         Text("Statistics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         StatsContent(stats)
     }
+}
+
+@Composable
+private fun Permission(onCancel: () -> Unit, onAllow: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(AutoApplyPermission.TITLE) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(AutoApplyPermission.ABOUT)
+                Text("You let HireLoop:", fontWeight = FontWeight.SemiBold)
+                AutoApplyPermission.allows.forEach { Text("\u2022 $it") }
+                Text(AutoApplyPermission.AFTER)
+            }
+        },
+        confirmButton = { TextButton(onClick = onAllow, modifier = Modifier.testTag("allow-auto-apply")) { Text("Turn On Auto Apply") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Not Now") } },
+    )
 }
 
 @Composable

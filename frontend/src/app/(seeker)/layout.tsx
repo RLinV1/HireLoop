@@ -19,6 +19,7 @@ import { BarTitle } from "./bar-title";
 import { Greeting } from "./greeting";
 import { ProfileCacheProvider } from "./profile-cache";
 import { getQueueCount } from "./auto-apply/applications";
+import { AutoApplyPermission } from "./auto-apply/permission";
 import { QueueBadge } from "./queue-badge";
 import { LiveStages } from "./jobs/live-stages-watch";
 import { ScrollMemory } from "./scroll-memory";
@@ -152,105 +153,106 @@ export default async function AppLayout({
     /* h-svh makes this row the window, so the only thing left to scroll is
        the page panel: a min-height would hand the scroll back to the
        document, and the bar and the panel would scroll away with it. */
-    <RailSidebarProvider
-      className={SHELL_FRAME}
-      /* Read by the canvas rule in globals.css, which paints the overscroll
+    <AutoApplyPermission>
+      <RailSidebarProvider
+        className={SHELL_FRAME}
+        /* Read by the canvas rule in globals.css, which paints the overscroll
          strip the page's grey to match. */
-      data-shell="seeker"
-      style={SHELL_FRAME_STYLE}
-    >
-      {/* The first stop on every page, shown only once focused, so a keyboard
+        data-shell="seeker"
+        style={SHELL_FRAME_STYLE}
+      >
+        {/* The first stop on every page, shown only once focused, so a keyboard
           user can step past the panel and the bar to the page itself. The
           padding is focus: too, because sr-only zeroes it and the focus:
           variant is what comes after it in the stylesheet. */}
-      <a
-        href="#content"
-        className="bg-panel rounded-control text-label text-ink shadow-panel focus-visible:ring-brand-ring sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus-visible:ring-2 focus-visible:outline-none"
-      >
-        Skip to Content
-      </a>
+        <a
+          href="#content"
+          className="bg-panel rounded-control text-label text-ink shadow-panel focus-visible:ring-brand-ring sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus-visible:ring-2 focus-visible:outline-none"
+        >
+          Skip to Content
+        </a>
 
-      <SeekerSidebar
-        queueBadge={
-          <Suspense fallback={null}>
-            <QueueCount />
-          </Suspense>
-        }
-      />
-
-      {/* The bar and the page. */}
-      <div className={SHELL_COLUMN}>
-        {/* 64px with its rule, the rail's logo header's height. The rule stops
-            at the rail's edge, which runs the window's full height: the
-            logo header has no rule, since one there crossed that edge in a
-            "+" (2026-11-03). */}
-        <TopBar
-          /* The rail is always open from md, so the toggle only opens the
-               phone's sheet. Named here, since shadcn's own name is "Toggle
-               Sidebar". No logo beside it: the sheet's header shows the logo,
-               and the bar's room on a phone goes to the bell (KAN-570). */
-          start={
-            <SidebarTrigger
-              aria-label="Open Menu"
-              className="text-ink hover:bg-well size-10 shrink-0 rounded-full md:hidden [&_svg]:size-4"
-            />
-          }
-          title={title}
-          end={
-            <>
-              {SCOUT_LAUNCHER_LIVE && <ScoutLauncher className={BAR_ICON} />}
-
-              <WhatsNewButton className={cn(BAR_ICON, "hidden sm:inline-flex")} />
-
-              <Link
-                href="/help"
-                aria-label="Help"
-                title="Help"
-                className={cn(
-                  BAR_ICON,
-                  "focus-visible:ring-brand-ring hidden items-center justify-center focus-visible:ring-2 focus-visible:outline-none sm:inline-flex",
-                )}
-              >
-                <QuestionIcon aria-hidden className="size-6" />
-              </Link>
-
-              <SeekerNotificationsBell className={BAR_ICON} />
-
-              {/* Streamed: it waits on the API, and nothing else in the bar or
-                    the page should wait with it. The fallback holds the photo's
-                    40px and, from lg, the name and email's two lines, so the bar
-                    doesn't shift when they land. */}
-              <Suspense fallback={<AccountSkeleton />}>
-                <SeekerAccount />
-              </Suspense>
-            </>
+        <SeekerSidebar
+          queueBadge={
+            <Suspense fallback={null}>
+              <QueueCount />
+            </Suspense>
           }
         />
 
-        {/* min-h-0 because a flex item will not shrink below its content by
+        {/* The bar and the page. */}
+        <div className={SHELL_COLUMN}>
+          {/* 64px with its rule, the rail's logo header's height. The rule stops
+            at the rail's edge, which runs the window's full height: the
+            logo header has no rule, since one there crossed that edge in a
+            "+" (2026-11-03). */}
+          <TopBar
+            /* The rail is always open from md, so the toggle only opens the
+               phone's sheet. Named here, since shadcn's own name is "Toggle
+               Sidebar". No logo beside it: the sheet's header shows the logo,
+               and the bar's room on a phone goes to the bell (KAN-570). */
+            start={
+              <SidebarTrigger
+                aria-label="Open Menu"
+                className="text-ink hover:bg-well size-10 shrink-0 rounded-full md:hidden [&_svg]:size-4"
+              />
+            }
+            title={title}
+            end={
+              <>
+                {SCOUT_LAUNCHER_LIVE && <ScoutLauncher className={BAR_ICON} />}
+
+                <WhatsNewButton className={cn(BAR_ICON, "hidden sm:inline-flex")} />
+
+                <Link
+                  href="/help"
+                  aria-label="Help"
+                  title="Help"
+                  className={cn(
+                    BAR_ICON,
+                    "focus-visible:ring-brand-ring hidden items-center justify-center focus-visible:ring-2 focus-visible:outline-none sm:inline-flex",
+                  )}
+                >
+                  <QuestionIcon aria-hidden className="size-6" />
+                </Link>
+
+                <SeekerNotificationsBell className={BAR_ICON} />
+
+                {/* Streamed: it waits on the API, and nothing else in the bar or
+                    the page should wait with it. The fallback holds the photo's
+                    40px and, from lg, the name and email's two lines, so the bar
+                    doesn't shift when they land. */}
+                <Suspense fallback={<AccountSkeleton />}>
+                  <SeekerAccount />
+                </Suspense>
+              </>
+            }
+          />
+
+          {/* min-h-0 because a flex item will not shrink below its content by
             default, which would push the column past h-svh and hand the
             scroll back to the document. overscroll-y-none so a hard scroll
             stops at the page's end with no bounce (globals.css). Y only, so
             the trackpad's swipe back still works. */}
-        {/* A row, so Scout's panel docks beside the page, ruled off by its
+          {/* A row, so Scout's panel docks beside the page, ruled off by its
             own border, instead of covering it; min-w-0 lets the page shrink
             for it. The panel stays mounted to glide open and closed, and a
             closed one takes no room.
             data-scout-row lets the page settle as the panel opens and closes
             (scout-page-in and -out in globals.css), and the row clips the
             panel where it slides in and out past the window's edge. */}
-        <div data-scout-row className="flex min-h-0 flex-1 overflow-x-clip">
-          <SidebarInset id="content" tabIndex={-1} className={SHELL_PAGE}>
-            {/* The page, and the container it breaks on. */}
-            <div data-scout-page className="@container/main flex w-full flex-1 flex-col">
-              {/* Outlives a single page so My Profile renders at once on a
+          <div data-scout-row className="flex min-h-0 flex-1 overflow-x-clip">
+            <SidebarInset id="content" tabIndex={-1} className={SHELL_PAGE}>
+              {/* The page, and the container it breaks on. */}
+              <div data-scout-page className="@container/main flex w-full flex-1 flex-col">
+                {/* Outlives a single page so My Profile renders at once on a
                   return visit; see profile-cache.tsx for why it lives here.
                   The query the pages show, moved in place by their segmented
                   controls and the Calendar's arrows, is held by
                   ShallowRouting. */}
-              <ProfileCacheProvider>
-                <ShallowRouting>
-                  {/* THE PAGE STREAMS IN BEHIND THE SHELL on a hard load (a
+                <ProfileCacheProvider>
+                  <ShallowRouting>
+                    {/* THE PAGE STREAMS IN BEHIND THE SHELL on a hard load (a
                       sign-in landing, a reload, a new tab). Without this
                       boundary the page was part of React's shell, so no byte
                       of the panel or the bar left the server until the page's
@@ -281,22 +283,23 @@ export default async function AppLayout({
                       template below the div, so its enter and exit still run.
                       display: contents leaves no box, so the page is still the
                       container's flex child. */}
-                  <Suspense fallback={null}>
-                    <div className="contents">{children}</div>
-                  </Suspense>
-                </ShallowRouting>
-              </ProfileCacheProvider>
-            </div>
-          </SidebarInset>
-          {/* Puts a page back where it was scrolled on a return to it; the
+                    <Suspense fallback={null}>
+                      <div className="contents">{children}</div>
+                    </Suspense>
+                  </ShallowRouting>
+                </ProfileCacheProvider>
+              </div>
+            </SidebarInset>
+            {/* Puts a page back where it was scrolled on a return to it; the
               <main> above scrolls, not the window, so the browser can't. */}
-          <ScrollMemory />
-          <LiveStages />
-          <ScoutPanel />
+            <ScrollMemory />
+            <LiveStages />
+            <ScoutPanel />
+          </div>
+          {modal}
         </div>
-        {modal}
-      </div>
-    </RailSidebarProvider>
+      </RailSidebarProvider>
+    </AutoApplyPermission>
   );
 }
 

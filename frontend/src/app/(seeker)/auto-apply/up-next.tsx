@@ -14,7 +14,6 @@ import { TryAgainButton } from "@/components/ui/try-again";
 import { useToast } from "@/components/ui/toast";
 import {
   closeRunTab,
-  openNextApplication,
   showRunTab,
   useBrowserTabs,
   useTabReasons,
@@ -26,6 +25,7 @@ import { REMOVE_FROM_QUEUE } from "./auto-apply-button";
 import type { ActivityItem } from "./activity-list";
 import { AddJobsDialog, type SavedJob } from "./add-jobs-dialog";
 import { openedNote } from "./opened-note";
+import { useOpenApplications } from "./permission";
 import {
   filterQueue,
   NO_QUEUE_FILTERS,
@@ -95,6 +95,7 @@ import { ResumeDialog } from "./resume-dialog";
 export function UpNext({ items, saved }: { items: ActivityItem[]; saved: SavedJob[] }) {
   const router = useRouter();
   const toast = useToast();
+  const openNextApplication = useOpenApplications();
   const tabs = useBrowserTabs();
   const closedTabs = useClosedTabs();
   const reasons = useTabReasons();

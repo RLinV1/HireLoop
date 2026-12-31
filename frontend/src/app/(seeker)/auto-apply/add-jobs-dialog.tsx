@@ -19,11 +19,11 @@ import {
 } from "@/components/shadcn/dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { openNextApplication } from "@/lib/autofill-extension";
 import { cn } from "@/lib/cn";
 
 import { queueJob } from "./actions";
 import { openedNote } from "./opened-note";
+import { useOpenApplications } from "./permission";
 import type { LogoSrc } from "@/lib/job-logo";
 
 /** A saved job as Add Jobs lists it: plain data from ./(queue)/page.tsx. */
@@ -77,6 +77,7 @@ export function AddJobsDialog({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const openNextApplication = useOpenApplications();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [pending, start] = useTransition();
   const pickable = jobs.filter((job) => job.autoApply);
@@ -107,7 +108,7 @@ export function AddJobsDialog({
       if (queued > 0) {
         // The tab opens in the background; only a failure is worth a line.
         void openNextApplication().then((result) => {
-          if (!result.opened && (result.reason === "signed_out" || result.reason === "error")) {
+          if (!result.opened && ["signed_out", "error", "not_allowed"].includes(result.reason)) {
             toast.show({ message: openedNote(result) });
           }
         });

@@ -1,35 +1,33 @@
 import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { TextLink } from "@/components/ui/text-link";
 import { getAutoApplySettings } from "@/lib/auto-apply-settings-actions";
 
+import { AutoApplyPermission } from "../../auto-apply/permission";
+import { AllowSwitch } from "./allow-switch";
 import { SettingSwitch } from "./setting-switch";
 
 const ROWS = [
   {
+    name: "enabled",
+    title: "Auto Apply",
+    line: "HireLoop does each queued job for you: it creates the account, signs in, fills every step and answers written questions. CAPTCHAs and questions it can't answer wait for you.",
+  },
+  {
     name: "submit_for_me",
     title: "Submit for Me",
-    line: "Press Submit on a queued job's form once every field it needs is filled. Forms with a CAPTCHA, an account to make, an answer HireLoop AI wrote or more than one step wait for you.",
-  },
-  {
-    name: "submit_without_review",
-    title: "Submit Without Review",
-    line: "Send queued jobs without you reading them first, while Submit for Me is on. That includes answers HireLoop AI wrote. You can't take an application back once it is sent. CAPTCHAs, a code the application asks for and questions HireLoop has no answer for still wait for you.",
-  },
-  {
-    name: "create_account_for_me",
-    title: "Create Accounts for Me",
-    line: "Press Create Account and Sign In on job sites with the account saved in your Password Manager. CAPTCHAs are left to you. Emailed codes are filled and verified only with Fill Verification Codes From Gmail on.",
+    line: "Auto Apply also presses Submit, without you reading the application first. Turn this off to press Submit yourself. You can't take an application back once it is sent.",
   },
 ] as const;
 
 /**
- * Settings > Auto Apply (2026-12-23): how the Chrome extension finishes a
- * queued job. Submit for Me and Create Accounts for Me are on until the student
- * turns them off, Raymond's call ("no it should be default on"). Submit
- * Without Review is off until they turn it on (Raymond's call, 2026-12-27). Agreement boxes
- * have their switch in the extension's own Settings. Each application lists the boxes ticked for it (../../applications/[jobId]/your-application.tsx). A
- * failed read says so, never a guessed state.
+ * Settings > Auto Apply: the student's permission for Auto Apply to run, off
+ * until they agree to what it does (../../auto-apply/permission.tsx), and
+ * Submit for Me, on until they turn it off (Raymond's calls, 2026-12-30).
+ * Submit Without Review and Create Accounts for Me were switches here until
+ * then: the permission covers both. A failed read says so, never a guessed
+ * state.
  */
 export async function AutoApplySection() {
   const settings = await getAutoApplySettings();
@@ -38,7 +36,11 @@ export async function AutoApplySection() {
       <SectionHeading as="h3" id="auto-apply-settings">
         Auto Apply
       </SectionHeading>
-      <p className="text-body text-ink-meta">How HireLoop finishes the jobs in your queue.</p>
+      <p className="text-body text-ink-meta">
+        How HireLoop finishes the jobs in your queue. Some sites email you a code: turn on{" "}
+        <TextLink href="/settings/notifications">Fill Verification Codes From Gmail</TextLink> for
+        those.
+      </p>
       {settings == null ? (
         <LoadFailed title="Your Auto Apply Settings Aren't Loading Right Now" compact>
           We couldn&apos;t reach your settings. Try again in a few minutes.
@@ -55,12 +57,23 @@ export async function AutoApplySection() {
                   {line}
                 </p>
               </div>
-              <SettingSwitch
-                initial={settings[name]}
-                name={name}
-                labelledBy={`${name}-label`}
-                describedBy={`${name}-line`}
-              />
+              {name === "enabled" ? (
+                <AutoApplyPermission>
+                  <AllowSwitch
+                    key={String(settings.enabled)}
+                    initial={settings.enabled}
+                    labelledBy={`${name}-label`}
+                    describedBy={`${name}-line`}
+                  />
+                </AutoApplyPermission>
+              ) : (
+                <SettingSwitch
+                  initial={settings[name]}
+                  name={name}
+                  labelledBy={`${name}-label`}
+                  describedBy={`${name}-line`}
+                />
+              )}
             </li>
           ))}
         </ul>

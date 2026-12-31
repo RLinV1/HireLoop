@@ -1,9 +1,12 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import Link from "@/components/intent-link";
 
 import { getNotifications, markNotificationsRead } from "@/lib/notification-actions";
 
+import { STAGES_MOVED } from "./jobs/live-stages-watch";
 import { NotificationsBell } from "../../shared-ui/notifications-bell.tsx";
 
 /**
@@ -20,11 +23,17 @@ import { NotificationsBell } from "../../shared-ui/notifications-bell.tsx";
  * change at once rather than waiting on the round trip.
  */
 export function SeekerNotificationsBell({ className }: { className?: string }) {
+  const [load, setLoad] = useState(() => getNotifications);
+  useEffect(() => {
+    const again = () => setLoad(() => () => getNotifications());
+    window.addEventListener(STAGES_MOVED, again);
+    return () => window.removeEventListener(STAGES_MOVED, again);
+  }, []);
   // Its rows and their marking are the shared bell's (../../shared-ui/notifications-bell.tsx), which HireLoop Auto
   // Apply's window draws too; here it reads through the server actions and links with IntentLink (KAN-1015).
   return (
     <NotificationsBell
-      load={getNotifications}
+      load={load}
       markRead={markNotificationsRead}
       className={className}
       linkAs={Link}
