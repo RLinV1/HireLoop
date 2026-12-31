@@ -5,7 +5,7 @@ import { ICON_WEIGHTS } from "./src/components/icon-weights";
 
 // Browser protections on every page (docs/security-audit.md, findings 2 and
 // 3). `SAMEORIGIN`, not `DENY`: the app frames its own pages (the resume
-// preview's blob frame, /dev/app-host). /app-session sets its own, stricter
+// preview's blob frame). /app-session sets its own, stricter
 // headers (src/app/app-session/hand-over.ts), so it is left out here rather
 // than sent two different X-Frame-Options. HSTS belongs on the TLS proxy
 // (infra/*/host/Caddyfile), not here: a plain-http self-host would be pinned.
