@@ -229,7 +229,7 @@ to the server, signing in, the review with its Fill button, and Settings.
 
 #### Scenario: What Settings offers
 - **WHEN** the user opens Settings in the panel
-- **THEN** it offers Connect Your AI, Email Notifications, the fill choices, the appearance, where HireLoop opens and the account links
+- **THEN** it offers Connect Your AI, the fill choices, Fill Verification Codes From Gmail where the server offers it, the appearance, where HireLoop opens and the account links
 
 #### Scenario: Open from the toolbar
 - **WHEN** the user clicks the HireLoop toolbar icon and never changed where it opens
@@ -2834,53 +2834,6 @@ A fill SHALL wait about three seconds more for the first list button on a page t
 - **WHEN** "Are you at least 18 years old?" opens its options two seconds after the press
 - **THEN** the saved answer is picked
 
-### Requirement: Settings shows and opens email notifications
-The side panel's Settings SHALL show whether HireLoop's notification emails are connected, from which address, and any reason they cannot be sent. Turn On Emails SHALL turn on all three kinds in the panel. Connect Gmail SHALL open Settings > Notifications on the user's HireLoop website in a small window, where the connection finishes, and Manage SHALL open it in a tab. The extension SHALL NOT ask for an app password or start Google's sign-in.
-
-#### Scenario: Coming back to Settings
-- **WHEN** the user opens Settings or comes back to the panel
-- **THEN** the state is read again
-
-#### Scenario: A switch turned on beside the open panel
-- **WHEN** Settings is open in the panel and the user turns on an email on the website
-- **THEN** the card shows it within a few seconds, without a click in the panel
-
-#### Scenario: A page asks
-- **WHEN** a web page's script asks the extension for the state
-- **THEN** it is refused; only the side panel gets it
-
-#### Scenario: Not connected
-- **WHEN** the server sends from the user's own Gmail and none is connected
-- **THEN** the card says what HireLoop can email about and offers Connect Gmail
-
-#### Scenario: Connected
-- **WHEN** a Gmail is connected
-- **THEN** the card names its address and offers Manage, and says so when it cannot send, its last send failed or every email is off
-
-#### Scenario: The server sends the emails
-- **WHEN** the server sends notification emails from its own address
-- **THEN** the card says whether they are on and does not ask for Gmail
-
-#### Scenario: Turning the emails on
-- **WHEN** the server sends the emails, every email is off and the user presses Turn On Emails
-- **THEN** all three kinds are turned on without leaving the panel, and a refused save shows its reason and leaves them off
-
-#### Scenario: Gmail connected only for codes
-- **WHEN** the server sends the emails, every email is off and a Gmail is connected
-- **THEN** the card says every email is off and that the Gmail is only for verification codes
-
-#### Scenario: The state cannot be read
-- **WHEN** the server does not answer
-- **THEN** the card says it could not check, and does not say Gmail is not connected
-
-#### Scenario: No website address
-- **WHEN** the server names no http or https website
-- **THEN** the card shows no Connect Gmail or Manage button and names Settings > Notifications in HireLoop
-
-#### Scenario: Sign out while it is read
-- **WHEN** the user signs out before the answer arrives
-- **THEN** the answer is dropped
-
 ### Requirement: Saved entries replace what Workday read into their panels
 In a Workday Work Experience or Education panel that matches a saved entry, the extension SHALL replace a title, company, location, date, description, degree, major or GPA that differs from the saved one, mark it to check and name what was there. It SHALL NOT replace text the applicant typed, a list or search box they opened, or anything when Replace What the Site Filled In is off. When the applicant returns to a step already filled, the automatic fill SHALL replace nothing.
 
@@ -3014,3 +2967,22 @@ The extension SHALL read the posting's number from SmartRecruiters' application 
 #### Scenario: A listed job's application page
 - **WHEN** the open application page belongs to a job HireLoop lists or the user tracks
 - **THEN** the panel shows no Add to Tracker
+
+### Requirement: The panel's Settings turns verification codes on
+The side panel's Settings SHALL show Fill Verification Codes From Gmail with the state the server gives, where the server offers it. Turning it on SHALL open Google's sign-in through the user's HireLoop website in a small window when Google's consent is needed, and the box SHALL be on only once the server says so. Turning it off SHALL save in the panel. Only the side panel SHALL change it. The extension SHALL NOT ask for a password or start Google's sign-in itself.
+
+#### Scenario: Turning it on
+- **WHEN** the switch is off and the user ticks the box
+- **THEN** a small window opens Google's sign-in, and the box is ticked within a few seconds of the user agreeing
+
+#### Scenario: Turned on beside the open panel
+- **WHEN** the user changes the switch on the website while the panel's Settings is open
+- **THEN** the box follows within a few seconds
+
+#### Scenario: Not offered or not readable
+- **WHEN** the server has no Google client or does not answer
+- **THEN** the setting is not shown
+
+#### Scenario: A refused change
+- **WHEN** the server refuses the change
+- **THEN** the box goes back and the panel says why

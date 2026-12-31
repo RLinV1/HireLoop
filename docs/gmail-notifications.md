@@ -31,12 +31,10 @@ characters, with no user name or password in it, no space or control character
 and a plain ASCII host (`schemas/gmail.py` `check_link`; else 422). The email
 prints "Link goes to: <host>" above the link, so the user sees where it leads.
 
-The extension's Settings show this connection in an **Email Notifications**
-card. Its **Connect Gmail** opens Settings > Notifications on the website in a
-small window: connecting always finishes there, never in the extension. On a server that sends the emails
-itself, the card says so, its **Turn On Emails** turns on all three kinds in
-place, and it reads the three switches from the profile, because
-`GET /applicants/{id}/gmail` answers the Gmail connection's own switches.
+The extension's Settings show no email switches. They have **Fill Verification
+Codes From Gmail**, whose Google sign-in always finishes on the website
+(`/settings/notifications?turn_on=codes`), never in the extension
+(`extension/README.md`, "Verification codes from Gmail").
 
 Each user picks which of the three kinds they get, and can send a test email
 (`POST .../gmail/test`, up to 10 a day by `GMAIL_TEST_DAILY_CAP`; past it, 429).
