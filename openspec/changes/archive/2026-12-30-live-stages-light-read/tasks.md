@@ -1,0 +1,2 @@
+- [x] Use the light read, and tell a failed read from an empty one
+- [x] Session note
