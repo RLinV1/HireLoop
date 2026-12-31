@@ -5,6 +5,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Before
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -127,18 +128,18 @@ class HireLoopApiTest {
     }
 
     @Test
-    fun autoApplySettingsAreReadAndSavedWhole() = runTest {
-        server.enqueue(json("""{"submit_for_me":true,"tick_terms":true,"swipe_deck":false}"""))
-        server.enqueue(json("""{"submit_for_me":false,"tick_terms":true,"swipe_deck":false}"""))
+    fun autoApplySettingsAreReadAndSavedOneSwitchAtATime() = runTest {
+        server.enqueue(json("""{"submit_for_me":true,"submit_without_review":true,"swipe_deck":false}"""))
+        server.enqueue(json("""{"submit_for_me":false,"submit_without_review":true,"swipe_deck":false}"""))
         val api = api(signedIn())
         val read = api.autoApplySettings(applicant)
-        assertEquals(AutoApplySettings(submitForMe = true, tickTerms = true, swipeDeck = false), read)
-        val saved = api.saveAutoApplySettings(applicant, read.copy(submitForMe = false))
+        assertEquals(AutoApplySettings(submitForMe = true, submitWithoutReview = true), read)
+        val saved = api.saveAutoApplySwitch(applicant, AutoApplySwitch.SUBMIT_FOR_ME, false)
         assertEquals(false, saved.submitForMe)
         assertEquals("GET /applicants/$applicant/auto-apply/settings", server.takeRequest().let { "${it.method} ${it.path}" })
         server.takeRequest().let {
             assertEquals("PUT /applicants/$applicant/auto-apply/settings", "${it.method} ${it.path}")
-            assertEquals("""{"submit_for_me":false,"tick_terms":true,"swipe_deck":false}""", it.body.readUtf8())
+            assertEquals("""{"submit_for_me":false}""", it.body.readUtf8())
         }
     }
 
@@ -187,6 +188,19 @@ class HireLoopApiTest {
         api(signedIn(expiresAt = 1_030), now = 1_000).applications(applicant)
         assertEquals("/autofill/session/refresh", server.takeRequest().path)
         assertEquals("Bearer new-access", server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun stagesComeFromTheLightReadAndAnOlderServersFullList() = runTest {
+        server.enqueue(json("""[{"job_id":"j1","stage":"applied","applied_at":"2026-12-01T00:00:00Z"}]"""))
+        assertEquals(listOf(StageRow("applied", "2026-12-01T00:00:00Z")), api(signedIn()).stages(applicant))
+        assertEquals("/applicants/$applicant/applications/stages", server.takeRequest().path)
+
+        server.enqueue(json("""{"detail":[{"msg":"Input should be a valid UUID"}]}""", 422))
+        server.enqueue(json("""[{"job":{"id":"j1","title":"t","company":"c"},"stage":"queued","added_at":"2026-12-01T00:00:00Z"}]"""))
+        assertEquals(listOf(StageRow("queued")), api(signedIn()).stages(applicant))
+        assertEquals("/applicants/$applicant/applications/stages", server.takeRequest().path)
+        assertEquals("/applicants/$applicant/applications", server.takeRequest().path)
     }
 
     @Test
@@ -358,6 +372,15 @@ class HireLoopApiTest {
         assertNull(api.logo("localhost"))
         assertNull(api.logo(null))
         assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun aLogoTheServerCouldntSendIsAFailureNotNone() = runTest {
+        server.enqueue(json("""{"detail":"down"}""", 503))
+        assertEquals(503, assertFailsWith<ApiException> { api(signedIn()).logo("acme.com") }.status)
+        val url = "http://127.0.0.1:${server.port}/"
+        server.shutdown()
+        assertFailsWith<IOException> { HireLoopApi(url, signedIn(), now = { 1_000 }).logo("acme.com") }
     }
 
     @Test

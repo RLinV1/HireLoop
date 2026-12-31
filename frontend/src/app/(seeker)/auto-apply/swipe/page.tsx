@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadFailed } from "@/components/ui/load-failed";
-import { getAutoApplySettings } from "@/lib/auto-apply-settings-actions";
+import { getAutoApplySettingsOnce } from "@/lib/auto-apply-settings-once";
 import { HandSwipeRightIcon } from "@phosphor-icons/react/ssr";
 
 import { getSwipeMatches } from "./actions";
@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Swipe" };
  * Experimental Features; opened by its address before that, it says how.
  */
 export default async function SwipePage() {
-  const settings = await getAutoApplySettings();
+  const settings = await getAutoApplySettingsOnce();
   if (settings == null) {
     return (
       <LoadFailed title="Swipe Isn't Loading Right Now">

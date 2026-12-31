@@ -76,7 +76,10 @@ def reset() -> None:
     """Fresh data. Call with LOCK held."""
     STATE.clear()
     # Settings > Auto Apply, as backend/app/schemas/auto_apply_settings.py defaults it.
-    STATE["auto_apply"] = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False}
+    STATE["auto_apply"] = {
+        "submit_for_me": True, "tick_terms": True, "swipe_deck": False,
+        "create_account_for_me": True, "submit_without_review": False,
+    }
     # PUTs of those settings that the stand-in took: one per switch change.
     STATE["auto_apply_saves"] = 0
     STATE["jobs"] = [
@@ -259,16 +262,18 @@ class Api(BaseHTTPRequestHandler):
                 return self.reply(200, STATE["auto_apply"])
             if method == "PUT" and rest == ["auto-apply", "settings"]:
                 b = self.body()
-                keys = {"submit_for_me", "tick_terms", "swipe_deck"}
+                keys = set(STATE["auto_apply"])
                 if set(b) - keys or not all(isinstance(b.get(k, True), bool) for k in keys):
                     return self.reply(422, {"detail": "Invalid settings."})
-                STATE["auto_apply"] = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False, **b}
+                STATE["auto_apply"] = {**STATE["auto_apply"], **b}
                 STATE["auto_apply_saves"] += 1
                 return self.reply(200, STATE["auto_apply"])
             if method == "GET" and rest == ["auto-apply", "matches"]:
                 within = query.get("posted_within", [None])[0]
                 size = int(query.get("size", ["20"])[0])
                 return self.reply(200, recent_matches(int(within) if within else None, size, query))
+            if method == "GET" and rest == ["applications", "stages"]:
+                return self.reply(200, [{"job_id": k, "stage": a["stage"], "applied_at": a["applied_at"]} for k, a in apps.items()])
             if method == "GET" and rest == ["applications"]:
                 return self.reply(200, list(apps.values()))
             if method == "POST" and rest == ["applications"]:

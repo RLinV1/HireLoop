@@ -7,8 +7,8 @@
 # Sections:
 #   1. Supabase  (db, auth, storage, supabase gateway, mailpit, supabase-buckets)
 #                selfhost/supabase/README.md
-#   2. HireLoop    (migrate, api, web, ollama; Local AI stays off until a
-#                   user turns it on in Settings > AI Models)
+#   2. HireLoop    (migrate, api, web, jobs; ollama only with the local-ai
+#                   profile, for Local AI in Settings > AI Models)
 #                selfhost/README.md
 #
 # Inside this compose network the app reaches Supabase at
@@ -441,9 +441,11 @@ services:
       retries: 10
 
   # The local model for Scout, Tailor and resume reading, so nothing leaves
-  # the machine. It always runs, idle and with no model, but nothing asks it
-  # until a user presses Turn On Local AI in Settings > AI Models
-  # (docs/ai-models.md); a model downloads from there too, or with:
+  # the machine. It starts only with the `local-ai` profile, since its image is
+  # several GB and Local AI is off by default: set COMPOSE_PROFILES=local-ai in
+  # selfhost/.env, or start it by name with `up -d ollama`. Then press Turn On
+  # Local AI in Settings > AI Models (docs/ai-models.md); a model downloads
+  # from there too, or with:
   #   docker compose -f selfhost/docker-compose.yml exec ollama ollama pull qwen3.5:4b
   #
   # Pinned to one release, so every host runs the same version and a restart
@@ -454,6 +456,7 @@ services:
   # OLLAMA_VERSION in .env overrides it.
   ollama:
     image: ollama/ollama:${OLLAMA_VERSION:-0.40.22}
+    profiles: ["local-ai"]
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama

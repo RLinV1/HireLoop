@@ -48,8 +48,7 @@ final class ParityTests: XCTestCase {
 
     func testTrackerStages() {
         for c in cases.tracker_stages {
-            let job = JobCard(id: "1", title: "Engineer", company: "Acme")
-            let s = Stats.from([Application(job: job, stage: c.stage, appliedAt: nil)])
+            let s = Stats.from([StageRow(stage: c.stage)])
             let shown = [
                 "in_progress": s.inProgress + s.queued + s.needsYou, "interviewing": s.interviewing,
                 "offer": s.offers, "rejected": s.rejected,

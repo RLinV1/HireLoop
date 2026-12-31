@@ -16,6 +16,7 @@ from app.deps import get_current_account
 from app.main import app
 from app.models.dto import application_stage
 from app.routers.jobs import EmptyBank
+from app.schemas.applications import StageRow
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.sent_resume import SentResumeDownload
 from app.services.resume_render import TectonicUnavailable
@@ -66,6 +67,7 @@ def step(monkeypatch, name, result=None, raises=None):
         ("post", "/applications", {"job_id": str(JOB)}),
         ("get", "/applications", None),
         ("get", "/applications/counts", None),
+        ("get", "/applications/stages", None),
         ("get", "/applications/next", None),
         ("get", f"/applications/{JOB}", None),
         ("post", f"/applications/{JOB}/finish", {"outcome": "skipped"}),
@@ -121,6 +123,14 @@ def test_counts_answers_only_the_two_counts(client, monkeypatch):
     res = client.get(BASE + "/applications/counts")
     assert res.status_code == 200
     assert res.json() == {"queued": 3, "needs_you": 0}
+
+
+def test_stages_answers_the_job_the_stage_and_the_day_applied(client, monkeypatch):
+    applied = datetime(2026, 12, 1, tzinfo=UTC)
+    step(monkeypatch, "fetch_stages", [StageRow(job_id=JOB, stage=application_stage.applied, applied_at=applied)])
+    res = client.get(BASE + "/applications/stages")
+    assert res.status_code == 200
+    assert res.json() == [{"job_id": str(JOB), "stage": "applied", "applied_at": "2026-12-01T00:00:00Z"}]
 
 
 def test_list_reads_the_stages_asked_for(client, monkeypatch):

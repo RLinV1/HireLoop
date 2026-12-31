@@ -345,7 +345,7 @@ def register(server: MCPServer) -> None:
             "or when its plan fails HireLoop's checks (a quote not word for word in the sources, a required slot "
             "with no quote, a story another answer leads with)."
         ),
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False),
     )
     async def save_answers(job_id: str, answers: list[Answer]) -> Saved:
         try:
@@ -377,7 +377,7 @@ def register(server: MCPServer) -> None:
             "question is not given by get_next_application again until they answer. Refuses a question "
             "the application doesn't have, one already answered, or an entry the experience doesn't have."
         ),
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False),
     )
     async def save_fact_question(
         job_id: str,
@@ -442,7 +442,7 @@ def register(server: MCPServer) -> None:
             "with the reason, or none. The application's open tab in the student's browser shows each one "
             "as needing the student, with the reason. Replaces an earlier review of the application."
         ),
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False),
     )
     async def save_review(
         job_id: str,

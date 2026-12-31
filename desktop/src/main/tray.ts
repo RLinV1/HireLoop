@@ -22,6 +22,8 @@ export interface TrayHooks {
   counts(): Promise<Counts | null>;
   open(): void;
   openAutoApply(): void;
+  /** The server answered after a look that couldn't reach it. */
+  back(): void;
   notify(): boolean;
   setNotify(on: boolean): void;
   /** Null where the app can't set Open at Login (a copy that isn't installed). */
@@ -133,6 +135,7 @@ export class StatusIcon {
       return;
     }
     if (generation !== this.generation) return;
+    if (this.unreachable) this.hooks.back();
     this.failures = 0;
     if (!now) return this.forget();
     this.signedIn = true;
@@ -152,6 +155,10 @@ export class StatusIcon {
       this.shown = n;
       n.show();
     }
+  }
+
+  get inTray(): boolean {
+    return this.tray !== null;
   }
 
   get isSignedIn(): boolean {

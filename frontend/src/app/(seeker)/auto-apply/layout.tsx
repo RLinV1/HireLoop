@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 
-import { getAutoApplySettings } from "@/lib/auto-apply-settings-actions";
+import { getAutoApplySettingsOnce } from "@/lib/auto-apply-settings-once";
 import { cn } from "@/lib/cn";
 
 import { SEEKER_GUTTER } from "../gutter";
@@ -19,7 +19,7 @@ import { AutoApplyTabs, AutoApplyTabsWith } from "./auto-apply-tabs";
  * then. A <div>, since SidebarInset is already the <main>.
  */
 export default function AutoApplyLayout({ children }: { children: ReactNode }) {
-  const swipe = getAutoApplySettings().then((settings) => Boolean(settings?.swipe_deck));
+  const swipe = getAutoApplySettingsOnce().then((settings) => Boolean(settings?.swipe_deck));
   return (
     <div className={cn("max-w-dashboard mx-auto w-full flex-1 py-6", SEEKER_GUTTER)}>
       <Suspense fallback={<AutoApplyTabs />}>

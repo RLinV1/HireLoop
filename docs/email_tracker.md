@@ -99,6 +99,7 @@ Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):
 | PUT | `/applicants/{id}/applications/{job_id}/stage` | The stage menu |
 | GET | `/applicants/{id}/events` | Accepted events, soonest first. `?status=proposed` lists emails waiting for review |
 | POST | `/applicants/{id}/applications/{job_id}/events` | Create Event |
+| DELETE | `/applicants/{id}/applications/{job_id}/record` | Delete an application at any stage, with its events and answers. A job already applied to is left as skipped, so Auto Apply never applies twice |
 | DELETE | `/applicants/{id}/events/{event_id}` | Delete an event. The stage stays |
 | GET | `/applicants/{id}/emails` | Every email event, newest first |
 | PUT | `/applicants/{id}/emails/read` | Mark emails read |
