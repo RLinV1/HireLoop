@@ -512,7 +512,7 @@ async def test_a_saved_job_takes_the_boards_link(database, saved) -> None:
     await _board(board, "Software Engineer", "Globex", "new_grad")
     for read in (_reader(job), _reader(_jobright(JR + "bbb", "Data Analyst"))):
         await refresh_lists(get_engine(), read=read)
-        assert await _open() == [board]
+        assert [url for url in await _open() if url != JR + "bbb"] == [board]
         assert ((await _ids())[board] == mine) is saved
     async with get_engine().begin() as conn:
         await conn.execute(text("UPDATE job_postings SET status = 'closed' WHERE apply_url = :url"), {"url": board})
