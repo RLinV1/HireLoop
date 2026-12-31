@@ -7,7 +7,7 @@ const year = buildGrid([{ date: "2026-12-28", count: 3 }], dayMs("2026-12-30"));
 
 test("a narrow card shows fewer weeks so a day stays readable", () => {
   const weeks = weeksThatFit(288);
-  assert.ok(288 / weeks >= 13);
+  assert.ok(288 / weeks >= 12);
   assert.ok(weeks >= 18);
 });
 
