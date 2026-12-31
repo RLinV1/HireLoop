@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Workday has its own settings
-On Workday, a fill SHALL follow the two Workday answers saved on My Profile. It SHALL answer No to "Have you worked here before?", marked to check, only when the applicant picked Answer No there and the company is not in their experience. With no choice saved, or Leave It for Me picked, the question SHALL stay blank and be listed under Needs You, required or not, and a switch kept by an older version's panel SHALL NOT count for it. Skills SHALL be filled in until the applicant picks No; with no answer saved, a skills switch turned off in an older version's panel SHALL still count. The panel's Settings SHALL link to these answers and hold no switch for them.
+On Workday, a fill SHALL follow the two answers saved on My Profile. It SHALL answer No to "Have you worked here before?", marked to check, only when the applicant picked Answer No there; otherwise it SHALL stay blank and be listed under Needs You. Skills SHALL be filled in until the applicant picks No. The panel's Settings SHALL link to these answers and hold no switch for them.
 
 #### Scenario: Another site
 - **WHEN** the applicant fills a form that is not on Workday
@@ -10,6 +10,10 @@ On Workday, a fill SHALL follow the two Workday answers saved on My Profile. It 
 #### Scenario: Worked here before, never answered
 - **WHEN** a Workday form asks "Have you worked here before?" and the applicant saved no choice
 - **THEN** nothing is picked, the panel lists the question under Needs You as needing their input, and Auto Apply does not submit the form
+
+#### Scenario: Leave It for Me picked, or only an older panel's switch
+- **WHEN** the applicant picked Leave It for Me, or saved no choice and an older version's panel kept its switch on
+- **THEN** the question is left blank and listed under Needs You, required or not
 
 #### Scenario: Answer No picked
 - **WHEN** the applicant picked Answer No on My Profile and the company is not in their experience
