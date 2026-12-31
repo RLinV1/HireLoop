@@ -136,7 +136,7 @@
     const state = { resume: null, letter: null };
     const held = (r) => {
       const f = r.d.el.files && r.d.el.files[0];
-      return Boolean(f) && f.name === r.value;
+      return f ? f.name === r.value : Boolean(r.d.el.getRootNode().host && r.value && dep("fill").showsUpload(r.d.el, r.value));
     };
     const note = (name, value) => {
       if (value === false) {

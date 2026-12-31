@@ -787,5 +787,5 @@
     };
   }
 
-  return { drawn, isWorkday, stepName, fillWorkday, followSteps, searchEnter, panelsOf, inPanel, addButton, isPrompt };
+  return { drawn, isWorkday, stepName, fillWorkday, followSteps, searchEnter, panelsOf, inPanel, addButton, isPrompt, entriesOf, bullets, squash, until, desc };
 });
