@@ -145,7 +145,7 @@ export default function PrivacyPage() {
         from your own HireLoop data for you to review. It never solves a CAPTCHA: you always do that
         yourself. With Create Accounts for Me on in Settings (on until you turn it off), it presses
         a job site&apos;s Create Account button on a form it filled from your saved account, once
-        for each account, and presses Sign In once in the tabs Auto Apply opens. With Fill
+        for each account, and presses Sign In once on a form it filled from that account. With Fill
         Verification Codes From Gmail on, it types only a code whose email matches the page. When
         you press the envelope, it can also show you a code from another hiring system or a company
         on your tracker, for you to copy. It presses the Verify button (it may say Confirm, Continue

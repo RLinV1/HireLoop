@@ -49,12 +49,15 @@ function show(id) {
   }
   drawConnect(id === "ready");
   drawEmail(id === "ready");
+  drawAccounts(id === "ready");
   showReviews(id === "ready");
 }
 
 let envelopeView = 0;
 let connectView = 0;
 let emailView = 0;
+let accountsView = 0;
+let accountsSaving = false;
 let emailUrl = "";
 let claudeText = "";
 let claudeExpires = 0;
@@ -283,9 +286,42 @@ async function drawEmail(ready) {
   $("email-open").hidden = !label || !emailUrl;
 }
 
-function refreshEmail() {
-  if (!document.hidden && !$("ready").hidden && !$("home").hidden) drawEmail(true);
+function refreshSettings() {
+  if (!document.hidden && !$("ready").hidden && !$("home").hidden) {
+    drawEmail(true);
+    drawAccounts(true);
+  }
 }
+
+async function drawAccounts(ready) {
+  if (ready && accountsSaving) return;
+  const view = ++accountsView;
+  const box = $("create-accounts");
+  if (!ready) {
+    $("account-settings").hidden = true;
+    return;
+  }
+  const reply = await send({ type: "accountChoice" });
+  if (view !== accountsView) return;
+  const known = reply.ok && typeof reply.data === "boolean";
+  $("account-settings").hidden = !known;
+  box.disabled = !known;
+  box.checked = known && reply.data;
+}
+
+$("create-accounts").addEventListener("change", async () => {
+  const view = ++accountsView;
+  const box = $("create-accounts");
+  const on = box.checked;
+  box.disabled = true;
+  accountsSaving = true;
+  const reply = await send({ type: "setAccountChoice", on });
+  accountsSaving = false;
+  if (view !== accountsView) return;
+  box.checked = reply.ok ? reply.data === true : !on;
+  box.disabled = false;
+  say(reply.ok ? "" : reply.error, !reply.ok);
+});
 
 $("email-open").addEventListener("click", () => chrome.tabs.create({ url: emailUrl }));
 
@@ -414,9 +450,9 @@ function drawWorkday(address) {
 
 const framed = window.top !== window;
 const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage(tabId) { say(""); resetCode(tabId); }, page: drawWorkday });
-window.addEventListener("focus", refreshEmail);
-document.addEventListener("visibilitychange", refreshEmail);
-$("settings").addEventListener("click", refreshEmail);
+window.addEventListener("focus", refreshSettings);
+document.addEventListener("visibilitychange", refreshSettings);
+$("settings").addEventListener("click", refreshSettings);
 
 const CHOICES = {
   "answer-on-fill": "answerOnFill", "overwrite-site": "overwriteSite", "tick-agreements": "tickAgreements", "never-worked-here": "neverWorkedHere", "workday-skills": "workdaySkills",

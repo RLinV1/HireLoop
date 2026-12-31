@@ -458,9 +458,9 @@
     ];
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);
+    if (workday && isTop && !ctl.stopped) followWorkday();
     if (account && account.mode === "signup" && data.auto_apply && data.auto_apply.create_account_for_me && !ctl.stopped) await createForThem(ctl, account, results);
     if (account && account.mode === "signin" && data.auto_apply && data.auto_apply.create_account_for_me && !ctl.stopped) await signInForThem(ctl, account);
-    if (workday && isTop && !ctl.stopped) followWorkday();
 
     const writer = {
       draft: async (r) => {

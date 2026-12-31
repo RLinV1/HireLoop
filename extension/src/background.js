@@ -674,6 +674,7 @@ const POPUP_ONLY = new Set([
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
   "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "emailNotifications",
+  "accountChoice", "setAccountChoice",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -895,8 +896,7 @@ async function signInPress(sender, login) {
   const key = pressKey(sender, login);
   const { queueTabs = {} } = await session.get("queueTabs");
   const tab = queueTabs[sender.tab.id];
-  if (!tab) return "it signs in for you only in Auto Apply's tabs";
-  if (tab.refilled) return "HireLoop restarted while this tab was open";
+  if (tab && tab.refilled) return "HireLoop restarted while this tab was open";
   if (key.endsWith("\n")) return "it has no saved account for this page";
   const off = await accountsAreOurs();
   if (off) return off;
@@ -947,6 +947,22 @@ async function gmailCodes() {
   const asked = sessionsEnded;
   const { gmail_codes: said } = await api("/autofill/me");
   return asked === sessionsEnded && ["on", "off"].includes(said) ? said : null;
+}
+
+async function accountChoice() {
+  const asked = sessionsEnded;
+  const { auto_apply: choices } = await api("/autofill/me");
+  const on = choices && choices.create_account_for_me;
+  return asked === sessionsEnded && typeof on === "boolean" ? on : null;
+}
+
+async function setAccountChoice(on) {
+  const saved = await api(`/applicants/${await applicantId()}/auto-apply/settings`, {
+    method: "PUT",
+    body: { create_account_for_me: on },
+  });
+  await session.remove(["bundle", "bundleAt"]);
+  return saved.create_account_for_me === true;
 }
 
 async function emailNotifications() {
@@ -1810,6 +1826,10 @@ async function handle(message, sender) {
       return ((await session.get("codeStatus")).codeStatus || {})[tabOf(message, sender)] || null;
     case "gmailCodes":
       return gmailCodes();
+    case "accountChoice":
+      return accountChoice();
+    case "setAccountChoice":
+      return setAccountChoice(message.on === true);
     case "emailNotifications":
       return emailNotifications();
     case "codeCheckNow":

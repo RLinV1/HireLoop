@@ -100,10 +100,12 @@ Python tooling.
   Workday's Submit. A CAPTCHA, a code box, a password box, a field with no
   known answer or the person typing still stops it. The buttons and tracking have no off setting
   (Raymond's call, 2026-12-27). Otherwise it
-  never presses Next. It presses Sign In only in a tab Auto Apply opened, once
-  for each site and saved account until that site lets it in, under the same
-  setting and guards as Create Account (Raymond's call, 2026-12-27;
-  `pressSignIn`). It presses Create Account only for Create
+  never presses Next. It presses Sign In once
+  for each site and saved account until that site lets it in, in any tab where
+  the person pressed Fill or Auto Apply opened the job, under the same
+  setting and guards as Create Account (Raymond's calls, 2026-12-27 and
+  2026-12-30; `pressSignIn`). The panel's Settings shows that one setting too,
+  as Create Accounts and Sign In for Me; the server keeps it. It presses Create Account only for Create
   Accounts for Me (on by default, Raymond's call, 2026-12-25): a form it
   filled from the account saved on the server, every required box filled, no
   CAPTCHA or code box, one button, once for each saved account, not while the person is typing there, the setting read fresh. It presses Submit only
