@@ -84,7 +84,7 @@ The tokens live in `src/shared-ui/tokens.css` and `src/app/globals.css`. The liv
 
 ### Dialogs
 
-- **Never a dialog over a dialog.** A second layer reads as a page laid over a page.
+- **Never a dialog over a dialog.** A second layer reads as a page laid over a page. The one exception is Settings' "Save Your Changes?" (Raymond, 2026-12-31), a small card inside the modal that dims it.
 - A dialog keeps a 16px margin at every width. Its header and its buttons stay in view: only the middle scrolls.
 - No backdrop blurs. A dialog's and a panel's backdrop dims the page.
 - A dialog of steps makes the next step its primary. Its buttons sit right with the primary last.

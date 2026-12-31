@@ -14,7 +14,8 @@ import {
 import { SECTIONS, SettingsNav, type SectionKey } from "./settings-nav";
 import { SettingsStepContext } from "./settings-step";
 import {
-  DiscardBar,
+  SaveBar,
+  SaveQuestion,
   UnsavedChangesProvider,
   useLeaveGuard,
   usePendingLeave,
@@ -43,8 +44,9 @@ function sectionOf(pathname: string): SectionKey {
  * goes back to it. A hard load or a reload of a Settings address opens it
  * over Home (./layout.tsx), and closing goes there (`closeTo`).
  * Escape, the close button and a click outside all close; with unsaved
- * edits they ask first (./unsaved-changes), in a bar across the modal's
- * foot. Nothing opens over the modal (KAN-563): a row's form (Change Email,
+ * edits they ask to save or discard first (./unsaved-changes), in a card
+ * over the modal (Raymond, 2026-12-31). A switch waits for Save too, in the
+ * bar at the modal's foot (`SaveBar`). No other dialog opens over the modal (KAN-563): a row's form (Change Email,
  * Change Password, Delete Account) is a step that takes the section's place
  * (./settings-step.tsx), and there Escape is Back. The section stays
  * mounted, hidden, under a step, and gets its scroll back with Back.
@@ -186,7 +188,7 @@ function ModalFrame({
             Your details, sign-in, notifications, integrations, AI models and job preferences.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        <div inert={leave.asking} className="flex min-h-0 flex-1 flex-col sm:flex-row">
           <div className="border-border-subtle shrink-0 border-b p-3 sm:w-60 sm:border-r sm:border-b-0">
             <SettingsNav active={active} onSelect={select} />
           </div>
@@ -216,7 +218,8 @@ function ModalFrame({
             </SettingsStepContext>
           </div>
         </div>
-        <DiscardBar />
+        <SaveBar />
+        <SaveQuestion />
       </DialogContent>
     </Dialog>
   );
