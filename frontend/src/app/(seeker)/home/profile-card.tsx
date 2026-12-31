@@ -28,7 +28,13 @@ export async function ProfileCard({ data }: { data: Promise<ProfilePageData> }) 
 
   const link = profile.linkedin_url || profile.github_url || profile.portfolio_url;
   return (
-    <Card as="section" tone="tile" padding="lg" aria-labelledby="home-profile">
+    <Card
+      as="section"
+      tone="tile"
+      padding="lg"
+      aria-labelledby="home-profile"
+      className="flex flex-col"
+    >
       <div className="flex items-center gap-3">
         <Avatar name={profile.full_name} src={avatar.url} className="text-label size-12 shrink-0" />
         <div className="min-w-0 flex-1">
@@ -50,51 +56,69 @@ export async function ProfileCard({ data }: { data: Promise<ProfilePageData> }) 
           Edit
         </ButtonLink>
       </div>
-      <ul className="text-note text-ink-muted mt-3 flex flex-col gap-1.5">
-        <Fact Icon={EnvelopeSimpleIcon} text={profile.contact_email || profile.email} add="Email" />
+      <ul className={FACTS}>
+        <Fact
+          Icon={EnvelopeSimpleIcon}
+          text={profile.contact_email || profile.email}
+          label="Email"
+        />
         <Fact
           Icon={PhoneIcon}
           text={profile.phone_number && phoneText(profile.phone_number, profile.phone_country)}
-          add="Phone Number"
+          label="Phone Number"
         />
-        <Fact Icon={PinIcon} text={profile.location} add="Location" />
-        <Fact Icon={LinkIcon} text={link && linkText(link)} add="LinkedIn" />
+        <Fact Icon={PinIcon} text={profile.location} label="Location" />
+        <Fact Icon={LinkIcon} text={link && linkText(link)} label="Link" add="LinkedIn" />
       </ul>
     </Card>
   );
 }
 
+const FACTS = "mt-4 grid flex-1 gap-2 @xl/main:grid-cols-2 @4xl/main:flex @4xl/main:flex-col";
+
 function Fact({
   Icon,
   text,
-  add,
+  label,
+  add = label,
 }: {
   Icon: ComponentType<{ className?: string }>;
   text: string | null;
-  add: string;
+  label: string;
+  add?: string;
 }) {
   return (
-    <li className="flex min-w-0 items-center gap-2">
-      <Icon aria-hidden className="text-ink-meta size-4 shrink-0" />
-      {text ? (
-        <span className="truncate" title={text}>
-          {text}
-        </span>
-      ) : (
-        <Link
-          href="/profile"
-          className="text-brand focus-visible:ring-brand-ring rounded-xs underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-        >
-          Add {add}
-        </Link>
-      )}
+    <li className="bg-well rounded-card flex min-h-14 min-w-0 items-center gap-3 px-3 py-2 @4xl/main:max-h-24 @4xl/main:flex-1">
+      <Icon aria-hidden className="text-ink-meta size-5 shrink-0" />
+      <div className="min-w-0">
+        <p className="text-note text-ink-meta">{label}</p>
+        {text ? (
+          <p className="text-label text-ink truncate" title={text}>
+            {text}
+          </p>
+        ) : (
+          <Link
+            href="/profile"
+            className="text-label text-brand focus-visible:ring-brand-ring rounded-xs underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          >
+            Add {add}
+          </Link>
+        )}
+      </div>
     </li>
   );
 }
 
 export function ProfileCardSkeleton() {
   return (
-    <Card as="section" tone="tile" padding="lg" aria-label="Profile" aria-busy="true">
+    <Card
+      as="section"
+      tone="tile"
+      padding="lg"
+      aria-label="Profile"
+      aria-busy="true"
+      className="flex flex-col"
+    >
       <div aria-hidden="true" className="flex items-center gap-3">
         <Skeleton className="size-12 shrink-0 rounded-full" />
         <div className="flex flex-1 flex-col gap-2">
@@ -102,9 +126,9 @@ export function ProfileCardSkeleton() {
           <Skeleton className="h-3 w-20 max-w-full" />
         </div>
       </div>
-      <div aria-hidden="true" className="mt-3 flex flex-col gap-1.5">
+      <div aria-hidden="true" className={FACTS}>
         {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-4 w-40 max-w-full" />
+          <Skeleton key={i} className="rounded-card min-h-14 @4xl/main:max-h-24 @4xl/main:flex-1" />
         ))}
       </div>
     </Card>

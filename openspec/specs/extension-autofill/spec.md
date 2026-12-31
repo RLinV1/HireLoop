@@ -1243,12 +1243,12 @@ When Site access is limited in Chrome, pressing Fill on a tab the panel cannot r
 
 ### Requirement: Every saved entry gets one Workday panel
 
-The extension SHALL match each filled Workday panel to a saved entry (work by company and job title, education by school, websites by address, ignoring case, punctuation and endings such as Inc), fill only its empty boxes, then add a panel for each saved entry with none, using an empty panel first.
+The extension SHALL match each filled Workday panel to a saved entry (work by company and job title, or by company and start month when only one unmatched saved job fits; education by school; websites by address; ignoring case, punctuation and endings such as Inc), fill its empty boxes, then add a panel for each saved entry with none, using an empty panel first.
 
 #### Scenario: A saved draft of one job
 
 - **WHEN** My Experience shows one filled panel for the first of two saved jobs
-- **THEN** the panel keeps its values, its empty boxes are filled, and a panel is added for the second job
+- **THEN** the panel stays the first job's, its empty boxes are filled, and a panel is added for the second job
 
 #### Scenario: A second fill
 
@@ -1811,6 +1811,32 @@ It SHALL close even as the only tab in its window.
 #### Scenario: Another job on the same page
 - **WHEN** the applicant opens a job named by a different `jobId` within the two seconds
 - **THEN** the tab stays open
+
+### Requirement: The page says the application was submitted
+Once the server has recorded a submit, the extension SHALL open an Application Submitted pop-up on that tab's page. It SHALL name the job, say HireLoop recorded it, and link to the job in the Tracker when the server names its website. It SHALL follow the panel's Appearance setting. It SHALL stay until the person closes it or the tab closes. It SHALL NOT open when the server did not record the submit.
+
+#### Scenario: An Auto Apply tab
+- **WHEN** a queue tab's submit is recorded and the tab is about to close
+- **THEN** the pop-up also says that the tab closes by itself
+
+#### Scenario: A form outside the queue
+- **WHEN** the applicant submits a form they filled in their own tab and it is recorded
+- **THEN** the pop-up opens, and the tab stays open
+
+#### Scenario: The person closes it
+- **WHEN** the person presses Done or Esc
+- **THEN** the pop-up goes and the page can be used
+
+#### Scenario: The server is down
+- **WHEN** the server can't be told about the submit
+- **THEN** no pop-up opens
+
+### Requirement: Rippling's confirmation address is known
+The extension SHALL count a Rippling application address with `step=confirmation` as a confirmation, so a recorded queue tab there closes even when the address gained the job's id.
+
+#### Scenario: The address gains a job id
+- **WHEN** a recorded Rippling tab goes from `?step=application` to `?jobBoardSlug=loop&jobId=<id>&step=confirmation`
+- **THEN** the tab closes
 
 ### Requirement: The Auto Apply count follows the queue
 The web app's sidebar SHALL read the number of queued jobs again when the page
@@ -2414,7 +2440,7 @@ On an Oracle form, a fill SHALL remove each license the site read from the resum
 - **THEN** the unnamed ones are removed, the named one stays, and the panel says "Removed 2"
 
 ### Requirement: Saved answers replace a site's guesses
-When a box, list or choice already holds something other than the saved answer, the extension SHALL write the saved answer over it, mark it to check and name what the site had put there. It SHALL NOT replace what the applicant typed or picked since the extension started on the page, a job or school entry, or anything it has no saved answer for.
+When a box, list or choice already holds something other than the saved answer, the extension SHALL write the saved answer over it, mark it to check and name what the site had put there. It SHALL NOT replace what the applicant typed or picked since the extension started on the page, a job or school entry (except in a Workday panel that matches a saved entry), or anything it has no saved answer for.
 
 #### Scenario: A site reads the resume wrongly
 - **WHEN** a site's resume importer writes the wrong first name
@@ -2603,7 +2629,7 @@ When a Workday search box answers with "No Items" and keeps saying so for about 
 - **THEN** the school is picked from that same search
 
 ### Requirement: Filled means the box still holds the answer
-After a fill, the extension SHALL read again each text box and search list it
+After a fill, the extension SHALL read again each text box, search list and list button it
 filled. It SHALL pick a list answer the page dropped once more. A box that is
 still empty SHALL be listed as needing the person, never as filled.
 
@@ -2622,6 +2648,10 @@ still empty SHALL be listed as needing the person, never as filled.
 #### Scenario: The person stopped the fill or changed the box
 - **WHEN** the box is empty and the person pressed Cancel or typed in it
 - **THEN** nothing is picked again, and the review lists it as needing the person
+
+#### Scenario: A Workday list still says Select One
+- **WHEN** HireLoop picks Yes for "Are you at least 18 years old?" and the list button still says "Select One"
+- **THEN** HireLoop picks Yes again, and if the button still says "Select One" the review lists the question as needing the person and the list is closed
 
 ### Requirement: Screening questions come from the saved Screener Facts
 A fill SHALL answer a yes or no screening question about relatives at the company, a relative in public office, government work, agreements with an employer, other offers, a referral, being asked to leave a job, outside work or a criminal record only from the applicant's saved Screener Facts. With no saved fact it SHALL leave the question empty.
@@ -2694,28 +2724,17 @@ The side panel's Settings SHALL show whether HireLoop's notification emails are 
 - **WHEN** the user signs out before the answer arrives
 - **THEN** the answer is dropped
 
-### Requirement: The page says the application was submitted
-Once the server has recorded a submit, the extension SHALL open an Application Submitted pop-up on that tab's page. It SHALL name the job, say HireLoop recorded it, and link to the job in the Tracker when the server names its website. It SHALL follow the panel's Appearance setting. It SHALL stay until the person closes it or the tab closes. It SHALL NOT open when the server did not record the submit.
+### Requirement: Saved entries replace what Workday read into their panels
+In a Workday Work Experience or Education panel that matches a saved entry, the extension SHALL replace a title, company, location, date, description, degree, major or GPA that differs from the saved one, mark it to check and name what was there. It SHALL NOT replace text the applicant typed, a list or search box they opened, or anything when Replace What the Site Filled In is off. When the applicant returns to a step already filled, the automatic fill SHALL replace nothing.
 
-#### Scenario: An Auto Apply tab
-- **WHEN** a queue tab's submit is recorded and the tab is about to close
-- **THEN** the pop-up also says that the tab closes by itself
+#### Scenario: Bullets read badly from the resume
+- **WHEN** Workday put its own text in Role Description of a job the applicant saved, and HireLoop fills the step
+- **THEN** the saved bullets replace it and the panel says what Workday had put there
 
-#### Scenario: A form outside the queue
-- **WHEN** the applicant submits a form they filled in their own tab and it is recorded
-- **THEN** the pop-up opens, and the tab stays open
+#### Scenario: The applicant's own bullets
+- **WHEN** the applicant typed in Role Description and presses Fill again
+- **THEN** their words stay
 
-#### Scenario: The person closes it
-- **WHEN** the person presses Done or Esc
-- **THEN** the pop-up goes and the page can be used
-
-#### Scenario: The server is down
-- **WHEN** the server can't be told about the submit
-- **THEN** no pop-up opens
-
-### Requirement: Rippling's confirmation address is known
-The extension SHALL count a Rippling application address with `step=confirmation` as a confirmation, so a recorded queue tab there closes even when the address gained the job's id.
-
-#### Scenario: The address gains a job id
-- **WHEN** a recorded Rippling tab goes from `?step=application` to `?jobBoardSlug=loop&jobId=<id>&step=confirmation`
-- **THEN** the tab closes
+#### Scenario: Going back a step
+- **WHEN** the applicant returns to My Experience after HireLoop filled it
+- **THEN** the automatic fill changes no filled box

@@ -16,6 +16,7 @@
     options: req ? require("./options.js") : root.__jfh.options,
     matcher: req ? require("./matcher.js") : root.__jfh.matcher,
     fill: req ? require("./fill.js") : root.__jfh.fill,
+    submit: req ? require("./submit.js") : root.__jfh.submit,
   };
   const api = factory(deps);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -23,7 +24,7 @@
 })(globalThis, function (deps) {
   "use strict";
 
-  const { text, options, matcher, fill } = deps;
+  const { text, options, matcher, fill, submit } = deps;
   const { cleanLabel, words } = text;
   const HOSTS = /(^|\.)(myworkdayjobs\.com|myworkdaysite\.com|myworkday\.com)$/;
   const MARKERS = "[data-automation-id='applyFlowPage'], [data-automation-id='pageFooterNextButton'], [data-automation-id='bottom-navigation-next-button']";
@@ -421,12 +422,55 @@
     return null;
   }
 
+  const replaces = (ctx, els) => ctx.overwrite !== false && !els.some((el) => submit.typed(el));
+  const plain = (v) => String(v).toLowerCase().replace(/\s+/g, " ").trim();
+  const sameText = (key, a, b) => plain(a) === plain(b) || (key !== "description" && squash(a) !== "" && squash(a) === squash(b));
+  const siteHad = (was) => `Workday had put "${was.slice(0, 60)}" here; this is your saved answer`;
+
+  function sameChoice(key, now, value) {
+    if (options.workdayMajors(key, value).some((name) => words(name) === words(now))) return true;
+    return ["choose", "closest"].some((how) => options[how](key, value, [{ label: now }], {}) >= 0);
+  }
+
+  async function replacePick(el, label, key, value, ctx) {
+    const [pill] = pills(el);
+    const was = pillText(pill);
+    const d = desc(el, "prompt", label);
+    const remove = pill.querySelector("[data-automation-id='DELETE_charm']");
+    if (!remove || !fill.safeClick(remove) || !(await until(ctx, () => !pills(el).length, 2000))) return { d, key, status: "kept", value: was };
+    const r = await fillPrompt(el, label, key, value, {}, ctx);
+    if (pills(el).length) return { ...r, status: "review", reason: siteHad(was) };
+    const back = await pickInPrompt(el, key, was, {}, ctx, was, [words(was)]);
+    return { ...r, status: "needs", reason: `Workday's list has no match for your saved answer (${value}); ${back ? "it still says" : "it said"} "${was}"` };
+  }
+
+  async function replaceAnswer(el, label, key, value, ctx) {
+    if (isPrompt(el)) {
+      const now = pills(el);
+      return now.length !== 1 || sameChoice(key, pillText(now[0]), value) ? null : replacePick(el, label, key, value, ctx);
+    }
+    if (el.getAttribute("aria-haspopup") === "listbox") {
+      const was = cleanLabel(el.textContent || "");
+      if (sameChoice(key, was, value)) return null;
+      const d = desc(el, "listbox", label);
+      const r = await fill.fillOne(d, { key }, { [key]: value }, { ...ctx, replacing: was });
+      return r.status === "filled" || r.status === "review" ? { d, key, ...r, status: "review", reason: siteHad(was) } : { d, key, ...r };
+    }
+    const was = String(el.value).trim();
+    if (sameText(key, was, value)) return null;
+    fill.setText(el, String(value));
+    return { d: desc(el, el.tagName === "TEXTAREA" ? "textarea" : "text", label), key, status: "review", value: String(value), reason: siteHad(was) };
+  }
+
   async function panelText(results, panel, title, names, value, key) {
     if (halted(results.ctx)) return;
     const el = first(panel, ...names);
     if (!el || value == null || value === "") return;
     const label = `${title}: ${labelOf(el) || names[0]}`;
-    if (filled(el)) return results.push({ d: desc(el, "text", label), key, status: "kept" });
+    if (filled(el)) {
+      const replaced = key !== "school" && key !== "portfolio_url" && replaces(results.ctx, [el]) ? await replaceAnswer(el, label, key, value, results.ctx) : null;
+      return results.push(replaced || { d: desc(el, "text", label), key, status: "kept" });
+    }
     if (isPrompt(el)) {
       results.push(await fillPrompt(el, label, key, value, {}, results.ctx));
       return;
@@ -459,15 +503,18 @@
     const group = parts.Month ? parts.Month.closest("[role='group']") : null;
     const label = `${title}: ${labelOf(group || holders[0] || parts.Month || parts.Year) || name}`;
     const d = desc(parts.Month || parts.Year, "date", label, { els: Object.values(parts) });
-    if (Object.values(parts).some((e) => e.value)) return results.push({ d, key: "date", status: "kept" });
     const asked = {};
     for (const p of Object.keys(parts)) asked[p] = want[p] || "";
+    const was = Object.values(parts).map((e) => e.value).filter(Boolean).join("/");
+    const known = Object.values(asked).every(Boolean);
+    const same = Object.entries(parts).every(([p, e]) => Number(e.value) === Number(asked[p]));
+    if (was && (!known || same || !replaces(results.ctx, Object.values(parts)))) return results.push({ d, key: "date", status: "kept" });
     if (!Object.values(asked).every(Boolean)) {
       return results.push({ d, key: "date", status: d.required ? "needs" : "unmatched", soft: true, reason: "Not in your saved data" });
     }
     const ok = await setDate(parts, asked, results.ctx);
     results.push(ok
-      ? { d, key: "date", status: "filled", value: [asked.Month, asked.Day, asked.Year].filter(Boolean).join("/") }
+      ? { d, key: "date", status: was ? "review" : "filled", value: [asked.Month, asked.Day, asked.Year].filter(Boolean).join("/"), reason: was ? siteHad(was) : undefined }
       : { d, key: "date", status: "needs", reason: "Workday wouldn't take the date as typed; type it yourself" });
   }
 
@@ -533,6 +580,18 @@
     webAddress: { panel: (p) => [site(shown(p, "url"))], entry: (u) => [site(u)] },
   };
 
+  function sameStart(panel, entry) {
+    const { Month, Year } = dateParts(dateBoxes(panel, "startDate"));
+    return Boolean(Month && Year && Month.value && Year.value && entry.start_month)
+      && Number(Month.value) === Number(month(entry.start_month)) && Number(Year.value) === Number(year(entry.start_month));
+  }
+
+  function misreadJob(kind, panel, have, entries, used, ctx) {
+    if (kind !== "workExperience" || !have[1] || ctx.overwrite === false) return null;
+    const hits = entries.filter((x) => !used.has(x) && x.key[1] === have[1] && sameStart(panel, x.entry));
+    return hits.length === 1 ? hits[0] : null;
+  }
+
   const sameEntry = (have, want) => have.some(Boolean) && have.every((v, i) => !v || v === want[i]);
 
   async function fillSection(doc, kind, list, results, filler) {
@@ -544,10 +603,12 @@
     const used = new Set();
     let stray = 0;
     const named = existing.filter(hasContent).map((panel) => ({ panel, have: id.panel(panel) }));
-    named.sort((x, y) => Number(y.have.some(Boolean)) - Number(x.have.some(Boolean)));
+    const rank = ({ have }) => (!have.some(Boolean) ? 0 : entries.some((x) => sameEntry(have, x.key)) ? 2 : 1);
+    named.sort((x, y) => rank(y) - rank(x));
     for (const { panel, have } of named) {
       if (halted(results.ctx)) return;
       const hit = entries.find((x) => !used.has(x) && sameEntry(have, x.key)) || entries.find((x) => sameEntry(have, x.key))
+        || misreadJob(kind, panel, have, entries, used, results.ctx)
         || (have.some(Boolean) ? null : entries.find((x) => !used.has(x)));
       if (!hit) { stray++; continue; }
       used.add(hit);

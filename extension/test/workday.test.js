@@ -12,6 +12,7 @@ const { scan } = require("../src/content/scan.js");
 const fill = require("../src/content/fill.js");
 const workday = require("../src/content/workday.js");
 const { buildFacts } = require("../src/content/profile.js");
+const { watchTyping } = require("../src/content/submit.js");
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const RESUME = { name: "Sam_Seeker_Resume.pdf", type: "application/pdf", bytes: new Uint8Array([37, 80, 68, 70]) };
@@ -259,6 +260,72 @@ describe("Workday", { concurrency: 8 }, () => {
     assert.equal(W.presses, 1, "only the applicant's Save and Continue press");
   });
 
+  const PARSED = { jobTitle: "Software Intern", companyName: "Acme", location: "Remote", roleDescription: "Billing service python latency", "startDate-dateSectionMonth": "02", "startDate-dateSectionYear": "2020" };
+
+  test("what Workday read from the resume into a saved job is replaced by the saved job", async () => {
+    const { doc, run } = await drafts("workExperience", [PARSED]);
+    const results = await run();
+    const [job] = workday.panelsOf(doc, "workExperience");
+    const at = (f) => doc.getElementById(`${job.prefix}${f}`).value;
+    assert.equal(at("roleDescription"), "• Built a billing service in Python.\n• Cut API latency 40% with a Redis cache.");
+    assert.equal(at("location"), "New York, NY");
+    assert.notEqual(at("startDate-dateSectionYear"), "2020");
+    const row = results.find((r) => r.key === "description" && r.d.el.id.startsWith(job.prefix));
+    assert.equal(row.status, "review");
+    assert.match(row.reason, /Billing service python latency/);
+    const again = await run();
+    assert.ok(again.filter((r) => r.d.el.id.startsWith(job.prefix)).every((r) => r.status === "kept"), "a second fill changes nothing");
+  });
+
+  test("with Replace What the Site Filled In off, a job Workday filled stays", async () => {
+    const { doc, run } = await drafts("workExperience", [PARSED]);
+    await run({ overwrite: false });
+    const [job] = workday.panelsOf(doc, "workExperience");
+    for (const f of Object.keys(PARSED)) assert.equal(doc.getElementById(`${job.prefix}${f}`).value, PARSED[f], f);
+  });
+
+  test("bullets the applicant typed into a Workday job stay", async () => {
+    const { dom, doc, run } = await drafts("workExperience", [PARSED]);
+    watchTyping(doc, (e) => e.mine);
+    const [job] = workday.panelsOf(doc, "workExperience");
+    const box = doc.getElementById(`${job.prefix}roleDescription`);
+    box.value = "My own words";
+    box.dispatchEvent(Object.assign(new dom.window.Event("input", { bubbles: true }), { mine: true }));
+    await run();
+    assert.equal(doc.getElementById(`${job.prefix}roleDescription`).value, "My own words");
+    assert.equal(doc.getElementById(`${job.prefix}location`).value, "New York, NY");
+  });
+
+  test("a job Workday read with the wrong title is known by its company and start month", async () => {
+    const saved = applicant().bank.entries[0];
+    const [y, m] = saved.start_month.split("-");
+    const draft = { jobTitle: "Intern Software Billing", companyName: "Acme Inc", "startDate-dateSectionMonth": m, "startDate-dateSectionYear": y };
+    const { doc, W, run } = await drafts("workExperience", [draft]);
+    await run();
+    const jobs = workday.panelsOf(doc, "workExperience");
+    assert.equal(jobs.length, 2);
+    assert.equal(doc.getElementById(`${jobs[0].prefix}jobTitle`).value, "Software Intern");
+    assert.equal(doc.getElementById(`${jobs[1].prefix}jobTitle`).value, "Tutor");
+    assert.equal(W.counts.workExperience, 1);
+  });
+
+  test("a degree, major and GPA Workday read wrongly are replaced, unless the applicant picked them", async () => {
+    const wrong = { school: ["Stony Brook University"], degree: "Master's Degree", gradeAverage: "2.1", fieldOfStudy: ["Mathematics"] };
+    const one = await drafts("education", [wrong]);
+    await one.run();
+    const at = (f, x) => f.doc.getElementById(`${workday.panelsOf(f.doc, "education")[0].prefix}${x}`);
+    assert.equal(at(one, "degree").textContent, "Bachelor's Degree");
+    assert.equal(at(one, "gradeAverage").value, "3.8");
+    assert.deepEqual(Array.from(one.W.values[`${workday.panelsOf(one.doc, "education")[0].prefix}fieldOfStudy`]), ["Computer Science"]);
+
+    const two = await drafts("education", [wrong]);
+    watchTyping(two.doc, (e) => e.mine);
+    for (const x of ["degree", "fieldOfStudy"]) at(two, x).dispatchEvent(Object.assign(new two.dom.window.Event("click", { bubbles: true }), { mine: true }));
+    await two.run();
+    assert.equal(at(two, "degree").textContent, "Master's Degree");
+    assert.deepEqual(Array.from(two.W.values[`${workday.panelsOf(two.doc, "education")[0].prefix}fieldOfStudy`]), ["Mathematics"]);
+  });
+
   test("a draft job that has an end date is not ticked as the current job", async () => {
     const { doc, run } = await drafts("workExperience", [{ jobTitle: "Software Intern", companyName: "Acme", "endDate-dateSectionMonth": "08", "endDate-dateSectionYear": "2025" }]);
     await run();
@@ -267,9 +334,9 @@ describe("Workday", { concurrency: 8 }, () => {
     assert.equal(doc.getElementById(`${first.prefix}endDate-dateSectionYear`).value, "2025");
   });
 
-  test("a draft school keeps what it has, gets its empty field of study, and the other school is added", async () => {
+  test("with replacing off, a draft school keeps what it has, gets its empty field of study, and the other school is added", async () => {
     const { doc, W, run } = await drafts("education", [{ school: ["Stony Brook University"], degree: "Master's Degree", gradeAverage: "3.9" }]);
-    await run();
+    await run({ overwrite: false });
     const schools = workday.panelsOf(doc, "education");
     assert.equal(schools.length, 2);
     const at = (n, f) => doc.getElementById(`${schools[n].prefix}${f}`);
@@ -277,7 +344,7 @@ describe("Workday", { concurrency: 8 }, () => {
     assert.equal(at(0, "gradeAverage").value, "3.9");
     assert.deepEqual(Array.from(W.values[`${schools[0].prefix}fieldOfStudy`]), ["Computer Science"]);
     assert.equal(W.counts.education, 1);
-    await run();
+    await run({ overwrite: false });
     assert.equal(W.counts.education, 1, "a second fill adds nothing");
   });
 

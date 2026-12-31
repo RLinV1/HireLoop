@@ -1,0 +1,541 @@
+## Why
+
+On 2026-12-30, 8,657 of the 17,032 jobs on the live Jobs page still opened jobright.ai, 7,184 of them at companies with no known job board. Raymond asked for direct links wherever a company's board can be read, with Jobright as the fallback.
+
+## What Changes
+
+- -
+-  
+- 4
+- 8
+-  
+- b
+- o
+- a
+- r
+- d
+- s
+-  
+- j
+- o
+- i
+- n
+-  
+- `
+- b
+- o
+- a
+- r
+- d
+- s
+- .
+- c
+- s
+- v
+- `
+- :
+-  
+- S
+- E
+- P
+- H
+- O
+- R
+- A
+- ,
+-  
+- A
+- s
+- c
+- e
+- n
+- s
+- i
+- o
+- n
+- ,
+-  
+- P
+- e
+- n
+- s
+- k
+- e
+- ,
+-  
+- Q
+- u
+- e
+- s
+- t
+-  
+- D
+- i
+- a
+- g
+- n
+- o
+- s
+- t
+- i
+- c
+- s
+- ,
+-  
+- U
+- n
+- i
+- F
+- i
+- r
+- s
+- t
+- ,
+-  
+- P
+- r
+- o
+- A
+- u
+- t
+- o
+- m
+- a
+- t
+- e
+- d
+-  
+- a
+- n
+- d
+-  
+- o
+- t
+- h
+- e
+- r
+- s
+- .
+-  
+- E
+- a
+- c
+- h
+-  
+- w
+- a
+- s
+-  
+- r
+- e
+- a
+- d
+- ,
+-  
+- a
+- n
+- d
+-  
+- e
+- a
+- c
+- h
+-  
+- l
+- i
+- s
+- t
+- s
+-  
+- a
+- t
+-  
+- l
+- e
+- a
+- s
+- t
+-  
+- o
+- n
+- e
+-  
+- J
+- o
+- b
+- r
+- i
+- g
+- h
+- t
+-  
+- j
+- o
+- b
+-  
+- w
+- i
+- t
+- h
+-  
+- t
+- h
+- e
+-  
+- s
+- a
+- m
+- e
+-  
+- t
+- i
+- t
+- l
+- e
+-  
+- i
+- n
+-  
+- t
+- h
+- e
+-  
+- s
+- a
+- m
+- e
+-  
+- c
+- i
+- t
+- y
+- .
+- 
+
+- -
+-  
+- 8
+-  
+- c
+- o
+- m
+- p
+- a
+- n
+- i
+- e
+- s
+-  
+- J
+- o
+- b
+- r
+- i
+- g
+- h
+- t
+-  
+- n
+- a
+- m
+- e
+- s
+-  
+- d
+- i
+- f
+- f
+- e
+- r
+- e
+- n
+- t
+- l
+- y
+-  
+- a
+- r
+- e
+-  
+- p
+- a
+- i
+- r
+- e
+- d
+-  
+- w
+- i
+- t
+- h
+-  
+- t
+- h
+- e
+-  
+- b
+- o
+- a
+- r
+- d
+-  
+- H
+- i
+- r
+- e
+- L
+- o
+- o
+- p
+-  
+- a
+- l
+- r
+- e
+- a
+- d
+- y
+-  
+- r
+- e
+- a
+- d
+- s
+- :
+-  
+- A
+- l
+- b
+- e
+- r
+- t
+- s
+- o
+- n
+- s
+- ,
+-  
+- D
+- o
+- l
+- l
+- a
+- r
+-  
+- T
+- r
+- e
+- e
+- ,
+-  
+- I
+- n
+- t
+- e
+- r
+- m
+- o
+- u
+- n
+- t
+- a
+- i
+- n
+-  
+- H
+- e
+- a
+- l
+- t
+- h
+- ,
+-  
+- S
+- e
+- c
+- u
+- r
+- i
+- t
+- a
+- s
+-  
+- a
+- n
+- d
+-  
+- o
+- t
+- h
+- e
+- r
+- s
+- .
+- 
+
+- -
+-  
+- A
+-  
+- j
+- o
+- b
+-  
+- w
+- i
+- t
+- h
+-  
+- n
+- o
+-  
+- b
+- o
+- a
+- r
+- d
+- ,
+-  
+- o
+- r
+-  
+- n
+- o
+-  
+- s
+- i
+- n
+- g
+- l
+- e
+-  
+- m
+- a
+- t
+- c
+- h
+- ,
+-  
+- k
+- e
+- e
+- p
+- s
+-  
+- i
+- t
+- s
+-  
+- J
+- o
+- b
+- r
+- i
+- g
+- h
+- t
+-  
+- l
+- i
+- n
+- k
+-  
+- a
+- s
+-  
+- b
+- e
+- f
+- o
+- r
+- e
+- .
+- 
+
+- 
+
+- W
+- h
+- a
+- t
+- '
+- s
+-  
+- N
+- e
+- w
+- :
+-  
+- M
+- o
+- r
+- e
+-  
+- j
+- o
+- b
+- s
+-  
+- f
+- r
+- o
+- m
+-  
+- J
+- o
+- b
+- r
+- i
+- g
+- h
+- t
+-  
+- n
+- o
+- w
+-  
+- o
+- p
+- e
+- n
+-  
+- t
+- h
+- e
+-  
+- e
+- m
+- p
+- l
+- o
+- y
+- e
+- r
+- '
+- s
+-  
+- o
+- w
+- n
+-  
+- a
+- p
+- p
+- l
+- i
+- c
+- a
+- t
+- i
+- o
+- n
+-  
+- p
+- a
+- g
+- e
+- .
+
+## Impact
+
+`scraper/boards.csv` and `same_job.py`. No migration, no new setting. 48 more boards to read each round. Port sync: Android, iOS, Windows and Mac show the link the server gives, so nothing to change.
