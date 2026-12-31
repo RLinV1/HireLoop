@@ -157,7 +157,7 @@ src/proxy.ts             Next 16's middleware (session refresh)
   `PRICING_LIVE`, so that module must stay import-free; keep the others that
   way too. Flip one to bring the feature back.
 - **Inherited and inert.** Some pages come from the upstream project and do
-  nothing in a self-hosted stack: `app-session`, `dev/app-host`, the Desktop
+  nothing in a self-hosted stack: `app-session`, the Desktop
   App tab under Auto Apply, `uninstalled`, the fill-health and fill-report
   admin pages. Leave them alone unless you are removing them.
 
