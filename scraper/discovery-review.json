@@ -1,11 +1,83 @@
 {
+  "greenhouse/loop": {
+    "decision": "rejected"
+  },
   "jobvite/firstcash-holdings-inc": {
     "decision": "rejected"
   },
   "lever/wyetechllc": {
     "decision": "rejected"
   },
-  "greenhouse/loop": {
+  "workday/activision.wd1/king_external_careers": {
+    "decision": "rejected"
+  },
+  "workday/cff.wd1/explore-career-opportunities": {
+    "decision": "rejected"
+  },
+  "workday/cliftonlarsonallen.wd1/cla": {
+    "decision": "rejected"
+  },
+  "workday/cmu.wd5/cmu": {
+    "decision": "rejected"
+  },
+  "workday/comcast.wd5/comcast_careers": {
+    "decision": "rejected"
+  },
+  "workday/condenast.wd5/condecareers": {
+    "decision": "rejected"
+  },
+  "workday/dell.wd1/external": {
+    "decision": "rejected"
+  },
+  "workday/donaldson.wd5/donaldsoncareers": {
+    "decision": "rejected"
+  },
+  "workday/fragomen.wd1/fragomencareers": {
+    "decision": "rejected"
+  },
+  "workday/greenheckgroup.wd5/external": {
+    "decision": "rejected"
+  },
+  "workday/idexx.wd1/idexx": {
+    "decision": "rejected"
+  },
+  "workday/kansashealthsystem.wd1/careers": {
+    "decision": "rejected"
+  },
+  "workday/kohls.wd1/kohlscareers": {
+    "decision": "rejected"
+  },
+  "workday/lilly.wd5/cmp": {
+    "decision": "rejected"
+  },
+  "workday/lilly.wd5/lly": {
+    "decision": "rejected"
+  },
+  "workday/lithia.wd5/lithiacareers": {
+    "decision": "rejected"
+  },
+  "workday/nio.wd3/nio_careers": {
+    "decision": "rejected"
+  },
+  "workday/nrel.wd5/nrel": {
+    "decision": "rejected"
+  },
+  "workday/nxp.wd3/careers": {
+    "decision": "rejected"
+  },
+  "workday/onedigital.wd5/onedigital": {
+    "decision": "rejected"
+  },
+  "workday/otis.wd5/rec_ext_gateway": {
+    "decision": "rejected"
+  },
+  "workday/plexus.wd5/plexus_careers": {
+    "decision": "rejected"
+  },
+  "workday/procasemanagement.wd1/pcm": {
+    "decision": "rejected"
+  },
+  "workday/redbulltechnology.wd3/rb_racing": {
     "decision": "rejected"
   },
   "lever/salesdemo-jr": {

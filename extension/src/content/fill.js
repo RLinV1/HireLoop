@@ -160,14 +160,18 @@
   function uploadBox(input) {
     let box = input;
     for (let i = 0; i < 5 && box.parentElement && box.parentElement.querySelectorAll("input[type='file']").length < 2; i++) box = box.parentElement;
-    return box;
+    const { host } = box.getRootNode();
+    return host && !box.parentElement ? host : box;
   }
 
   function showsFile(box, name) {
     const whole = new RegExp(`(^|[^\\w.-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
-    const texts = box.ownerDocument.createTreeWalker(box, 4);
-    while (texts.nextNode()) if (whole.test(texts.currentNode.nodeValue)) return true;
-    return false;
+    const roots = [box, ...[box, ...scan.allElements(box)].map((el) => el.shadowRoot).filter(Boolean)];
+    return roots.some((root) => {
+      const texts = box.ownerDocument.createTreeWalker(root, 4);
+      while (texts.nextNode()) if (whole.test(texts.currentNode.nodeValue)) return true;
+      return false;
+    });
   }
 
   function openStep(input) {
@@ -1287,6 +1291,6 @@
 
   return {
     countLeft, clearFilled, answered, watchAnswers, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
-    setText, setNativeValue, cutTo, typeInto, fire, shown, changedSince, optionText, selectOption, setFile, attach, mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
+    setText, setNativeValue, cutTo, typeInto, fire, shown, changedSince, optionText, selectOption, setFile, attach, showsUpload: (input, name) => showsFile(uploadBox(input), name), mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });

@@ -39,6 +39,15 @@ test("src/ never submits a form, and clicks only in safeClick and the checked pr
       assert.match(body, /if \(!input \|\| input\.tagName !== "INPUT" \|\| input\.form \|\| input\.closest\("form"\) \|\| !isPrompt\(input\)\) return false;/);
       code = code.slice(0, start) + code.slice(start + body.length);
     }
+    if (rel === path.join("src", "content", "smartrecruiters.js")) {
+      const start = code.indexOf("function dateEnter");
+      const body = code.slice(start, code.indexOf("async function setDate"));
+      assert.match(body, /input\.tagName !== "INPUT" \|\| input\.form \|\| !above\(input, \(n\) => n\.tagName === "SPL-DATE-FIELD"\) \|\| !inPanel\(input\)\) return false;/);
+      code = code.slice(0, start) + code.slice(start + body.length);
+      assert.deepEqual([...code.matchAll(/\bpress\(one\(doc, ([\w.]+)\)\)/g)].map((m) => m[1]), ["section.add", "section.save"], "only an entry's own Add and Save");
+      assert.equal((code.match(/\bpress\(/g) || []).length, 2);
+      assert.deepEqual([...code.matchAll(/save: "([^"]+)"/g)].map((m) => m[1]), ["experience-save", "education-save"]);
+    }
     assert.doesNotMatch(code, /\.submit\s*\(|requestSubmit|new\s+\w*Event\(\s*["']submit|KeyboardEvent[^\n]*Enter/, rel);
     const found = (code.match(/\.click\s*\(/g) || []).length;
     if (rel === path.join("src", "popup", "sidebar.js")) saves += found;

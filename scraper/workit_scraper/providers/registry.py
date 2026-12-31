@@ -50,7 +50,7 @@ def _parts(ats: str, token: str) -> dict[str, str]:
         return {}
     host, site = token.split("/")
     tenant, wd = host.split(".")
-    return {"tenant": tenant, "wd": wd, "site": site}
+    return {"tenant": tenant, "wd": wd, "site": site, "api_tenant": tenant.replace("-", "_")}
 
 
 def listing_url(ats: str, token: str) -> str:

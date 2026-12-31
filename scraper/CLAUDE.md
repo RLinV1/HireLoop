@@ -474,7 +474,9 @@ An AI company's board of its own staff jobs is fine.
   "rejected"}` to `discovery-review.json`** in the same change. Deleting the row
   alone is not enough: discovery would propose it again. Dead boards rest by
   themselves, but retire one whose company has another board: an unread board
-  holds back the employer links of that company's Jobright jobs.
+  holds back the employer links of that company's Jobright jobs. For one that
+  moved, replace its row once the new board is proved the company's
+  (`docs/workday.md`, "A board that is gone has usually moved").
 - `discovery-review.md` is generated from that ledger; never hand-edit it.
 
 How to run discovery by hand, and its rules: `docs/discovery.md`.
