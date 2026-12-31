@@ -189,12 +189,15 @@ public actor HireLoopAPI {
     /// never to the employer's own logo address, which is another site. Nil
     /// with no logo, a domain the server wouldn't take, an answer that isn't
     /// a PNG, JPEG, GIF, WebP or ICO image (`Logo.isRaster`), or one over
-    /// `Logo.maxBytes`: the card shows the company's letter then.
-    public func logo(domain: String?) async -> Data? {
+    /// `Logo.maxBytes`: the card shows the company's letter then. Throws when
+    /// the server can't be reached or is failing, which says nothing about the logo.
+    public func logo(domain: String?) async throws -> Data? {
         guard let name = domain?.lowercased(), Logo.isDomain(name) else { return nil }
         var req = request("GET", "/company-logos", name)
         req.setValue("image/*", forHTTPHeaderField: "Accept")
-        guard let answer = try? await transport.send(req), answer.status == 200,
+        let answer = try await transport.send(req)
+        if answer.status >= 500 || answer.status == 429 { throw ApiError(status: answer.status, message: "No logo right now.") }
+        guard answer.status == 200,
               !answer.body.isEmpty, answer.body.count <= Logo.maxBytes, Logo.isRaster(answer.body) else { return nil }
         return answer.body
     }

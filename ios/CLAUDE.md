@@ -185,7 +185,8 @@ when the screens change.
   pattern before it goes in the path (`Logo.isDomain`), and only a PNG,
   JPEG, GIF, WebP or ICO by its first bytes, up to 512 KB (`Logo.isRaster`).
   `LogoCache` keeps them per client (made in `makeClient`, dropped at
-  sign-out), and `CompanyTile` decodes at most 144 px a side with ImageIO,
+  sign-out) and asks again after a minute for one whose load failed (no
+  connection, a 5xx), and `CompanyTile` decodes at most 144 px a side with ImageIO,
   refusing more than 4096 x 4096 pixels. The logo sits on white on purpose
   (logos are drawn for a light page), the one exception to `Brand.panel`.
 - The version is `MARKETING_VERSION` in `project.yml`, apart from the
