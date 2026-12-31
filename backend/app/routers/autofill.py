@@ -344,7 +344,7 @@ async def get_me(
         web_url=get_settings().web_url,
         from_resume=taken,
         bank_from_resume=from_resume,
-        auto_apply=await auto_apply_settings.read(session, applicant_id),
+        auto_apply=await auto_apply_settings.for_extension(session, applicant_id),
         gmail_codes=gmail_codes.setting(await session.get(GmailConnection, applicant_id)),
     )
 

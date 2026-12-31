@@ -13,6 +13,7 @@ from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auto_apply import notices
 from app.auto_apply.answer_bank import (  # noqa: F401 (re-exported: callers name these steps as pipeline's)
     TooBig,
     served,
@@ -94,6 +95,7 @@ from app.routers.jobs import EmptyBank, fetch_recommended
 from app.schemas.applications import Application
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.jobs import ScoredJob
+from app.services import auto_apply_settings
 
 # The lowest score auto apply takes ("Match (built)"). It moves with the
 # matching weights: retune it when they change.
@@ -335,7 +337,9 @@ async def next_application(
     posting is open and isn't in `skip` (the jobs batch apply already has in
     its tabs), among `only` when given (the jobs the student picked, which
     may be needs_you too). None when the queue is empty, and the run goes
-    idle."""
+    idle. None too until the applicant allows Auto Apply to run."""
+    if not (await auto_apply_settings.read(db, applicant_id)).enabled:
+        return None
     return await fetch_next_application(db, applicant_id, skip, only)
 
 
@@ -364,6 +368,8 @@ async def record_fill(
     await set_stage(db, applicant_id, job_id, new)
     if ticked:
         await add_ticked(db, applicant_id, job_id, ticked)
+    if new == application_stage.needs_you and stage != new:
+        await notices.add(db, applicant_id, job_id)
     await db.commit()
     return new
 
@@ -403,5 +409,9 @@ async def finish_application(
     await set_stage(db, applicant_id, job_id, new)
     if outcome == "closed":
         await close_posting(db, job_id)
+    if new != application_stage.needs_you:
+        await notices.clear(db, applicant_id, job_id)
+    elif stage != new:
+        await notices.add(db, applicant_id, job_id)
     await db.commit()
     return new
