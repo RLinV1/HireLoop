@@ -126,6 +126,46 @@ async def test_delete_takes_an_application_off_the_tracker_with_its_events(stude
     assert (await client.delete(f"/applicants/{me}/applications/{gone}/record")).status_code == 404
 
 
+async def test_many_rows_move_in_one_request_and_the_missing_are_named(student, database):
+    client, me = student
+    first, second, other = [await _applied(client, database) for _ in range(3)]
+    missing = str(uuid.uuid4())
+    changes = [
+        {"job_id": first, "stage": "offer"},
+        {"job_id": missing, "stage": "offer"},
+        {"job_id": other, "stage": "needs_you"},
+        {"job_id": second, "stage": "interviewing"},
+    ]
+    res = await client.put(f"/applicants/{me}/tracker/stages", json={"changes": changes})
+    assert (res.status_code, res.json()) == (200, {"failed": [missing, other]})
+    assert [(await _row(database, me, job)).stage for job in (first, second, other)] == [
+        "offer", "interviewing", "applied",
+    ]
+
+
+async def test_many_rows_are_deleted_in_one_request(student, database):
+    client, me = student
+    gone, kept = await _applied(client, database), await _applied(client, database)
+    body = {"job_ids": [gone, str(uuid.uuid4())]}
+    assert (await client.post(f"/applicants/{me}/tracker/delete", json=body)).status_code == 204
+    assert (await _row(database, me, gone)).stage == "skipped"
+    assert (await _row(database, me, kept)).stage == "applied"
+
+
+async def test_a_bulk_request_is_capped_and_only_for_the_applicants_own_rows(student, database):
+    client, me = student
+    job = await _applied(client, database)
+    ids = [str(uuid.uuid4()) for _ in range(201)]
+    assert (await client.post(f"/applicants/{me}/tracker/delete", json={"job_ids": ids})).status_code == 422
+    stages = {"changes": [{"job_id": i, "stage": "offer"} for i in ids]}
+    assert (await client.put(f"/applicants/{me}/tracker/stages", json=stages)).status_code == 422
+    other = uuid.uuid4()
+    assert (await client.post(f"/applicants/{other}/tracker/delete", json={"job_ids": [job]})).status_code in (403, 404)
+    assert (await client.put(f"/applicants/{other}/tracker/stages",
+                             json={"changes": [{"job_id": job, "stage": "offer"}]})).status_code in (403, 404)
+    assert (await _row(database, me, job)).stage == "applied"
+
+
 async def test_delete_forgets_a_job_never_applied_to(student, database):
     client, me = student
     job = await _seed_posting(database)
@@ -408,18 +448,51 @@ async def test_an_event_for_a_job_with_no_application_is_404(student, database):
     assert res.status_code == 404
 
 
-async def test_events_list_soonest_first_and_a_day_before_that_days_times(student, database):
+async def test_events_come_a_page_at_a_time(student, database):
     client, me = student
     job = await _applied(client, database)
-    url = f"/applicants/{me}/applications/{job}/events"
-    await client.post(url, json={**INTERVIEW, "title": "Final", "at": "2026-11-10T15:00:00Z"})
-    await client.post(url, json={**INTERVIEW, "title": "Phone Screen", "at": "2026-11-03T15:00:00Z"})
-    await client.post(url, json={"kind": "assessment", "title": "CodeSignal", "on_day": "2026-11-03"})
+    url = f"/applicants/{me}/events"
+    for n in range(5):
+        await client.post(f"/applicants/{me}/applications/{job}/events", json={**INTERVIEW, "title": f"Round {n}"})
 
-    res = await client.get(f"/applicants/{me}/events")
-    assert res.status_code == 200
-    assert [e["title"] for e in res.json()] == ["CodeSignal", "Phone Screen", "Final"]
-    assert {e["job_id"] for e in res.json()} == {job}
+    async def page(**params):
+        return (await client.get(url, params=params)).json()
+
+    first = await page(limit=2)
+    second = await page(limit=2, before=first[-1]["id"])
+    third = await page(limit=2, before=second[-1]["id"])
+    assert [e["title"] for e in [*first, *second, *third]] == [f"Round {n}" for n in (4, 3, 2, 1, 0)]
+    assert await page(limit=2, before=third[-1]["id"]) == []
+    assert (await client.get(url, params={"before": str(uuid.uuid4())})).status_code == 404
+    for limit in (0, 101):
+        assert (await client.get(url, params={"limit": limit})).status_code == 422
+
+
+async def test_events_added_at_one_instant_are_neither_skipped_nor_repeated(student, database):
+    client, me = student
+    job = await _applied(client, database)
+    made = {await _propose(database, me, job, title=f"Email {n}") for n in range(5)}
+    async with database() as session:
+        await session.execute(text("UPDATE application_events SET created_at = now()"))
+        await session.commit()
+    seen, before = [], None
+    while page := (await client.get(
+        f"/applicants/{me}/emails", params={"limit": 2, **({"before": before} if before else {})})).json():
+        seen += [e["id"] for e in page]
+        before = page[-1]["id"]
+    assert len(seen) == 5 and set(seen) == made
+
+
+async def test_emails_are_counted_apart_from_the_page(student, database):
+    client, me = student
+    job, other = await _applied(client, database), await _applied(client, database)
+    first = await _propose(database, me, job)
+    await _propose(database, me, other)
+    await client.post(f"/applicants/{me}/applications/{job}/events", json=INTERVIEW)
+    await client.put(f"/applicants/{me}/emails/read", json={"ids": [first], "read": True})
+    url = f"/applicants/{me}/emails"
+    assert (await client.get(f"{url}/count")).json() == {"total": 2, "unread": 1}
+    assert [e["id"] for e in (await client.get(url, params={"job_id": job})).json()] == [first]
 
 
 async def test_deleting_an_event_keeps_the_stage(student, database):
@@ -685,6 +758,24 @@ async def _listed(client, me, job) -> dict:
     return next(row for row in rows if row["job"]["id"] == job)
 
 
+async def test_an_offer_is_kept_whole_and_cleared(student, database):
+    client, me = student
+    job = await _seed_posting(database)
+    url = f"/applicants/{me}/applications/{job}/offer"
+    typed = {"base_pay": 120000, "bonus": 5000.5, "location": "NYC", "answer_by": "2027-01-05"}
+    assert (await client.put(url, json=typed)).status_code == 404
+    await client.post(f"/jobs/{job}/saved")
+    assert (await _listed(client, me, job))["offer"] is None
+
+    assert (await client.put(url, json=typed)).status_code == 204
+    offer = (await _listed(client, me, job))["offer"]
+    assert offer == {**typed, "pay_per": "year", "start_on": None, "notes": None}
+    for bad in ({"base_pay": -1}, {"pay_per": "month"}, {"answer_by": "soon"}, {"notes": "x" * 2001}):
+        assert (await client.put(url, json=bad)).status_code == 422
+    assert (await client.put(url, json={"pay_per": "hour"})).status_code == 204
+    assert (await _listed(client, me, job))["offer"] is None
+
+
 async def test_a_saved_job_takes_its_own_apply_by_and_clears_it(student, database):
     client, me = student
     job = await _seed_posting(database)
@@ -728,6 +819,23 @@ async def test_a_dismissed_follow_up_keeps_the_day_it_was_dismissed(student, dat
     other = await _seed_posting(database)
     missing = f"/applicants/{me}/applications/{other}/follow-up/dismiss"
     assert (await client.post(missing)).status_code == 404
+
+
+async def test_notes_are_kept_replaced_and_cleared(student, database):
+    client, me = student
+    job = await _seed_posting(database)
+    url = f"/applicants/{me}/applications/{job}/notes"
+    assert (await client.put(url, json={"notes": "Lee referred me"})).status_code == 404
+    await client.post(f"/jobs/{job}/saved")
+    assert (await _listed(client, me, job))["notes"] is None
+
+    assert (await client.put(url, json={"notes": "Lee referred me\n$55/hour"})).status_code == 204
+    assert (await _listed(client, me, job))["notes"] == "Lee referred me\n$55/hour"
+    assert (await client.put(url, json={"notes": "a\x00b"})).status_code == 204
+    assert (await _listed(client, me, job))["notes"] == "ab"
+    assert (await client.put(url, json={"notes": "x" * 5001})).status_code == 422
+    await client.put(url, json={"notes": "  "})
+    assert (await _listed(client, me, job))["notes"] is None
 
 
 async def test_apply_by_for_a_job_with_no_application_is_404(student, database):

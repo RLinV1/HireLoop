@@ -77,6 +77,7 @@
     .reveal:hover { background: none; text-decoration: underline; }
     .value { color: var(--good); max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
     .reason { color: var(--warn); font-size: 12px; margin: 2px 0 0 16px; }
+    .edit { flex: none; font-size: 12px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; transform: translateY(-1px); }
     .filled { background: #16a34a; } .review { background: #d97706; } .needs { background: #dc2626; } .question { background: #2563eb; } .kept { background: #9ca3af; }
     textarea { width: 100%; color: inherit; background: var(--panel); resize: vertical; min-height: 110px; font: inherit; margin-top: 6px; border: 1px solid var(--edge); border-radius: 8px; padding: 8px; }
@@ -235,7 +236,7 @@
       if (account) body.appendChild(account);
 
       const needsSection = section(doc, view, "Needs you", needs, true, (r) => [
-        h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot needs" }), label(doc, view, r)),
+        h(doc, "div", { class: "row" }, h(doc, "span", { class: "dot needs" }), label(doc, view, r), editLink(doc, view, r)),
         h(doc, "div", { class: "reason" }, r.reason || ""),
       ]);
       if (needs.length && view.onNext) {
@@ -250,7 +251,7 @@
         body.appendChild(letterBox(doc, view, host));
       }
       const filledSection = section(doc, view, "Filled — check each one", filled, needs.length + questions.length === 0, (r) => [
-        h(doc, "div", { class: "row" }, h(doc, "span", { class: `dot ${r.status}` }), label(doc, view, r), h(doc, "span", { class: "value", title: r.value || "" }, r.value || "")),
+        h(doc, "div", { class: "row" }, h(doc, "span", { class: `dot ${r.status}` }), label(doc, view, r), h(doc, "span", { class: "value", title: r.value || "" }, r.value || ""), editLink(doc, view, r)),
         r.reason ? h(doc, "div", { class: "reason" }, r.reason) : null,
       ]);
       if (filled.length && view.onClear) {
@@ -271,7 +272,7 @@
       }
       if (unmatched.length) {
         body.appendChild(section(doc, view, "Optional fields left blank", unmatched, false, (r) => [
-          h(doc, "div", { class: "row" }, label(doc, view, r)),
+          h(doc, "div", { class: "row" }, label(doc, view, r), editLink(doc, view, r)),
           r.reason ? h(doc, "div", { class: "reason" }, r.reason) : null,
         ]));
       }
@@ -385,6 +386,14 @@
       },
     }, "Show");
     return h(doc, "span", { class: "secret" }, value, toggle);
+  }
+
+  function editLink(doc, view, r) {
+    const place = view.webUrl && profile.EDIT_AT[r.key];
+    return place && h(doc, "a", {
+      class: "edit", href: new URL(place, view.webUrl).href, target: "_blank", rel: "noopener noreferrer",
+      title: "Change this answer in HireLoop", "aria-label": `Change ${fieldName(r)} in HireLoop`,
+    }, "Edit");
   }
 
   function label(doc, view, r) {

@@ -66,6 +66,7 @@ from app.routers.preferences import router as preferences_router
 from app.routers.profiles import router as profile_router
 from app.routers.resume_reading import router as resume_reading_router
 from app.routers.resumes import router as resume_router
+from app.routers.saved_searches import router as saved_searches_router
 from app.routers.scout import router as scout_router
 from app.routers.scrape_health import router as scrape_health_router
 from app.routers.sent_applications import router as sent_applications_router
@@ -77,7 +78,7 @@ from app.routers.uninstall_answers import router as uninstall_answers_router
 from app.routers.waitlist import router as waitlist_router
 from app.routers.writing_samples import router as writing_samples_router
 from app.schemas.extension_config import version_key
-from app.services import daily_caps, gmail_reading, local_models
+from app.services import daily_caps, gmail_reading, local_models, shared_limit
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +102,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await _load_local_model()
     # The connector's MCP server (KAN-377) answers only while this runs.
     with serving(get_settings().metrics_port):
-        async with connector.running(), gmail_reading.running():
+        async with connector.running(), gmail_reading.running(), shared_limit.running():
             yield
 
 
@@ -168,6 +169,7 @@ app.include_router(sent_resumes_router)
 app.include_router(tailor_router)
 app.include_router(assistant_router)
 app.include_router(preferences_router)
+app.include_router(saved_searches_router)
 app.include_router(autofill_answers_router)
 app.include_router(autofill_router)
 app.include_router(autofill_resumes_router)

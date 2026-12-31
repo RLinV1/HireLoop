@@ -66,6 +66,13 @@ The Application Answers card SHALL ask whether the user agrees to text messages 
 - **WHEN** the user opens Text Messages, picks No and presses Save
 - **THEN** the group shows Answered, and the extension uses the No on forms
 
+### Requirement: Application Answers has answers for one site
+Application Answers SHALL list, under By Site, a row for each site with answers of its own, Workday first. Workday SHALL ask whether to answer No to "Have you worked here before?" and whether to fill in the user's skills, with neither Yes nor No picked until the user picks one. A link to a row SHALL open it.
+
+#### Scenario: Save an answer for Workday
+- **WHEN** the user opens Workday under By Site, picks No for skills and presses Save
+- **THEN** the extension leaves Workday's Skills box alone, and other sites are filled as before
+
 ### Requirement: A resume upload shows a popup until it is read
 While an uploaded resume is read, the web app SHALL show a popup with the
 file's name, a loading bar and an estimated percentage that never reads 100. The rest of the page SHALL not take clicks, and
@@ -176,3 +183,10 @@ Screener Facts SHALL also ask whether the user was fired or asked to resign, wou
 #### Scenario: Press it again after an update
 - **WHEN** a user who answered the older facts presses None of These Apply
 - **THEN** only the new, unanswered facts are set to No
+
+### Requirement: Availability asks about hours and the current employer
+Application Answers > Availability SHALL ask whether the user can work weekends, weeknights and overtime, and whether a company may contact their current employer. Each SHALL stay unanswered until the user picks, and None of These Apply SHALL NOT change them.
+
+#### Scenario: A new user
+- **WHEN** a user has not answered the weekend question
+- **THEN** neither Yes nor No is selected, and no form is filled with a guess

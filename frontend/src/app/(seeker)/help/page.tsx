@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { TextLink } from "@/components/ui/text-link";
 import { cn } from "@/lib/cn";
+import { publicSetting } from "@/lib/public-settings";
 
 import { SEEKER_GUTTER } from "../gutter";
 import { FeedbackButton } from "./feedback-button";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   description: "How to find your way around HireLoop and use its Chrome extension.",
 };
 
-const STORE_URL = process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL;
+const STORE_URL = publicSetting("NEXT_PUBLIC_EXTENSION_INSTALL_URL");
 
 const PAGES = [
   { href: "/home", name: "Home", text: "Your numbers, your best matches and your activity." },

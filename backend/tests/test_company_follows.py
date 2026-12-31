@@ -96,7 +96,7 @@ async def _applicant(database, **fields):
     async with database() as session:
         await session.execute(text("INSERT INTO auth.users (id) VALUES (:id)"), {"id": applicant_id})
         session.add(Applicant_Profile(
-            id=applicant_id, email="sam@example.com", full_name="Sam", **fields
+            id=applicant_id, full_name="Sam", **{"email": "sam@example.com", **fields}
         ))
         await session.commit()
     return applicant_id

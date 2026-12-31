@@ -184,6 +184,12 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   the desktop's autostart entry, `~/.config/autostart/hireloop.desktop`
   (`core/autostart.ts`, the path quoted as the Desktop Entry spec asks),
   starting the AppImage's own file when run from one (`APPIMAGE`).
+- **The last page** (`src/core/last-page.ts`): a start opens the page the person
+  left, kept in `settings.json`. Only the applicant's own pages, and only the
+  path, never what follows `?`. Any other page, the sign-in page too, clears it,
+  so the next person to sign in never opens someone else's. A page the website
+  answers with an error opens `/go-home`. A new top-level website page needs its
+  name in the list there.
 - **Find in Page** (Edit > Find): Electron has no find bar, so the app's own page
   draws one and the website's view moves down 48 px under it (`FIND_BAR_HEIGHT`,
   the bar's height in `styles.css`). It is the one thing of the app's own beside

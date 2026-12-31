@@ -20,6 +20,7 @@ import { AddJobDialog } from "./add-job";
 import { AllFiltersPanel, FIELD_ICON, STATUS_OPTIONS, type Picks } from "./field-filters";
 import { ExportButton } from "./export-button";
 import { StatusIcon } from "./icons";
+import { ImportButton } from "./import-applications";
 import { TrackerSelectionBar } from "./pick";
 import { TableSettingsMenu } from "./list-controls";
 import { ViewSwitcher } from "./view-switcher";
@@ -143,6 +144,7 @@ export function FilterBar({
         </Form>
         <div className="flex shrink-0 items-center gap-2">
           <AddJobDialog />
+          <ImportButton apps={apps} />
           <ExportButton applications={shown} />
           <ViewSwitcher />
         </div>

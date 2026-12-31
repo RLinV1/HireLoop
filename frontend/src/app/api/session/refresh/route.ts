@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { publicSetting } from "@/lib/public-settings";
 import { sessionCookieWrites } from "@/lib/supabase/cookies";
 import { needsRotation } from "@/lib/session-refresh";
 
@@ -41,8 +42,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const force = request.nextUrl.searchParams.get("force") === "1";
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = publicSetting("NEXT_PUBLIC_SUPABASE_URL");
+  const key = publicSetting("NEXT_PUBLIC_SUPABASE_ANON_KEY");
   if (!url || !key) {
     return NextResponse.json(
       { signed_in: false },

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { FileIcon } from "@/components/icons";
 import { StatTile } from "@/components/stat-tile";
 import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { Section } from "@/components/ui/section";
@@ -31,6 +32,7 @@ import { SentResumeRow } from "../view-resume";
 import { splitAnswers } from "./key-answers";
 import { SentLetterRow } from "./sent-letter";
 import { ApplyBy } from "./apply-by";
+import { Notes } from "./notes";
 import { ONE_ACTION_MS, sentFiles } from "./sent-files";
 import { EmptySlot } from "./empty-slot";
 import { StageMenu, TrackerEvents } from "./tracker-controls";
@@ -205,6 +207,14 @@ export function YourApplication({
               {app.source && <> · Posted on {app.source}</>}
             </p>
 
+            {app.stage === "offer" && (
+              <div className="mt-4">
+                <ButtonLink href="/applications/offers" variant="secondary" size="sm">
+                  Offer Details
+                </ButtonLink>
+              </div>
+            )}
+
             {/* Before it goes in, the student's own day to apply by
                 (KAN-429), which the Calendar shows. */}
             {!app.appliedOn && (
@@ -240,6 +250,8 @@ export function YourApplication({
           )}
         </div>
       </Card>
+
+      <Notes key={app.id} jobId={app.id} notes={app.notes ?? ""} />
 
       {/* INTERVIEWS & DATES (KAN-413): the events the student adds, and
           later the ones the email tracker proposes (docs/email_tracker.md). */}

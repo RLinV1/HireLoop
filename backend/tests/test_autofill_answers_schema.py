@@ -34,6 +34,10 @@ def test_application_answers_read_back_and_a_wrong_shape_reads_as_unanswered():
     # screener facts, where an empty list is the student's own "none".
     bank = {
         "onsite_ok": "yes",
+        "weekends_ok": "yes",
+        "weeknights_ok": "no",
+        "overtime_ok": "sometimes",
+        "contact_current_employer": "no",
         "earliest_start": "2027-05-24",
         "latest_end": "27 Aug",
         "available_terms": ["summer 2027"],
@@ -50,9 +54,15 @@ def test_application_answers_read_back_and_a_wrong_shape_reads_as_unanswered():
         "outside_work": "yes",
         "criminal_record": "maybe",
         "text_messages": "no",
+        "workday_never_worked_here": "no",
+        "workday_fill_skills": "sometimes",
     }
     answers = answers_from_bank(bank)
     assert answers.onsite_ok == "yes"
+    assert answers.weekends_ok == "yes"
+    assert answers.weeknights_ok == "no"
+    assert answers.overtime_ok is None
+    assert answers.contact_current_employer == "no"
     assert answers.earliest_start == "2027-05-24"
     assert answers.latest_end is None
     assert answers.available_terms == ["summer 2027"]
@@ -64,6 +74,8 @@ def test_application_answers_read_back_and_a_wrong_shape_reads_as_unanswered():
     assert answers.outside_work == "yes"
     assert answers.criminal_record is None
     assert answers.text_messages == "no"
+    assert answers.workday_never_worked_here == "no"
+    assert answers.workday_fill_skills is None
     assert answers.referred_at is None
 
 

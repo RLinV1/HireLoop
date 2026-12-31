@@ -7,7 +7,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { cn } from "@/lib/cn";
 
-import { getEmailsOnce, getTracker } from "../applications/data";
+import { getTracker } from "../applications/data";
+import { shownOf } from "../applications/pages";
+import { getEmailCounts, getEmails } from "../applications/tracked";
 import { SEEKER_GUTTER } from "../gutter";
 import { Inbox } from "./inbox";
 import { INBOX_LIVE } from "./live";
@@ -33,13 +35,18 @@ export const metadata: Metadata = {
  * their own column (./inbox.tsx). It used to grow with its longest column,
  * so the whole page scrolled and took the filters with it.
  */
-export default async function InboxPage() {
+export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
   // Archived (KAN-428, ./live.ts): an old link or bookmark lands on the
   // Applications Tracker, where students track their applications by hand.
   if (!INBOX_LIVE) redirect("/applications");
-  const [{ emails, error: emailsError }, { applications, error: trackerError }] = await Promise.all(
-    [getEmailsOnce(), getTracker()],
-  );
+  const { shown: asked, email } = await searchParams;
+  const shown = shownOf(asked);
+  const [{ emails, error: emailsError }, counts, { applications, error: trackerError }] =
+    await Promise.all([
+      getEmails(shown, typeof email === "string" ? email : null),
+      getEmailCounts(),
+      getTracker(),
+    ]);
   // Without the jobs every email would read as Unknown Sender and Not
   // Linked, so a failed tracker read is the Inbox's failure too, never
   // stand-ins.
@@ -76,7 +83,7 @@ export default async function InboxPage() {
         // The filter and the open email are read in the browser
         // (useShallowParams), which needs a boundary on a server page.
         <Suspense>
-          <Inbox emails={emails} jobs={jobs} />
+          <Inbox emails={emails} counts={counts} jobs={jobs} />
         </Suspense>
       )}
     </div>

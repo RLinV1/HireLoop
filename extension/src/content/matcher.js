@@ -41,6 +41,7 @@
   // The date a form is filled in: the date beside a signature, "Today's date".
   const TODAY = /^(today'?s )?date( signed| of signature)?( mm.*)?$|\btoday'?s date\b|\bdate signed\b|\bsignature date\b|\bdate of signature\b/;
   const SIGNED_FORM = /\bself ?identification of disability\b|\bcc ?305\b|\bsignature\b/;
+  const DATE_BOX = /^\s*(mm|dd|yyyy)\s*[/.-]\s*(mm|dd|yyyy)\b/i;
   const DATE_PART = /^(month|day|year|mm|dd|yy|yyyy)$/;
 
   // Greenhouse's education block asks "End date month" and "End date year"
@@ -90,7 +91,7 @@
   const ABOUT_JOB = /\b(reasons?|why|leav(e|ing)|left|duties|responsibilities|contact|supervisor|manager|salary)\b/;
   const SCREENER_KINDS = ["select", "radio", "buttons", "combobox", "listbox"];
   const SCREENER_NOT = /\b(never|not|neither|nor|cannot|you or|friends?|acquaintances?)\b|n['’]t\b/;
-  const RELATIVE = /\b(relatives?|family members?|members? of your family)\b|\brelated (by \w+( or \w+)? )?to (a|an|any|anyone|someone)\b/;
+  const RELATIVE = /\b(relatives?|family members?|members? of your family)\b|\brelated (by \w+( or \w+)? )?to (or in an?( \w+){0,3} relationship with )?(a|an|any|anyone|someone)\b/;
   const SCREENERS = [
     { key: "relative_public_official", all: [RELATIVE, /\b(public|government|elected|political) (officials?|office|figure)\b|\bpolitically exposed\b/] },
     { key: "relatives_at", all: [RELATIVE, /\b(works?|working|employed|employees?)\b/], not: /\b(government|officials?|politic\w*|military|names?|competitors?|clients?|vendors?|suppliers?|auditors?|refer\w*|ever|former\w*|previously|past)\b/ },
@@ -115,7 +116,12 @@
   const YES_NO_KEYS = new Set([
     "located_in_us", "work_authorized_us", "needs_sponsorship", "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person",
     "willing_to_relocate", "near_or_relocate", "onsite_ok", "age_18_or_over", "age_16_or_over", "is_student",
+    "weekends_ok", "weeknights_ok", "overtime_ok", "contact_current_employer",
   ]);
+  const CONTACT_EMPLOYER = /^(may|can|could) we contact your (current|present) employer\b/;
+  const WITH_REASON = /\bif (yes|no|not|so)\b|\b(why|explain)\b/;
+  const canWork = (when) => new RegExp(`^((are|would|will) you( be)?( \\w+)? (available|able|willing) to|can you) work( on| during| some)? ${when}\\b`);
+  const MORE_THAN_ONE = /\b(and|or) (?!when\b|if\b|as\b)\w+|\bif (yes|no|not|so)\b|\b(why|explain)\b/;
   const US_WORK = new Set(["work_authorized_us", "needs_sponsorship"]);
   const TURNED_ROUND = /\b(non|not|neither|nor|unable|unwilling|cannot)\b|n['’]t\b/i;
   const PERMIT_DETAIL = /\bwork authori[sz]ation (type|expir\w*)\b|\bauthori[sz]ation\b.*\b(tied|temporary|expires?)\b|\bauthori[sz]ed\b.*\b(limited|temporar\w*)\b|\b(opt|cpt|h ?1b|tn|daca|permanent) (work )?authori[sz]ation\b/;
@@ -223,6 +229,10 @@
       not: either(ELSEWHERE, PLACES_ELSEWHERE, /\b(are|do) you (currently )?(live|living|local|located|based|reside|residing)\b|\bcommut\w+ distance\b|\btravel|\bever\b|\bemployed by\b|\bas an accommodation\b|\bcurrent job\b|\bworked\b|\blocation requirement|\btransportation\b|\bhow (long|far)\b|\bcurrently\b[^?]*\bcommut|\byears of age\b|\bminimum age\b/),
       kinds: ANSWER_BOX,
     },
+    { key: "weekends_ok", any: canWork("weekends?"), not: MORE_THAN_ONE, kinds: CHOICE },
+    { key: "weeknights_ok", any: canWork("(weeknights?|week nights?|weekday (evening|night)s?)"), not: MORE_THAN_ONE, kinds: CHOICE },
+    { key: "overtime_ok", any: canWork("over ?time"), not: MORE_THAN_ONE, kinds: CHOICE },
+    { key: "age_18_or_over", any: /\bat least 18\b[^?]*\bor if you are under 18\b[^?]*\b(working papers|work(ing)? permit)\b/, kinds: CHOICE },
     { key: "age_18_or_over", any: /\b(18|eighteen)\b(?! (months?|weeks?|days?|hours?|minutes?)\b)( years)?( of age)?( or older| or over)?\b|\bat least 18\b|\bover 18\b|\blegal age\b/, not: /\b(under|younger|below|less than|experience|credits?)\b|\b18\W*(or more |plus )?(months?|weeks?|days?|hours?)\b/, kinds: CHOICE },
     {
       key: "age_16_or_over",
@@ -256,7 +266,7 @@
     { key: "graduation", any: /\bgraduat|\b(expected )?(completion|grad) (date|year)\b|\bclass of\b|\b(finish(ing)?|complet(e|ing))\b.*\b(studies|degree|university|college)\b/, not: /\bplans\b|^(school|university|college)\b.*\bdegree\b|^what school\b|\bhigh ?school\b|\bsecondary school\b|\bged\b|\bgpa\b|\binternship completion\b|\bgraduate (visa|degree|program|student|school|level|stud|course)|^(are|is|do|does|did|will|have|has) /, kinds: DATE },
     {
       key: "earliest_start",
-      any: /\b(start date|available (to )?start|earliest (start|available|availability)|when (can|could|are|would|will) you\b.*\b(start|begin|join)|how soon (can|could) you (start|begin|join)|availability date|available from|date available)\b/,
+      any: /\b(start date|available (to )?start|earliest (start|available|availability)|when (can|could|are|would|will) you\b.*\b(start|begin|join)|how soon (can|could) you (start|begin|join)|availability date|available from|date available|date (on which |when |that )?you (can|could|would be able to|are able to|are available to) (start|begin))\b/,
       not: /^(are|is|do|does|will|can|could|have) |\bemployment start\b|\binterview|\bcall\b|\bsalary\b|\bcompensation\b/,
       kinds: DATE,
     },
@@ -458,6 +468,8 @@
     const screener = screenerOf(d);
     if (screener) return { key: screener, via: "screener" };
 
+    if (ANSWER_BOX.includes(d.kind) && CONTACT_EMPLOYER.test(h.primary) && !WITH_REASON.test(h.primary)) return { key: "contact_current_employer", via: "label" };
+
     if (OTHER_PERSON.test(h.primary) || OTHER_PERSON.test(h.secondary)) {
       // A written question about someone else is still drafted on request
       // (and reviewed); a short field about them is never filled.
@@ -506,7 +518,7 @@
 
   /** A written question: a free-text box whose label asks something. */
   function isQuestion(d, h) {
-    if (OTHER_CHOICE.test(h.primary)) return false;
+    if (OTHER_CHOICE.test(h.primary) || DATE_BOX.test(d.placeholder || "")) return false;
     if (d.kind === "textarea" || d.kind === "editable") return h.primary.length > 0 || h.secondary.length > 0;
     if (d.kind === "text") return h.primary.length >= 25 && QUESTION_WORDS.test(h.primary);
     // "How many years of relevant work experience do you have?" in a number

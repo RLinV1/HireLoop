@@ -2,6 +2,7 @@
 #
 #   sh selfhost/supabase/generate-keys.sh        # once: writes selfhost/.env
 #   docker compose -f selfhost/docker-compose.yml up -d --build
+#   (or, without building, a release's own images: selfhost/README.md)
 #   open http://localhost:3000
 #
 # Sections:
@@ -401,21 +402,13 @@ services:
       # One container, two connections are plenty (readers use no database)
       DB_POOL_SIZE: 2
 
-  # The web app (frontend/, Next.js). NEXT_PUBLIC_* are build arguments:
-  # change one in .env, then `docker compose ... up -d --build web`.
+  # The web app (frontend/, Next.js). It reads every setting when it
+  # starts: change one in .env, then `docker compose ... up -d web`.
   web:
     image: hireloop-web:${HIRELOOP_VERSION:-local}
     build:
       context: ..
       dockerfile: selfhost/web.Dockerfile
-      args:
-        # The web server's own way to Supabase (it never runs in a browser)
-        NEXT_PUBLIC_SUPABASE_URL: http://supabase:8000
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
-        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
-        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
-        NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: ${BRANDFETCH_CLIENT_ID:-}
-        NEXT_PUBLIC_EXTENSION_INSTALL_URL: ${EXTENSION_INSTALL_URL:-}
       secrets:
         - extra_ca
     restart: unless-stopped
@@ -424,6 +417,13 @@ services:
         condition: service_healthy
     environment:
       API_URL: http://api:8080
+      # The web server's own way to Supabase (it never runs in a browser)
+      NEXT_PUBLIC_SUPABASE_URL: http://supabase:8000
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+      NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: ${BRANDFETCH_CLIENT_ID:-}
+      NEXT_PUBLIC_EXTENSION_INSTALL_URL: ${EXTENSION_INSTALL_URL:-}
       # OAuth starts (signInWithOAuth) are sent to the browser at this
       # address instead of http://supabase:8000 (src/lib/supabase/public-url.ts)
       SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-http://localhost:54321}

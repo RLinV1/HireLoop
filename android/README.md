@@ -46,15 +46,26 @@ tabs' website when its theme is set to System.
 
 ## Install it
 
-There is no store listing. Each pull request and each push to `main` that
-changes `android/` builds a debug APK:
+There is no store listing. Download `HireLoop-android.apk` from the newest
+[release](https://github.com/RLinV1/HireLoop/releases/latest) on your phone and
+open it. Android asks you to allow installs from that app (your browser or file
+manager) the first time. A release without that file was made before the app
+had its own signing key.
+
+If you installed a debug build before, uninstall it first: Android refuses an
+update signed with another key. You then sign in again.
+
+### A test build
+
+For trying a change only. A debug build lets anyone with your unlocked phone
+and a cable read the app's files, your sign-in included. Each pull request and
+each push to `main` that changes `android/` makes one:
 
 1. Open the **Android app** workflow run on GitHub (the pull request's
    Checks tab, or Actions > Android app) and download the
    **hireloop-android-debug** artifact. It is a zip with `app-debug.apk`
    inside.
-2. Copy `app-debug.apk` to your phone and open it. Android asks you to allow
-   installs from that app (your browser or file manager) the first time.
+2. Copy `app-debug.apk` to your phone and open it.
 
 Or build it yourself with the Android SDK: `./gradlew :app:assembleDebug`,
 then `adb install app/build/outputs/apk/debug/app-debug.apk`.
@@ -82,7 +93,8 @@ The **HireLoop** tab opens the website your server names (its `WEB_URL`). A
 self-hosted stack's default is `http://localhost:3000`, which a phone can't
 reach, so the app uses your API's host with the website's port instead
 (`http://192.168.1.20:3000` for the example above). If the page doesn't
-open, the tab asks for the website's address. If you signed
+open, the tab offers **Try again** and **Change address**. Pull a page down
+from its top to reload it. If you signed
 in on the website, the app signs these tabs in for you. If you signed in
 with a password, the website has its own sign-in: sign in there once with
 your email and password. Google doesn't work inside an app.

@@ -313,6 +313,10 @@
       willing_to_relocate: a.willing_to_relocate,
       near_or_relocate: a.willing_to_relocate === "yes" ? "yes" : null,
       onsite_ok: a.onsite_ok,
+      weekends_ok: a.weekends_ok,
+      weeknights_ok: a.weeknights_ok,
+      overtime_ok: a.overtime_ok,
+      contact_current_employer: a.contact_current_employer,
       age_18_or_over: a.age_18_or_over,
       text_messages: a.text_messages,
       screeners: Object.fromEntries(SCREENERS.map((key) => [key, a[key]])),
@@ -344,12 +348,33 @@
   const YES_NO = new Set([
     "work_authorized_us", "needs_sponsorship", "willing_to_relocate", "onsite_ok", "age_18_or_over", "age_16_or_over", "located_in_us",
     "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person", "near_or_relocate", "is_student",
-    "needs_accommodation", "worked_here", "text_messages", ...SCREENERS,
+    "needs_accommodation", "worked_here", "text_messages", "weekends_ok", "weeknights_ok", "overtime_ok", "contact_current_employer", ...SCREENERS,
   ]);
   const CHOICE_KEYS = new Set([
     ...YES_NO, "agreement", "work_authorization_status", "security_clearance", "pronouns", "transgender",
     "sexual_orientation", "gender", "hispanic_latino", "race", "veteran_status", "disability_status",
   ]);
+
+  const doesForSite = (data, key, kept) => {
+    const saved = (data.answers || {})[key];
+    return saved ? saved === "yes" : kept !== false;
+  };
+
+  const EDIT_AT = Object.fromEntries(Object.entries({
+    "/profile#section-work-authorization": ["work_authorized_us", "needs_sponsorship", "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person", "work_authorization_status", "security_clearance"],
+    "/profile#section-self-identification": ["gender", "hispanic_latino", "race", "veteran_status", "disability_status", "needs_accommodation", "pronouns", "transgender", "sexual_orientation"],
+    "/profile#section-answers-availability": ["onsite_ok", "weekends_ok", "weeknights_ok", "overtime_ok", "contact_current_employer"],
+    "/profile#section-answers-start-window": ["earliest_start", "earliest_start_month", "earliest_start_day", "earliest_start_year"],
+    "/profile#section-answers-relocation": ["willing_to_relocate", "near_or_relocate"],
+    "/profile#section-answers-address": ["address_line1", "postal_code", "county", "full_address"],
+    "/profile#section-answers-languages": ["languages"],
+    "/profile#section-answers-age-and-pay": ["age_18_or_over", "expected_pay"],
+    "/profile#section-answers-more-about-you": ["citizenship_countries", "x_url", "how_heard", "how_heard_detail"],
+    "/profile#section-answers-screener-facts": SCREENERS,
+    "/profile#section-answers-text-messages": ["text_messages"],
+    "/profile#section-answers-workday": ["worked_here", "workday_fill_skills"],
+    "/experiences#section-skills": ["skills"],
+  }).flatMap(([place, keys]) => keys.map((key) => [key, place])));
 
   // How a fact reads to a person, for the review panel.
   const LABELS = {
@@ -365,16 +390,17 @@
     us_person: "U.S. person", near_or_relocate: "Relocation",
     work_authorization_status: "Citizenship / visa status", citizenship_countries: "Citizenship",
     security_clearance: "Security clearance", willing_to_relocate: "Relocation", located_in_us: "In the US", onsite_ok: "On-site work",
+    weekends_ok: "Weekend work", weeknights_ok: "Weeknight work", overtime_ok: "Overtime", contact_current_employer: "Contacting your current employer",
     age_18_or_over: "18 or older", age_16_or_over: "16 or older", pronouns: "Pronouns", transgender: "Transgender",
     sexual_orientation: "Sexual orientation", gender: "Gender", hispanic_latino: "Hispanic or Latino",
     relatives_at: "Relatives at the company", relative_public_official: "Relative in public office", referred_at: "Referral",
     prior_government_work: "Government work", non_compete: "Agreements with an employer", pending_offers: "Other offers",
     involuntary_discharge: "Asked to leave a job", outside_work: "Outside work", criminal_record: "Criminal record",
-    text_messages: "Text messages",
+    text_messages: "Text messages", worked_here: "Worked here before",
     race: "Race", veteran_status: "Veteran status", disability_status: "Disability status",
     expected_pay: "Pay expectation", languages: "Languages", how_heard: "How you heard", how_heard_detail: "How you heard, details",
     resume: "Resume", cover_letter: "Cover letter", cover_letter_file: "Cover letter file",
   };
 
-  return { buildFacts, splitLocation, currentEducation, dialCode, dialCountry, nationalNumber, savedDial, middleFrom, DIAL, YES_NO, CHOICE_KEYS, LABELS, STATES };
+  return { buildFacts, splitLocation, currentEducation, dialCode, dialCountry, nationalNumber, savedDial, middleFrom, DIAL, YES_NO, CHOICE_KEYS, LABELS, EDIT_AT, doesForSite, STATES };
 });

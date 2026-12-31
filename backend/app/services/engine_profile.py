@@ -180,6 +180,10 @@ def _application_facts(answers: dict, place: dict | None) -> dict:
         "logistics": _present({
             "onsite_5_days_ok": _yes(answers.get("onsite_ok")),
             "can_work_full_time_40h": _yes(answers.get("full_time_40h")),
+            "can_work_weekends": _yes(answers.get("weekends_ok")),
+            "can_work_weeknights": _yes(answers.get("weeknights_ok")),
+            "can_work_overtime": _yes(answers.get("overtime_ok")),
+            "may_contact_current_employer": _yes(answers.get("contact_current_employer")),
             "earliest_start_date": answers.get("earliest_start"),
             "latest_end_date": answers.get("latest_end"),
             "available_terms": _list(answers.get("available_terms")),

@@ -205,9 +205,13 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    **Next** under **Needs you**, or **Alt+Shift+N** on the page, goes to the next
    field that still needs an answer, in page order (change the key at
    `chrome://extensions/shortcuts`).
-   Beside a Workday page, Settings also has **Answer No to Have You Worked Here
-   Before?** and **Fill In My Skills**, both on by default. A field marked red
-   turns green as soon as you answer it.
+   Answers that apply to one site only are in HireLoop, on My Profile >
+   Application Answers > **By Site**. Workday has two, both on until you pick
+   No: answer No to "Have you worked here before?" and fill in your skills. An
+   answer saved there wins over the switch an older version of the extension
+   kept in this panel. Each answer to a question has an **Edit** link in the
+   panel that opens the place in HireLoop where you change it. A field marked
+   red turns green as soon as you answer it.
    With the panel closed, the toolbar icon shows how many fields and written
    questions still need you, or `✓` when none do, until the tab opens another page.
    To have it on top of the page instead, open **Settings** and pick **On top
@@ -369,6 +373,8 @@ button and its note are the only other things drawn on the page.
   complete without its optional questions is submitted with them blank, as
   before, so nothing is drafted on it.
 - A real press only counts. A script's click does nothing.
+- The button hides while the page's own fixed bar covers its place or its box
+  is scrolled out of view: it once covered ADP's Next button.
 - It uses your own API key first. Otherwise the writer you chose in Settings
   > AI Models, local or Claude, when that one can answer, else the other.
   With the local model each answer is one daily draft. With Claude, a fill
@@ -424,6 +430,10 @@ Next** gets that resume, for its file and its AI answers:
   answers HireLoop AI wrote, or answers the page filled in by itself. A page where nothing was filled, where only its
   own pickers (language, country, location, city, state) were, or only an
   email and phone box, is never Ready: it shows Needs you.
+  An answer HireLoop AI wrote that holds a link, an email address, a phone
+  number or 12 words in a row copied from the page is never sent this way
+  (`holdsOdd` in `question-button.js`): a job posting could tell the AI what to
+  write. The job stays Ready and says why (`submit_odd`).
 - **Needs you** (`!`): a required field your data doesn't answer, a written
   question, or a job-site account form is left for you. Your server emails
   you once if you connected Gmail (`../docs/gmail-notifications.md`). A tab
@@ -792,6 +802,13 @@ storage. The code box finder is `src/content/code.js`, the wait is
   `src/content/matcher.js`), never by default. A saved Yes is marked to check,
   and a criminal record Yes is left to you. Arrests and pending charges are
   not convictions, so those questions are left to you too.
+- Working weekends, weeknights or overtime, and contacting your current
+  employer, are answered from Availability on My Profile, only when a question
+  asks that one thing.
+- ADP draws its radio buttons as `role="radio"` elements and its drop-downs
+  inside a shadow root (`drawnRadios` and `shadowSelect` in
+  `src/content/scan.js`). Its older radio inputs have no `name`, so the ones
+  that share a container are one question.
 - Questions and boxes about text messages on your application follow the Text
   Messages answer on My Profile (`textsAnswer` in `src/content/submit.js`). Yes
   answers Yes and ticks the box, even with Tick Agreement Boxes for Me off. No

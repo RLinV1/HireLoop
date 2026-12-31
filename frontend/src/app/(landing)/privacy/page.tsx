@@ -54,11 +54,21 @@ export default function PrivacyPage() {
           If you connect them: your Gmail sign-in, the job-site passwords in the password manager,
           your own Anthropic or OpenAI API key, and a Claude token.
         </li>
+        <li>
+          If an admin of this server changes or deletes your account, or answers your waitlist
+          request: your email address, what they did and when. The main admin can see this, and it
+          is removed after a year.
+        </li>
       </ul>
       <p>
         All of it lives in the database and file storage of this server&apos;s own Docker Compose
         stack (a self-hosted Supabase). The live site runs on Google Cloud, which also keeps its
         daily backups for 7 days.
+      </p>
+      <p>
+        Some records are deleted by themselves: notifications you have read, the log of how each
+        upload was read and the extension&apos;s record of each fill after 90 days, daily usage
+        counts after 30 days, and problem reports about a fill after a year.
       </p>
 
       <h2>How Secrets Are Protected</h2>

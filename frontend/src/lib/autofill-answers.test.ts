@@ -9,6 +9,7 @@ import {
   parsePay,
   toggleCommunity,
   screenerChoice,
+  SITE_QUESTIONS,
   upcomingTerms,
 } from "./autofill-answers.ts";
 
@@ -40,6 +41,10 @@ test("changed answers compare lists by value", () => {
 
 test("text messages start unanswered and None of These Apply leaves them so", () => {
   assert.equal(NO_ANSWERS.text_messages, null);
+  for (const { key } of SITE_QUESTIONS.flatMap((s) => s.questions)) {
+    assert.equal(NO_ANSWERS[key], null);
+    assert.ok(!(key in noneOfTheseApply(NO_ANSWERS)));
+  }
   assert.ok(!("text_messages" in noneOfTheseApply(NO_ANSWERS)));
 });
 

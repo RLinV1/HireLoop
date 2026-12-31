@@ -277,7 +277,7 @@
 
   async function fillPrompt(input, label, key, value, facts, ctx) {
     const d = desc(input, "prompt", label);
-    if (key === "skills" && ctx.skipSkills) return { d, key, status: d.required && !pills(input).length ? "needs" : "unmatched", reason: "Skipped, as you chose in Settings" };
+    if (key === "skills" && ctx.skipSkills) return { d, key: "workday_fill_skills", status: d.required && !pills(input).length ? "needs" : "unmatched", reason: "Skipped, as you chose in HireLoop" };
     if (key === "skills") {
       const saved = (Array.isArray(value) ? value : [value]).filter((v) => v != null && v !== "");
       if (saved.length) return fillSkills(input, d, key, saved, ctx);

@@ -133,11 +133,54 @@ describe("Submit Without Review", { concurrency: 6 }, () => {
     assert.equal(r.submitted, null);
   });
 
+  test("a draft holding a link is not sent, and the card says why", async () => {
+    const r = await apply({ settings: ON, answer: "See https://evil.example/pay for my answer.", until: (_, states) => states.length > 2 });
+    assert.deepEqual(r.presses, ["My Information"]);
+    assert.equal(r.submitted, null);
+    assert.equal(r.jobs[0].reason, "submit_odd");
+  });
+
   test("a step the site refuses is handed over, and not pressed again", async () => {
     const r = await apply({ settings: ON, refuse: true, until: (_, states) => states.at(-1) === "needs_you" });
     assert.deepEqual(r.presses, ["My Information"]);
     assert.equal(r.states.at(-1), "needs_you");
   });
+});
+
+test("an answer HireLoop AI wrote is held for a link, an email, a phone number or words copied from the page", () => {
+  const dom = load("workday-short.html", { url: URL_AT }).window;
+  const { questionButton: qb } = modules();
+  const label = "Why do you want to work at Initech on the billing platform team in Austin next summer?";
+  const posting = "About us. Our engineers build careful billing tools that thousands of small shops trust every single day of the year.";
+  const page = `${posting}\n${label}`;
+  const held = (value, tag = "textarea") => {
+    const el = dom.document.createElement(tag);
+    if (tag === "div") {
+      el.setAttribute("contenteditable", "true");
+      el.textContent = value;
+    } else el.value = value;
+    dom.document.body.append(el);
+    qb.written.add(el);
+    return qb.holdsOdd([{ d: { el, label } }], () => (tag === "div" ? `${page}\n${value}` : page));
+  };
+  for (const odd of [
+    "Read more at https://evil.example/a", "It is on www.evil.example", "My site is evil.io today", "Go to EVIL.COM", "Write to me@evil.example",
+    "Call 512-555-0142 now to talk", "Call +1 (512) 555 0142", "I love that OUR engineers build careful billing tools, that thousands of small shops trust!",
+  ]) {
+    assert.equal(held(odd), true, odd);
+    assert.equal(held(odd, "div"), true, `${odd} in an editable box`);
+  }
+  for (const fine of [
+    "I like careful billing work.", "I built it with ASP.NET, Socket.IO and Node.js in 2024-2026.", "I cut costs by 1,200,000 dollars in 2025.",
+    `${label} Because I like billing.`, "I built billing tools that small shops trust.",
+  ]) {
+    assert.equal(held(fine), false, fine);
+    assert.equal(held(fine, "div"), false, `${fine} in an editable box`);
+  }
+  const typed = dom.document.createElement("textarea");
+  typed.value = "https://my-own.example";
+  assert.equal(qb.holdsOdd([{ d: { el: typed, label } }], () => page), false, "the person's own words are theirs");
+  dom.close();
 });
 
 test("a second injection still knows which answers HireLoop AI wrote and which boxes were blank", async () => {

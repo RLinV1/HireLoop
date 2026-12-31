@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
+import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { BookmarkIcon, SearchIcon } from "@/components/icons";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,6 +19,7 @@ import { ClosedNotice } from "./closed-saved";
 import { emailUpdates } from "./email-update";
 import { EmailUpdates } from "./email-updates";
 import { FollowUps } from "./follow-ups";
+import { OffersNotice } from "./offers-notice";
 import { ApplicationsList } from "./list";
 import { TrackerPickProvider } from "./pick";
 import { applicationHref, filterApplications, parseQuery } from "./query";
@@ -78,6 +80,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
     // other seeker page stops at max-w-dashboard. The list is a table that
     // scrolls sideways, so more room only shows more columns.
     <div className={cn("flex-1 py-6", SEEKER_GUTTER)}>
+      <KeyboardShortcuts />
       <EmailUpdates updates={emails} />
 
       {/* The table's picked rows, shared with the bar over the filter row
@@ -94,6 +97,8 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
             source,
           }))}
         />
+
+        <OffersNotice applications={all} className="mt-4" />
 
         <Suspense fallback={null}>
           <FollowUps applications={applications} className="mt-4" />

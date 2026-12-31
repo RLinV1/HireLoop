@@ -18,8 +18,7 @@ POST /autofill/session         {"email", "password"} -> HelperSession. A
                                401 for a wrong email or password; 429 with
                                Retry-After after 5 failures for one email in
                                15 minutes, or 30 from one client address
-                               (services/rate_limit.py, this process's
-                               memory); 502
+                               (services/shared_limit.py); 502
                                when Supabase Auth can't be reached; 503 when
                                SUPABASE_URL is unset. An account signed up
                                with Google alone has no password: it sets one
@@ -159,6 +158,7 @@ from app.services.built_resumes import file_name as built_file_name
 from app.services.identity import load_identity
 from app.services.models import get_large_llm, large_ready
 from app.services.resume_contact import Contact, read_contact
+from app.services.shared_limit import SharedLimit
 from app.services.usage import Feature, count_use, uses_left
 
 logger = logging.getLogger(__name__)
@@ -172,10 +172,10 @@ AI = AIMessages(
 )
 
 WRONG_PASSWORD = "Wrong email or password."
-failed_sign_ins = helper.FailedSignIns()  # per email: 5 failures / 15 minutes
+failed_sign_ins = SharedLimit("sign-in", 5, 900)  # per email: 5 failures / 15 minutes
 # Per client address, so one machine can't walk through many emails. Behind a
 # reverse proxy every caller shares the proxy's address, so the cap is wide.
-failed_sign_ins_by_ip = helper.FailedSignIns(limit=30)
+failed_sign_ins_by_ip = SharedLimit("sign-in-address", 30, 900)
 
 
 class AuthUnavailable(Exception):
@@ -236,16 +236,19 @@ async def sign_in(body: PasswordSignIn, request: Request) -> HelperSession:
     # As uvicorn resolved it from a trusted proxy's X-Forwarded-For, never
     # the header a client sent (app/client_address.py).
     ip = relayed_address(request, "x-workit-client-ip")
-    failed_sign_ins.check(key)
-    failed_sign_ins_by_ip.check(ip)
     # Counted as failed until Supabase answers, so guesses sent at once
-    # cannot all pass the checks above while the first is still out.
-    at_key, at_ip = failed_sign_ins.begin(key), failed_sign_ins_by_ip.begin(ip)
+    # cannot all pass while the first is still out.
+    at_ip = await failed_sign_ins_by_ip.begin(ip)
+    try:
+        at_key = await failed_sign_ins.begin(key)
+    except BaseException:
+        await failed_sign_ins_by_ip.forgive(at_ip)
+        raise
     try:
         code, data = await request_tokens("password", {"email": body.email, "password": body.password})
     except BaseException as exc:
-        failed_sign_ins.forgive(key, at_key)
-        failed_sign_ins_by_ip.forgive(ip, at_ip)
+        await failed_sign_ins.forgive(at_key)
+        await failed_sign_ins_by_ip.forgive(at_ip)
         if isinstance(exc, AuthUnavailable):
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Sign-in is unavailable right now. Try again.")
         raise
@@ -254,8 +257,8 @@ async def sign_in(body: PasswordSignIn, request: Request) -> HelperSession:
         if "not_confirmed" in said:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Confirm your email first, then sign in.")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, WRONG_PASSWORD)
-    failed_sign_ins.succeeded(key)
-    failed_sign_ins_by_ip.forgive(ip, at_ip)
+    await failed_sign_ins.succeeded(key)
+    await failed_sign_ins_by_ip.forgive(at_ip)
     return _session(data)
 
 

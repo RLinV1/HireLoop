@@ -538,7 +538,7 @@ for (const [name, ok, expected, early] of [
       scan: { scan: () => [{}], watchEmbedded: () => () => {}, embeddedForms: () => [], isFormAddress: () => true },
       job: { closedPosting: () => false, pageJob: () => ({}), jobText: () => "", pageText: () => "" },
       questionButton: { remove() {} },
-      profile: { buildFacts: () => ({}) },
+      profile: { buildFacts: () => ({}), doesForSite: () => true },
       matcher: { abroad: () => false },
       fill: { targetOf() {}, clearMarks() {}, setText() {}, mark() {}, fillPage: () => new Promise((r) => filled.push(r)) },
       account: { find: () => ({ mode: "signup" }), maxLength: () => null, fill: () => [], watch: () => () => {} },

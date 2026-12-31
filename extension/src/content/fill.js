@@ -447,6 +447,8 @@
   /** The options a combobox or listbox button opened, nearest list first. */
   function openOptions(el, ctx = {}) {
     const doc = el.ownerDocument;
+    const own = scan.shadowList(el);
+    if (own) return Array.from(own.querySelectorAll("[role='option']"));
     const ids = `${el.getAttribute("aria-controls") || ""} ${el.getAttribute("aria-owns") || ""}`.split(/\s+/).filter(Boolean);
     for (const id of ids) {
       const list = doc.getElementById(id);
@@ -647,6 +649,7 @@
   }
 
   const AGE_ASKED = /\b(age|older|years old|18 or over)\b|\b(over|at least) 18( years)?$/;
+  const WITH_PAPERS = /\b(working papers|work(ing)? permit)\b/i;
   const NEGATION = /\b(not|n't|no|never|don t|do not|won t|will not)\b/;
 
   // Cover letters. A saved letter (GET /autofill/cover-letter) goes into a
@@ -914,7 +917,7 @@
       if (d.filled && d.required) return heldAnswer(d);
       if (!d.filled && facts.never_worked_here && m.via !== "other-person" && LIST_ANSWERS.has(d.kind) && asksWorkedHere(d.label, facts.past_employers)) {
         const r = await fillOne(d, { ...m, key: "worked_here" }, { ...facts, worked_here: "no" }, ctx);
-        if (r.status === "filled") return { ...r, status: "review", reason: "Answered No, as set in Settings: change it if you have worked here" };
+        if (r.status === "filled") return { ...r, key: "worked_here", status: "review", reason: "Answered No, as set in HireLoop: change it if you have worked here" };
       }
       return d.required ? { status: "needs", reason: BLANK_REASONS[m.via] || "Required, and not in your saved data" } : { status: "unmatched" };
     }
@@ -941,6 +944,9 @@
     if (value == null && key === "age_18_or_over" && AGE_ASKED.test(text.words(d.label))) {
       const r = await fillOne(d, m, { ...facts, age_18_or_over: "yes" }, ctx);
       return r.status === "filled" ? { ...r, status: "review", reason: "Answered Yes because you saved no answer: change it if you are under 18" } : r;
+    }
+    if (value === "no" && key === "age_18_or_over" && WITH_PAPERS.test(d.label)) {
+      return { status: "needs", reason: "It also asks about working papers: answer it yourself" };
     }
     if (value == null || value === "" || (Array.isArray(value) && !value.length)) {
       return { status: "needs", soft: true, reason: "Not in your saved data" };

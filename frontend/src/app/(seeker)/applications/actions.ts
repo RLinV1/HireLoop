@@ -3,6 +3,7 @@
 import { addedJobCall, applicantCall, encodeId } from "@/lib/applicant-call";
 
 import type { ApplicationStage } from "../auto-apply/actions";
+import type { Offer } from "./offers";
 
 /**
  * The Applications Tracker's own writes (KAN-413), through the API's routes
@@ -62,14 +63,41 @@ export async function setApplicationStage(jobId: string, stage: PickableStage) {
   });
 }
 
-export async function deleteApplication(jobId: string) {
-  const { error, status } = await applicantCall<unknown>(
-    `/applications/${encodeId(jobId)}/record`,
-    {
-      method: "DELETE",
-    },
+const ROWS_A_REQUEST = 200;
+
+async function inParts<T extends { id: string }>(
+  rows: T[],
+  call: (part: T[]) => Promise<{ data: { failed: string[] } | null; error: string | null }>,
+) {
+  const failed: string[] = [];
+  for (let i = 0; i < rows.length; i += ROWS_A_REQUEST) {
+    const part = rows.slice(i, i + ROWS_A_REQUEST);
+    const { data, error } = await call(part);
+    failed.push(...(error ? part.map((row) => row.id) : (data?.failed ?? [])));
+  }
+  return { failed };
+}
+
+/** Many rows' stages at once (PUT .../tracker/stages): the ids that couldn't be moved. */
+export async function setApplicationStages(changes: { id: string; stage: PickableStage }[]) {
+  return inParts(changes, (part) =>
+    applicantCall("/tracker/stages", {
+      method: "PUT",
+      body: JSON.stringify({ changes: part.map(({ id, stage }) => ({ job_id: id, stage })) }),
+    }),
   );
-  return { error: status === 404 ? null : error };
+}
+
+/** Many rows' Delete at once (POST .../tracker/delete): the ids that couldn't be deleted. */
+export async function deleteApplications(ids: string[]) {
+  return inParts(
+    ids.map((id) => ({ id })),
+    (part) =>
+      applicantCall("/tracker/delete", {
+        method: "POST",
+        body: JSON.stringify({ job_ids: part.map((row) => row.id) }),
+      }),
+  );
 }
 
 export async function dismissFollowUp(jobId: string) {
@@ -113,6 +141,13 @@ export async function acceptUpdate(eventId: string, jobId: string | null) {
   });
 }
 
+export async function saveOffer(jobId: string, offer: Offer) {
+  return send(`/applications/${encodeId(jobId)}/offer`, {
+    method: "PUT",
+    body: JSON.stringify(offer),
+  });
+}
+
 /** An update's dismiss cross (POST
  *  .../events/{event_id}/dismiss): it stays off the tracker. */
 export async function dismissUpdate(eventId: string) {
@@ -136,5 +171,12 @@ export async function setApplyBy(jobId: string, applyBy: string | null) {
   return send(`/applications/${encodeId(jobId)}/apply-by`, {
     method: "PUT",
     body: JSON.stringify({ apply_by: applyBy }),
+  });
+}
+
+export async function saveNotes(jobId: string, notes: string) {
+  return send(`/applications/${encodeId(jobId)}/notes`, {
+    method: "PUT",
+    body: JSON.stringify({ notes }),
   });
 }

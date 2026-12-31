@@ -31,8 +31,12 @@ typed; the in-app view shows one site, the HireLoop website. How to use it:
 `-Phireloop.coreOnly=true` leaves `app` out of the build
 (`settings.gradle.kts`). Without it, Gradle needs the Android SDK and
 Google's Maven repository (`dl.google.com`), which some sandboxes block.
-CI (`.github/workflows/android.yml`) runs both and keeps the debug APK as
-the run's artifact.
+CI (`.github/workflows/android.yml`) runs both, keeps the debug APK as
+the run's artifact and builds an unsigned release, so a shrinking error shows
+there. The Release workflow signs one (`docs/releases.md`, "The Android app").
+The release build is shrunk but keeps its class names
+(`app/proguard-rules.pro`). The version comes from
+`.release-please-manifest.json`; never set it by hand.
 
 ## Emulator tests
 
@@ -43,7 +47,7 @@ launch (Try again, Sign out) and one the server ends mid-session, swiping
 right and left and Undo, the buttons, Date Posted, the Filters (kept across
 a relaunch), Swipe as the main screen with its four tabs, the Auto Apply
 tab's statistics, the Documents tab signing in to the website, a rotation
-keeping its page, Back on another tab, a server that goes away after
+keeping its page, a pull down that reloads it, Back on another tab, a server that goes away after
 sign-in (the app signs in through `Relay`, a port the test closes: the
 swipe comes back on top and Undo stays), Undo after the app closes, and a
 swipe a killed app never sent (sent at the next launch). `.github/workflows/android-emulator.yml` runs them:
@@ -225,6 +229,11 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   - survives a gone renderer (`onRenderProcessGone` returns true): the dead
     view is destroyed and `WebHolder.renders` keys a new one, which opens
     the tab's page again. Returning false would close the app.
+- **Pull to reload asks the page first** (`core/PullToReload.kt`). The website
+  scrolls inside its `<main>`, so the web view itself always says it is at the
+  top: `SwipeRefreshLayout` would reload the page each time someone scrolls
+  back up. A script answers whether anything under the finger is scrolled
+  down, is a dialog or a field, or drags by itself.
 - **The website comes from `GET /autofill/config`'s `web_url`**, the
   server's `WEB_URL`. A loopback `web_url` (the self-host default) becomes
   the API's host with the website's port (`WebAddress.guess`); the user can
@@ -273,7 +282,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   web views); Sign In on the Website has no such limit.
 - Files the website saves are written by MediaStore on Android 10 and up,
   and to the app's own Downloads folder on 8 and 9.
-- No release signing or store listing; CI builds a debug APK only.
+- No store listing. The emulator tests run the debug build, so try the signed
+  one on a phone after changing a library or `app/proguard-rules.pro`.
 - The emulator tests can't cover Google sign-in, picking or saving files,
   installing the APK on a phone, a server on another machine, or moving to
   a new phone; those still need a real phone.

@@ -1,11 +1,11 @@
 # The web app (frontend/, Next.js) for self-hosting (selfhost/README.md).
 # Build from the REPO ROOT: docker build -f selfhost/web.Dockerfile .
 #
-# NEXT_PUBLIC_* values are inlined into the build, so they are build
-# arguments (docker-compose.yml passes them from selfhost/.env); changing one
-# means rebuilding: docker compose -f selfhost/docker-compose.yml build web.
-# Server-only settings (API_URL, TURNSTILE_SECRET_KEY, ...) are read at
-# runtime from the container's environment instead.
+# Every setting is read from the container's environment when it starts, so one
+# image fits any self-hosted site. Pages built ahead of time hold a placeholder
+# for each NEXT_PUBLIC_* value; frontend/scripts/web-settings.mjs fills them
+# in at start. A NEXT_PUBLIC_* build argument still works (the live site's
+# deploy passes them) and is used where the environment has no value.
 #
 # Behind a TLS-intercepting proxy, pass its CA bundle as the optional build
 # secret `extra_ca` (EXTRA_CA_FILE in selfhost/.env does it for compose).
@@ -26,11 +26,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Supabase as the web server reaches it (the Supabase client runs
 # server-side only: src/lib/supabase/server.ts, src/proxy.ts).
 ARG NEXT_PUBLIC_SUPABASE_URL=http://supabase:8000
-ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
-ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
-ARG NEXT_PUBLIC_BRANDFETCH_CLIENT_ID=
-ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=
-ARG NEXT_PUBLIC_EXTENSION_INSTALL_URL=
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY=http://supabase-anon-key.invalid
+ARG NEXT_PUBLIC_SITE_URL=http://site-url.invalid
+ARG NEXT_PUBLIC_BRANDFETCH_CLIENT_ID=http://brandfetch-client-id.invalid
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=http://turnstile-site-key.invalid
+ARG NEXT_PUBLIC_EXTENSION_INSTALL_URL=http://extension-install-url.invalid
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY \
     NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
@@ -58,4 +58,4 @@ COPY --from=build --chown=node:node /app/frontend ./
 COPY LICENSE /app/LICENSE
 USER node
 EXPOSE 3000
-CMD ["node_modules/.bin/next", "start", "-p", "3000", "-H", "0.0.0.0"]
+CMD ["sh", "-c", "node scripts/web-settings.mjs && exec node_modules/.bin/next start -p 3000 -H 0.0.0.0"]

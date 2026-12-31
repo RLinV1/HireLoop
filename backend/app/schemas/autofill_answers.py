@@ -30,7 +30,8 @@ Gender, Hispanic or Latino, race, veteran and disability are voluntary, so
 each has a "declined" answer, which is an answer to fill in, unlike None.
 
 The Application answers (My Profile's section of that name, KAN-369) are the
-facts screening questions ask: on-site and full-time availability, the start
+facts screening questions ask: on-site, full-time, weekend, weeknight and
+overtime availability, whether a current employer may be contacted, the start
 window (dates as YYYY-MM-DD, terms as "summer 2027"), relocation and where
 the student would work, street address and postal code, languages, and the
 screener facts. A screener fact is always the student's own answer, never a
@@ -113,6 +114,10 @@ class AutofillAnswers(BaseModel):
     # Application answers: availability
     onsite_ok: YesNo | None = None
     full_time_40h: YesNo | None = None
+    weekends_ok: YesNo | None = None
+    weeknights_ok: YesNo | None = None
+    overtime_ok: YesNo | None = None
+    contact_current_employer: YesNo | None = None
     # the start window
     earliest_start: Day | None = None
     latest_end: Day | None = None
@@ -140,6 +145,8 @@ class AutofillAnswers(BaseModel):
     outside_work: YesNo | None = None
     criminal_record: YesNo | None = None
     text_messages: YesNo | None = None
+    workday_never_worked_here: YesNo | None = None
+    workday_fill_skills: YesNo | None = None
     # age, pay (dollars an hour), the EEO extras, interests and an X link
     age_18_or_over: YesNo | None = None
     expected_hourly_pay: HourlyPay | None = None

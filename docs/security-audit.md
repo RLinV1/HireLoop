@@ -122,7 +122,7 @@ release; HireLoop never calls `ImageMath`.
 | Area | Tests | Notes |
 | --- | --- | --- |
 | Token checks | `backend/tests/test_token_clock.py` | Clock leeway, expiry, bad signature, rejection logs hold no token. |
-| Sign-in brakes | `test_rate_limit.py`, `test_autofill_helper.py`, `test_app_sign_in.py`, `test_site_accounts.py` (reveal cap), `test_gmail.py` | `FailedAttempts`, the app sign-in hourly cap, the password reveal cap. |
+| Sign-in brakes | `test_shared_limit.py`, `test_rate_limit.py`, `test_autofill_helper_unit.py`, `test_app_sign_in.py`, `test_site_accounts.py` (reveal cap), `test_gmail.py` | `SharedLimit`, `FailedAttempts`, the app sign-in hourly cap, the password reveal cap. |
 | Signup and accounts | `test_signup.py`, `test_delete_account.py`, `test_sign_in_email.py` | Company signup refused, files removed before the auth user. |
 | Cross-account access | `test_site_accounts.py`, `test_cover_letters.py`, `test_autofill_resumes.py`, `test_sent_resumes.py`, `test_tailor_claude.py`, `test_hireloop_mcp.py`, `test_connector_added.py`, `test_notifications.py`, `test_gmail.py` | Each checks another applicant's rows answer 403 or 404. |
 | Secrets at rest | `test_site_secrets.py`, `test_site_accounts.py`, `test_gmail.py` | Sealing with `SITE_ACCOUNTS_KEY`, a wrong or missing key, Gmail's Fernet key. |

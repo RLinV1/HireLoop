@@ -21,6 +21,16 @@ PUT    /applicants/{id}/applications/{job_id}/stage  {"stage": "interviewing"}
        though GET /jobs/{id}/applied reads no date until it is applied
        again. saved, skipped and queued are 422 (queued is the batch apply
        queue: the extension would fill the application).
+PUT    /applicants/{id}/applications/{job_id}/offer  (schemas/applications.py, OfferDetails)
+       What the applicant typed about an offer, whole; nothing typed clears
+       it: 204. 404 with no application.
+PUT    /applicants/{id}/tracker/stages  {"changes": [{"job_id", "stage"}]}
+       The stage menu on many rows at once, 200 at most, each as the route
+       above moves one. Answers {"failed": [job ids]}: the rows with no
+       application, or already applied for needs_you. The others move.
+POST   /applicants/{id}/tracker/delete  {"job_ids": [...]}
+       The Tracker's Delete on many rows, 200 at most: 204. A row already
+       gone is fine.
 DELETE /applicants/{id}/applications/{job_id}/record
        The Tracker's Delete: takes the application off the Tracker at any
        stage, with its events, sent answers and drafted answers (they
@@ -32,12 +42,15 @@ DELETE /applicants/{id}/applications/{job_id}/record
 PUT    /applicants/{id}/applications/{job_id}/apply-by  {"apply_by": "2026-11-10"}
        A saved job's Apply by (KAN-429), the student's own day to apply by,
        or null to clear it: 204. 404 with no application.
+PUT    /applicants/{id}/applications/{job_id}/notes  {"notes": "..."}
+       The applicant's own notes on an application, at most 5,000 characters;
+       empty clears them: 204. 404 with no application.
 POST   /applicants/{id}/applications/{job_id}/follow-up/dismiss
        The suggestion to follow up on a quiet application is settled and
        not made again: 204. 404 with no application.
 GET    /applicants/{id}/events?status=accepted
        The applicant's events in one status, as EventResponses. accepted
-       (the default): every event on the tracker, soonest first; the
+       (the default): the events on the tracker, newest added first; the
        timeline, the Calendar and the Dashboard read them, joined to the
        applications by job_id. proposed: Email Updates, newest first,
        with job_id null for one that matched no application (Couldn't
@@ -51,11 +64,15 @@ POST   /applicants/{id}/applications/{job_id}/events  EventCreate
        and `on_day` (a date).
 DELETE /applicants/{id}/events/{event_id}
        204; the stage stays. 404 for an event not the applicant's.
+       50 at a time (?limit=, 100 at most); ?before= takes the id of the
+       last event read and answers the page after it, 404 once it is gone.
 GET    /applicants/{id}/emails
        The Inbox: every event read from email, whatever its status (an
        accepted or left-off one stays a record), newest first by when it
        was read, as EventResponses. Proposed ones need review
        (queries/tracker.py, needs_review).
+       Paged as the events are; ?job_id= keeps one application's.
+GET    /applicants/{id}/emails/count  {"total", "unread"}
 PUT    /applicants/{id}/emails/read  {"ids": [...], "read": true}
        The Inbox's Mark as Read and Mark as Unread (KAN-427), all or none:
        204. Read keeps the time it was first read; unread clears it. 404
@@ -77,6 +94,7 @@ Applicant accounts only, and only their own id (owned_applicant).
 """
 
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -92,9 +110,11 @@ from app.queries.tracker import (
     AlreadyApplied,
     NewEvent,
     NoApplication,
+    NoCursor,
     NotProposed,
     accept_event,
     add_event,
+    count_emails,
     delete_application,
     delete_event,
     dismiss_event,
@@ -104,18 +124,26 @@ from app.queries.tracker import (
     fetch_resume_replies,
     mark_read,
     set_apply_by,
+    set_notes,
+    set_offer,
     set_stage,
 )
+from app.schemas.applications import OfferDetails
 from app.schemas.tracker import (
     ApplyByChange,
+    EmailCounts,
     EmailsRead,
     EventAccept,
     EventAdded,
     EventCreate,
     EventResponse,
+    NotesChange,
     ResumeReplies,
     ResumeReplyRow,
+    RowsDelete,
+    RowsFailed,
     StageChange,
+    StageChanges,
     StageSet,
 )
 
@@ -142,6 +170,49 @@ async def put_stage(
     return StageSet(job_id=job_id, stage=stage)
 
 
+@router.put("/applications/{job_id}/offer", status_code=status.HTTP_204_NO_CONTENT)
+async def put_offer(
+    job_id: uuid.UUID,
+    body: OfferDetails,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    """Replaces what the applicant typed about an offer."""
+    typed = body.model_dump(mode="json", exclude_none=True)
+    offer = typed if set(typed) - {"pay_per"} else None
+    if not await set_offer(db, applicant_id, job_id, offer):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/tracker/stages", response_model=RowsFailed)
+async def put_stages(
+    body: StageChanges,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> RowsFailed:
+    failed = []
+    for row in body.changes:
+        try:
+            moved = await set_stage(db, applicant_id, row.job_id, application_stage(row.stage), row.applied_on)
+        except AlreadyApplied:
+            moved = None
+        if moved is None:
+            failed.append(row.job_id)
+    return RowsFailed(failed=failed)
+
+
+@router.post("/tracker/delete", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_applications(
+    body: RowsDelete,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    for job_id in body.job_ids:
+        await delete_application(db, applicant_id, job_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.delete("/applications/{job_id}/record", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_application(
     job_id: uuid.UUID,
@@ -149,6 +220,19 @@ async def remove_application(
     db: AsyncSession = Depends(get_session),
 ) -> Response:
     if not await delete_application(db, applicant_id, job_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/applications/{job_id}/notes", status_code=status.HTTP_204_NO_CONTENT)
+async def put_notes(
+    job_id: uuid.UUID,
+    body: NotesChange,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    """Replaces the notes on an application."""
+    if not await set_notes(db, applicant_id, job_id, body.notes):
         raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -178,24 +262,52 @@ async def post_follow_up_dismiss(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+NO_CURSOR = "That page starts after an event that is gone. Load the list again."
+
+Limit = Annotated[int, Query(ge=1, le=100)]
+Before = Annotated[uuid.UUID | None, Query()]
+
+
 @router.get("/events", response_model=list[EventResponse])
 async def list_events(
     event_status: application_event_status = Query(application_event_status.accepted, alias="status"),
+    limit: Limit = 50,
+    before: Before = None,
     applicant_id: uuid.UUID = Depends(owned_applicant),
     db: AsyncSession = Depends(get_session),
 ) -> list[EventResponse]:
-    """The applicant's events in one status."""
-    events = await fetch_events(db, applicant_id, event_status)
+    """One page of the applicant's events in one status, newest added first."""
+    try:
+        events = await fetch_events(db, applicant_id, event_status, limit, before)
+    except NoCursor as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_CURSOR) from exc
     return [EventResponse.model_validate(e, from_attributes=True) for e in events]
 
 
 @router.get("/emails", response_model=list[EventResponse])
 async def list_emails(
+    limit: Limit = 50,
+    before: Before = None,
+    job_id: uuid.UUID | None = None,
     applicant_id: uuid.UUID = Depends(owned_applicant),
     db: AsyncSession = Depends(get_session),
 ) -> list[EventResponse]:
-    """The applicant's emails, newest first."""
-    return [EventResponse.model_validate(e, from_attributes=True) for e in await fetch_emails(db, applicant_id)]
+    """One page of the applicant's emails, newest first."""
+    try:
+        emails = await fetch_emails(db, applicant_id, limit, before, job_id)
+    except NoCursor as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_CURSOR) from exc
+    return [EventResponse.model_validate(e, from_attributes=True) for e in emails]
+
+
+@router.get("/emails/count", response_model=EmailCounts)
+async def get_email_counts(
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> EmailCounts:
+    """How many emails the applicant has, and how many are unread."""
+    total, unread = await count_emails(db, applicant_id)
+    return EmailCounts(total=total, unread=unread)
 
 
 @router.put("/emails/read", status_code=status.HTTP_204_NO_CONTENT)

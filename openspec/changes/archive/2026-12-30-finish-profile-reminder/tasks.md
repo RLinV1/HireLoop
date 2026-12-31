@@ -1,0 +1,4 @@
+- [x] Work out what is missing
+- [x] Show the reminder and keep the choice to hide it
+- [x] Mark the profile card Unfinished
+- [x] Tests, docs and session note

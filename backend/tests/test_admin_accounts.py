@@ -207,7 +207,62 @@ async def test_me_says_who_is_an_admin(people, who, admin, owner):
     "/admin/fill-health",
     "/admin/scrape-health",
     "/admin/resume-reading",
+    "/admin/actions",
 ])
 async def test_app_health_and_reports_are_the_owners_alone(people, path):
     people.as_("maya")
     assert (await _call("GET", path)).status_code == 403
+
+
+async def _actions(people):
+    people.as_("owner")
+    body = (await _call("GET", "/admin/actions")).json()
+    assert body["total"] == len(body["actions"])
+    return [(a["action"], a["admin_email"], a["account_email"]) for a in body["actions"]]
+
+
+async def test_each_admin_action_leaves_one_row(database, people):
+    owner, maya, sam, leo = (f"{name}@example.com" for name in ("owner", "maya", "sam", "leo"))
+    people.as_("owner")
+    for on in (True, True, False):
+        assert (await _set(people, "sam", on)).status_code == 204
+    people.as_("maya")
+    assert (await _call("DELETE", f"/admin/users/{people.ids['ivan']}")).status_code == 403
+    assert (await _call("DELETE", f"/admin/users/{people.ids['leo']}")).status_code == 204
+    assert await _actions(people) == [
+        ("deleted_account", maya, leo),
+        ("revoked_admin", owner, sam),
+        ("made_admin", owner, sam),
+    ]
+
+
+async def test_a_waitlist_decision_leaves_one_row(database, people, monkeypatch):
+    async def sent(email):
+        return True
+
+    monkeypatch.setattr("app.routers.admin_accounts.send_approval_email", sent)
+    entry = uuid.uuid4()
+    async with database() as s:
+        await s.execute(
+            text("INSERT INTO waitlist_entries (id, email, reason) VALUES (:id, 'new@example.com', 'Hi')"),
+            {"id": entry},
+        )
+        await s.commit()
+    people.as_("maya")
+    for act in ("approve", "approve", "decline"):
+        assert (await _call("POST", f"/admin/waitlist/{entry}/{act}")).status_code == 200
+    assert [action for action, *_ in await _actions(people)] == ["declined_request", "approved_request"]
+
+
+async def test_the_record_outlives_an_account_and_drops_rows_past_a_year(database, people):
+    people.as_("maya")
+    assert (await _call("DELETE", f"/admin/users/{people.ids['leo']}")).status_code == 204
+    async with database() as s:
+        await s.execute(text("DELETE FROM applicant_profiles WHERE id = :id"), {"id": people.ids["maya"]})
+        await s.commit()
+    assert await _actions(people) == [("deleted_account", "maya@example.com", "leo@example.com")]
+    async with database() as s:
+        await s.execute(text("UPDATE admin_actions SET created_at = now() - interval '366 days'"))
+        await s.commit()
+    assert (await _set(people, "sam", True)).status_code == 204
+    assert [action for action, *_ in await _actions(people)] == ["made_admin"]

@@ -26,11 +26,41 @@ class StageChange(BaseModel):
     applied_on: datetime.date | None = None
 
 
+MOST_ROWS = 200
+
+
+class RowStage(StageChange):
+    job_id: uuid.UUID
+
+
+class StageChanges(BaseModel):
+    changes: list[RowStage] = Field(min_length=1, max_length=MOST_ROWS)
+
+
+class RowsDelete(BaseModel):
+    job_ids: list[uuid.UUID] = Field(min_length=1, max_length=MOST_ROWS)
+
+
+class RowsFailed(BaseModel):
+    failed: list[uuid.UUID]
+
+
 class ApplyByChange(BaseModel):
     """PUT .../applications/{job_id}/apply-by: the student's own day to apply
     by (KAN-429), or null to clear it."""
 
     apply_by: datetime.date | None
+
+
+class NotesChange(BaseModel):
+    """PUT .../applications/{job_id}/notes: the applicant's own notes, whole."""
+
+    notes: str = Field(max_length=5000)
+
+    @field_validator("notes")
+    @classmethod
+    def _no_nul(cls, value: str) -> str:
+        return value.replace("\x00", "")
 
 
 class StageSet(BaseModel):
@@ -116,6 +146,11 @@ class EventResponse(BaseModel):
     created_at: datetime.datetime
     # When the student first read the email; null is unread (KAN-427)
     read_at: datetime.datetime | None = None
+
+
+class EmailCounts(BaseModel):
+    total: int
+    unread: int
 
 
 class EmailsRead(BaseModel):

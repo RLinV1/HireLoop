@@ -33,7 +33,7 @@ The signed-in web app's sidebar SHALL show Home, Jobs, Auto Apply, Tracker, Docu
 
 ### Requirement: Home shows the profile
 
-Home SHALL show the applicant's photo, name, email, phone, location and a link, with an Edit button that opens the profile. A missing one SHALL show as a link to add it.
+Home SHALL show the applicant's photo, name, email, phone, location and a link, with an Edit button that opens the profile. A missing one SHALL show as a link to add it. While a phone, a location, a link, work authorization or visa sponsorship is missing, the card SHALL say Unfinished with how many are left.
 
 #### Scenario: Editing from Home
 
@@ -44,6 +44,20 @@ Home SHALL show the applicant's photo, name, email, phone, location and a link, 
 
 - **WHEN** the profile fails to load
 - **THEN** the card says so and the rest of Home still shows
+
+### Requirement: Home reminds the user to finish their profile
+
+While a phone, a location, a link, work authorization or visa sponsorship is missing, Home SHALL show a one-line reminder at its top that says the profile is unfinished, with Finish, Remind Me Later and Never Show. Remind Me Later SHALL hide it for 3 days. Never Show SHALL hide it for as long as the browser allows. Voluntary questions SHALL NOT count. An answer that could not be read SHALL NOT be called missing.
+
+#### Scenario: A new account
+
+- **WHEN** a user who has just signed up opens Home with no phone number saved
+- **THEN** the reminder shows, and Finish opens the profile
+
+#### Scenario: Never again
+
+- **WHEN** the user presses Never Show, signs out and signs in on the same browser
+- **THEN** the reminder stays hidden, and the profile card still says Unfinished
 
 ### Requirement: Tabs that head a page look like separate tabs
 
@@ -147,3 +161,29 @@ Home's activity SHALL show its chart above a row of four numbers. The chart SHAL
 #### Scenario: A phone
 - **WHEN** Home opens on a phone 390 pixels wide
 - **THEN** the chart shows about the last 26 weeks, and Past Year still counts every application of the year
+
+### Requirement: Keyboard shortcuts on job lists and the Tracker
+The Jobs page, search results and the Tracker SHALL move between cards with J and K, go to the search field with / and list the keys with ?. On jobs, S SHALL save, A SHALL open Apply and X SHALL mark Not Interested. They SHALL do nothing while the user types or has a menu or dialog open. The user SHALL be able to turn them off. A SHALL never queue a job.
+
+#### Scenario: Save a job from the keyboard
+- **WHEN** the user presses J to reach a job card and then S
+- **THEN** the job is saved to the Tracker
+
+#### Scenario: Typing in a field
+- **WHEN** the user types the letter S in the search field
+- **THEN** the letter goes in the field and no job is saved
+
+#### Scenario: Turned off
+- **WHEN** the user turns the shortcuts off in their list
+- **THEN** none of the keys do anything, and the Keyboard Shortcuts button still opens the list
+
+### Requirement: Not Interested hides a job
+Not Interested on a job card SHALL take the job off the Jobs page, search and the matches, and SHALL offer Undo. A job skipped by a left swipe SHALL leave the Jobs page the same way.
+
+#### Scenario: Not interested
+- **WHEN** the user presses Not Interested on a job card
+- **THEN** the card leaves the list and a message offers Undo
+
+#### Scenario: Undo
+- **WHEN** the user presses Undo
+- **THEN** the job is back on the Jobs page

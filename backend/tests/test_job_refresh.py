@@ -30,6 +30,18 @@ def _no_snapshot(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def clean_ups(monkeypatch) -> list[str]:
+    done: list[str] = []
+
+    async def fake_clean_up(engine) -> int:
+        done.append("clean up")
+        return 3
+
+    monkeypatch.setattr(job_refresh, "clean_up", fake_clean_up)
+    return done
+
+
+@pytest.fixture(autouse=True)
 def retags(monkeypatch) -> list[str]:
     done: list[str] = []
 
@@ -321,7 +333,7 @@ async def test_a_failed_list_step_keeps_the_round(monkeypatch) -> None:
     monkeypatch.setattr(job_refresh, "run_cycle", fake_cycle)
     monkeypatch.setattr(job_refresh, "refresh_lists", broken_lists)
     summary = await job_refresh.one_round(full=False, keywords_limit=0)
-    assert summary == {"boards_ok": 3, "keywords": 0}
+    assert summary == {"boards_ok": 3, "keywords": 0, "old_rows_deleted": 3}
 
 
 @pytest.mark.parametrize("lists", [True, False])
@@ -400,3 +412,47 @@ async def test_the_snapshots_jobs_are_added_before_the_lists(monkeypatch) -> Non
     summary = await job_refresh.one_round(full=False, keywords_limit=0)
     assert order == ["snapshot", "lists", "details"]
     assert summary["snapshot_added"] == 2
+
+
+@pytest.mark.parametrize("held", [False, True])
+async def test_a_round_deletes_old_rows_unless_another_holds_the_lease(monkeypatch, clean_ups, held) -> None:
+    class FakeEngine:
+        async def dispose(self) -> None:
+            pass
+
+    async def fake_cycle(engine, **kwargs) -> dict:
+        return {"lease_held": held}
+
+    async def nothing(engine) -> int:
+        return 0
+
+    monkeypatch.setattr(job_refresh, "get_engine", FakeEngine)
+    monkeypatch.setattr(job_refresh, "run_cycle", fake_cycle)
+    monkeypatch.setattr(job_refresh, "notify_followers", nothing)
+    monkeypatch.setattr(job_refresh, "backfill_logos", nothing)
+    summary = await job_refresh.one_round(full=False, keywords_limit=0, lists=False)
+    assert clean_ups == ([] if held else ["clean up"])
+    assert summary.get("old_rows_deleted") == (None if held else 3)
+
+
+async def test_a_clean_up_that_fails_keeps_the_round(monkeypatch) -> None:
+    class FakeEngine:
+        async def dispose(self) -> None:
+            pass
+
+    async def fake_cycle(engine, **kwargs) -> dict:
+        return {}
+
+    async def nothing(engine) -> int:
+        return 0
+
+    async def broken(engine) -> int:
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(job_refresh, "get_engine", FakeEngine)
+    monkeypatch.setattr(job_refresh, "run_cycle", fake_cycle)
+    monkeypatch.setattr(job_refresh, "notify_followers", nothing)
+    monkeypatch.setattr(job_refresh, "backfill_logos", nothing)
+    monkeypatch.setattr(job_refresh, "clean_up", broken)
+    summary = await job_refresh.one_round(full=False, keywords_limit=0, lists=False)
+    assert "old_rows_deleted" not in summary

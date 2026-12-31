@@ -15,7 +15,6 @@ from dataclasses import dataclass
 
 from app.schemas.bank import BankResponse, EntryResponse
 from app.services.bank_import import role_and_group
-from app.services.rate_limit import FailedAttempts
 
 # The job page's text the model reads at most: a posting is rarely longer,
 # and a page's menus and footers are noise.
@@ -246,9 +245,3 @@ def named_form_links(url: str) -> list[str]:
     `page_url_candidates`, and iCIMS's `/login` step under each."""
     pages = page_url_candidates(url)
     return [*pages, *(f"{page}/login" for page in pages if not page.endswith("/"))]
-
-
-class FailedSignIns(FailedAttempts):
-    """Failed password sign-ins per key (an email, or a client address) in a
-    sliding window. A brake on guessing through this API, which Supabase Auth
-    sees as one client; Supabase's own limits still apply."""

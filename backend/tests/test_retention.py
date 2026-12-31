@@ -348,3 +348,18 @@ async def test_a_dry_run_of_the_job_says_would_delete(database, caplog):
     assert "[dry run] fill_reports: 1 would be deleted" in caplog.text
     async with database() as session:
         assert await _notes(session) == {"old"}
+
+
+async def test_the_jobs_service_deletes_old_rows_for_good(database):
+    from app.scripts.job_refresh import clean_up
+
+    now = datetime.datetime.now(datetime.UTC)
+    year = datetime.timedelta(days=365)
+    async with database() as session:
+        await _fill_report(session, "old", now - year - datetime.timedelta(days=1))
+        await _fill_report(session, "recent", now)
+        await session.commit()
+
+    assert await clean_up(get_engine()) == 1
+    async with database() as session:
+        assert await _notes(session) == {"recent"}

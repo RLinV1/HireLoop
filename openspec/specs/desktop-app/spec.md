@@ -61,6 +61,21 @@ The desktop app SHALL accept an `https://` address anywhere and an `http://` add
 - **WHEN** the applicant picks Change Server
 - **THEN** the app asks the website to end the session at the server, clears the website's sign-in here and asks for an address
 
+### Requirement: The desktop app opens on the last page
+The desktop app SHALL remember the path of the last page of the applicant's own on the website and open it at the next start. It SHALL never remember a sign-in, session, saved password or admin page, nor anything after `?` or `#` in an address, and SHALL forget the page on sign-out and Change Server.
+
+#### Scenario: Still signed in
+- **WHEN** a person quits the app on their Applications page and starts it again while signed in
+- **THEN** the app opens on Applications
+
+#### Scenario: Signed out
+- **WHEN** the person signs out
+- **THEN** the page is forgotten and the next start opens as before
+
+#### Scenario: The page is gone
+- **WHEN** the website answers the remembered page with an error
+- **THEN** the app opens Home
+
 ### Requirement: Plain http works for a single-word home server name
 The desktop app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
 

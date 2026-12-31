@@ -83,3 +83,25 @@ The Waitlist and Feedback tabs SHALL show each message on one line. A message th
 #### Scenario: A short message
 - **WHEN** a message fits on its line
 - **THEN** it has no button
+
+### Requirement: Admin actions are recorded
+HireLoop SHALL keep one record each time an admin makes or revokes an admin, deletes an account, or approves or declines a waitlist request: the admin's email, the action, the account's email and the time. An action that changes nothing SHALL leave no record. Only a main admin SHALL read them, on the Admin page's Activity tab, newest first. A record SHALL outlive both accounts and SHALL be removed once it is over a year old and another is written.
+
+#### Scenario: An admin deletes an account
+- **WHEN** an admin deletes a user
+- **THEN** the main admin sees who deleted which account, and when
+
+#### Scenario: An admin who is not a main admin
+- **WHEN** a promoted admin asks for the record
+- **THEN** the API refuses and the Admin page shows no Activity tab
+
+### Requirement: Old records are deleted on time
+The stack SHALL delete, after each round of its `jobs` service, records older than the period set for their kind, and SHALL log only how many. Unread notifications SHALL stay. A failed clean-up SHALL NOT stop the round. The privacy page SHALL name the periods.
+
+#### Scenario: A record past its period
+- **WHEN** a round ends and a read notification is more than 90 days old
+- **THEN** it is deleted
+
+#### Scenario: The clean-up fails
+- **WHEN** the database refuses the clean-up
+- **THEN** the round's jobs are kept and the next round tries again

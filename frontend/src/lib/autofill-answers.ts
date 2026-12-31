@@ -58,6 +58,10 @@ export type AutofillAnswers = {
   // The Application answers (KAN-369).
   onsite_ok: YesNo | null;
   full_time_40h: YesNo | null;
+  weekends_ok: YesNo | null;
+  weeknights_ok: YesNo | null;
+  overtime_ok: YesNo | null;
+  contact_current_employer: YesNo | null;
   /** "YYYY-MM-DD". */
   earliest_start: string | null;
   latest_end: string | null;
@@ -86,6 +90,8 @@ export type AutofillAnswers = {
   outside_work: YesNo | null;
   criminal_record: YesNo | null;
   text_messages: YesNo | null;
+  workday_never_worked_here: YesNo | null;
+  workday_fill_skills: YesNo | null;
   pending_offers: string[] | null;
   age_18_or_over: YesNo | null;
   /** Dollars an hour, the student's own figure. */
@@ -153,6 +159,10 @@ export const NO_ANSWERS: AutofillAnswers = {
   disability_status: null,
   onsite_ok: null,
   full_time_40h: null,
+  weekends_ok: null,
+  weeknights_ok: null,
+  overtime_ok: null,
+  contact_current_employer: null,
   earliest_start: null,
   latest_end: null,
   available_terms: null,
@@ -174,6 +184,8 @@ export const NO_ANSWERS: AutofillAnswers = {
   outside_work: null,
   criminal_record: null,
   text_messages: null,
+  workday_never_worked_here: null,
+  workday_fill_skills: null,
   pending_offers: null,
   age_18_or_over: null,
   expected_hourly_pay: null,
@@ -460,9 +472,15 @@ export const PROFILE_QUESTIONS: ProfileQuestion[] = [
   },
 ];
 
-/** Availability's two yes/no questions, as forms word them. */
+/** Availability's yes/no questions, as forms word them. */
 export const AVAILABILITY: {
-  key: "onsite_ok" | "full_time_40h";
+  key:
+    | "onsite_ok"
+    | "full_time_40h"
+    | "weekends_ok"
+    | "weeknights_ok"
+    | "overtime_ok"
+    | "contact_current_employer";
   label: string;
   question: string;
 }[] = [
@@ -475,6 +493,26 @@ export const AVAILABILITY: {
     key: "full_time_40h",
     label: "Full Time",
     question: "Can you work full time, 40 hours a week, during an internship?",
+  },
+  {
+    key: "weekends_ok",
+    label: "Weekends",
+    question: "Are you available to work weekends?",
+  },
+  {
+    key: "weeknights_ok",
+    label: "Weeknights",
+    question: "Are you available to work weeknights?",
+  },
+  {
+    key: "overtime_ok",
+    label: "Overtime",
+    question: "Are you available to work overtime as needed?",
+  },
+  {
+    key: "contact_current_employer",
+    label: "Current Employer",
+    question: "May a company contact your current employer?",
   },
 ];
 
@@ -507,7 +545,8 @@ export const SCREENERS: Screener[] = [
   {
     key: "relatives_at",
     label: "Relatives at a Company",
-    question: "Does a relative or partner of yours work at a company you might apply to?",
+    question:
+      "Does a relative, partner or anyone close to you work at a company you might apply to?",
     companies: "Which companies?",
   },
   {
@@ -578,6 +617,31 @@ export function noneOfTheseApply(answers: AutofillAnswers): Partial<AutofillAnsw
   }
   return change;
 }
+
+export const SITE_QUESTIONS: {
+  site: string;
+  questions: {
+    key: "workday_never_worked_here" | "workday_fill_skills";
+    question: string;
+    note: string;
+  }[];
+}[] = [
+  {
+    site: "Workday",
+    questions: [
+      {
+        key: "workday_never_worked_here",
+        question: "Answer No to \u201cHave you worked here before?\u201d",
+        note: "Left blank when the company is in your experience.",
+      },
+      {
+        key: "workday_fill_skills",
+        question: "Fill in your skills",
+        note: "Pick No to skip the Skills section.",
+      },
+    ],
+  },
+];
 
 /** The answers that differ from `base`, lists compared by value: what a
  *  Save sends, since the API merges only the keys it is sent. */

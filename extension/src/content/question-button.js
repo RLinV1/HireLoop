@@ -302,6 +302,26 @@
       }
     };
 
+    function holds(box, el) {
+      for (let n = el; n; n = n.getRootNode().host) if (box.contains(n)) return true;
+      return false;
+    }
+
+    function covered(node, el, over) {
+      if (!doc.elementsFromPoint) return false;
+      const r = node.getBoundingClientRect();
+      const outer = (n) => (n.getRootNode().host ? outer(n.getRootNode().host) : n);
+      const top = outer(el);
+      return [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2], [r.right - 2, r.bottom - 2]].some(([x, y]) => {
+        const at = doc.elementsFromPoint(x, y).filter((n) => n !== host);
+        if (over && !at.includes(top) && win.getComputedStyle(top).pointerEvents !== "none") return true;
+        for (let n = at[0]; n && !holds(n, el); n = n.parentElement) {
+          if (["fixed", "sticky"].includes(win.getComputedStyle(n).position)) return true;
+        }
+        return false;
+      });
+    }
+
     function place() {
       if (state.dead) return;
       const view = doc.documentElement;
@@ -329,6 +349,8 @@
         q.note.style.top = `${rect.bottom + 6}px`;
         q.note.style.left = `${Math.max(0, rect.left)}px`;
         q.note.style.width = `${Math.max(rect.width, 220)}px`;
+        if (!q.btn.hidden) q.btn.hidden = covered(q.btn, el, true);
+        q.note.hidden = Boolean(q.note.textContent) && covered(q.note, el, false);
       }
     }
 
@@ -402,5 +424,31 @@
     return (results || []).some((r) => r.d && r.d.el && written.has(r.d.el) && /\[[^\]\n]{1,80}\]/.test(boxText(r.d.el)));
   }
 
-  return { show, remove, answerAll, holdsWritten, holdsGaps, isFollowUp, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
+  const LINK = /\bhttps?:|\bwww\.|\b(?!(?:asp|ado|vb|ml|socket)\.(?:net|io)\b)[a-z0-9-]+\.(?:com|org|net|edu|gov|io|ai|app|dev|co|me|ly|gg|gl|link|info|biz|site|online|shop|xyz|top)\b/i;
+  const EMAIL = /[^\s@]@[^\s@]/;
+  const PHONE = /(?<![\d,.])(?:\+?\d{1,3}[\s.-]*)?\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}(?!\d)/;
+  const COPIED_WORDS = 12;
+
+  const wordsOf = (words) => ` ${(String(words || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(" ")} `;
+
+  function copied(el, label, page) {
+    const answer = wordsOf(boxText(el));
+    const words = answer.trim().split(" ");
+    if (words.length < COPIED_WORDS) return false;
+    let rest = wordsOf(page);
+    if (!("value" in el)) rest = rest.replace(answer, " | ");
+    const asked = wordsOf(label);
+    if (asked.trim()) rest = rest.split(asked).join(" | ");
+    return words.some((_, i) => i + COPIED_WORDS <= words.length && rest.includes(` ${words.slice(i, i + COPIED_WORDS).join(" ")} `));
+  }
+
+  function holdsOdd(results, pageText) {
+    const drafted = (results || []).filter((r) => r.d && r.d.el && written.has(r.d.el) && boxText(r.d.el));
+    if (drafted.some((r) => [LINK, EMAIL, PHONE].some((sign) => sign.test(boxText(r.d.el))))) return true;
+    if (!drafted.length) return false;
+    const page = pageText();
+    return drafted.some((r) => copied(r.d.el, r.d.label, page));
+  }
+
+  return { show, remove, answerAll, holdsWritten, holdsGaps, holdsOdd, isFollowUp, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
 });
