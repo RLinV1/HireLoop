@@ -1,7 +1,7 @@
 """auto apply permission
 
 Revision ID: c9d4e7f1a263
-Revises: e85b1a3c6d92
+Revises: d74a0f2b5c81
 Create Date: 2026-12-30 00:00:00.000000
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'c9d4e7f1a263'
-down_revision: str | Sequence[str] | None = 'e85b1a3c6d92'
+down_revision: str | Sequence[str] | None = 'd74a0f2b5c81'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
