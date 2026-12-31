@@ -49,12 +49,15 @@ function show(id) {
   }
   drawConnect(id === "ready");
   drawEmail(id === "ready");
+  drawAccounts(id === "ready");
   showReviews(id === "ready");
 }
 
 let envelopeView = 0;
 let connectView = 0;
 let emailView = 0;
+let accountsView = 0;
+let accountsSaving = false;
 let emailUrl = "";
 let claudeText = "";
 let claudeExpires = 0;
@@ -246,7 +249,9 @@ function drawClaude(state) {
 
 async function drawConnect(ready) {
   const view = ++connectView;
-  if (!ready) return;
+  $("connect-ai-here").hidden = framed;
+  $("connect-ai-elsewhere").hidden = !framed;
+  if (!ready || framed) return;
   const reply = await send({ type: "claudeToken" });
   if (view !== connectView) return;
   if (!reply.ok) {
@@ -283,9 +288,42 @@ async function drawEmail(ready) {
   $("email-open").hidden = !label || !emailUrl;
 }
 
-function refreshEmail() {
-  if (!document.hidden && !$("ready").hidden && !$("home").hidden) drawEmail(true);
+function refreshSettings() {
+  if (!document.hidden && !$("ready").hidden && !$("home").hidden) {
+    drawEmail(true);
+    drawAccounts(true);
+  }
 }
+
+async function drawAccounts(ready) {
+  if (ready && accountsSaving) return;
+  const view = ++accountsView;
+  const box = $("create-accounts");
+  if (!ready) {
+    $("account-settings").hidden = true;
+    return;
+  }
+  const reply = await send({ type: "accountChoice" });
+  if (view !== accountsView) return;
+  const known = reply.ok && typeof reply.data === "boolean";
+  $("account-settings").hidden = !known;
+  box.disabled = !known;
+  box.checked = known && reply.data;
+}
+
+$("create-accounts").addEventListener("change", async () => {
+  const view = ++accountsView;
+  const box = $("create-accounts");
+  const on = box.checked;
+  box.disabled = true;
+  accountsSaving = true;
+  const reply = await send({ type: "setAccountChoice", on });
+  accountsSaving = false;
+  if (view !== accountsView) return;
+  box.checked = reply.ok ? reply.data === true : !on;
+  box.disabled = false;
+  say(reply.ok ? "" : reply.error, !reply.ok);
+});
 
 $("email-open").addEventListener("click", () => chrome.tabs.create({ url: emailUrl }));
 
@@ -364,12 +402,12 @@ async function drawCodeStatus() {
   if (view !== codeView) return;
   const { state, sender, at } = reply.data || {};
   const left = at + CODE_STATUS_MS - Date.now();
-  const line = !(left > 0) ? "" : state === "waiting" ? "Waiting for the code from Gmail"
+  const line = !(left > 0) ? "" : state === "waiting" ? "Waiting for the code from Gmail" : state === "retrying" ? "Still looking for your code"
     : state === "filled" || state === "verified" ? `Filled the code from ${sender || "Gmail"}` : "";
   $("code-status").textContent = line;
   clearTimeout(codeTimer);
   if (!line) return;
-  if (state !== "waiting" || !($("code-value").textContent || codeLink)) showCode();
+  if (!["waiting", "retrying"].includes(state) || !($("code-value").textContent || codeLink)) showCode();
   codeTimer = setTimeout(drawCodeStatus, left);
 }
 
@@ -414,9 +452,9 @@ function drawWorkday(address) {
 
 const framed = window.top !== window;
 const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage(tabId) { say(""); resetCode(tabId); }, page: drawWorkday });
-window.addEventListener("focus", refreshEmail);
-document.addEventListener("visibilitychange", refreshEmail);
-$("settings").addEventListener("click", refreshEmail);
+window.addEventListener("focus", refreshSettings);
+document.addEventListener("visibilitychange", refreshSettings);
+$("settings").addEventListener("click", refreshSettings);
 
 const CHOICES = {
   "answer-on-fill": "answerOnFill", "overwrite-site": "overwriteSite", "tick-agreements": "tickAgreements", "never-worked-here": "neverWorkedHere", "workday-skills": "workdaySkills",
@@ -451,6 +489,18 @@ async function tellPage(message) {
 }
 $("fold").addEventListener("click", (event) => tellPage({ open: false, keyboard: event.detail === 0 }));
 $("close-panel").addEventListener("click", () => tellPage({ close: true }));
+document.addEventListener("keydown", (event) => {
+  if (!framed || event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat) return;
+  tellPage({ open: false, keyboard: true, back: true });
+});
+
+async function togglePanel(windowId) {
+  if (framed || (await chrome.tabs.getCurrent())) return;
+  if ((await chrome.windows.getCurrent()).id === windowId) window.close();
+}
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (message?.type === "togglePanel" && sender.id === chrome.runtime.id && !sender.tab) togglePanel(message.windowId);
+});
 
 chrome.storage.local.get("panelPlace").then(({ panelPlace }) => {
   $(panelPlace === "page" ? "place-page" : "place-side").checked = true;

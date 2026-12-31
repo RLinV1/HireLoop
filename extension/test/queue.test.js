@@ -6,7 +6,9 @@
 // fake Chrome and a fake server.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { JSDOM } = require("jsdom");
 const { create, fillState, formUrl, MAX_TABS } = require("../src/queue.js");
+const { confirmedUrl } = require("../src/content/submitted.js");
 const { worker, sampleData } = require("./helpers.js");
 
 const APPLICANT = "00000000-0000-4000-8000-000000000001";
@@ -391,6 +393,15 @@ test("a submitted tab closes when the page only changed the end of its address",
   assert.equal(await w.q.closeApplied(w.first, `${page}&step=application`, 0), true);
 });
 
+test("a Rippling tab closes on its confirmation, whose address gains the job's id", async () => {
+  const w = await submittedTab();
+  const page = "https://ats.rippling.com/loop/jobs/533fb89e-0bd4-46d9-aaed-63c0391a9ee2/apply";
+  w.deps.confirmed = confirmedUrl;
+  await w.q.submitted(w.first);
+  w.tab.url = `${page}?jobBoardSlug=loop&jobId=533fb89e-0bd4-46d9-aaed-63c0391a9ee2&step=confirmation`;
+  assert.equal(await w.q.closeApplied(w.first, `${page}?step=application`, 0), true);
+});
+
 for (const [name, change] of [
   ["went on to another job on the same site", (w) => { w.tab.url = "https://jobs.example.test/acme/2"; }],
   ["went on to another job named after the ?", (w) => { w.tab.url = `${FORM}?jobId=2`; }],
@@ -420,6 +431,34 @@ test("a submitted tab whose address wasn't known stays", async () => {
   await w.q.submitted(w.first);
   assert.equal(await w.q.closeApplied(w.first, undefined, 0), false);
 });
+
+async function groupedTab(title = "HireLoop") {
+  const w = await submittedTab();
+  const tab = { id: 900, url: FORM, windowId: 7, groupId: 3 };
+  w.tabs.set(900, tab);
+  w.deps.tabGroups = { ...w.deps.tabGroups, get: async () => ({ title }) };
+  return { ...w, tab };
+}
+
+test("a submitted tab that Auto Apply did not open closes too while it is in the HireLoop group", async () => {
+  const w = await groupedTab();
+  assert.equal(await w.q.inGroup(900), true);
+  assert.equal(await w.q.closeGrouped(900, FORM, 0), true);
+  assert.equal(w.tabs.has(900), false);
+});
+
+for (const [name, title, change] of [
+  ["is in no group", "HireLoop", (w) => { w.tab.groupId = -1; }],
+  ["is in the person's own group", "Reading", () => {}],
+  ["went to another site", "HireLoop", (w) => { w.tab.url = "https://elsewhere.test/"; }],
+]) {
+  test(`a submitted tab that Auto Apply did not open stays when it ${name}`, async () => {
+    const w = await groupedTab(title);
+    change(w);
+    assert.equal(await w.q.closeGrouped(900, FORM, 0), false);
+    assert.ok(w.tabs.has(900));
+  });
+}
 
 test("a submit the server didn't take leaves the tab as it was and says so", async () => {
   const w = world({ queued: 1 });
@@ -812,6 +851,71 @@ test("a submit on another posting in a queue tab never marks the queued job as s
   const other = await submitOn("https://job-boards.greenhouse.io/acme/jobs/222");
   assert.equal(other.some((p) => p.includes(job(1))), false);
   assert.ok(other.includes(`/jobs/${job(9)}/applied`));
+});
+
+test("a recorded submit opens Application Submitted on the page, and nothing when the server did not record it", async () => {
+  const url = "https://job-boards.greenhouse.io/acme/jobs/111";
+  const queued = { jobId: job(1), url, state: "ready", sites: ["greenhouse.io"], landed: true, frames: {} };
+  const submit = async ({ inQueue, refuse, group = -1, refuseAnswers, appearance, webUrl = "https://hire.example", title = "Role" }) => {
+    const { window } = new JSDOM("<!doctype html><body><p>Thank you for applying</p></body>", { runScripts: "outside-only" });
+    window.matchMedia = () => ({ matches: true });
+    const closed = [];
+    const waits = [];
+    window.eval(`
+      const attach = Element.prototype.attachShadow;
+      Element.prototype.attachShadow = function (options) { window.shadowMode = options.mode; return (window.shadow = attach.call(this, options)); };
+      HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+      HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
+    `);
+    const answers = { "/autofill/me": { applicant_id: APPLICANT }, "/jobs/added-by-link": { job_id: job(9) } };
+    const send = worker(async (address) => {
+      const { pathname } = new URL(address);
+      const status = (refuse && /\/(finish|added-by-link)$/.test(pathname)) || (refuseAnswers && pathname.endsWith("/sent")) ? 503 : 200;
+      return new Response(JSON.stringify(answers[pathname] || {}), { status, headers: { "content-type": "application/json" } });
+    }, { chromeExtra: { scripting: { executeScript: async ({ func, args = [] }) => {
+      window.eval(`(${func})(...${JSON.stringify(args)})`);
+      return [];
+    } }, tabs: { get: async (id) => ({ id, url, groupId: group }), remove: async (id) => { closed.push(id); } }, tabGroups: { get: async () => ({ title: "HireLoop" }) } },
+    local: { webUrl, ...(appearance && { appearance }) }, setTimeout: (fn, ms) => { waits.push(ms); return setTimeout(fn, 0); } });
+    if (inQueue) send.store.session.queueTabs = { 5: structuredClone(queued) };
+    const tab = { tab: { id: 5, windowId: 7, url } };
+    await send({ type: "submitAttempt", job: { company: "Acme", title }, answers: [{ question: "Why us?", answer: "The work." }] }, 5, url, tab);
+    await send({ type: "submitConfirmed", job: { company: "Acme", title } }, 5, url, tab);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const box = window.shadow && window.shadow.querySelector("dialog[open]");
+    return box && {
+      window, box, closed, waits,
+      heading: box.querySelector("h2").textContent,
+      lines: Array.from(box.querySelectorAll("p"), (p) => p.textContent),
+      link: box.querySelector("a") && box.querySelector("a").href,
+    };
+  };
+  const queue = await submit({ inQueue: true });
+  assert.equal(queue.heading, "Application Submitted");
+  assert.deepEqual(queue.lines, ["Role at Acme", "HireLoop recorded it in your Tracker. This tab closes by itself."]);
+  assert.equal(queue.link, `https://hire.example/applications/${job(1)}`);
+  assert.deepEqual(queue.closed, [5]);
+  assert.ok(queue.waits.includes(2000));
+  const grouped = await submit({ inQueue: false, group: 3 });
+  assert.match(grouped.lines[1], /This tab closes by itself\.$/);
+  assert.deepEqual(grouped.closed, [5]);
+  const unsaved = await submit({ inQueue: false, group: 3, refuseAnswers: true });
+  assert.doesNotMatch(unsaved.lines[1], /closes/, "a tab whose answers weren't saved stays");
+  assert.deepEqual(unsaved.closed, []);
+  const own = await submit({ inQueue: false });
+  assert.deepEqual(own.closed, []);
+  assert.deepEqual(own.lines, ["Role at Acme", "HireLoop recorded it in your Tracker."]);
+  assert.equal(own.link, `https://hire.example/applications/${job(9)}`);
+  assert.equal(own.window.shadowMode, "closed", "the page can't read it, and its words never count as a confirmation");
+  own.box.querySelector("button").click();
+  assert.equal(own.window.document.documentElement.querySelectorAll("#jfh-submitted-host").length, 0, "Done takes it away");
+  assert.equal(own.box.className, "dark", "follows the computer until a look is picked");
+  assert.equal((await submit({ inQueue: false, appearance: "light" })).box.className, "light");
+  const hostile = await submit({ inQueue: false, title: "<img src=x onerror=alert(1)>" });
+  assert.equal(hostile.box.querySelector("img"), null);
+  assert.equal((await submit({ inQueue: false, webUrl: "javascript:alert(1)" })).link, null);
+  assert.ok(!(await submit({ inQueue: true, refuse: true })));
+  assert.ok(!(await submit({ inQueue: false, refuse: true })));
 });
 
 test("formUrl: a Paylocity and a Jobvite posting open on their form", () => {

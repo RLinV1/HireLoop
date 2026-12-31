@@ -346,7 +346,7 @@ final class AppModel {
         guard let deck else { return }
         Task {
             await deck.swipe(direction)
-            if direction == .right { refreshStats() }
+            if direction == .right, tab == .autoApply { refreshStats() }
         }
     }
 
@@ -354,7 +354,7 @@ final class AppModel {
         guard let deck else { return }
         Task {
             await deck.undo()
-            refreshStats()
+            if tab == .autoApply { refreshStats() }
         }
     }
 

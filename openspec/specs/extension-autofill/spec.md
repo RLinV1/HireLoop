@@ -869,6 +869,17 @@ The scan SHALL read an element with `role="combobox"` as a list to pick from whe
 - **WHEN** a `role="combobox"` box holds a text input labelled City
 - **THEN** the scan reports a text field named City, not a list
 
+### Requirement: Drawn radio buttons are read by what people see
+The extension SHALL read a radio input the page hides as a question when a visible element with the radio role holds it, and SHALL use that element's words as the answer's label. It SHALL skip the question when that element is hidden too.
+
+#### Scenario: A saved No on Rippling's text message question
+- **WHEN** the person saved No to text messages and fills a Rippling form whose radio inputs are hidden inside drawn radio buttons
+- **THEN** "No - I do not consent to receiving text messages" is chosen
+
+#### Scenario: The drawn buttons are hidden
+- **WHEN** the page hides the drawn radio buttons as well
+- **THEN** the question is not filled or listed
+
 ### Requirement: Checkboxes in one named group are one question
 
 The scan SHALL read a `fieldset` or `role="group"` that holds two or more checkboxes and no other control as one question named by the group, whatever name each box has. The question SHALL be required when any box or the group's label is.
@@ -1071,6 +1082,24 @@ A queue tab SHALL speak for its job only on that job's own pages: a site the que
 
 - **WHEN** a queue tab moves from the job's form to that posting's confirmation page, or the same posting under another address of its hiring system
 - **THEN** the tab still speaks for the queued job
+
+### Requirement: Escape folds the panel on the page
+Escape pressed inside the panel on top of the page SHALL fold it to its icon and SHALL put the cursor back in the page's own box it was in, or on the icon when there is none. In Chrome's side panel Escape SHALL do nothing.
+
+#### Scenario: Escape after typing on the page
+- **WHEN** the cursor was in a box on the page, the person opened the panel and presses Escape in it
+- **THEN** the panel folds and the cursor is in that box again
+
+### Requirement: A shortcut opens or closes HireLoop
+The extension SHALL offer a command that opens or closes HireLoop where the person chose to have it, with no keys set until the person picks them. It SHALL never fill the page and SHALL never close HireLoop opened as a tab.
+
+#### Scenario: The side panel is open
+- **WHEN** the person presses the shortcut with the side panel open in that window
+- **THEN** the side panel closes
+
+#### Scenario: On top of the page
+- **WHEN** the person chose on top of the page and presses the shortcut twice
+- **THEN** the panel opens and then folds
 
 ### Requirement: Sign-in guesses sent at once count against the brake
 
@@ -1297,6 +1326,17 @@ The extension SHALL, on a Workday skills prompt that already holds pills, add ea
 
 - **WHEN** every saved skill is already a pill
 - **THEN** nothing is searched or changed
+
+### Requirement: The Claude token never reaches a panel on a website
+The panel on top of a page SHALL NOT show, make, copy or revoke the personal Claude token, and the extension SHALL refuse those requests from a frame. The panel SHALL say to use Chrome's side panel or HireLoop's website instead.
+
+#### Scenario: Settings on top of a job site
+- **WHEN** the person opens Settings in the panel on top of a page
+- **THEN** Connect Your AI has no Copy Prompt button and says where to get the prompt
+
+#### Scenario: The side panel
+- **WHEN** the person opens Settings in Chrome's side panel
+- **THEN** Copy Prompt works as before
 
 ### Requirement: A Workday skill is searched and picked from results of its own search
 
@@ -1559,6 +1599,17 @@ When a queue tab first lands on a page with no application form, and every Apply
 - **WHEN** the applicant presses Fill on a tab that is not the queue's
 - **THEN** the tab is not navigated
 
+### Requirement: A server error does not end the wait for a code
+While the extension waits for an emailed code, a 5xx answer or a lost connection SHALL NOT end the wait. The extension SHALL look again after 10 seconds, then every 20, inside the same 2 minutes, and the panel SHALL say "Still looking for your code". A 409 or 429 answer or a sign-out SHALL end the wait.
+
+#### Scenario: The server comes back
+- **WHEN** one look fails with a 503 and the next one finds the code
+- **THEN** the code is filled
+
+#### Scenario: Too many tries
+- **WHEN** the server answers 429
+- **THEN** the extension stops looking by itself
+
 ### Requirement: A followed link stays with the posting's company
 
 The address SHALL be followed only on the page's own host name and company (and not another posting), or from a company's own site to a known hiring system the extension may open. No link SHALL be followed from Jobvite `/careers/`, Dayforce `CandidatePortal`, SuccessFactors, `myworkdaysite.com` or Paylocity.
@@ -1784,19 +1835,27 @@ The extension SHALL match a label without its "(required)".
 - **THEN** it gets the saved street address
 
 ### Requirement: A submitted queue tab closes by itself
-Four seconds after the server records a queue tab's submit, the extension SHALL
-close that tab. It SHALL leave the tab open when the server did not record the
+Two seconds after the server records a queue tab's submit, the extension SHALL
+close that tab. It SHALL close any other tab in the HireLoop tab group the same way. It SHALL leave the tab open when the server did not record the
 submit or when the tab went to another site or another job meanwhile. A change
 after the `?` of the same page that names no other job SHALL NOT keep it open.
 It SHALL close even as the only tab in its window.
 
 #### Scenario: Submitted
 - **WHEN** the applicant submits a queue tab's form and the server records it
-- **THEN** the confirmation shows for four seconds and the tab closes
+- **THEN** the confirmation shows for two seconds and the tab closes
 
 #### Scenario: The server did not record it
 - **WHEN** the server can't be told about the submit
 - **THEN** the tab stays open and its badge says so
+
+#### Scenario: A tab Auto Apply did not open
+- **WHEN** a job's Apply link opened a new tab in the HireLoop group and its submit is recorded
+- **THEN** that tab closes after two seconds
+
+#### Scenario: A tab outside the group
+- **WHEN** the applicant submits in their own tab, or in a group of their own
+- **THEN** the tab stays open
 
 #### Scenario: Alone in its window
 - **WHEN** the submitted tab is the only one in its window
@@ -1807,8 +1866,34 @@ It SHALL close even as the only tab in its window.
 - **THEN** the tab closes
 
 #### Scenario: Another job on the same page
-- **WHEN** the applicant opens a job named by a different `jobId` within the four seconds
+- **WHEN** the applicant opens a job named by a different `jobId` within the two seconds
 - **THEN** the tab stays open
+
+### Requirement: The page says the application was submitted
+Once the server has recorded a submit, the extension SHALL open an Application Submitted pop-up on that tab's page. It SHALL name the job, say HireLoop recorded it, and link to the job in the Tracker when the server names its website. It SHALL follow the panel's Appearance setting. It SHALL stay until the person closes it or the tab closes. It SHALL NOT open when the server did not record the submit.
+
+#### Scenario: An Auto Apply tab
+- **WHEN** a queue tab's submit is recorded and the tab is about to close
+- **THEN** the pop-up also says that the tab closes by itself
+
+#### Scenario: A form outside the queue
+- **WHEN** the applicant submits a form they filled in their own tab and it is recorded
+- **THEN** the pop-up opens, and the tab stays open
+
+#### Scenario: The person closes it
+- **WHEN** the person presses Done or Esc
+- **THEN** the pop-up goes and the page can be used
+
+#### Scenario: The server is down
+- **WHEN** the server can't be told about the submit
+- **THEN** no pop-up opens
+
+### Requirement: Rippling's confirmation address is known
+The extension SHALL count a Rippling application address with `step=confirmation` as a confirmation, so a recorded queue tab there closes even when the address gained the job's id.
+
+#### Scenario: The address gains a job id
+- **WHEN** a recorded Rippling tab goes from `?step=application` to `?jobBoardSlug=loop&jobId=<id>&step=confirmation`
+- **THEN** the tab closes
 
 ### Requirement: The Auto Apply count follows the queue
 The web app's sidebar SHALL read the number of queued jobs again when the page
@@ -1817,6 +1902,21 @@ changes and when the applicant returns to the tab.
 #### Scenario: A job submitted in another tab
 - **WHEN** the applicant submits the last queued job and returns to HireLoop
 - **THEN** the sidebar shows no count
+
+### Requirement: Next goes to the next field that needs the person
+After a fill, a Next button under Needs you and the shortcut Alt+Shift+N SHALL scroll to the next field that still needs an answer and put the cursor in it, in page order, starting again at the top after the last one. They SHALL NOT fill, tick or press anything.
+
+#### Scenario: Two fields left
+- **WHEN** two fields need the person and they press Next three times
+- **THEN** the cursor goes to the first, the second and the first again
+
+#### Scenario: A field answered since
+- **WHEN** the person answers a field and presses Next
+- **THEN** the cursor goes to the open field after it
+
+#### Scenario: Nothing left
+- **WHEN** no field needs the person
+- **THEN** there is no Next button and the shortcut does nothing
 
 ### Requirement: The user can close HireLoop on a tab
 On top of the page, the folded icon and the panel SHALL each carry a button that
@@ -2068,6 +2168,21 @@ The job text Add to Tracker saves SHALL leave out the page's menus, footers, for
 - **WHEN** the user presses Add to Tracker on a job page with a menu, a footer and an application form
 - **THEN** the saved description holds the job's text and none of those
 
+### Requirement: The toolbar icon shows what still needs the person
+After a fill outside Auto Apply, the toolbar icon SHALL show how many fields and written questions of that tab still need the person, and a check mark when none do. It SHALL follow their answers, and SHALL be cleared when the tab opens another page and at sign-out. Auto Apply's tabs SHALL keep their own marks.
+
+#### Scenario: Two fields left
+- **WHEN** a fill leaves two fields and the person answers one
+- **THEN** the icon shows 2 and then 1
+
+#### Scenario: The form is done
+- **WHEN** nothing needs the person any more
+- **THEN** the icon shows a check mark
+
+#### Scenario: Another page
+- **WHEN** the tab opens another page
+- **THEN** the icon shows nothing
+
 ### Requirement: Add to Tracker never sends the address of an ordinary page
 To decide whether to offer Add to Tracker, the panel SHALL NOT send the server the address of a page that doesn't look like a job.
 
@@ -2277,6 +2392,25 @@ A field marked as needing the applicant SHALL turn green, and count as already f
 - **WHEN** the applicant answers a field marked red
 - **THEN** its mark turns green and the panel no longer lists it under Needs you
 
+### Requirement: Clear takes back what HireLoop filled
+After a fill the review SHALL offer Clear What HireLoop Filled. It SHALL blank only the fields the fill set, or HireLoop AI wrote, that the person has not changed since, and untick only the boxes HireLoop ticked. It SHALL leave a field the page can't blank as it is and name it. It SHALL NOT press anything that sends the form or moves it on.
+
+#### Scenario: The wrong form
+- **WHEN** the person presses Clear after a fill
+- **THEN** the filled fields are blank, the ticked boxes are unticked, and what the page or the person had put there stays
+
+#### Scenario: A field the person changed
+- **WHEN** the person edited a filled field and presses Clear
+- **THEN** that field keeps their text
+
+#### Scenario: A choice the page can't blank
+- **WHEN** a filled question is a pair of radio buttons
+- **THEN** it keeps its answer and the panel names it for the person to change
+
+#### Scenario: An Auto Apply tab
+- **WHEN** the person presses Clear on a queued job's form that was ready to submit
+- **THEN** HireLoop does not submit it and the job shows Needs you
+
 ### Requirement: The saved disability answer covers accommodation questions
 For an applicant who saved that they have no disability, a fill SHALL answer No to whether they request an accommodation, and N/A in a details box that asks for it, both marked to check. With any other answer it SHALL leave both blank.
 
@@ -2316,8 +2450,8 @@ The extension SHALL require `https://*/*` at install and SHALL NOT show a choice
 - **WHEN** no queued job's site may be opened
 - **THEN** nothing opens and the page says how to change Site access
 
-### Requirement: Auto Apply signs in once with the saved account
-In a tab Auto Apply opened, with Create Accounts for Me on, a fill SHALL press Sign In on a form holding the site's one saved account. It SHALL press once for each site and account until that site lets the applicant in. It SHALL NOT press with a CAPTCHA, a code box, an error on the page, somebody typing, more than one Sign In button, or in any other tab.
+### Requirement: A fill signs in once with the saved account
+In a tab where the person pressed Fill or Auto Apply opened the job, with Create Accounts for Me on, a fill SHALL press Sign In on a form holding the site's one saved account. It SHALL press once for each site and account until that site lets the applicant in. It SHALL NOT press with a CAPTCHA, a code box, an error on the page, somebody typing, more than one Sign In button, or in a queue tab that was refilled after a restart.
 
 #### Scenario: A queued job behind a sign-in
 
@@ -2332,7 +2466,12 @@ In a tab Auto Apply opened, with Create Accounts for Me on, a fill SHALL press S
 #### Scenario: A tab the applicant opened
 
 - **WHEN** the applicant presses Fill on a Sign In form outside Auto Apply
-- **THEN** the boxes are filled and Sign In is left to them
+- **THEN** the boxes are filled and Sign In is pressed once
+
+#### Scenario: Workday opens the next page
+
+- **WHEN** Workday loads the application after the press
+- **THEN** that page is filled without another press of Fill
 
 ### Requirement: Submit Without Review sends queued jobs with no one stepping in
 With Submit Without Review and Submit for me both on, read fresh for each form, Auto Apply SHALL submit a queued job's filled form with answers HireLoop AI wrote. On Workday it SHALL press Save and Continue once on each filled step, then Submit. It SHALL stop for a bot check, a password or code box, a field with no known answer, a draft with a blank to fill, or the person typing.
@@ -2396,6 +2535,21 @@ When Workday loads the page again between steps of the application the extension
 #### Scenario: The page reloads after Save and Continue
 - **WHEN** the applicant filled a Workday step and the next step comes with a new page load
 - **THEN** that step fills by itself
+
+### Requirement: Workday's sign-in page counts as its job
+On a Workday `/login` page whose `redirect` names a job page on the same site, the extension SHALL look up, save and follow that job page's address. A redirect to another site SHALL be ignored.
+
+#### Scenario: A listed job
+- **WHEN** the panel is open on Workday's sign-in page for a job HireLoop lists
+- **THEN** Add to Tracker is not shown
+
+#### Scenario: Signing in after a fill
+- **WHEN** the person presses Fill on that sign-in page and then signs in to the application
+- **THEN** the application is filled without a second press
+
+#### Scenario: A redirect to another site
+- **WHEN** the sign-in address leads to another site
+- **THEN** the page's own address is used
 
 ### Requirement: A list that needs a real press is opened
 When a closed list button ignores a plain click, the extension SHALL press it as a mouse would, and SHALL treat the hidden select behind it as the same question.

@@ -1,13 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 
 import Link from "@/components/intent-link";
 import { MatchBadge } from "@/components/match-badge";
 import { Reflow } from "@/components/reflow";
+import { PickBox } from "@/components/selection-bar";
+import { Checkbox } from "@/components/shadcn/checkbox";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
+import { Tip } from "@/components/ui/tip";
 import { cn } from "@/lib/cn";
 
 import { LocalDate } from "../local-time";
@@ -19,6 +22,7 @@ import { setApplicationStage, type PickableStage } from "./actions";
 import { ApplicationTile } from "./application-tile";
 import { moveOf } from "./board-moves";
 import { ClosedSavedControl } from "./closed-saved";
+import { useTrackerPick } from "./pick";
 import { applicationHref, sortApplications } from "./query";
 import { useApplicationsQuery } from "./view-switcher";
 
@@ -52,6 +56,11 @@ const saveStage = (id: string, stage: PickableStage) =>
  * failure puts the card back and toasts the API's message, as the menu does.
  * Every move toasts "Moved to ..." with Undo and never asks first.
  *
+ * CARDS ARE PICKED with a box in their corner, or a whole column with the box
+ * in its header (Raymond, 2026-12-30), for the list's selection bar: Status
+ * and Delete (./pick.tsx). A card's box shows under the pointer or the
+ * keyboard, always on a touch screen, and on every card while any is picked.
+ *
  * `moved` holds the cards shown in their new column until the server's read
  * arrives (a new `applications` prop), so a card never flashes back to its
  * old column between the write and the refresh.
@@ -65,6 +74,9 @@ function ApplicationCard({
   href,
   delay,
   dragging,
+  picked,
+  picking,
+  onPick,
   onDragStart,
   onDragEnd,
 }: {
@@ -72,6 +84,9 @@ function ApplicationCard({
   href: string;
   delay: number;
   dragging: boolean;
+  picked: boolean;
+  picking: boolean;
+  onPick: (on: boolean) => void;
   onDragStart: ((event: DragEvent) => void) | null;
   onDragEnd: () => void;
 }) {
@@ -86,16 +101,17 @@ function ApplicationCard({
       onDragStart={onDragStart ?? undefined}
       onDragEnd={onDragEnd}
       className={cn(
-        "hover:border-ink-meta hover:shadow-lift ease-glide animate-rise relative flex flex-col gap-1.5 p-2.5 transition-[transform,box-shadow,border-color,opacity] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99]",
+        "hover:border-ink-meta hover:shadow-lift ease-glide animate-rise group/card relative flex flex-col gap-1.5 p-2.5 transition-[transform,box-shadow,border-color,opacity] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99]",
         onDragStart && "cursor-grab",
         dragging && "opacity-40",
+        picked && "border-brand hover:border-brand",
       )}
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className="flex items-start gap-2.5">
         <ApplicationTile application={item} size="sm" muted={closed} />
         <div className="min-w-0 flex-1">
-          <h3 className="text-label text-ink line-clamp-2 leading-4.5">
+          <h3 className="text-label text-ink leading-4.5 wrap-break-word">
             <Link
               href={href}
               draggable={false}
@@ -105,6 +121,22 @@ function ApplicationCard({
             </Link>
           </h3>
           <p className="text-note text-ink-meta truncate">{item.company}</p>
+        </div>
+        <div
+          className={cn(
+            "relative z-10 transition-opacity duration-150",
+            !picking &&
+              "opacity-0 group-hover/card:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100",
+          )}
+        >
+          <PickBox>
+            <Checkbox
+              className="border-ink-meta"
+              checked={picked}
+              onCheckedChange={(on) => onPick(on === true)}
+              aria-label={`Select ${item.role} at ${item.company}`}
+            />
+          </PickBox>
         </div>
       </div>
 
@@ -136,6 +168,16 @@ export function ApplicationsBoard({ applications }: { applications: Application[
   });
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<StageKey | null>(null);
+  const { picked: chosen, setPicked, setShown } = useTrackerPick();
+  useEffect(() => {
+    setShown(
+      applications.map(({ id, role, stage, storedStage }) => ({ id, role, stage, storedStage })),
+    );
+  }, [applications, setShown]);
+  const picking = applications.some((app) => chosen.has(app.id));
+  function pick(ids: string[], on: boolean) {
+    setPicked(on ? [...chosen, ...ids] : [...chosen].filter((id) => !ids.includes(id)));
+  }
 
   if (moved.source !== applications) setMoved({ source: applications, to: {} });
 
@@ -204,6 +246,8 @@ export function ApplicationsBoard({ applications }: { applications: Application[
           const StageIcon = STAGE_ICON[stage];
           const title = STAGE_LABEL[stage];
           const items = shown.filter((item) => item.stage === stage);
+          const pickedHere = items.filter((item) => chosen.has(item.id)).length;
+          const selectLabel = `${pickedHere > 0 ? "Unselect" : "Select"} All in ${title}`;
           const verdict = dragged ? moveOf(dragged.stage, stage) : null;
 
           return (
@@ -252,6 +296,24 @@ export function ApplicationsBoard({ applications }: { applications: Application[
                 >
                   {items.length}
                 </span>
+                {items.length > 0 && (
+                  <Tip label={selectLabel}>
+                    <span className="ml-auto flex">
+                      <Checkbox
+                        className="border-ink-meta bg-panel"
+                        checked={pickedHere === items.length}
+                        indeterminate={pickedHere > 0 && pickedHere < items.length}
+                        onCheckedChange={() =>
+                          pick(
+                            items.map((item) => item.id),
+                            pickedHere === 0,
+                          )
+                        }
+                        aria-label={selectLabel}
+                      />
+                    </span>
+                  </Tip>
+                )}
               </header>
 
               {items.length > 0 ? (
@@ -265,6 +327,9 @@ export function ApplicationsBoard({ applications }: { applications: Application[
                           href={applicationHref(item.id)}
                           delay={column * 30 + Math.min(row, 5) * 40}
                           dragging={dragId === item.id}
+                          picked={chosen.has(item.id)}
+                          picking={picking}
+                          onPick={(on) => pick([item.id], on)}
                           onDragStart={
                             movable
                               ? (event) => {

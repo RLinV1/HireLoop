@@ -87,7 +87,11 @@ Python tooling.
   question's empty box gets a small **Autofill with HireLoop AI** button in
   its top right corner, and a note under it. One real press drafts that one
   answer into the box for the user to edit (`GET /autofill/ai` picks the
-  writer). A box with text never gets one, nor do cover letter fields or
+  writer). The other exception is the **Application Submitted** pop-up: once the
+  server has recorded a submit, it opens over the page until the person closes
+  it or the tab closes (Raymond asked for it, 2026-12-30; `saySubmitted` in
+  `background.js`). Keep its shadow root closed: its words would otherwise read
+  as the page's own confirmation. A box with text never gets one, nor do cover letter fields or
   questions that check for a bot. With **Answer Written Questions
   Automatically** (Settings, on by default, Raymond's call, 2026-12-26) Fill
   also drafts every empty one by itself, except a follow-up ("If yes, ..."); off, nothing is drafted until the
@@ -100,10 +104,12 @@ Python tooling.
   Workday's Submit. A CAPTCHA, a code box, a password box, a field with no
   known answer or the person typing still stops it. The buttons and tracking have no off setting
   (Raymond's call, 2026-12-27). Otherwise it
-  never presses Next. It presses Sign In only in a tab Auto Apply opened, once
-  for each site and saved account until that site lets it in, under the same
-  setting and guards as Create Account (Raymond's call, 2026-12-27;
-  `pressSignIn`). It presses Create Account only for Create
+  never presses Next. It presses Sign In once
+  for each site and saved account until that site lets it in, in any tab where
+  the person pressed Fill or Auto Apply opened the job, under the same
+  setting and guards as Create Account (Raymond's calls, 2026-12-27 and
+  2026-12-30; `pressSignIn`). The panel's Settings shows that one setting too,
+  as Create Accounts and Sign In for Me; the server keeps it. It presses Create Account only for Create
   Accounts for Me (on by default, Raymond's call, 2026-12-25): a form it
   filled from the account saved on the server, every required box filled, no
   CAPTCHA or code box, one button, once for each saved account, not while the person is typing there, the setting read fresh. It presses Submit only
@@ -359,8 +365,8 @@ of its files. When you learn something the hard way, write it into the nearest
   release pull request that the Release workflow merges and releases every
   Monday (one version per week, not per update); never merge or edit it by
   hand. Never edit a `version` field or `CHANGELOG.md` by hand.
-- **A `feat` pull request's description has a `What's New: <sentence>` line**
-  for users, in plain English, at most 100 characters, or `What's New: none`.
+- **A `feat` or `fix` pull request's description has a `What's New: <title>. <detail>` line**
+  for users, in plain English, at most 240 characters, or `What's New: none`.
   The Versions check fails without it, and the app's What's New panel shows it
   (`docs/releases.md`, "What's New, in plain English").
 - Never credit an AI tool in a commit, pull request or comment: no

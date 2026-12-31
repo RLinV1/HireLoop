@@ -28,6 +28,8 @@
   const MAX_SKIP = 100;
   /** The most closed jobs remembered for the web app's Tab Closed row. */
   const MAX_CLOSED = 50;
+  const GROUP = "HireLoop";
+  const CLOSE_MS = 2000;
   const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const OPEN_STATES = new Set(["filling", "ready", "needs_you"]);
   /** Second-level names under a country code, so jobs.example.co.uk is example.co.uk. */
@@ -276,7 +278,7 @@
           }
         }
         const groupId = await deps.tabs.group({ tabIds: [tab.id], createProperties: { windowId: tab.windowId } });
-        await deps.tabGroups.update(groupId, { title: "HireLoop", color: "purple" });
+        await deps.tabGroups.update(groupId, { title: GROUP, color: "purple" });
       } catch {
         return;
       }
@@ -696,13 +698,30 @@
       });
     }
 
-    async function closeApplied(tabId, from, wait = 4000) {
+    async function groupHolds(tab) {
+      if (!tab || !(tab.groupId >= 0)) return false;
+      try {
+        return (await deps.tabGroups.get(tab.groupId)).title === GROUP;
+      } catch {
+        return false;
+      }
+    }
+
+    const inGroup = async (tabId) => groupHolds(await deps.tabs.get(tabId).catch(() => null));
+
+    async function closeApplied(tabId, from, wait) {
       const jobId = await appliedJob(tabId);
-      if (!jobId || !from) return false;
+      return Boolean(jobId) && closeAfter(tabId, from, async () => (await appliedJob(tabId)) === jobId, wait);
+    }
+
+    const closeGrouped = (tabId, from, wait) => closeAfter(tabId, from, groupHolds, wait);
+
+    async function closeAfter(tabId, from, still, wait = CLOSE_MS) {
+      if (!from) return false;
       await new Promise((resolve) => setTimeout(resolve, wait));
       return serial(async () => {
         const tab = await deps.tabs.get(tabId).catch(() => null);
-        if (!tab || !tab.url || tab.pendingUrl || (await appliedJob(tabId)) !== jobId) return false;
+        if (!tab || !tab.url || tab.pendingUrl || !(await still(tab))) return false;
         if (!sameForm(tab.url, from) && !deps.confirmed(tab.url)) return false;
         return deps.tabs.remove(tabId).then(() => true, () => false);
       });
@@ -728,7 +747,7 @@
       return entry && entry.state === "applied" ? entry.jobId : null;
     }
 
-    return { open, status, show, close, loaded, filled, stuck, submitted, closeApplied, removed, isQueueTab, appliedJob, openJob };
+    return { open, status, show, close, loaded, filled, stuck, submitted, closeApplied, closeGrouped, inGroup, removed, isQueueTab, appliedJob, openJob };
   }
 
   return { create, fillState, formUrl, resumeOf, submitFrame, MAX_TABS, REASONS, SUBMIT_WAITS };

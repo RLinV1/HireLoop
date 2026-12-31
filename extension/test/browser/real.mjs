@@ -689,13 +689,30 @@ await check("create account again on the same site: the saved password is reused
   assert.equal(list.length, 1);
 });
 
-await check("sign in: the site's sign-in form gets the saved email and password", async () => {
+const signInPresses = (page) => page.evaluate(() => {
+  window.presses = 0;
+  document.querySelectorAll("[data-automation-id='click_filter'], [data-automation-id='signInSubmitButton']").forEach((el) => el.addEventListener("click", () => window.presses++));
+});
+
+await check("sign in: the site's sign-in form gets the saved email and password, and Sign In is pressed once", async () => {
   const page = await open("workday-sign-in.html");
+  await signInPresses(page);
   await fill(page);
   assert.equal(await val(page, "#si-email"), PERSON.email);
   assert.equal(await val(page, "#si-pw"), siteAccount.password);
-  assert.ok((await panelText(page)).includes("Press the site's Sign In button yourself"));
+  assert.ok((await panelText(page)).includes("HireLoop pressed Sign In for you."));
+  assert.equal(await page.evaluate(() => window.presses), 1);
   noSubmits();
+});
+
+await check("sign in again: a form that comes back is filled but not pressed", async () => {
+  const page = await open("workday-sign-in.html");
+  await signInPresses(page);
+  await fill(page);
+  assert.equal(await val(page, "#si-pw"), siteAccount.password);
+  const text = await panelText(page);
+  assert.ok(text.includes("Press the site's Sign In button yourself") && text.includes("already pressed it once"), text.slice(0, 300));
+  assert.equal(await page.evaluate(() => window.presses), 0);
 });
 
 await check("change password form: left alone", async () => {

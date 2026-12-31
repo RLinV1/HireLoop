@@ -389,15 +389,60 @@ test("the look names Chrome's page and the stored time, never what the message s
   assert.ok(!JSON.stringify(w.store).includes(FOUND.code), "the code is never stored");
 });
 
-test("a look says when the switch is off, and passes other refusals on as errors", async () => {
+test("a look says when the switch is off, tries a server error again, and passes other refusals on as errors", async () => {
   const w = signedUp({ statuses: { [ROUTE]: 409 } });
   await w.signUp();
   assert.deepEqual({ ...(await w.send({ type: "codeLook" }, 1, SITE)).data }, { off: true });
-  for (const status of [429, 502]) {
+  for (const status of [401, 429]) {
     await w.signUp();
     w.statuses[ROUTE] = status;
-    assert.equal((await w.send({ type: "codeLook" }, 1, SITE)).ok, false);
+    assert.equal((await w.send({ type: "codeLook" }, 1, SITE)).ok, false, String(status));
   }
+  for (const status of [500, 502, 503]) {
+    await w.signUp();
+    w.statuses[ROUTE] = status;
+    assert.deepEqual({ ...(await w.send({ type: "codeLook" }, 1, SITE)).data }, { retry: true, wait: 10000 }, String(status));
+  }
+});
+
+for (const [name, broken] of [
+  ["a server error", (j) => { j.statuses[ROUTE] = 503; return () => { delete j.statuses[ROUTE]; }; }],
+  ["a server that can't be reached", (j) => { const answer = j.all[ROUTE]; j.all[ROUTE] = () => { throw new TypeError("Failed to fetch"); }; return () => { j.all[ROUTE] = answer; }; }],
+]) {
+  test(`${name} waits 10 seconds, then 20 each time, and the code is still filled`, async (t) => {
+    let answer = NOTHING;
+    const j = await journey(t, { answer: () => answer });
+    const mend = broken(j);
+    const page = await j.load();
+    assert.equal(j.status(), "retrying");
+    for (let i = 0; i < 14; i++) await j.pass(5000);
+    assert.deepEqual(j.times(), [0, 10000, 30000, 50000, 70000]);
+    mend();
+    for (let i = 0; i < 8; i++) await j.pass(5000);
+    assert.equal(j.status(), "waiting");
+    answer = FOUND;
+    await j.pass(5000);
+    assert.equal(page.value(), "482913");
+  });
+}
+
+test("a server that stays down is asked for 2 minutes only", async (t) => {
+  const j = await journey(t);
+  j.statuses[ROUTE] = 502;
+  await j.load();
+  for (let i = 0; i < 60; i++) await j.pass(5000);
+  assert.deepEqual(j.times(), [0, 10000, 30000, 50000, 70000, 90000, 110000]);
+  assert.equal(j.status(), "none");
+});
+
+test("a reload during the back-off waits it out", async (t) => {
+  const j = await journey(t);
+  j.statuses[ROUTE] = 502;
+  await j.load();
+  await j.pass(2000);
+  await j.load();
+  for (let i = 0; i < 9; i++) await j.pass(1000);
+  assert.deepEqual(j.times(), [0, 10000]);
 });
 
 test("a finished page load gets the code files only in a signed-up tab that isn't Auto Apply's", async () => {

@@ -99,6 +99,7 @@ Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):
 | PUT | `/applicants/{id}/applications/{job_id}/stage` | The stage menu |
 | GET | `/applicants/{id}/events` | Accepted events, soonest first. `?status=proposed` lists emails waiting for review |
 | POST | `/applicants/{id}/applications/{job_id}/events` | Create Event |
+| DELETE | `/applicants/{id}/applications/{job_id}/record` | Delete an application at any stage, with its events and answers. A job already applied to is left as skipped, so Auto Apply never applies twice |
 | DELETE | `/applicants/{id}/events/{event_id}` | Delete an event. The stage stays |
 | GET | `/applicants/{id}/emails` | Every email event, newest first |
 | PUT | `/applicants/{id}/emails/read` | Mark emails read |
@@ -165,7 +166,9 @@ from Suggest Stage Changes From Gmail: neither switch turns the other on.
   1. HireLoop filled a Create Account form with the saved account, and that tab,
      on the same hostname, within 15 minutes, shows a code box. Every 5 seconds
      for at most 2 minutes, one code for each sign-up. A reload does not start
-     the 2 minutes again.
+     the 2 minutes again. After a 5xx answer or a lost connection it waits 10
+     seconds, then 20 each time, and the panel says "Still looking for your code"; a 409 or a
+     429 ends it.
   2. The user presses the envelope in the extension's top bar: one check of the
      last 15 minutes (`wide`).
 - **What it asks Gmail for.** The first way: mail from the page's own domain or

@@ -63,7 +63,8 @@ no cover letter; write one on the Cover Letters page.
 
 Open the HireLoop side panel's Settings, or the web app's Settings > AI
 Models. Under **Connect Your AI**, press **Copy Prompt** beside Claude and
-paste it into Claude. The prompt holds the server address, a new personal
+paste it into Claude. With HireLoop on top of a page, the panel says to use one of
+those instead, so the token never reaches a website. The prompt holds the server address, a new personal
 token and what to do in each Claude app. The screen never shows it, since it
 holds the token.
 

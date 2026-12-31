@@ -8,9 +8,16 @@ import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format-date";
-import releases from "@/lib/whats-new.json";
+import data from "@/lib/whats-new.json";
 
-const headline = (changes: string[]) => changes[0].replace(/\.$/, "");
+type Release = { version: string; date: string; changes: string[]; fixes?: string[] };
+
+const releases: Release[] = data;
+
+function parts(change: string) {
+  const [, title, detail] = /^(.+?[.?!]["”]?)\s+(.+)$/.exec(change) ?? [null, change, ""];
+  return { title: title.replace(/\.$/, ""), detail };
+}
 
 export function WhatsNewDialog({
   open,
@@ -25,7 +32,7 @@ export function WhatsNewDialog({
       <DialogContent
         ref={popup}
         initialFocus={popup}
-        className="h-[min(40rem,calc(100dvh-2rem))] gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        className="h-[min(40rem,calc(100dvh-2rem))] gap-0 overflow-hidden p-0 sm:max-w-[min(56rem,calc(100%-2rem))]"
       >
         <DialogHeader className="border-border-subtle border-b px-5 py-3.5">
           <DialogTitle>What&apos;s New</DialogTitle>
@@ -38,13 +45,14 @@ export function WhatsNewDialog({
 
 function Releases() {
   const [picked, setPicked] = useState(releases[0]);
-  const [, ...more] = picked.changes;
+  const [first, ...more] = picked.changes;
+  const lead = parts(first);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col-reverse sm:flex-row">
       <nav
         aria-label="All Updates"
-        className="border-border-subtle max-h-44 shrink-0 overflow-y-auto border-t p-2 sm:max-h-none sm:w-56 sm:border-t-0 sm:border-r"
+        className="border-border-subtle max-h-44 shrink-0 overflow-y-auto border-t p-2 sm:max-h-none sm:w-64 sm:border-t-0 sm:border-r"
       >
         <ul className="flex flex-col gap-0.5">
           {releases.map((release) => {
@@ -64,7 +72,7 @@ function Releases() {
                     {formatDate(release.date)}
                   </span>
                   <span className="text-label line-clamp-2 font-medium">
-                    {headline(release.changes)}
+                    {parts(release.changes[0]).title}
                   </span>
                 </button>
               </li>
@@ -85,15 +93,34 @@ function Releases() {
             Version {picked.version}
           </Badge>
         </p>
-        <h3 id="release-headline" className="text-title text-ink mt-2 text-balance">
-          {headline(picked.changes)}
+        <h3 id="release-headline" className="text-title text-ink mt-2">
+          {lead.title}
         </h3>
+        {lead.detail && <p className="text-body text-ink-muted mt-1.5">{lead.detail}</p>}
         {more.length > 0 && (
-          <ul className="text-body text-ink-muted marker:text-ink-subtle mt-4 flex list-disc flex-col gap-2 pl-5">
-            {more.map((change) => (
-              <li key={change}>{change}</li>
-            ))}
+          <ul className="mt-5 flex flex-col gap-4">
+            {more.map((change) => {
+              const { title, detail } = parts(change);
+              return (
+                <li key={change}>
+                  <p className="text-body text-ink font-medium">{title}</p>
+                  {detail && <p className="text-body text-ink-muted mt-0.5">{detail}</p>}
+                </li>
+              );
+            })}
           </ul>
+        )}
+        {picked.fixes && (
+          <>
+            <h4 className="text-body text-ink border-border-subtle mt-6 border-t pt-5 font-medium">
+              Bug Fixes
+            </h4>
+            <ul className="text-body text-ink-muted marker:text-ink-subtle mt-2 flex list-disc flex-col gap-2 pl-5">
+              {picked.fixes.map((fix) => (
+                <li key={fix}>{fix}</li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </div>

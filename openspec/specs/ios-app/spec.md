@@ -108,6 +108,13 @@ The app SHALL accept an `https://` address anywhere and an `http://` address onl
 - **WHEN** the app starts signed in and the server can't be reached
 - **THEN** it shows a Try again screen and keeps the session, instead of asking for the password again
 
+### Requirement: iOS reads the statistics only for their own tab
+A swipe or an Undo SHALL NOT read the applications again while the Auto Apply tab is out of sight. Opening the tab SHALL read them.
+
+#### Scenario: Ten right swipes on iOS
+- **WHEN** the applicant queues ten jobs and then opens the Auto Apply tab
+- **THEN** the app reads the applications once, for the tab
+
 ### Requirement: Filters narrow the deck
 
 The Swipe tab SHALL offer the Jobs page's filters. A filter that takes its choices from the server SHALL list what the user's server lists, and a chosen value SHALL stay on screen to turn off even when the server no longer lists it. Salary SHALL offer a minimum and a maximum. Within a group any choice SHALL match and groups SHALL combine. A new choice SHALL deal a new deck, and the choices SHALL be kept between launches.
