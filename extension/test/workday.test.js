@@ -644,6 +644,18 @@ describe("Workday", { concurrency: 8 }, () => {
   }
   const SAVED = ["Python", "PostgreSQL", "TypeScript", "Docker"];
 
+  test("a search Workday answers by picking its one match is not waited on", async () => {
+    const { W, run, pills, doc } = await flow((data) => { data.answers.how_heard = "LinkedIn"; });
+    W.search.auto = true;
+    const tree = doc.getElementById("source--source");
+    tree.addEventListener("click", () => doc.querySelectorAll("[data-automation-id=promptPopup]").forEach((p) => p.remove()));
+    W.waited = 0;
+    const results = await run();
+    assert.deepEqual(pills("source--source"), ["LinkedIn"]);
+    assert.equal(results.find((r) => r.d.el.id === "source--source").status, "filled");
+    assert.ok(W.waited < 1500, `waited ${W.waited} ms`);
+  });
+
   test("skills: one already on the page stays, and each saved skill that is missing is added", async () => {
     const { pills, W, result, box, open } = await skillsPage({ saved: SAVED, listed: ["Python", "PostgreSQL", "TypeScript", "Docker", "Docker Swarm"], pre: ["postgresql"] });
     assert.deepEqual(pills("skills--skills").sort(), ["Docker", "Python", "TypeScript", "postgresql"]);

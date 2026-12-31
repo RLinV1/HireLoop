@@ -37,7 +37,7 @@ async function queueTab(press) {
   return q;
 }
 
-async function apply({ settings, cached = settings, answer = "I like careful billing work.", extra = "", answers = {}, refuse = false, again = false, until = (_, states) => states.includes("ready") }) {
+async function apply({ settings, cached = settings, answer = "I like careful billing work.", extra = "", answers = {}, cachedProfile = {}, refuse = false, again = false, until = (_, states) => states.includes("ready") }) {
   const dom = load("workday-short.html", { url: URL_AT }).window;
   Object.defineProperty(dom.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
   if (refuse) dom.__workday.refuse = true;
@@ -45,12 +45,13 @@ async function apply({ settings, cached = settings, answer = "I like careful bil
   const saved = sampleData();
   const data = { ...saved, answers: { ...saved.answers, ...answers }, auto_apply: { submit_for_me: true, create_account_for_me: false, ...settings } };
   const states = [];
+  const firstName = dom.document.querySelector("[id*=firstName], [id*=first]");
   const worked = dom.document.querySelectorAll("[name=worked]");
   const ns = modules();
   ns.review = { show() {} };
   const q = await queueTab(async () => ns.autoSubmit());
   const replies = {
-    bundle: async (m) => (m.fresh ? data : { ...data, auto_apply: { ...data.auto_apply, ...cached } }),
+    bundle: async (m) => (m.fresh ? data : { ...data, profile: { ...data.profile, ...cachedProfile }, auto_apply: { ...data.auto_apply, ...cached } }),
     fillChoices: async () => ({ tickAgreements: true, workdaySkills: true }),
     aiStatus: async () => ({ writer: "local", local: true, claude: false, drafts_left: 20, auto: true }),
     draft: async () => ({ answer, missing: [], placeholders: [] }),
@@ -77,7 +78,7 @@ async function apply({ settings, cached = settings, answer = "I like careful bil
   while (Date.now() < end && !W.submitted && !until(W, states)) await tick(50);
   await tick(1500);
   ns.stopFill();
-  const out = { jobs: (await q.status()).jobs, submitted: W.submitted && { ...W.submitted }, states, presses: [...W.presses], worked: [...worked].map((el) => el.checked) };
+  const out = { jobs: (await q.status()).jobs, submitted: W.submitted && { ...W.submitted }, states, presses: [...W.presses], worked: [...worked].map((el) => el.checked), first: firstName && firstName.value };
   if (ns.stopWatchingSubmit) ns.stopWatchingSubmit();
   dom.close();
   return out;
@@ -120,6 +121,11 @@ describe("Submit Without Review", { concurrency: 6 }, () => {
     const r = await apply({ settings: ON, again: true, until: () => false });
     assert.deepEqual(r.presses, ["My Information", "Application Questions", "Review"]);
     assert.equal(r.submitted.why, "I like careful billing work.");
+  });
+
+  test("an answer saved on the website a moment ago is the one filled", async () => {
+    const r = await apply({ settings: {}, cachedProfile: { first_name: "Old" }, until: (_, states) => states.length > 0 });
+    assert.equal(r.first, sampleData().profile.first_name);
   });
 
   test("a CAPTCHA leaves the job to the person", async () => {

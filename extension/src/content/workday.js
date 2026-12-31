@@ -176,11 +176,16 @@
       if (searchEnter(input)) {
         let none = 0;
         const fresh = await until(ctx, () => {
+          if (landed()) return [];
           const f = promptOptions(input);
           if (real(f).length && changed(f)) return f;
           none = noItems(input).some((n) => !staleNone.has(n)) ? none + 1 : 0;
           return none > NONE_CHECKS ? [] : null;
         }, 4000);
+        if (landed()) {
+          closePrompt(input);
+          return landed();
+        }
         found = real(fresh || promptOptions(input));
         index = choose(found);
       }
