@@ -29,6 +29,7 @@
     { host: /(^|\.)lever\.co$/, path: /\/thanks\/?$/i },
     { host: /(^|\.)ashbyhq\.com$/, path: /\/application\/(success|submitted)\b/i },
     { host: /\.myworkdayjobs\.com$|\.myworkdaysite\.com$/, path: /\/(applicationSubmitted|submitted)\b/i },
+    { host: /(^|\.)rippling\.com$/, path: /\/apply\/?\?(.*&)?step=confirmation(&|$)/i },
     { host: /(^|\.)smartrecruiters\.com$/, path: /\/(confirmation|thank-?you)\b/i },
   ];
 

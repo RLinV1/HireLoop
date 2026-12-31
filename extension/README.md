@@ -483,9 +483,15 @@ known there and a fill you started goes on after you sign in.
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
-extension doesn't add its own for a queue job). The tab closes by itself four
+extension doesn't add its own for a queue job). The tab closes by itself two
 seconds later, and its window with it when it is the only tab there, unless
-your server didn't record the submit or you went to another site in it. A
+your server didn't record the submit or you went to another site in it. Any
+other tab in the **HireLoop** tab group closes the same way after its submit,
+such as one a job's Apply link opened there. A tab outside the group stays. Once
+your server has it, an **Application Submitted** pop-up names the job and links
+to it in your Tracker, on a form you filled yourself too (`saySubmitted` in
+`src/background.js`). It follows
+the panel's Appearance setting. Done, Esc or a press outside it closes it. A
 queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from

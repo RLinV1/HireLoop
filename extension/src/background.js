@@ -1295,6 +1295,87 @@ function badge(tabId, text, title) {
 
 const sentAnything = (note) => Boolean(note && ((note.answers && note.answers.length) || note.resume || note.letter));
 
+function drawSubmitted({ job, closes, link, appearance }) {
+  const ID = "jfh-submitted-host";
+  document.getElementById(ID)?.remove();
+  const host = document.createElement("div");
+  host.id = ID;
+  const shadow = host.attachShadow({ mode: "closed" });
+  const add = (parent, tag, text, attrs = {}) => {
+    const el = document.createElement(tag);
+    if (text) el.textContent = text;
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+    parent.append(el);
+    return el;
+  };
+  const draw = (parent, viewBox, d, width) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", viewBox);
+    const line = document.createElementNS(svg.namespaceURI, "path");
+    for (const [name, value] of Object.entries({ d, fill: "none", stroke: "currentColor", "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" })) line.setAttribute(name, value);
+    svg.append(line);
+    parent.append(svg);
+  };
+  add(shadow, "style", `
+    dialog { --panel: #fff; --well: #f6f7f9; --ink: #0e1320; --muted: #4a5163; --line: #e7e9ee; --edge: #d5d9e1; --brand: #4b3df5; --brand-dark: #3a2de0; --link: #4b3df5; --mint: #14c08a;
+      box-sizing: border-box; width: min(380px, calc(100vw - 32px)); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--well); color: var(--ink); color-scheme: light; text-align: center; overflow-wrap: anywhere;
+      font: 13px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 12px 32px -12px rgb(14 19 32 / .35); }
+    dialog.dark { color-scheme: dark; --panel: #191c26; --well: #090a0f; --ink: #f8f9fc; --muted: #c0c7d4; --line: #3a4152; --edge: #868da0; --brand: #6256f2; --brand-dark: #5347e0; --link: #b0a9ff; }
+    dialog::backdrop { background: rgb(14 19 32 / .5); }
+    header { display: flex; align-items: center; gap: 9px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+    .tile { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: #4b3df5; color: #fff; }
+    .tile svg { width: 18px; height: 18px; }
+    .body { padding: 24px 16px 16px; }
+    .mark { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 12px; border-radius: 50%; background: var(--mint); color: #0e1320; }
+    .mark svg { width: 24px; height: 24px; }
+    h2 { margin: 0 0 6px; font-size: 17px; line-height: 1.4; font-weight: 700; letter-spacing: -.025em; }
+    p { margin: 0; color: var(--muted); text-wrap: balance; }
+    p.job { margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .actions > * { box-sizing: border-box; flex: 1 1 140px; min-height: 40px; margin: 0; padding: 9px 12px; border: 1px solid var(--edge); border-radius: 8px;
+      background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .actions > a:hover { background: var(--well); }
+    .actions > button { border-color: var(--brand); background: var(--brand); color: #fff; }
+    .actions > button:hover { background: var(--brand-dark); }
+    .actions > :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  `);
+  const dark = appearance === "dark" || (appearance !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const box = add(shadow, "dialog", "", { class: dark ? "dark" : "light", "aria-labelledby": "title", "aria-describedby": "said", closedby: "any" });
+  const top = add(box, "header");
+  draw(add(top, "span", "", { class: "tile", "aria-hidden": "true" }), "0 0 100 100", "M17 68C36 58 55 37 52 21C49.5 9 37 14 36.5 34L35 83C36 62 46 49 56 49C67 49 65 61 64 70C63.3 80 73 83 84 72", "8.5");
+  add(top, "span", "HireLoop");
+  const body = add(box, "div", "", { class: "body" });
+  draw(add(body, "div", "", { class: "mark", "aria-hidden": "true" }), "0 0 24 24", "m5 12.5 4.5 4.5L19 7.5", "2.5");
+  add(body, "h2", "Application Submitted", { id: "title" });
+  if (job) add(body, "p", job, { class: "job" });
+  add(body, "p", `HireLoop recorded it in your Tracker.${closes ? " This tab closes by itself." : ""}`, { id: "said" });
+  const actions = add(body, "div", "", { class: "actions" });
+  if (link) add(actions, "a", "View in Tracker", { href: link, target: "_blank", rel: "noopener noreferrer" });
+  const done = add(actions, "button", "Done", { type: "button", autofocus: "" });
+  done.addEventListener("click", () => box.close());
+  box.addEventListener("close", () => host.remove());
+  document.documentElement.append(host);
+  box.showModal();
+}
+
+async function saySubmitted(tabId, jobId, job, closes) {
+  try {
+    const web = await webApp();
+    const { title, company } = job || {};
+    const { appearance = "system" } = await local.get("appearance");
+    const said = {
+      job: [title, company].filter(Boolean).map((words) => String(words).slice(0, 200)).join(" at "),
+      closes,
+      link: web && REQUEST_ID.test(String(jobId || "")) ? `${web.base}/applications/${jobId}` : null,
+      appearance,
+    };
+    await chrome.scripting.executeScript({ target: { tabId }, func: drawSubmitted, args: [said] });
+  } catch {
+    return;
+  }
+}
+
 /** One submit, tracked once: the first sign that it went in wins. */
 async function confirmSubmit(tabId, fallback) {
   // A queue tab: the server's own application finishes as submitted, which
@@ -1308,7 +1389,9 @@ async function confirmSubmit(tabId, fallback) {
     const done = await queue.submitted(tabId);
     const jobId = await queue.appliedJob(tabId);
     const saved = !(jobId && sentAnything(noted)) || (await sendAnswers(tabId, jobId, kept, { resume: noted.resume, letter: noted.letter }));
-    if (jobId && noted.job && saved) queue.closeApplied(tabId, from).catch(() => {});
+    const closes = Boolean(jobId && noted.job && saved);
+    if (jobId) saySubmitted(tabId, jobId, noted.job || fallback, closes);
+    if (closes) queue.closeApplied(tabId, from).catch(() => {});
     return done;
   }
   const asked = sessionsEnded;
@@ -1318,12 +1401,16 @@ async function confirmSubmit(tabId, fallback) {
   await dropDraft(tabId);
   if (!job) return false;
   await setPending(tabId, null);
+  const from = tabId == null ? null : ((await chrome.tabs.get(tabId).catch(() => null)) || {}).url;
   // The page and this worker can both see one confirmation: count it once.
   if (!(await markTracked(job.url))) return false;
   try {
     const jobId = await trackApplied(job);
     badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
-    if (sentAnything(pending)) await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter });
+    const saved = !sentAnything(pending) || (await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter }));
+    const closes = Boolean(pending && saved && (await queue.inGroup(tabId)));
+    saySubmitted(tabId, jobId, job, closes);
+    if (closes) queue.closeGrouped(tabId, from).catch(() => {});
     await notifySubmitted(job);
     return true;
   } catch (err) {
