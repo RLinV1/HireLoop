@@ -14,7 +14,7 @@ from app.models.built_resume import Built_Resume
 from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.models.resume import Resume
-from app.queries.applications import same_job_where
+from app.queries.applications import kept_job_by_link, same_job_where
 from app.services.autofill import (
     ResumeRow,
     UploadRow,
@@ -89,7 +89,8 @@ async def posting_for_page(db: AsyncSession, applicant_id: uuid.UUID, page_url: 
     found = list(rows)
     if found:
         return max(found, key=lambda j: len(j.apply_url or ""))
-    job_id = await same_job_where(db, page_url or "", or_(LISTED, tracked_by(applicant_id)))
+    mine = or_(LISTED, tracked_by(applicant_id))
+    job_id = await same_job_where(db, page_url or "", mine) or await kept_job_by_link(db, page_url or "", mine)
     if job_id is None:
         return None
     return await db.scalar(

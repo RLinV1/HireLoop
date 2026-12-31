@@ -318,7 +318,8 @@ async def join_copies(conn: AsyncConnection, places: Places) -> int:
     rows = (await conn.execute(
         select(_jobs.c.id, _jobs.c.apply_url, _jobs.c.company_name, _jobs.c.company_domain, _jobs.c.title,
                _jobs.c.location_raw, _jobs.c.experience_level, _jobs.c.source, _jobs.c.posted_at)
-        .where(_jobs.c.company_id.is_(None), _jobs.c.added_by_student.is_(False), _jobs.c.apply_url.is_not(None))
+        .where(_jobs.c.company_id.is_(None), _jobs.c.added_by_student.is_(False), _jobs.c.apply_url.is_not(None),
+               _jobs.c.merged_into.is_(None))
     )).all()
     used = await _used(conn)
     copies = [row for row in rows if row.source and row.apply_url in used]
@@ -473,6 +474,7 @@ async def refresh_lists(
         on_direct = _Jobs(places)
         employers = _Employers(places, seen or {})
         used = await _used(conn)
+        merged = set((await conn.scalars(select(_jobs.c.apply_url).where(_jobs.c.merged_into.is_not(None)))).all())
         now = dt.datetime.now(dt.UTC)
 
         def has(url: str) -> bool:
@@ -487,7 +489,7 @@ async def refresh_lists(
         takes: dict[str, str] = {}
         for job in sorted(found.jobs, key=lambda j: (ORDER.index(j.source), j.apply_url not in used)):
             url, company = job.apply_url, company_key(job.company, job.company_domain)
-            if url in kept or url in replaced:
+            if url in kept or url in replaced or url in merged:
                 continue
             title, location = places.read(job.title, _place(job), job.student)
             early = _level(job) in EARLY

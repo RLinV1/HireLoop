@@ -1,3 +1,5 @@
+import { DUPLICATES_SHOWN, type DuplicatesShown } from "./duplicates.ts";
+
 export type AdminUser = {
   id: string;
   email: string;
@@ -13,7 +15,13 @@ export type AdminUser = {
   resumes: number;
 };
 export type AdminUsers = { users: AdminUser[]; total: number; page_size: number };
-export type AdminCounts = { users: number; admins: number; waiting: number; feedback: number };
+export type AdminCounts = {
+  users: number;
+  admins: number;
+  waiting: number;
+  feedback: number;
+  duplicates: number;
+};
 
 export const WAITLIST_STATUSES = ["waiting", "approved", "declined", "unconfirmed"] as const;
 export type WaitlistStatus = (typeof WAITLIST_STATUSES)[number];
@@ -110,6 +118,7 @@ export const ADMIN_TABS = [
   "waitlist",
   "stats",
   "feedback",
+  "duplicates",
   "admins",
   "activity",
   "health",
@@ -121,6 +130,7 @@ export type AdminQuery = {
   page: number;
   status: WaitlistStatus;
   show: FeedbackShown;
+  dupes: DuplicatesShown;
 };
 
 type Params = Record<string, string | string[] | undefined>;
@@ -134,6 +144,7 @@ export function readAdminQuery(params: Params): AdminQuery {
     page: Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1,
     status: WAITLIST_STATUSES.find((status) => status === one("status")) ?? "waiting",
     show: FEEDBACK_SHOWN.find((show) => show === one("show")) ?? "new",
+    dupes: DUPLICATES_SHOWN.find((shown) => shown === one("dupes")) ?? "open",
   };
 }
 
@@ -144,6 +155,7 @@ export function adminHref(query: Partial<AdminQuery>): string {
   if (query.page && query.page > 1) params.set("page", String(query.page));
   if (query.status && query.status !== "waiting") params.set("status", query.status);
   if (query.show && query.show !== "new") params.set("show", query.show);
+  if (query.dupes && query.dupes !== "open") params.set("dupes", query.dupes);
   const text = params.toString();
   return text ? `/admin?${text}` : "/admin";
 }

@@ -31,6 +31,7 @@ class AdminCounts(BaseModel):
     admins: int
     waiting: int
     feedback: int
+    duplicates: int
 
 
 class FillTotals(BaseModel):

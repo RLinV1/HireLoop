@@ -11,6 +11,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { CopyIcon } from "@phosphor-icons/react/ssr";
+
 import { TrashIcon } from "@/components/icons";
 import { SelectionAction, SelectionBar, SelectionMenu } from "@/components/selection-bar";
 import { DropdownMenuItem } from "@/components/shadcn/dropdown-menu";
@@ -24,19 +26,22 @@ import {
 } from "@/components/shadcn/dialog";
 import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { useToast } from "@/components/ui/toast";
+import { DUPLICATES_MAX } from "@/lib/duplicates";
 
 import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL } from "../stage-colors";
 import type { Application } from "../tracker";
 import { undoStage } from "./[jobId]/undo";
 import { deleteApplications, setApplicationStages, type PickableStage } from "./actions";
 import { StatusIcon } from "./icons";
+import { MergeDialog, type Mergeable } from "./merge-dialog";
 
 /** The stages a pick can move to: the stage menu's (`StageMenu`). */
 const PICKABLE: PickableStage[] = ["in_progress", "applied", "interviewing", "offer", "rejected"];
 
-type Picked = Pick<Application, "id" | "role" | "stage" | "storedStage">;
+type Picked = Mergeable & Pick<Application, "stage" | "storedStage">;
 
 type TrackerPick = {
+  admin: boolean;
   /** The picked rows, by application id. */
   picked: ReadonlySet<string>;
   setPicked: (ids: Iterable<string>) => void;
@@ -54,11 +59,20 @@ const Context = createContext<TrackerPick | null>(null);
  * (./filter-bar.tsx). They are siblings on the page, so the pick lives
  * here, around both.
  */
-export function TrackerPickProvider({ children }: { children: ReactNode }) {
+export function TrackerPickProvider({
+  admin = false,
+  children,
+}: {
+  admin?: boolean;
+  children: ReactNode;
+}) {
   const [picked, set] = useState<ReadonlySet<string>>(new Set());
   const [shown, setShown] = useState<Picked[]>([]);
   const setPicked = useCallback((ids: Iterable<string>) => set(new Set(ids)), []);
-  const value = useMemo(() => ({ picked, setPicked, shown, setShown }), [picked, setPicked, shown]);
+  const value = useMemo(
+    () => ({ admin, picked, setPicked, shown, setShown }),
+    [admin, picked, setPicked, shown],
+  );
   return <Context value={value}>{children}</Context>;
 }
 
@@ -76,14 +90,16 @@ export function useTrackerPick() {
  * toast's Undo moves each back to its own stage), then **Delete** as a trash
  * glyph, at any stage (Raymond, 2026-12-30). It asks first, since an
  * application's events and answers go with it. Escape or Select All
- * clears the pick.
+ * clears the pick. An admin with several rows picked also gets **Merge
+ * Duplicates** (./merge-dialog.tsx), which keeps one job for everyone.
  */
 export function TrackerSelectionBar() {
-  const { picked, setPicked, shown } = useTrackerPick();
+  const { admin, picked, setPicked, shown } = useTrackerPick();
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
   const [deleting, setDeleting] = useState(false);
+  const [merging, setMerging] = useState(false);
   const rows = shown.filter((row) => picked.has(row.id));
   if (rows.length === 0) return null;
   const clear = () => setPicked([]);
@@ -158,6 +174,14 @@ export function TrackerSelectionBar() {
             );
           })}
         </SelectionMenu>
+        {admin && rows.length > 1 && rows.length <= DUPLICATES_MAX + 1 && (
+          <SelectionAction
+            label="Merge Duplicates"
+            icon={<CopyIcon aria-hidden />}
+            disabled={pending}
+            onClick={() => setMerging(true)}
+          />
+        )}
         <SelectionAction
           danger
           iconOnly
@@ -167,6 +191,17 @@ export function TrackerSelectionBar() {
           onClick={() => setDeleting(true)}
         />
       </SelectionBar>
+
+      {merging && rows.length > 1 && (
+        <MergeDialog
+          rows={rows}
+          onClose={() => setMerging(false)}
+          onMerged={() => {
+            setMerging(false);
+            clear();
+          }}
+        />
+      )}
 
       {/* As a closed posting's Remove All asks (./closed-saved.tsx). */}
       <Dialog open={deleting} onOpenChange={setDeleting}>

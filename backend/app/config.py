@@ -281,6 +281,7 @@ class Settings(BaseSettings):
     gmail_test_daily_cap: int = 10
     server_notice_daily_cap: int = 20
     feedback_daily_cap: int = 10
+    duplicate_report_daily_cap: int = 20
 
     # The oldest extension version the API still serves (KAN-466): a request whose
     # X-WorkIt-Extension header names an older one gets 426, and the panel asks the

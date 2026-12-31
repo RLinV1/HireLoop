@@ -51,6 +51,14 @@ export function addedJobCall<T>(body: object): Promise<Result<T>> {
   );
 }
 
+export function jobCall<T>(jobId: string, path: string, init?: RequestInit): Promise<Result<T>> {
+  return sessionCall(
+    () => `/jobs/${encodeId(jobId)}${path}`,
+    init,
+    (res) => res.json() as Promise<T>,
+  );
+}
+
 export function feedbackCall(init: RequestInit): Promise<Result<null>> {
   return sessionCall(
     () => "/feedback",
