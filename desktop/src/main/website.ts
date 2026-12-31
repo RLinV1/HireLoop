@@ -11,7 +11,15 @@
 // - spell-checks with the Mac's own checker only: on Windows and Linux,
 //   Electron's checker downloads its dictionaries from Google, so it is off.
 
-import { BrowserWindow, Menu, WebContentsView, dialog, session, shell, type Session as ElectronSession } from "electron";
+import {
+  BrowserWindow,
+  Menu,
+  WebContentsView,
+  dialog,
+  session,
+  shell,
+  type Session as ElectronSession,
+} from "electron";
 import { isMailLink, isWebAddress, sameSite } from "../core/web-address.ts";
 import { isProviderSignIn } from "../core/web-sign-in.ts";
 import type { FindQuery, Found, WebStatus } from "../shared/ipc.ts";
