@@ -1,7 +1,7 @@
 """application notes
 
 Revision ID: b52e8d0f3a69
-Revises: a41f7c9e2d58
+Revises: f96c2b4d7e03
 Create Date: 2026-12-30 20:00:00.000000
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'b52e8d0f3a69'
-down_revision: str | Sequence[str] | None = 'a41f7c9e2d58'
+down_revision: str | Sequence[str] | None = 'f96c2b4d7e03'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
