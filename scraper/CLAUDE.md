@@ -74,8 +74,8 @@ too), Jibe, SmartRecruiters, SuccessFactors, Eightfold, Jobvite and Amazon
 page (`Provider.paged`).
 So do Phenom and BrassRing, whose lists are a POST and whose pages share one
 cookie session (`web.cookie_opener`): without it a paged read missed postings.
-JazzHR, iCIMS and TalentBrew list in one HTML page or sitemap. JazzHR, Jobvite,
-iCIMS and TalentBrew need each kept posting's page. A Jobvite board page shows at most 20 postings of a
+JazzHR, iCIMS, TalentBrew and DirectApply list in one HTML page or sitemap. JazzHR,
+Jobvite, iCIMS, TalentBrew and DirectApply need each kept posting's page. A Jobvite board page shows at most 20 postings of a
 category, so its search links ("Show More", matched by address) are read too: reading the first page alone
 passed as whole and lost most of some boards. Quirks per system: `docs/providers.md`, `docs/workday.md`.
 
@@ -203,6 +203,13 @@ through the same robots and pacing.
   (`text._element`): SuccessFactors sites put `xml:lang` before `itemprop`, and 548
   jobs read as empty with no error. The backend now logs "Read no description on N
   <system> pages"; a system named there round after round has changed its pages.
+- **Build a page fixture from the page's own bytes, tags included.** DirectApply
+  writes `type='application/ld+json'` in single quotes. A fixture retyped with
+  double quotes passed while every live page read as empty; `_ld_posting` takes both.
+- **An employer's sitemap is one pattern on `talentbrew._sitemap_jobs`** (groups
+  `path`, `title`, `place`). Its URLs must name the place, or no Jobright job can
+  match it. Read the site's terms as well as its robots.txt first
+  (`docs/coverage.md`, "Employers' own sitemaps").
 - **A fact only the list states rides on the `Job` to the page read** (Rippling's
   and Oracle's work model on `Job.work_style`).
 - **The store carries a `Page` forward whole** (`job.page or old.page`), and
@@ -455,6 +462,10 @@ the right company. A wrong name (a careers page, an agency, a parent company)
 would reach job cards with no one looking. So **review every proposed row before
 you keep it**, by hand. Postings themselves are always read from the employer.
 
+HireLoop is for full-time jobs and internships (Raymond's call, 2026-12-31).
+Never add a board of gig work, such as freelance AI training or paid studies.
+An AI company's board of its own staff jobs is fine.
+
 - **A board on a provider's second host is still its board.** Greenhouse's EU
   boards (`job-boards.eu.greenhouse.io`) and Lever's (`jobs.eu.lever.co`, a token
   `eu/{slug}`). A pattern that misses says nothing, so check the links no
@@ -468,8 +479,11 @@ you keep it**, by hand. Postings themselves are always read from the employer.
   that starts a new repo goes unread.
 - **To retire a board, delete its row and add `"ats/token": {"decision":
   "rejected"}` to `discovery-review.json`** in the same change. Deleting the row
-  alone is not enough: discovery would propose it again. Dead boards need no
-  retiring; they rest by themselves.
+  alone is not enough: discovery would propose it again. Dead boards rest by
+  themselves, but retire one whose company has another board: an unread board
+  holds back the employer links of that company's Jobright jobs. For one that
+  moved, replace its row once the new board is proved the company's
+  (`docs/workday.md`, "A board that is gone has usually moved").
 - `discovery-review.md` is generated from that ledger; never hand-edit it.
 
 How to run discovery by hand, and its rules: `docs/discovery.md`.

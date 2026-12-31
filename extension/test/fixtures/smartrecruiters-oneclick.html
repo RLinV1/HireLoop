@@ -1,0 +1,142 @@
+<!doctype html>
+<html><head><title>Easy apply - Backend Intern - City of Initech</title></head>
+<body>
+<main>
+  <h1>Backend Intern</h1>
+  <oc-apply-with-resume><spl-dropzone data-test="apply-with-resume-container" id="parser">Drop your resume here to autofill</spl-dropzone></oc-apply-with-resume>
+  <spl-phone-field id="phone"></spl-phone-field>
+  <oc-experience id="experience"><div data-test="experience"></div></oc-experience>
+  <oc-education id="education"><div data-test="education"></div></oc-education>
+  <div data-test="resume-upload-container">Resume *<spl-dropzone data-test="resume-upload" id="resume"></spl-dropzone></div>
+  <oc-button id="next"></oc-button>
+</main>
+<script>self.__data = "{\"publicationUuid\":\"98e7027b-c29b-44c6-9c14-831dac4b6bb1\",\"publicationExternalId\":\"3743990017675501\"}";</script>
+<script>
+  (function () {
+    var log = window.__log = { pressed: [], saved: [] };
+    var tag = function (name, attrs, kids) {
+      var el = document.createElement(name);
+      Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+      (kids || []).forEach(function (k) { el.append(k); });
+      return el;
+    };
+    function button(name, words, onPress) {
+      var host = tag("oc-button", { "data-test": name });
+      var spl = tag("spl-button", {}, [words]);
+      var inner = tag("button", { type: "button" }, [tag("slot")]);
+      spl.attachShadow({ mode: "open" }).append(inner);
+      inner.addEventListener("click", function () { log.pressed.push(name); onPress(); });
+      host.append(spl);
+      return host;
+    }
+    function text(name, kind) {
+      var host = tag("oc-input", { "data-test": name });
+      var spl = tag("spl-input");
+      var input = tag(kind || "input", kind ? {} : { type: "text" });
+      spl.attachShadow({ mode: "open" }).append(input);
+      host.append(spl);
+      host.read = function () { return input.value; };
+      return host;
+    }
+    function autocomplete(name, place) {
+      var host = tag("spl-autocomplete", { "data-test": place ? "location-autocomplete" : name });
+      host.value = "";
+      var root = host.attachShadow({ mode: "open" });
+      var input = tag("input", { type: "text", role: "combobox" });
+      var list = tag("div");
+      root.append(input, list);
+      input.addEventListener("input", function () {
+        host.value = "";
+        list.replaceChildren();
+        if (!input.value) return;
+        setTimeout(function () {
+          var found = place ? (window.__noPlaces ? [] : [input.value + ", US"]).concat("Cannot find your city?") : [input.value, input.value + " Two"];
+          list.replaceChildren.apply(list, found.map(function (words) {
+            var item = tag("spl-dropdown-item", {}, [words]);
+            var option = tag("div", { role: "option" }, [tag("slot")]);
+            item.attachShadow({ mode: "open" }).append(option);
+            option.addEventListener("click", function () { if (!window.__deaf) { host.value = input.value = words; } list.replaceChildren(); });
+            return item;
+          }));
+        }, 5);
+      });
+      var out = place ? tag("oc-location-autocomplete-wrapper", { "data-test": name }, [host]) : host;
+      out.read = function () { return host.value; };
+      return out;
+    }
+    function date(name) {
+      var host = tag("oc-datepicker", { "data-test": name });
+      var field = tag("spl-date-field");
+      field.value = null;
+      var input = tag("input", { type: "text" });
+      field.attachShadow({ mode: "open" }).append(input, tag("input", { type: "number", value: "2026" }));
+      input.addEventListener("keydown", function (event) {
+        var m = event.key === "Enter" && /^(\d{4})-(\d\d)-(\d\d)$/.exec(input.value);
+        if (m) field.value = new Date(+m[1], m[2] - 1, +m[3]);
+      });
+      host.append(field);
+      host.read = function () { return field.value && field.value.getFullYear() + "-" + (field.value.getMonth() + 1); };
+      return host;
+    }
+    function tick(name) {
+      var host = tag("oc-checkbox", { "data-test": name });
+      var spl = tag("spl-checkbox");
+      var box = tag("input", { type: "checkbox" });
+      spl.attachShadow({ mode: "open" }).append(box);
+      host.append(spl);
+      host.read = function () { return box.checked; };
+      return host;
+    }
+    function section(kind, fields, heading, needed) {
+      var place = document.querySelector("[data-test=" + kind + "]");
+      window["__saved_" + kind] = function (title, dates) {
+        place.append(tag("div", { "data-test": kind + "-entry" }, [tag("p", { "data-test": heading }, [title + " ", tag("span", { "data-test": kind + "-entry-date" }, [dates])])]));
+      };
+      place.append(button("add-" + kind, "Add", function () {
+        var form = tag("div", { "data-test": kind + "-edit-form" });
+        var parts = fields();
+        Object.keys(parts).forEach(function (k) { form.append(parts[k]); });
+        form.append(button(kind + "-cancel", "Cancel", function () { form.remove(); }), button(kind + "-save", "Save", function () {
+          var got = {};
+          Object.keys(parts).forEach(function (k) { got[k] = parts[k].read(); });
+          if (!needed(got)) return;
+          log.saved.push(Object.assign({ kind: kind }, got));
+          form.remove();
+          window["__saved_" + kind](got.title, "2023 - 2024");
+        }));
+        place.append(form);
+      }));
+    }
+    section("experience", function () {
+      return {
+        title: autocomplete("job-title-autocomplete"), company: autocomplete("company-autocomplete"), location: autocomplete("experience-form-location", true),
+        description: text("experience-description", "textarea"), from: date("experience-date-from"), to: date("experience-date-to"), current: tick("experience-current"),
+      };
+    }, "experience-entry-title", function (g) { return g.title && g.from && (g.to || g.current); });
+    section("education", function () {
+      return {
+        title: autocomplete("institution-autocomplete"), major: text("education-major"), degree: text("education-degree"), location: autocomplete("education-form-location", true),
+        from: date("education-date-from"), to: date("education-date-to"), current: tick("education-current"),
+      };
+    }, "education-entry-institution", function (g) { return g.title; });
+
+    ["parser", "resume"].forEach(function (id) {
+      var zone = document.getElementById(id);
+      var root = zone.attachShadow({ mode: "open" });
+      var input = tag("input", { type: "file" });
+      root.append(tag("div", {}, [input]));
+      window["__take_" + id] = function (name) {
+        log[id] = (log[id] || []).concat(name);
+        root.append(tag("p", {}, [name]));
+      };
+    });
+
+    var phone = document.getElementById("phone").attachShadow({ mode: "open" });
+    var select = tag("spl-select");
+    select.value = "US";
+    select.attachShadow({ mode: "open" }).append(tag("button", { type: "button", role: "combobox", "aria-haspopup": "listbox", "aria-label": "Country code", "aria-expanded": "false" }));
+    phone.append(select);
+    document.getElementById("next").replaceWith(button("next", "Next", function () {}));
+  })();
+</script>
+</body></html>

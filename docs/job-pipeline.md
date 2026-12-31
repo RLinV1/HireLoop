@@ -150,6 +150,12 @@ Jobright's links are never opened.
   `company_key` in `same_job.py` ignores spaces, and `_NAMES_AT` pairs a name with its
   website. A pair needs both, so another company with that name never joins. When Jobright
   jobs of a company with a board keep their jobright.ai link, check its name there first.
+- Two companies can share a name once "Group" or "Corp" is dropped. `_WHOLE` in `same_job.py`
+  keeps that word where it is all that parts them: Brunswick and Brunswick Group, Boyd and
+  The Boyd Group, Andersen and Andersen Corporation, Brain Co. and Brain Corp. Where the names
+  are the same (Ontic, Roadrunner, Figure), one gets its longer name in `boards.csv` and a
+  website pair. Until 2026-12-31 each pair counted as one company, so a Jobright job could get
+  the other one's link. `test_same_job.py` checks each against the real catalog.
 - Jobright lists old jobs again as new. A job is dated by its id (the first 8 hex digits
   are the time Jobright first added it) when that is earlier than the listed day.
 - Jobright's own copies of one job in one place become one. A Jobright job a user

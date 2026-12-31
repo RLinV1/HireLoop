@@ -22,7 +22,7 @@ def _migration():
     return module
 
 
-ADDED_SINCE = {"phenom", "talentbrew"}
+ADDED_SINCE = {"directapply", "phenom", "talentbrew"}
 
 
 def test_it_resets_every_system_whose_page_was_read_then():

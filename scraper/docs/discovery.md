@@ -92,6 +92,12 @@ a failure.
   (`discovery_review.validate_catalog`).
 - **To retire a board already in the catalog**, delete its row and add
   `"ats/token": {"decision": "rejected"}` to the ledger in the same change.
+  Each stack then stops reading it (`sync_catalog_diff` in
+  `backend/app/scraper/schedules.py`); its stored jobs leave the Jobs page as
+  they pass two weeks. Until 2026-12-31 a stack that had stored the board kept
+  reading it, and a dead one kept its company's Jobright jobs from getting links.
+- **A corrected company name** reaches the board's stored jobs at its next read,
+  even when its list has not changed.
 - Reconsidering a rejection means removing its ledger entry on purpose.
 - `--boards` and `--report` choose alternate files; report and catalog must never
   alias, even through links. Catalog updates are atomic and additive; run one

@@ -87,9 +87,10 @@ Python tooling.
   question's empty box gets a small **Autofill with HireLoop AI** button in
   its top right corner, and a note under it. One real press drafts that one
   answer into the box for the user to edit (`GET /autofill/ai` picks the
-  writer). The other exception is the **Application Submitted** pop-up: once the
-  server has recorded a submit, it opens over the page until the person closes
-  it or the tab closes (Raymond asked for it, 2026-12-30; `saySubmitted` in
+  writer). The other exception is the **Application Submitted** pop-up: as soon as
+  the page confirms a submit, it opens over the page until the person closes
+  it or the tab closes, and says whether the server recorded it (Raymond asked
+  for it, 2026-12-30, and for it at once, 2026-12-31; `saySubmitted` in
   `background.js`). Keep its shadow root closed: its words would otherwise read
   as the page's own confirmation. A box with text never gets one, nor do cover letter fields or
   questions that check for a bot. With **Answer Written Questions
@@ -108,7 +109,9 @@ Python tooling.
   Workday's Submit. A CAPTCHA, a code box, a password box, a field with no
   known answer or the person typing still stops it. The buttons and tracking have no off setting
   (Raymond's call, 2026-12-27). Otherwise it
-  never presses Next. It presses Sign In once
+  never presses Next. On SmartRecruiters' own form it presses an experience or
+  education entry's Add and Save, which only keep the entry on the page
+  (`src/content/smartrecruiters.js`). It presses Sign In once
   for each site and saved account until that site lets it in, in any tab where
   the person pressed Fill or Auto Apply opened the job, under the same
   setting and guards as Create Account (Raymond's calls, 2026-12-27 and
@@ -172,7 +175,8 @@ Python tooling.
 - `infra/aws/` and `infra/gcp/`: Terraform to run your own instance of that
   stack on one VM in your own AWS account or Google Cloud project, and the host files a deploy uses
   (`infra/aws/README.md`, `infra/gcp/README.md`). Deploy workflows run on a
-  green CI run for `main` only once that cloud's variables are set; no
+  green CI run for `main` only once that cloud's variables are set, and skip a
+  commit when a newer one is on its way (`docs/ci.md`, "Skipped deploys"); no
   workflow applies Terraform. The deploys run only in `RLinV1/HireLoop` and
   set `HIRELOOP_HOSTED=true` (the live site); a fork that deploys its own
   instance changes both.

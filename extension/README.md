@@ -301,8 +301,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    each saved entry that has none. Text you typed and lists you opened stay,
    and so does everything when **Replace What the Site Filled In** is off or
    when you go back to a step HireLoop already filled. If Workday loads the whole
-   page again, HireLoop no longer knows what you typed before. A panel that matches
-   nothing is left alone and nothing is added; the panel asks you to check
+   page again, HireLoop no longer knows what you typed before. A job panel that
+   matches nothing is cleared and becomes the next saved job that has no panel.
+   If you typed in it, replacing is off, or it is a school or website, it is
+   left alone and nothing is added; the panel asks you to check
    for missing entries. A required date that only says "Date", "Today's Date",
    "Signature Date" or "Current Date" (the signing date on Self Identify)
    gets today's date to check; a birth, start, available or graduation
@@ -513,10 +515,12 @@ extension doesn't add its own for a queue job). The tab closes by itself two
 seconds later, and its window with it when it is the only tab there, unless
 your server didn't record the submit or you went to another site in it. Any
 other tab in the **HireLoop** tab group closes the same way after its submit,
-such as one a job's Apply link opened there. A tab outside the group stays. Once
-your server has it, an **Application Submitted** pop-up names the job and links
-to it in your Tracker, on a form you filled yourself too (`saySubmitted` in
-`src/background.js`). It follows
+such as one a job's Apply link opened there. A tab outside the group stays. As soon as
+the page confirms your submit, an **Application Submitted** pop-up names the job,
+on a form you filled yourself too (`saySubmitted` in `src/background.js`). It
+says when your server has it and then links to it in your Tracker, or says it
+couldn't be saved. If the site moves to another of its pages within a minute, it
+opens there again unless you closed it. It follows
 the panel's Appearance setting. Done, Esc or a press outside it closes it. A
 queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
@@ -866,6 +870,18 @@ storage. The code box finder is `src/content/code.js`, the wait is
   marked to check. Skills are searched one by one (at most 30), each waiting up to about 6 seconds for its own results; the same name, also with bracketed notes such as "Python (Programming Language)", is picked first, then the same product's other spelling (`closeSkill`: "Apache Cassandra" for Cassandra, "React.js" for React), then the shortest name that starts or ends with the skill (`nearestSkill`), marked to check. A pick has 4 seconds to show in its box (`PICK_MS`): with 0.8 seconds a slow Workday had its school searched again and marked red. Skills already in the box stay, the missing ones are added, and the review names any not added. Workday hides its required star from screen readers; the
   helper still reads it, so a required field it can't answer is flagged
   "needs you" (checked live on eBay's Workday, 2026-12-12).
+- SmartRecruiters' own form (`jobs.smartrecruiters.com/oneclick-ui/...`,
+  `src/content/smartrecruiters.js`) is built from nested shadow roots. Title,
+  Company, Institution and City are lists that search as you type: typed words
+  count only once an option is picked. A date counts only after Enter, typed as
+  `2024-03-01`: "03/2024" is read as January. Each saved job and school is
+  added as its own entry and kept with that entry's Save, which sends nothing.
+  An entry missing a needed part is filled, left open and marked "needs you".
+  Entries already there are not added twice, and nothing is added beside one
+  HireLoop can't match. The site's own "autofill from resume" box is left
+  alone. The page hides its posting's number in a script: `postingOf` in
+  `background.js` reads it, so the panel and the tracker know the job. Checked
+  on a real posting with made-up data, nothing sent (2026-12-31).
 - Oracle: Escape on a **closed** list clears the picked answer, so
   `closeList` sends it only to an open one. Before that, Country and City
   were picked, wiped and still shown as filled (Raymond, 2026-12-28). Its address
@@ -880,7 +896,7 @@ storage. The code box finder is `src/content/code.js`, the wait is
   checked with this fix yet.
 - Tested on real postings with a made-up applicant, nothing submitted
   (2026-12-28): Greenhouse, Lever, Ashby, Workable, Jobvite, JazzHR,
-  BambooHR and Recruitee. Rippling and SmartRecruiters showed the test
+  BambooHR and Recruitee. Rippling and SmartRecruiters showed that test
   browser a bot check, iCIMS could not be reached, and Taleo had no posting
   to try. The home page's list (`extensionSystems`, `frontend/src/app/(landing)/data.ts`)
   says the same: update both together.

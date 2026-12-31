@@ -425,7 +425,7 @@
   const replaces = (ctx, els) => ctx.overwrite !== false && !els.some((el) => submit.typed(el));
   const plain = (v) => String(v).toLowerCase().replace(/\s+/g, " ").trim();
   const sameText = (key, a, b) => plain(a) === plain(b) || (key !== "description" && squash(a) !== "" && squash(a) === squash(b));
-  const siteHad = (was) => `Workday had put "${was.slice(0, 60)}" here; this is your saved answer`;
+  const siteHad = (was) => `Workday had put "${was.slice(0, 80)}" here; this is your saved answer`;
 
   function sameChoice(key, now, value) {
     if (options.workdayMajors(key, value).some((name) => words(name) === words(now))) return true;
@@ -594,6 +594,33 @@
 
   const sameEntry = (have, want) => have.some(Boolean) && have.every((v, i) => !v || v === want[i]);
 
+  async function replaceJob(doc, results, prefix, entry) {
+    const find = () => panelsOf(doc, "workExperience").find((p) => p.prefix === prefix);
+    const boxesOf = (p) => [...Object.values(p.els).flat(), ...dateBoxes(p, "startDate"), ...dateBoxes(p, "endDate")];
+    let panel = find();
+    if (!panel || !replaces(results.ctx, boxesOf(panel))) return false;
+    const was = [shown(panel, "jobTitle"), shown(panel, "companyName", "company")].filter(Boolean).join(" at ");
+    for (const el of Object.values(panel.els).flat()) {
+      if (el.matches("textarea, input:not([type=checkbox], [type=radio], [type=hidden])") && !isPrompt(el) && el.value) fill.setText(el, "");
+    }
+    const current = first(panel, "currentlyWorkHere");
+    if (current && current.checked !== (entry.end_kind === "present")) {
+      fill.safeClick(current);
+      await wait(results.ctx, 150);
+      if (entry.end_kind !== "present") await until(results.ctx, () => { const p = find(); return p && dateBoxes(p, "endDate").length; }, 2000);
+    }
+    panel = find();
+    if (!panel) return false;
+    const from = results.length;
+    await fillExperience(results, panel, panelsOf(doc, "workExperience").findIndex((p) => p.prefix === prefix), entry);
+    const dated = entry.start_month && (entry.end_kind === "present" || entry.end_month);
+    for (const row of results.slice(from)) {
+      if (row.status === "filled") Object.assign(row, { status: "review", reason: siteHad(was) });
+      if (row.key === "date" && row.status === "kept" && !dated) Object.assign(row, { status: "review", reason: "Workday's date from another job may still be here; check it" });
+    }
+    return true;
+  }
+
   async function fillSection(doc, kind, list, results, filler) {
     if (!list.length || halted(results.ctx)) return;
     const existing = panelsOf(doc, kind);
@@ -601,7 +628,7 @@
     const id = IDENTITY[kind];
     const entries = list.map((entry) => ({ entry, key: id.entry(entry) }));
     const used = new Set();
-    let stray = 0;
+    const strays = [];
     const named = existing.filter(hasContent).map((panel) => ({ panel, have: id.panel(panel) }));
     const rank = ({ have }) => (!have.some(Boolean) ? 0 : entries.some((x) => sameEntry(have, x.key)) ? 2 : 1);
     named.sort((x, y) => rank(y) - rank(x));
@@ -610,11 +637,21 @@
       const hit = entries.find((x) => !used.has(x) && sameEntry(have, x.key)) || entries.find((x) => sameEntry(have, x.key))
         || misreadJob(kind, panel, have, entries, used, results.ctx)
         || (have.some(Boolean) ? null : entries.find((x) => !used.has(x)));
-      if (!hit) { stray++; continue; }
+      if (!hit) { strays.push(panel); continue; }
       used.add(hit);
       await filler(results, panel, existing.indexOf(panel), hit.entry);
     }
     const missing = entries.filter((x) => !used.has(x));
+    let stray = strays.length;
+    if (kind === "workExperience") {
+      strays.sort((x, y) => existing.indexOf(x) - existing.indexOf(y));
+      for (const { prefix } of strays) {
+        if (!missing.length || halted(results.ctx)) break;
+        if (!(await replaceJob(doc, results, prefix, missing[0].entry))) continue;
+        missing.shift();
+        stray--;
+      }
+    }
     if (stray) {
       if (missing.length) {
         const el = Object.values(existing[0].els).flat()[0];
@@ -787,5 +824,5 @@
     };
   }
 
-  return { drawn, isWorkday, stepName, fillWorkday, followSteps, searchEnter, panelsOf, inPanel, addButton, isPrompt };
+  return { drawn, isWorkday, stepName, fillWorkday, followSteps, searchEnter, panelsOf, inPanel, addButton, isPrompt, entriesOf, bullets, squash, until, desc };
 });

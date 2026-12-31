@@ -484,6 +484,9 @@ catalog of boards is `../scraper/boards.csv`.
 - **The catalog sync upserts in batches** (`SYNC_BATCH`): asyncpg takes 32,767
   bind parameters per statement, and a board is 8. One insert of the whole
   catalog failed once the catalog passed 4,095 boards.
+  **The catalog decides what is read**: `sync_catalog_diff` returns only boards
+  `boards.csv` names (a dropped one keeps its row, with `enabled` off until the catalog names it again), and a renamed board loses its
+  fingerprint, so its stored jobs take the new name at its next read.
 - **`import_jobs.py` reads `feed.json`** (the scraper's output, or the
   committed `data/feed.json` snapshot; `SCRAPER_FEED` overrides) as data and
   imports none of the scraper's code. `feed.json` must validate against
@@ -514,6 +517,8 @@ A Jobright job its company's board lists moves to the employer's link and
 becomes the board's: `run_cycle(seen=...)` hands `refresh_lists` what the boards
 listed this round, since no table keeps a dropped title, and only for a company
 whose boards were all read (one unread board could hold the real posting).
+A posting that names another town never fits (`Places.other_town`): the resolver
+knows only the state of a small town, so Roma, TX once agreed with Port Lavaca, TX.
 Stored jobs move sooner: `_writer` calls `link_employers` after each batch, on its own
 connection, so it never races a board import. Only a list read whole
 closes its own jobs; `import_feed`'s close step never touches a job with a

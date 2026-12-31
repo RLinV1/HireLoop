@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Callable
 from dataclasses import replace
 
 from workit_scraper import details
@@ -23,7 +24,9 @@ from workit_scraper.providers.text import (
 )
 
 #: A job's address in a TalentBrew sitemap: /job/{city}/{title}/{company}/{number}.
-_TALENTBREW_JOB = re.compile(r"<loc>\s*https://[^<]+?/job/(([^/<]+)/([^/<]+)/\d+/\d+)\s*</loc>")
+_TALENTBREW_JOB = re.compile(
+    r"<loc>\s*https://[^<]+?/job/(?P<path>(?P<place>[^/<]+)/(?P<title>[^/<]+)/\d+/\d+)\s*</loc>"
+)
 
 
 def talentbrew(token: str, company: str) -> list[Job]:
@@ -31,23 +34,35 @@ def talentbrew(token: str, company: str) -> list[Job]:
     open job by its URL (Intuit's listed 593 on 2026-12-24). robots.txt disallows
     the search pages. A title and a city are only the URL's slugs until the job's
     own page is read."""
-    text = fetch._get_text(listing_url("talentbrew", token))
+    return _sitemap_jobs(
+        "talentbrew", token, company, _TALENTBREW_JOB, lambda slug: _icims_title(slug).title()
+    )
+
+
+def _sitemap_jobs(
+    ats: str,
+    token: str,
+    company: str,
+    job_link: re.Pattern[str],
+    place_name: Callable[[str], str],
+) -> list[Job]:
+    text = fetch._get_text(listing_url(ats, token))
     if "<urlset" not in text:
         raise Incomplete("not a sitemap of job URLs")
     jobs = {}
-    for match in _TALENTBREW_JOB.finditer(text):
-        path, city, slug = map(html.unescape, match.groups())
+    for match in job_link.finditer(text):
+        path, title, place = (html.unescape(match[part]) for part in ("path", "title", "place"))
         jobs.setdefault(
             path,
             Job(
-                ats="talentbrew",
+                ats=ats,
                 token=token,
                 company=company,
                 # The path, which its own page is read by.
                 external_id=path,
-                title=_icims_title(slug),
-                apply_url=f"https://{token}/job/{path}",
-                location=_icims_title(city).title(),
+                title=_icims_title(title),
+                apply_url=job_url(ats, token, path),
+                location=place_name(place),
             ),
         )
     # A site that moved its job addresses must not read as one with none open.
@@ -58,10 +73,11 @@ def talentbrew(token: str, company: str) -> list[Job]:
 
 def describe_talentbrew(job: Job) -> Job:
     """The same posting with what its own page's schema.org JobPosting says."""
-    posting = _ld_posting(fetch._get_text(job_url("talentbrew", job.token, job.external_id)))
+    posting = _ld_posting(fetch._get_text(job_url(job.ats, job.token, job.external_id)))
     title = html.unescape(str(posting.get("title") or "")).strip() or job.title
     full, roles = _described(posting.get("description"))
-    places = _places(_talentbrew_place(place) for place in posting.get("jobLocation") or [])
+    where = posting.get("jobLocation") or []
+    places = _places(map(_talentbrew_place, where if isinstance(where, list) else [where]))
     return replace(
         job,
         title=title,

@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.scraper.lists import _can_be
-from app.scraper.same_job import Places, company_key, read_title
+from app.scraper.lists import _can_be, _Employers
+from app.scraper.same_job import BoardPostings, Places, Posting, company_key, read_title
 from app.scraper.schedules import BOARDS_CSV, _load_csv
 from app.services.location_resolver import LocationResolver
 
@@ -105,12 +105,20 @@ def test_company_key_ignores_spaces_and_punctuation(one, other):
     ("BMO", "bmo.com", "Bank of Montreal"),
     ("PNC", "pnc.com", "PNC Financial Services"),
     ("The TJX Companies, Inc.", "tjx.com", "TJX"),
+    ("DISH TV", "dish.com", "EchoStar"),
+    ("Boost Mobile", "boostmobile.com", "EchoStar"),
     ("Cable One/Sparklight Careers", "cableone.biz", "Cable One"),
     ("Albertsons Companies", "albertsonscompanies.com", "Albertsons"),
     ("Intermountain Health", "intermountainhealthcare.org", "Intermountain Healthcare"),
     ("Securitas Security Services USA, Inc.", "securitasinc.com", "Securitas"),
     ("Dollar Tree Stores", "dollartree.com", "Dollar Tree"),
     ("Nestl\u00e9", "nestle.com", "Nestle"),
+    ("Southwest Airline Career Page", "southwest.com", "Southwest Airlines"),
+    ("Gerber Collision & Glass", "gerbercollision.com", "The Boyd Group"),
+    ("N.C. Department of Information Technology", "it.nc.gov", "State of North Carolina"),
+    ("State of Oklahoma", "oklahoma.gov", "Oklahoma State Government"),
+    ("RSM US LLP", "rsmus.com", "RSM"),
+    ("Patterson Companies, Inc.", "pattersoncompanies.com", "Patterson"),
 ])
 def test_a_name_pair_joins_a_company_only_at_its_own_website(listed, website, board):
     assert company_key(listed, website) == company_key(board)
@@ -158,6 +166,38 @@ def test_shield_is_shield_ai_only_by_its_website():
 ])
 def test_names_that_only_share_a_word_stay_apart(one, other):
     assert company_key(one) != company_key(other)
+
+
+@pytest.mark.parametrize(("token", "listed"), [
+    ("boydcorp.wd12/boyd_careers", [("Boyd", "boydcorp.com"), ("Boyd Corporation", "boydcorp.com")]),
+    ("boydgroup.wd1/boydcareers", [
+        ("Boyd Group Services Inc.", "boydgroup.com"), ("The Boyd Group", "boydgroup.com"), ("Boyd Group", None),
+        ("Boyd", "boydgroup.com"), ("Gerber Collision & Glass", "gerbercollision.com"),
+    ]),
+    ("ontic", [("Ontic", "ontic.co"), ("Ontic", "ontic.ai"), ("Ontic Technologies", None)]),
+    ("ontic.wd103/onticcareers", [("Ontic", "ontic.com")]),
+    ("ashby/roadrunner", [("Roadrunner", "roadrunner.ai")]),
+    ("greenhouse/roadrunner", [("RoadRunner", "roadrunnerwm.com"), ("RoadRunner Recycling Inc.", None)]),
+    ("rrts.wd1/careers", [("Roadrunner", "rrts.com"), ("Roadrunner Freight", None)]),
+    ("brunswick.wd1/search", [("Brunswick Corporation", "brunswick.com"), ("Brunswick", None)]),
+    ("brunswickgroup", [("Brunswick Group", None), ("Brunswick", "brunswickgroup.com")]),
+    ("careers.andersen.com", [("Andersen", "andersen.com")]),
+    ("andersen.wd12/andersen_external_career_site", [
+        ("Andersen Corporation", None), ("Andersen Corp.", None), ("Andersen", "andersenwindows.com"),
+    ]),
+    ("brainco", [("Brain Co.", "brain.co"), ("Brain", "brain.co")]),
+    ("braincorporation", [("Brain Corp", None), ("Brain Corporation", None), ("Brain", "braincorp.com")]),
+    ("greenhouse/figure", [("Figure", "figure.com"), ("Figure Lending", None)]),
+    ("figureai", [("Figure", "figure.ai")]),
+    ("foxfactory.wd1/fox", [("Fox Factory", "ridefox.com")]),
+    ("fox.wd1/domestic", [("Fox Corporation", "foxcorporation.com")]),
+])
+def test_companies_that_share_a_name_match_only_their_own_board(token, listed):
+    boards = {f"{board['ats']}/{board['token']}": company_key(board["company"]) for board in _load_csv(BOARDS_CSV)}
+    own = [name for name in boards if name == token or name.partition("/")[2] == token]
+    assert len(own) == 1
+    for company, website in listed:
+        assert [name for name, key in boards.items() if key == company_key(company, website)] == own
 
 
 def test_the_two_authentics_have_their_own_names():
@@ -208,3 +248,30 @@ def test_a_job_near_the_windows_edge_may_be_an_unseen_older_posting(days, can):
     either = SimpleNamespace(posted_at=first)
     assert _can_be(either, either.posted_at, True, now) is can
     assert _can_be(either, either.posted_at, False, now)
+
+
+@pytest.mark.parametrize(("listed", "on_board", "link"), [
+    ("Roma, TX, United States", ["Roma, TX, US", "Port Lavaca, TX, US", "Corpus Christi, TX, US"], "0"),
+    ("Roma, Texas, United States", ["Port Lavaca, TX, US", "Roma, TX, US"], "1"),
+    ("Roma, TX, United States", ["Roma, TX, US", "Roma, TX, US"], None),
+    ("Roma, TX, United States", ["Roma, TX, US", "Texas, US"], None),
+    ("Roma, TX, United States", ["Roma, TX, US", None], None),
+    ("Roma, TX, United States", ["Port Lavaca, TX, US", "Falfurrias, TX, US"], None),
+    ("St. Hedwig, TX, United States", ["Roma, TX, US", "Saint Hedwig, TX, US"], "1"),
+    ("Roma, TX, United States", ["Port Lavaca, TX, US"], None),
+    ("Roma, TX, United States", ["Port Lavaca, TX, US", "Texas, US"], "1"),
+    ("Roma, TX, United States", ["Port Lavaca, TX, US; Roma, TX, US"], "0"),
+    ("Roma, TX, United States", ["United States, Texas, Roma"], "0"),
+    ("Linden, TX, United States", ["Lebanon, TX, US", "Linden, TX, US"], "1"),
+    ("Toronto, ON, Canada", ["Canada, Ontario, Toronto"], "0"),
+    ("Roma, TX, United States", ["Remote, TX, US"], "0"),
+    ("Austin, TX, United States", ["HQ, Austin, TX"], "0"),
+    ("Texas, United States", ["Roma, TX, US", "Port Lavaca, TX, US"], None),
+])
+def test_a_posting_that_names_another_town_is_another_job(places, listed, on_board, link):
+    postings = [Posting(f"https://jobs.acme.com/{'abc'[n]}", "Field Technician", place, None)
+                for n, place in enumerate(on_board)]
+    found = _Employers(places, {"acme": BoardPostings(postings, False)}).posting(
+        "acme", read_title("Field Technician"), listed, "https://jobright.ai/jobs/info/1", None
+    )
+    assert found == (postings[int(link)] if link else None)

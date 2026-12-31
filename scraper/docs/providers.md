@@ -151,11 +151,11 @@ Tests: `tests/test_more_providers.py`.
   robots.txt disallows the RSS feed, so the search page is the only list. A
   posting's id is its path.
 
-## Amazon, TalentBrew
+## Amazon, TalentBrew, DirectApply
 
 Tests: `tests/test_company_boards.py`. Their Job Site is "company".
 
-- An answer with no posting is `Incomplete` for Amazon and TalentBrew, never an
+- An answer with no posting is `Incomplete` for Amazon, TalentBrew and DirectApply, never an
   empty board: a renamed category answers `hits` 0 with no error, and two empty
   reads close every posting. Amazon names each of a posting's `locations`.
 - **Amazon** (`amazon/amazon`) reads only `business_category=studentprograms` of
@@ -171,6 +171,12 @@ Tests: `tests/test_company_boards.py`. Their Job Site is "company".
   `e5c1a9b47d20`; `PAGE_VERSION` would re-read every system's pages). Role tags
   follow the page's title. A read that gives no description leaves a described
   posting as it was.
+- **DirectApply** (JobSync; the token is the careers site's host) is read by
+  TalentBrew's code from `/sitemap.xml`, whose URLs are
+  `/jobs/view/{title}/{city-ST-US}/{id}/`. The one board is EchoStar's
+  (787 postings on 2026-12-31), which also hires for DISH TV and Boost Mobile:
+  `_NAMES_AT` in the backend's `same_job.py` joins those names to it. The
+  sitemap's `lastmod` is not used as a date; the posting's page has `datePosted`.
 
 ## Left out (checked 2026-12-24)
 

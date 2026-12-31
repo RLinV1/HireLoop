@@ -26,9 +26,19 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import NamedTuple
 
-from app.services.location_resolver import LocationResolver
+from app.services.location_resolver import LocationResolver, load_gazetteer, normalize
 
 _LEGAL = re.compile(r"^the (?=.)|\b(?:inc|llc|ltd|corp|corporation|co|company|group|plc)\b")
+_WHOLE = {
+    "boyd group": "boyd group",
+    "the boyd group": "boyd group",
+    "brunswick group": "brunswick group",
+    "andersen corporation": "andersen corporation",
+    "andersen corp": "andersen corporation",
+    "brain co": "brain co",
+    "brain corp": "brain corp",
+    "brain corporation": "brain corp",
+}
 _NAMES = {
     "palantir technologies": "palantir",
     "caci international": "caci",
@@ -54,6 +64,8 @@ _NAMES_AT = {
     ("sedgwick", "sedgwick.com"): "sedgwick claims management services",
     ("motorola solutions", "motorolasolutions.com"): "motorola",
     ("cable one sparklight careers", "cableone.biz"): "cable one",
+    ("dish tv", "dish.com"): "echostar",
+    ("boost mobile", "boostmobile.com"): "echostar",
     ("tgg", "tgg-accounting.com"): "tgg accounting",
     ("blueprint", "bpcs.com"): "blueprint technologies",
     ("baker tilly canada", "bakertilly.ca"): "baker tilly",
@@ -66,7 +78,18 @@ _NAMES_AT = {
     ("think academy u s", "thethinkacademy.com"): "think academy international education",
     ("rocket lab", "rocketlabcorp.com"): "rocket lab usa",
     ("parallel", "moveparallel.com"): "parallel systems",
-    ("boyd services", "boydgroup.com"): "boyd",
+    ("boyd services", "boydgroup.com"): "boyd group",
+    ("boyd", "boydgroup.com"): "boyd group",
+    ("gerber collision glass", "gerbercollision.com"): "boyd group",
+    ("brunswick", "brunswickgroup.com"): "brunswick group",
+    ("andersen", "andersenwindows.com"): "andersen corporation",
+    ("brain", "brain.co"): "brain co",
+    ("brain", "braincorp.com"): "brain corp",
+    ("ontic", "ontic.co"): "ontic technologies",
+    ("ontic", "ontic.ai"): "ontic technologies",
+    ("roadrunner", "roadrunnerwm.com"): "roadrunner recycling",
+    ("roadrunner", "rrts.com"): "roadrunner freight",
+    ("figure", "figure.com"): "figure lending",
     ("lpl financial", "lpl.com"): "lpl financial holdings",
     ("la z boy incorporated", "la-z-boy.com"): "la z boy",
     ("navy federal credit union", "navyfederal.org"): "navy federal",
@@ -94,6 +117,11 @@ _NAMES_AT = {
     ("securitas security services usa", "securitasinc.com"): "securitas",
     ("teledyne technologies incorporated", "teledyne.com"): "teledyne",
     ("varda space industries", "varda.com"): "varda space",
+    ("southwest airline career page", "southwest.com"): "southwest airlines",
+    ("n c department of information technology", "it.nc.gov"): "state of north carolina",
+    ("state of oklahoma", "oklahoma.gov"): "oklahoma state government",
+    ("rsm us llp", "rsmus.com"): "rsm",
+    ("patterson companies", "pattersoncompanies.com"): "patterson",
 }
 _TERM = re.compile(
     r"\b(?:summer|fall|autumn|winter|20[2-3]\d|spring(?= 20[2-3]\d))\b|(?<=\b20[2-3]\d )spring\b"
@@ -118,8 +146,9 @@ def norm(text: str | None) -> str:
 
 
 def company_key(company: str | None, domain: str | None = None) -> str:
-    key = " ".join(_LEGAL.sub("", norm(company)).split())
-    return (_NAMES_AT.get((key, domain)) or _NAMES.get(key, key)).replace(" ", "")
+    name = norm(company)
+    key = " ".join(_LEGAL.sub("", name).split())
+    return (_NAMES_AT.get((key, domain)) or _WHOLE.get(name) or _NAMES.get(key, key)).replace(" ", "")
 
 
 class Posting(NamedTuple):
@@ -231,6 +260,20 @@ class Places:
         remote = "remote" in norm(one).split() and "remote" in norm(other).split()
         named = here or there
         return remote and (not named or any(spot.country == "US" for spot in named))
+
+    def other_town(self, one: str | None, other: str | None) -> bool:
+        here, there = self._towns(one or ""), self._towns(other or "")
+        return bool(here and there) and not here & there
+
+    def _towns(self, text: str) -> set[str]:
+        known, spots = load_gazetteer(), self._spots(text)
+        abroad = any(spot.country != "US" for spot in spots)
+        firsts = {normalize(segment.split(",")[0]) for segment in _BETWEEN_PLACES.split(text) if "," in segment}
+        named = {first for first in firsts
+                 if len(first) > 2 and not _STYLE.search(first)
+                 and not (known.countries.get(first) if abroad else "US" in known.countries.get(first, ()))
+                 and not any(country == "US" for country, _ in known.regions.get(first, ()))}
+        return named and named | {normalize(spot.city) for spot in spots if spot.city}
 
     def _spots(self, text: str) -> list[_Spot]:
         if text not in self._read:

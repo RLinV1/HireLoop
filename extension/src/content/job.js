@@ -18,13 +18,25 @@
       .replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
+  function spelledOut(slug, pageTitle) {
+    const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    return String(pageTitle || "").split(/\s+[-–—|]\s+/).find((part) => /\s/.test(part.trim()) && plain(part) === plain(slug)) || "";
+  }
+
+  function postingAddress(url, html) {
+    const at = /^https:\/\/[^/]*(?:smartrecruiters\.com|smartr\.me)\/oneclick-ui\/company\/([^/?#]+)\/publication\/([\w-]+)/.exec(String(url || ""));
+    if (!at || !html.includes(at[2])) return null;
+    const ids = new Set(Array.from(html.matchAll(/publicationExternalId\\?"\s*:\s*\\?"(\d{9,})/g), (m) => m[1]));
+    return ids.size === 1 ? `https://jobs.smartrecruiters.com/${at[1]}/${[...ids][0]}` : null;
+  }
+
   // Job systems whose address names the company.
   const SYSTEMS = [
     { name: "Greenhouse", host: /(^|\.)greenhouse\.io$/, company: (u) => u.pathname.split("/")[1] },
     { name: "Lever", host: /(^|\.)lever\.co$/, company: (u) => u.pathname.split("/")[1] },
     { name: "Ashby", host: /(^|\.)ashbyhq\.com$/, company: (u) => u.pathname.split("/")[1] },
     { name: "Workday", host: /\.myworkdayjobs\.com$|\.myworkdaysite\.com$/, company: (u) => u.hostname.split(".")[0] },
-    { name: "SmartRecruiters", host: /(^|\.)smartrecruiters\.com$/, company: (u) => u.pathname.split("/")[1] },
+    { name: "SmartRecruiters", host: /(^|\.)(smartrecruiters\.com|smartr\.me)$/, company: (u) => (u.pathname.match(/^\/oneclick-ui\/company\/([^/]+)/) || u.pathname.split("/"))[1] },
   ];
 
   function systemOf(url) {
@@ -76,7 +88,7 @@
     if (system) {
       try {
         const slug = system.company(new URL(url));
-        if (slug && !company) company = pretty(slug);
+        if (slug && !company) company = spelledOut(slug, pageTitle) || pretty(slug);
       } catch {
         /* keep the site name */
       }
@@ -103,7 +115,7 @@
       }
     }
     const title = (heading && heading.length <= 120 && !NOISE.test(heading) ? heading : "") || titleFrom(ogTitle || pageTitle, company);
-    return { company: company.trim(), title: title.trim(), system: system ? system.name : null };
+    return { company: company.trim(), title: title.replace(/&amp;/g, "&").trim(), system: system ? system.name : null };
   }
 
   const STEP_NAME = /^(create account|sign in|log in|sign up|my information|my experience|application questions|voluntary disclosures|self identify|review|apply|job application|careers?)$/i;
@@ -223,5 +235,5 @@
     return CLOSED.some((c) => c.host.test(u.hostname) && (!c.path || c.path.test(u.pathname)) && (c.query ? c.query.test(u.search) : c.text.test(text || "")));
   }
 
-  return { closedPosting, guessJob, jobText, openJob, pageJob, pageText, previewJob, systemOf, pretty, titleFrom, HEADING };
+  return { closedPosting, guessJob, jobText, openJob, pageJob, pageText, postingAddress, previewJob, systemOf, pretty, titleFrom, HEADING };
 });

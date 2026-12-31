@@ -10,7 +10,7 @@ enum Brand {
     static let tint = Color(light: 0xEFEDFF, dark: 0x26224F)
     static let ink = Color(light: 0x0E1320, dark: 0xF8F9FC)
     static let muted = Color(light: 0x4A5163, dark: 0xC0C7D4)
-    static let line = Color(light: 0xC4C4C4, dark: 0x3A4152)
+    static let line = Color(light: 0xA3A3A3, dark: 0x3A4152)
     static let well = Color(light: 0xF6F7F9, dark: 0x090A0F)
     /// A card or panel: white, or the dark theme's panel.
     static let panel = Color(light: 0xFFFFFF, dark: 0x191C26)

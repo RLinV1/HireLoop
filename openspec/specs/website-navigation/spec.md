@@ -33,7 +33,7 @@ The signed-in web app's sidebar SHALL show Home, Jobs, Auto Apply, Tracker, Docu
 
 ### Requirement: Home shows the profile
 
-Home SHALL show the applicant's photo, name, headline, email, phone, location and links, their newest school, latest experience, skills, starred resume and work authorization, with an Edit button that opens the profile. A missing one SHALL show as a link to add it. While a phone, a location, a link, work authorization or visa sponsorship is missing, the card SHALL say Unfinished with how many are left.
+Home SHALL show the applicant's photo, name, headline, email, phone, location, newest school, LinkedIn and latest experience, and no other profile details, with an Edit button that opens the profile. A missing one SHALL show as a link to add it. While a phone, a location, a link, work authorization or visa sponsorship is missing, the card SHALL say Unfinished with how many are left, linked to the first of them.
 
 #### Scenario: Editing from Home
 
@@ -54,6 +54,11 @@ Home SHALL show the applicant's photo, name, headline, email, phone, location an
 
 - **WHEN** the user's experiences fail to load
 - **THEN** the card leaves those lines out and never calls them missing
+
+#### Scenario: Only work authorization is missing
+
+- **WHEN** a user who has answered everything but work authorization presses the count beside Unfinished
+- **THEN** the profile opens at Work Authorization
 
 ### Requirement: Home reminds the user to finish their profile
 

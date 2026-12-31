@@ -188,7 +188,7 @@ export function TopMatchesSkeleton({ className }: { className?: string }) {
           <li
             key={i}
             className={cn(
-              "bg-well rounded-card shrink-0 flex-col gap-3 p-3 @xl/main:flex-row @xl/main:items-center",
+              "bg-well rounded-card ring-border-surface shrink-0 flex-col gap-3 p-3 ring-1 ring-inset @xl/main:flex-row @xl/main:items-center",
               rowClasses(i),
             )}
           >
