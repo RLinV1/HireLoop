@@ -219,6 +219,7 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   advisories. Drop it once `npm audit` stays clean without it.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`,
   `frontend/src/app/theme-dark.css`); `test/contrast.test.ts` measures them.
+  The light `--line` is the website's `--color-border-surface`.
 - Clean-room: WorkIt's own desktop app (`apply-agent/`, root `CLAUDE.md`) is
   another license and is never opened.
 

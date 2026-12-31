@@ -675,8 +675,9 @@ SHALL stay. HireLoop SHALL NOT request a jobright.ai page.
 
 ### Requirement: Two postings are one job by title, place and number
 
-Titles SHALL be compared as words without season, year, work style and new-grad
-synonyms, and any other differing word SHALL make two jobs. Two stated places
+Titles SHALL be compared as words without season, year, length, work style and new-grad
+synonyms, and without the posting's own place at the end, and any other differing
+word SHALL make two jobs. Two stated lengths that differ SHALL make two jobs. Two stated places
 that cannot be one SHALL make two jobs. Two different posting numbers on the
 same site SHALL make two jobs, whatever their titles.
 
@@ -695,6 +696,14 @@ same site SHALL make two jobs, whatever their titles.
 #### Scenario: The same title in another city
 - **WHEN** Jobright lists a job in Plano, TX and Simplify lists the same title at the same company in Austin, TX
 - **THEN** both are listed
+
+#### Scenario: The city in the title
+- **WHEN** Jobright lists "2027 New Grad / AI Software Engineer (NY)" in New York and Simplify lists "AI Software Engineer New Grad" at the same company in New York
+- **THEN** only Simplify's job is listed
+
+#### Scenario: Two lengths
+- **WHEN** one company lists "Business Analyst Intern - 4 Months" and "Business Analyst Intern - 8 Months"
+- **THEN** they are two jobs
 
 ### Requirement: An employer link needs a certain match
 
@@ -726,9 +735,11 @@ the day Jobright lists. A time before 2023 or in the future SHALL be ignored.
 
 Jobright postings of one company with the same title, level, term and place that
 no board or Simplify posting matches SHALL become one job, dated by its first
-listing. The same title in another city SHALL be another job. A copy a user
-saved, applied to, queued or made a document for SHALL be the one kept, and
-SHALL NOT close for another copy.
+listing. Another city SHALL be another job. A copy a user saved, applied to,
+queued or made a document for SHALL be the one kept. When exactly one other list
+or board posting is that job and no user works with it, the user's job SHALL take
+its link, keep its id and close the other copy. Otherwise it SHALL NOT close for
+another copy.
 
 #### Scenario: One job listed three times
 - **WHEN** Jobright lists the same title at one company in one city under three links
@@ -739,8 +750,32 @@ SHALL NOT close for another copy.
 - **THEN** the saved copy stays open and the other two close
 
 #### Scenario: The employer's board has a job the user saved from a list
-- **WHEN** a user saved a listed job and a company job board then lists the same job
-- **THEN** the saved job stays open until neither the list nor the board has it
+- **WHEN** a user saved a Jobright job and Simplify or the company's board lists the same job
+- **THEN** the user's saved job opens the employer's link, and the job is listed once
+
+#### Scenario: Two postings fit
+- **WHEN** two postings could be the user's saved Jobright job
+- **THEN** every copy stays open
+
+### Requirement: Two applications to one job become one
+
+When people work with two copies of one job, all SHALL move to the employer's copy,
+and a person on both SHALL keep one application. It SHALL keep the further stage,
+both copies' notes and events, and what each has alone. Both copies SHALL need a
+readable place that agrees and dates within 30 days, and only one posting may fit.
+An application being filled SHALL wait, unless the other was already sent.
+
+#### Scenario: Applied to both
+- **WHEN** a person applied to Jobright's and Simplify's copy of a job
+- **THEN** the Tracker shows one application, with the employer's link
+
+#### Scenario: Both went out with saved answers
+- **WHEN** both applications hold the answers they sent
+- **THEN** the answers of the kept application stay, and both sent resumes stay
+
+#### Scenario: Two teams
+- **WHEN** a person applied to "Software Engineering (Identity & Risk)" and "Software Engineering (Consumer & Marketing)" at one company
+- **THEN** both applications stay
 
 ### Requirement: The daily digest follows the job preferences
 The daily digest, in the bell and by email, SHALL list only jobs the user's saved Job Preferences keep, by the Jobs page's own filter rules. When none fit, no digest SHALL be sent that day.
@@ -1069,6 +1104,21 @@ All Filters on the Jobs page SHALL offer a Default Sort of Best Match or Newest,
 - **WHEN** the person picks another order and closes All Filters
 - **THEN** the default order stays as it was
 
+### Requirement: A posting number is the hiring system's own
+
+The posting number in a link SHALL be read where that hiring system puts it, never
+from a company's id, a street address or a title. A link that names only the
+company SHALL have no number, and its title, company and place SHALL decide. One
+list's own repeats of a job SHALL be one job.
+
+#### Scenario: Two jobs of one ADP company
+- **WHEN** two links share ADP's `cid` and name two `jobId`s
+- **THEN** both jobs are listed
+
+#### Scenario: One Workday posting listed twice
+- **WHEN** two links on one company's Workday site end in `_R-125692` and `_R-125692-1`
+- **THEN** one job is listed
+
 ### Requirement: Filters can be saved under a name
 The Jobs page SHALL let a signed-in applicant save the filters in use under a name of up to 60 characters, switch to a saved search from the filter row, and delete one with Undo. Saving under a name already used SHALL replace that search. An applicant SHALL keep at most 30 and SHALL see only their own. A saved value the page no longer offers SHALL be left out.
 
@@ -1098,3 +1148,59 @@ Every list of jobs SHALL leave out AI training gigs: postings whose title names 
 #### Scenario: A saved gig
 - **WHEN** the user saved an AI training gig
 - **THEN** it stays on their Tracker and its page opens
+
+### Requirement: An unread board says why
+
+The scraper SHALL report a board whose site cannot be reached as "unreachable" and one whose robots.txt forbids the read as "robots.txt". Neither SHALL be read.
+
+#### Scenario: A hiring system is offline
+
+- **WHEN** an iCIMS board's host has no address
+- **THEN** the board is reported as "unreachable", not as forbidden by robots.txt
+
+#### Scenario: The site says no
+
+- **WHEN** a careers site's robots.txt disallows its list
+- **THEN** the board is reported as "robots.txt"
+
+### Requirement: A refused robots.txt gives no permission
+
+A robots.txt answered with 429 SHALL NOT count as having no rules. Workday's SHALL be asked for again as any refused Workday request is, and a board whose robots.txt stays refused SHALL be left for a later try with no failure recorded.
+
+#### Scenario: Refused, then answered
+
+- **WHEN** Workday refuses a site's robots.txt twice and then gives one that disallows the site
+- **THEN** the board is not read
+
+#### Scenario: Refused every time
+
+- **WHEN** Workday refuses a site's robots.txt six times
+- **THEN** the board is left for a later try
+
+### Requirement: A Workday list close to its count is whole
+
+A Workday read that reaches the end of the list SHALL count as whole when its distinct postings are within 1 in 500 of the count Workday gave, and SHALL count as no read otherwise.
+
+#### Scenario: Two short of two thousand
+
+- **WHEN** a board counts 2,074 postings and lists 2,072
+- **THEN** the board is read
+
+#### Scenario: A small board that does not add up
+
+- **WHEN** a board counts 4 postings and lists 3
+- **THEN** it counts as no read
+
+### Requirement: Admins see why boards are not read
+
+Scrape Health SHALL count a hiring system's board as read only when it was read at least once and its newest answer is neither "no such board" nor a robots.txt that forbids the read. It SHALL show how many of the other boards each cause accounts for.
+
+#### Scenario: A board that is gone
+
+- **WHEN** a board's newest answer is "no such board"
+- **THEN** it is not counted as read and shows as gone
+
+#### Scenario: A read board that fails once
+
+- **WHEN** a board was read before and its newest read timed out
+- **THEN** it still counts as read

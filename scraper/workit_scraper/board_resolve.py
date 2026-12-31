@@ -79,6 +79,9 @@ class _TimedRobots:
         self.check()
         return self.robots.allows(url)
 
+    def unread(self, url: str) -> Exception | None:
+        return self.robots.unread(url)
+
     def pace(self, url: str) -> None:
         self.check()
         self.robots.pace(url)

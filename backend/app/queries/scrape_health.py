@@ -8,7 +8,7 @@ nothing.
 import datetime
 import time
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.jobs import Job_Post
@@ -19,6 +19,8 @@ from app.services.postings import LISTED
 # A board unread this long is stale: the worker reads every enabled board daily at least.
 STALE_AFTER = datetime.timedelta(days=2)
 FAILING_LIMIT = 25
+NOT_READ = ("no such board", "robots.txt")
+ANSWERED_WITHIN = datetime.timedelta(days=14)
 # Admin numbers need not be fresher than this, and job_postings is costly to read (KAN-879).
 KEEP_SECONDS = 600
 
@@ -51,15 +53,37 @@ async def boards_summary(db: AsyncSession) -> dict:
 
 
 async def systems(db: AsyncSession) -> list[dict]:
-    '''enabled boards by hiring system, most boards first: how many the catalog holds, how many were
-    ever read, and the newest read'''
+    '''enabled boards by hiring system, most boards first: how many the catalog holds, how many are
+    read, the newest read, and the others by the reason in their newest answer (None before the first)'''
+    since = datetime.datetime.now(datetime.UTC) - ANSWERED_WITHIN
+    newest = (
+        select(T.schedule_id, func.split_part(T.error, ": ", 1).label("reason"))
+        .where(T.finished_at >= since)
+        .distinct(T.schedule_id).order_by(T.schedule_id, T.finished_at.desc(), T.id.desc()).subquery()
+    )
+    is_read = S.last_read_at.is_not(None) & func.coalesce(newest.c.reason, "").not_in(NOT_READ)
+    board = (
+        select(
+            S.ats, S.last_read_at, is_read.label("is_read"),
+            case((is_read, None), else_=newest.c.reason).label("reason"),
+        ).outerjoin(newest, newest.c.schedule_id == S.id).where(S.enabled.is_(True)).subquery().c
+    )
     rows = (await db.execute(
         select(
-            S.ats, func.count().label("boards"), func.count(S.last_read_at).label("read"),
-            func.max(S.last_read_at).label("last_read_at"),
-        ).where(S.enabled.is_(True)).group_by(S.ats).order_by(func.count().desc(), S.ats)
+            board.ats, board.is_read, board.reason, func.count().label("boards"),
+            func.max(board.last_read_at).label("last_read_at"),
+        ).group_by(board.ats, board.is_read, board.reason)
     )).all()
-    return [r._asdict() for r in rows]
+    found: dict[str, dict] = {}
+    for r in sorted(rows, key=lambda r: (-r.boards, r.reason or "")):
+        system = found.setdefault(r.ats, {"ats": r.ats, "boards": 0, "read": 0, "last_read_at": None, "unread": []})
+        system["boards"] += r.boards
+        if r.is_read:
+            system["read"] = r.boards
+            system["last_read_at"] = r.last_read_at
+        else:
+            system["unread"].append({"reason": r.reason, "boards": r.boards})
+    return sorted(found.values(), key=lambda s: (-s["boards"], s["ats"]))
 
 
 async def list_jobs(db: AsyncSession) -> list[dict]:

@@ -333,8 +333,11 @@ cases the same way, including ones that must be rejected.
 Every request goes through `web.get`, behind `polite.Robots`.
 
 - `Robots` reads each origin's robots.txt once, on first use (paced). A 4xx
-  means no rules; a 5xx **or an unreachable robots.txt** means complete
-  disallow for the run.
+  means no rules; a 5xx, a 429 **or an unreachable robots.txt** means complete
+  disallow for the run. `read_board` names the two apart: "robots.txt" is the
+  site's own no, "unreachable" a site that could not be asked (`Robots.unread`).
+  One label for both made iCIMS's outage look like 317 refusals. Workday's 429
+  is asked again, then the board is deferred (`docs/workday.md`).
 - **A run never gives `Robots` a list of hosts to read up front.** Those reads
   go one at a time, before any deadline starts. On 2026-12-17 and 2026-12-18
   the Jibe careers sites stopped answering the snapshot workflow: 183 hosts
@@ -477,7 +480,8 @@ boards not in this catalog. That is the one exception to "postings are read
 from the employer": those postings carry the list's facts, with the description
 read from the posting's own page where its hiring system allows it (never Jobright's),
 and a board's copy always wins (`backend/app/scraper/lists.py`). Jobright's
-links are jobright.ai pages behind a bot check: never request one. The backend
+links are jobright.ai pages that show the employer's link only when signed in
+(checked 2026-12-31): never request one. The backend
 swaps in the employer's link when the company's own board lists the job. The
 first 8 hex digits of a Jobright job id are the time it was first added; it
 lists old jobs again as new, so the earlier of that and the listed day is the
