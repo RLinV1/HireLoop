@@ -19,6 +19,7 @@ const CONTENT_FILES = [
   "src/content/fill.js",
   "src/content/account.js",
   "src/content/workday.js",
+  "src/content/smartrecruiters.js",
   "src/shared/ats.js",
   "src/content/submitted.js",
   "src/content/review.js",
@@ -409,7 +410,7 @@ async function formResume(tabId, pageUrl) {
 
 /** The request fields that name the form's resume (POST /autofill/draft, /autofill/claude/requests). */
 async function resumeFields(message, sender) {
-  const r = await formResume(tabOf(message, sender), pageOf(message, sender));
+  const r = await formResume(tabOf(message, sender), await pageOf(message, sender));
   return { resume_kind: r ? r.kind : null, resume_id: r ? r.id : null };
 }
 
@@ -446,8 +447,33 @@ function ownPage(sender) {
 }
 
 /** Where a message's page is: the content script's own page from Chrome, else the side panel's active tab. */
-function pageOf(message, sender) {
-  return withoutCode(jobPage(sender.tab && !ownPage(sender) ? sender.url : message.pageUrl));
+async function pageOf(message, sender) {
+  const own = sender.tab && !ownPage(sender);
+  return withoutCode(await postingOf(tabOf(message, sender), own ? sender.frameId || 0 : 0, own ? sender.url : message.pageUrl));
+}
+
+const ONE_CLICK = /^https:\/\/(?:[\w-]+\.)*(?:smartrecruiters\.com|smartr\.me)\/oneclick-ui\/company\/[^/?#]+\/publication\/[\w-]+/;
+const oneClickPostings = new Map();
+
+async function postingOf(tabId, frameId, address) {
+  const page = (ONE_CLICK.exec(String(address || "")) || [])[0];
+  if (!page || tabId == null) return jobPage(address);
+  if (oneClickPostings.has(page)) return oneClickPostings.get(page);
+  try {
+    const target = { tabId, frameIds: [frameId] };
+    await chrome.scripting.executeScript({ target, files: ["src/content/job.js"] });
+    const [read] = await chrome.scripting.executeScript({
+      target,
+      func: (at) => (location.href.startsWith(at) ? globalThis.__jfh.job.postingAddress(at, Array.from(document.scripts, (s) => s.textContent).join("\n")) : null),
+      args: [page],
+    });
+    if (!read || !/^https:\/\/jobs\.smartrecruiters\.com\/[^/?#]+\/\d+$/.test(read.result || "")) return address;
+    if (oneClickPostings.size > 200) oneClickPostings.clear();
+    oneClickPostings.set(page, read.result);
+    return read.result;
+  } catch {
+    return address;
+  }
 }
 
 function jobPage(address) {
@@ -1265,10 +1291,10 @@ async function notePending(tabId, job, reported, attached, attempt = null) {
 }
 
 /** The job a content script names, at the address Chrome gives for its frame. */
-function submittedJob(message, sender) {
+async function submittedJob(message, sender) {
   if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
   const job = message.job || {};
-  return { ...__jfh.submitted.trackedJob({ company: job.company, title: job.title }, withoutCode(sender.url)), page: withoutCode(sender.tab.url || sender.url) };
+  return { ...__jfh.submitted.trackedJob({ company: job.company, title: job.title }, withoutCode(await postingOf(sender.tab.id, sender.frameId || 0, sender.url))), page: withoutCode(sender.tab.url || sender.url) };
 }
 
 async function trackPage(tabId, frameId) {
@@ -1294,7 +1320,7 @@ async function trackPage(tabId, frameId) {
   if (!page || !form) throw new ApiError("Can't read this page. Click the HireLoop toolbar icon on the job's tab, then try again.", 0);
   const added = await api("/jobs/added-by-link", {
     method: "POST",
-    body: { ...__jfh.submitted.trackedJob(page.job, withoutCode(jobPage(form.url))), description: page.text, track_only: true },
+    body: { ...__jfh.submitted.trackedJob(page.job, withoutCode(await postingOf(tabId, frameId, form.url))), description: page.text, track_only: true },
   });
   return added.stage;
 }
@@ -1935,7 +1961,7 @@ async function handle(message, sender) {
       return queue.stuck(sender.tab.id);
     case "bundle": {
       const tabId = tabOf(message, sender);
-      const data = await bundle({ fresh: Boolean(message.fresh), tabId, pageUrl: pageOf(message, sender) });
+      const data = await bundle({ fresh: Boolean(message.fresh), tabId, pageUrl: await pageOf(message, sender) });
       return { ...data, auto_apply: await choicesFor(tabId, data) };
     }
     case "fillChoices": {
@@ -1944,11 +1970,11 @@ async function handle(message, sender) {
       return Object.fromEntries(names.map((name) => [name, kept[name] !== false]));
     }
     case "resume":
-      return resume(tabOf(message, sender), pageOf(message, sender));
+      return resume(tabOf(message, sender), await pageOf(message, sender));
     case "resumeFile":
       return resumeFile(message.kind, message.id);
     case "resumes":
-      return resumes(tabOf(message, sender), pageOf(message, sender));
+      return resumes(tabOf(message, sender), await pageOf(message, sender));
     case "chooseResume":
       return chooseResume(tabOf(message, sender), message.choice);
     case "draft":
@@ -1960,7 +1986,7 @@ async function handle(message, sender) {
           company: message.company ? String(message.company).slice(0, 300) : null,
           title: message.title ? String(message.title).slice(0, 300) : null,
           max_words: Number(message.maxWords) || 150,
-          page_url: pageOf(message, sender).slice(0, 2000) || null,
+          page_url: (await pageOf(message, sender)).slice(0, 2000) || null,
           ...(await resumeFields(message, sender)),
         },
       });
@@ -2075,7 +2101,7 @@ async function handle(message, sender) {
       return api("/autofill/ats-score", {
         method: "POST",
         body: {
-          page_url: pageOf(message, sender).slice(0, 2000),
+          page_url: (await pageOf(message, sender)).slice(0, 2000),
           title: String(message.title || "").slice(0, 300) || null,
           posting: String(message.description || "").slice(0, 60000),
           resume_kind: choice && RESUME_KINDS.has(choice.kind) ? choice.kind : null,
@@ -2085,7 +2111,7 @@ async function handle(message, sender) {
       });
     }
     case "submitAttempt": {
-      const job = submittedJob(message, sender);
+      const job = await submittedJob(message, sender);
       const attempt = {
         url: withoutCode(sender.url),
         count: Number.isInteger(message.said) && message.said >= 0 ? message.said : 0,
@@ -2097,13 +2123,13 @@ async function handle(message, sender) {
       return true;
     }
     case "draftGet":
-      return draftFor(sender.tab.id, submittedJob(message, sender));
+      return draftFor(sender.tab.id, await submittedJob(message, sender));
     case "draftSave":
-      return saveDraft(sender.tab.id, submittedJob(message, sender), message.answers, message.emptied);
+      return saveDraft(sender.tab.id, await submittedJob(message, sender), message.answers, message.emptied);
     case "formStarted":
-      return startForm(sender.tab && sender.tab.id, submittedJob(message, sender));
+      return startForm(sender.tab && sender.tab.id, await submittedJob(message, sender));
     case "submitConfirmed":
-      return confirmSubmit(sender.tab && sender.tab.id, submittedJob(message, sender));
+      return confirmSubmit(sender.tab && sender.tab.id, await submittedJob(message, sender));
     default:
       throw new ApiError("Unknown request.", 0);
   }

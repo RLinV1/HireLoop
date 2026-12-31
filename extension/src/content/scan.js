@@ -791,5 +791,5 @@
     return () => doc.removeEventListener("load", loaded, true);
   }
 
-  return { scan, comboText, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, filledNow, pressed, shadowList, PANEL_HOST_ID, QUESTION_HOST_ID };
+  return { scan, allElements, comboText, labelFor, precedingText, embeddedForms, isFormAddress, watchEmbedded, visible, filledNow, pressed, shadowList, PANEL_HOST_ID, QUESTION_HOST_ID };
 });
