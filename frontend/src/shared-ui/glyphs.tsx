@@ -108,15 +108,6 @@ export const ProfileGlyph = glyph(
   </>,
 );
 
-export const MatchGlyph = glyph(
-  "Match",
-  <>
-    <path d="M12 21a9 9 0 1 1 9-9" />
-    <path d="M21 12a9 9 0 0 1-9 9" stroke={ACCENT} />
-    <path d="M8.5 12.2l2.3 2.3 4.7-4.8" />
-  </>,
-);
-
 export const CalendarGlyph = glyph(
   "Calendar",
   <>
@@ -125,35 +116,10 @@ export const CalendarGlyph = glyph(
   </>,
 );
 
-export const ArrowGlyph = glyph(
-  "Arrow",
-  <>
-    <path d="M5 12h14M13 6l6 6-6 6" />
-  </>,
-);
-
 export const CheckGlyph = glyph(
   "Check",
   <>
     <path d="M5 12.5l4.5 4.5L19 7.5" />
-  </>,
-);
-
-export const BoltGlyph = glyph(
-  "Bolt",
-  <>
-    <path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" />
-  </>,
-);
-
-export const SparkleGlyph = glyph(
-  "Sparkle",
-  <>
-    <path
-      d="M12 2.8c.5 3.8 2.6 6 6.4 6.6.4.1.4.6 0 .7-3.8.6-5.9 2.8-6.4 6.6-.1.4-.6.4-.7 0-.5-3.8-2.6-6-6.4-6.6-.4-.1-.4-.6 0-.7 3.8-.6 5.9-2.8 6.4-6.6.1-.4.6-.4.7 0z"
-      fill={ACCENT}
-      stroke="none"
-    />
   </>,
 );
 

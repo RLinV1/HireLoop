@@ -141,6 +141,10 @@ Jobright's links are never opened.
   after Jobright first had the job; else the jobright.ai link stays. A Workday read stops
   at the two-week window, so a job over 11 days old gets no link there. A new job waits for its
   company's next board read.
+- Links switch during the round, not at its end: once a company's boards are all stored,
+  `link_employers` moves its stored Jobright jobs and commits (`jobs_linked` in the "Round
+  done" log line). A deploy restarts the round, and on 2026-12-30 three deploys in half an
+  hour kept every link waiting. A posting another row holds is left to `refresh_lists`.
 - Jobright and `boards.csv` often name one company differently ("BMO", "Bank of Montreal").
   `company_key` in `same_job.py` ignores spaces, and `_NAMES_AT` pairs a name with its
   website. A pair needs both, so another company with that name never joins. When Jobright

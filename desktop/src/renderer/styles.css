@@ -133,6 +133,18 @@ a {
 .btn:hover {
   background: var(--indigo-dark);
 }
+.btn.quiet {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+.btn.quiet:hover {
+  background: var(--canvas);
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
 .btn:disabled {
   opacity: 0.6;
   cursor: default;

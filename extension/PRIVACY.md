@@ -28,6 +28,7 @@ receive nothing.
 | Job-site account passwords | Your server, which makes and stores them encrypted | Filled only into that same site's sign-in or create-account form |
 | Your notification email settings: the connected Gmail address or your server's sending address, whether emails are on, and why the last one failed | Your server, when you sign in, open the panel's Settings or come back to them | Shown in the panel's Settings, never saved by the extension. |
 | A verification code a site emailed you, and that email's sender | Your server, which finds them in your own Gmail, only while **Fill Verification Codes From Gmail** is on (see below) | The code goes into the page's code box or is shown in the panel. The extension never saves it. The sender is shown in the panel and kept in memory (session storage) with that tab. |
+| A verification link a site emailed you, and that email's sender | Your server, which finds them in your own Gmail, only when you press the envelope button and no code matched (see below) | Shown in the panel as the sender, the site it opens and a button. It opens in a new tab only when you press the button. The extension never saves it. |
 | The address of a page that may need a code | With **Fill Verification Codes From Gmail** on: the page showing a code box after HireLoop filled its Create Account form, or the page in front when you press the envelope button | Sent to your server with the time to look from, to ask for the code. With the setting off, nothing is sent. If you turn it off while the extension is waiting for a code, or up to 2 minutes before a sign-up, a request can still reach your server, which refuses it and does not read Gmail. With the setting on, or when the extension can't read it, the extension keeps the site's host name and the times of the wait after it fills a Create Account form, in memory until you sign out or close the browser. Restarting the extension to update it writes them to this computer for a moment. |
 
 ## What it does not do
@@ -111,9 +112,13 @@ only:
 The extension types only a code whose email matches the page. When you press the envelope,
 it can also show you a code from another hiring system or a company on your
 tracker, for you to copy. It shows you a matching code the same way when it could
-not fill the box. Your server sends the
-extension the code, the sender and the time, never the email's subject or text. It
-does not store or log the code, the subject or the text, and sends none of it to an
+not fill the box. If there is no code, but the page's own site emailed you a verification
+link, it shows you the sender, the site the link opens and a button. Your server never
+opens the link, and the extension opens it only when you press the button. The link is
+kept in the panel's memory only, until the page or tab changes, you sign out or you
+close the panel. Your server sends the
+extension the code or the link, the sender and the time, never the email's subject or text. It
+does not store or log the code, the link, the subject or the text, and sends none of it to an
 AI model.
 
 Turn the setting off to stop this. **Disconnect** there also takes back Google's

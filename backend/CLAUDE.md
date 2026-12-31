@@ -500,7 +500,9 @@ wins (same link, posting number, or company, title and place by
 A Jobright job its company's board lists moves to the employer's link and
 becomes the board's: `run_cycle(seen=...)` hands `refresh_lists` what the boards
 listed this round, since no table keeps a dropped title, and only for a company
-whose boards were all read (one unread board could hold the real posting). Only a list read whole
+whose boards were all read (one unread board could hold the real posting).
+Stored jobs move sooner: `_writer` calls `link_employers` after each batch, on its own
+connection, so it never races a board import. Only a list read whole
 closes its own jobs; `import_feed`'s close step never touches a job with a
 source, and a board import that finds the same link clears the source.
 `JOBS_LISTS=0` turns it off. Rules and why: the module docstring.

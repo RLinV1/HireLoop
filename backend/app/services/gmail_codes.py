@@ -1,9 +1,12 @@
+import asyncio
 import datetime
 import re
 from bisect import bisect_right
 from dataclasses import dataclass
 from email.utils import parseaddr
+from html.parser import HTMLParser
 from typing import Literal
+from urllib.parse import unquote, urlsplit
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,6 +44,17 @@ MAIL_OF = {one: (one,) for one in (*HIRING_SYSTEMS, "taleo.net")} | {
 _SHARED_ENDING = re.compile(r"(?:com?|org|net|ac|gov|edu)\.[a-z]{2}")
 _SYSTEM_MAIL = tuple({mail for mails in MAIL_OF.values() for mail in mails})
 
+LINK_MAX = 2000
+_ADDRESS = re.compile(r"https://[!-~]+")
+_WRITTEN = re.compile(r"https://[^\s<>\"']+")
+_VERIFIES = re.compile(r"verif|activat|confirm", re.IGNORECASE)
+_OTHER_WORDS = re.compile(
+    r"unsubscribe|opt[ -]?out|preferences|privacy|deactivat|\b(?:help|support|terms|contact|faq)\b", re.IGNORECASE)
+_OTHER_PATH = re.compile(
+    r"unsubscribe|opt[_-]?out|preferences|privacy|deactivat"
+    r"|/(?:help|support|terms|contact|faq|clicks?|track(?:ing)?|redirect|redir)(?:/|$)", re.IGNORECASE)
+_TRACKING_HOST = re.compile(r"(?:^|\.)(?:url|e?links?|clicks?|track(?:ing|er)?|trk|redirect|go|e?mail|em)[0-9]*\.")
+
 
 def setting(row: GmailConnection | None) -> Literal["on", "off"] | None:
     if not gmail.oauth_available():
@@ -54,6 +68,13 @@ class Found:
     sender: str
     at: datetime.datetime
     for_page: bool
+
+
+@dataclass(frozen=True)
+class Link:
+    url: str
+    sender: str
+    at: datetime.datetime
 
 
 def _codes_in(message: Email) -> set[str]:
@@ -152,9 +173,97 @@ def pick(
     return found[0] if found else "none"
 
 
+class _Anchors(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.found: list[tuple[str, list[str]]] = []
+        self.inside = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.found.append((dict(attrs).get("href") or "", []))
+            self.inside = True
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self.inside = False
+
+    def handle_data(self, data):
+        if self.inside:
+            self.found[-1][1].append(data)
+
+
+def _anchors(markup: str) -> list[tuple[str, str]]:
+    parser = _Anchors()
+    parser.feed(markup)
+    parser.close()
+    return [(address, "".join(words)) for address, words in parser.found]
+
+
+def _written(body: str) -> list[tuple[str, str]]:
+    found, before = [], ""
+    for line in filter(str.strip, body.splitlines()):
+        end = 0
+        for link in _WRITTEN.finditer(line):
+            words = line[end:link.start()]
+            found.append((link[0].rstrip(".,;:!?)]}"), words if re.search(r"\w", words) else before))
+            before, end = "", link.end()
+        if not end:
+            before = line
+    return found
+
+
+def _system(host: str) -> tuple[str, ...] | None:
+    return next((mails for site, mails in MAIL_OF.items() if _under(host, site)), None)
+
+
+def _link_host_fits(host: str, page: str) -> bool:
+    if host == page:
+        return True
+    if _under(page, "myworkdayjobs.com") or _TRACKING_HOST.search(host):
+        return False
+    return _system(page) is not None and _system(host) == _system(page)
+
+
+def _verifies(address: str, words: str, page: str) -> bool:
+    if len(address) > LINK_MAX or not _ADDRESS.fullmatch(address):
+        return False
+    try:
+        parts = urlsplit(address)
+    except ValueError:
+        return False
+    host = parts.netloc.lower()
+    if not HOST.fullmatch(host) or "xn--" in host or not _link_host_fits(host, page):
+        return False
+    rest = unquote(unquote(address[len("https://") + len(host):]))
+    if "//" in rest or "\\" in rest:
+        return False
+    path = unquote(parts.path)
+    return (_VERIFIES.search(words) or _VERIFIES.search(path)) is not None and not (
+        _OTHER_WORDS.search(words) or _OTHER_PATH.search(path))
+
+
+def link_for(messages: list[Email], host: str, since: datetime.datetime) -> Link | None:
+    page = host.lower()
+    newest: dict[str, tuple[set[str], Email]] = {}
+    for message in sorted(messages, key=lambda one: one.at):
+        if message.at < since or not site_sends(page, message.sender):
+            continue
+        links = (
+            {address for address, words in _anchors(message.markup) if _verifies(address, words, page)}
+            or {address for address, words in _written(message.body) if _verifies(address, words, page)})
+        if links:
+            newest[parseaddr(message.sender)[1].lower()] = links, message
+    found = {address: message for links, message in newest.values() for address in links}
+    if len(found) != 1:
+        return None
+    [(address, message)] = found.items()
+    return Link(address, message.sender, message.at)
+
+
 async def look(
     db: AsyncSession, row: GmailConnection, host: str, since: datetime.datetime, wide: bool,
-) -> Found | Literal["none", "several"]:
+) -> Found | Link | Literal["none", "several"]:
     query = "-from:me -in:chats"
     if not wide:
         domains = mail_domains(host)
@@ -166,4 +275,7 @@ async def look(
     await db.commit()
     messages = [one async for one in gmail_reading._new_messages(
         await gmail._access_token(refresh), since, set(), query=query, most=20)]
-    return pick(messages, host, since, tracked)
+    found = pick(messages, host, since, tracked)
+    if wide and found == "none":
+        return await asyncio.to_thread(link_for, messages, host, since) or found
+    return found

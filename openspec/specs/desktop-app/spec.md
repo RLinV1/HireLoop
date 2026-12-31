@@ -27,6 +27,21 @@ The desktop app SHALL show the HireLoop website filling its whole window, with n
 - **WHEN** the website's address doesn't load
 - **THEN** the app says so and asks for the website's address
 
+### Requirement: The desktop app finds text on the page
+Edit > Find SHALL open a bar above the website that searches the page shown, says which match is marked and how many there are, and goes to the next and the previous one. Escape or Done SHALL close it and give the website the whole window again.
+
+#### Scenario: Text on the page
+- **WHEN** a person presses Cmd+F or Ctrl+F and types a word on the page
+- **THEN** a match is marked and the bar shows its number and the count
+
+#### Scenario: Text not on the page
+- **WHEN** the page doesn't hold the typed text
+- **THEN** the bar says there are no matches
+
+#### Scenario: Done
+- **WHEN** the person presses Escape
+- **THEN** the bar closes and the website fills the window
+
 ### Requirement: The desktop app talks only to the server its user typed
 
 The desktop app SHALL accept an `https://` address anywhere and an `http://` address only for this computer or a private network, SHALL check that the address answers as a HireLoop website before opening it, SHALL follow no redirect in that check, and SHALL hold no sign-in token of its own: the website's cookies are kept encrypted with the system's own store where it has one. Leaving a website SHALL end its session there before its cookies are cleared.
@@ -77,13 +92,11 @@ While signed in, the desktop app SHALL look at the queue's counts in the backgro
 - **THEN** the tray says signed out and clears the count
 
 ### Requirement: The desktop app can open at login
-
-The installed desktop app on a Mac or Windows SHALL offer Open at Login in its tray menu, using the system's own login item. On Windows, a start at login SHALL wait in the notification area without opening the window.
+The installed desktop app SHALL offer Open at Login in its tray menu, using the system's own login item. On Mac, Windows and Linux, a start at login with a server saved SHALL wait behind the tray icon without opening the window.
 
 #### Scenario: Turned on
-
 - **WHEN** the applicant ticks Open at Login and later signs in to their computer
-- **THEN** HireLoop starts and its background check runs
+- **THEN** HireLoop starts, its background check runs and no window opens until they ask for it
 
 ### Requirement: The desktop app has a light and a dark theme
 
@@ -160,17 +173,28 @@ The connect form SHALL accept the address of any page of a HireLoop website: it 
 - **WHEN** the person enters `https://host/jobs` and the website is at `https://host`
 - **THEN** the app connects to `https://host`
 
-### Requirement: The desktop app finds text on the page
-Edit > Find SHALL open a bar above the website that searches the page shown, says which match is marked and how many there are, and goes to the next and the previous one. Escape or Done SHALL close it and give the website the whole window again.
+### Requirement: Closing the window keeps the desktop app in the tray
+While the app has a tray icon, closing its window SHALL leave it running, so the count and the notifications go on. Quit SHALL be in the icon's menu. Starting the app again SHALL open the window.
 
-#### Scenario: Text on the page
-- **WHEN** a person presses Cmd+F or Ctrl+F and types a word on the page
-- **THEN** a match is marked and the bar shows its number and the count
+#### Scenario: The window closes on Windows or Linux
+- **WHEN** a person closes the window while a server is saved
+- **THEN** the app keeps checking the queue behind its icon
 
-#### Scenario: Text not on the page
-- **WHEN** the page doesn't hold the typed text
-- **THEN** the bar says there are no matches
+#### Scenario: Started again
+- **WHEN** the person starts HireLoop while it runs with no window
+- **THEN** the window opens on the website
 
-#### Scenario: Done
-- **WHEN** the person presses Escape
-- **THEN** the bar closes and the website fills the window
+#### Scenario: No server saved
+- **WHEN** a person on Windows or Linux closes the window before a server is saved
+- **THEN** the app quits
+
+### Requirement: The website opens again when the server is back
+When the website could not open, the app SHALL offer Try Again, and SHALL open the website by itself once a check reaches the server after one that could not.
+
+#### Scenario: The server comes back
+- **WHEN** the window says the website couldn't open and a later check reaches the server
+- **THEN** the website opens with no press
+
+#### Scenario: Try Again
+- **WHEN** the person presses Try Again
+- **THEN** the app opens the saved address

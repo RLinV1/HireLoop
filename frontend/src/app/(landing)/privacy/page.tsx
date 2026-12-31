@@ -133,8 +133,9 @@ export default function PrivacyPage() {
           while a page asks for one after HireLoop filled its Create Account form (for at most 2
           minutes), and when you press the envelope in the extension. The first way reads only
           emails from that site or its hiring system. The envelope reads up to 20 of the newest
-          emails from the last 15 minutes. HireLoop never stores or logs the code, the subject or
-          the text.
+          emails from the last 15 minutes. If it finds no code but the site emailed you a
+          verification link, the extension shows you a button that opens it. HireLoop never opens
+          the link itself, and never stores or logs the code, the link, the subject or the text.
         </li>
       </ul>
 

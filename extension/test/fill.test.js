@@ -1115,3 +1115,59 @@ test("part of another word beside the box is not the pick", async () => {
   page.document.getElementById("chip").textContent = "West Stony Brook, NY, USAF base";
   assert.equal((await fillLocation(page)).status, "needs");
 });
+
+function ageList(taken) {
+  const { window } = new JSDOM(`<form><label id="q">Are you at least 18 years old?*</label><button type="button" id="age" aria-haspopup="listbox" aria-labelledby="q" aria-required="true">Select One</button><div id="pop"></div></form>`, { pretendToBeVisual: true });
+  const { document } = window;
+  const button = document.getElementById("age");
+  const pop = document.getElementById("pop");
+  let picks = 0;
+  const close = () => { pop.innerHTML = ""; button.setAttribute("aria-expanded", "false"); };
+  button.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  button.addEventListener("click", () => {
+    pop.innerHTML = `<ul role="listbox" id="ages"><li role="option">Yes</li><li role="option">No</li></ul>`;
+    button.setAttribute("aria-controls", "ages");
+    button.setAttribute("aria-expanded", "true");
+    for (const option of pop.querySelectorAll("li")) {
+      option.addEventListener("click", () => {
+        picks++;
+        if (!taken(picks)) return;
+        window.setTimeout(() => { button.textContent = option.textContent; close(); }, taken(picks));
+      });
+    }
+  });
+  return { document, button, picks: () => picks };
+}
+
+async function fillAge(page) {
+  const facts = { ...buildFacts(sampleData()), age_18_or_over: "yes" };
+  const results = await fillPage(() => scan(page.document), facts, { wait: (ms) => new Promise((r) => setTimeout(r, ms / 50)) });
+  return results.find((r) => r.d.el === page.button);
+}
+
+test("a list button that ignored the first pick is picked again", async () => {
+  const page = ageList((n) => n > 1 && 1);
+  const result = await fillAge(page);
+  assert.equal(page.button.textContent, "Yes");
+  assert.equal(result.status, "filled");
+  assert.equal(page.picks(), 2);
+});
+
+test("a list button that still says Select One needs the person, never reads as filled", async () => {
+  const page = ageList(() => 0);
+  const result = await fillAge(page);
+  assert.equal(page.button.textContent, "Select One");
+  assert.equal(result.status, "needs");
+  assert.equal(result.value, undefined);
+  assert.match(result.reason, /dropped the answer/);
+  assert.equal(page.button.getAttribute("data-jfh"), "needs");
+  assert.equal(page.button.getAttribute("aria-expanded"), "false");
+});
+
+test("a list button that shows its pick late is filled and picked once", async () => {
+  const page = ageList(() => 30);
+  const result = await fillAge(page);
+  assert.equal(page.button.textContent, "Yes");
+  assert.equal(result.status, "filled");
+  assert.equal(page.picks(), 1);
+});

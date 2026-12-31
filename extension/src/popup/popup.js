@@ -347,11 +347,15 @@ const NO_CODE = {
 let codeTab = null;
 let codeView = 0;
 let codeTimer = null;
+let codeLink = null;
 
-function showCode(line = "", code = "") {
+function showCode(line = "", code = "", link = null) {
+  codeLink = link;
   $("code-line").textContent = line;
   $("code-value").textContent = code;
   $("copy-code").hidden = !code;
+  $("link-host").textContent = link ? `Opens ${new URL(link).hostname}` : "";
+  $("open-link").hidden = !link;
 }
 
 async function drawCodeStatus() {
@@ -365,7 +369,7 @@ async function drawCodeStatus() {
   $("code-status").textContent = line;
   clearTimeout(codeTimer);
   if (!line) return;
-  if (state !== "waiting" || !$("code-value").textContent) showCode();
+  if (state !== "waiting" || !($("code-value").textContent || codeLink)) showCode();
   codeTimer = setTimeout(drawCodeStatus, left);
 }
 
@@ -386,10 +390,18 @@ $("check-code").addEventListener("click", (event) => {
     if (view !== codeView) return;
     if (reply.status === 409) return say("Turn on Fill Verification Codes From Gmail in HireLoop's Settings, under Notifications.", true);
     if (!reply.ok) return say(reply.error, true);
-    const { filled, code, sender, reason } = reply.data;
+    const { filled, code, sender, reason, link } = reply.data;
     if (filled) showCode(`Filled the code from ${sender}`);
     else if (code) showCode(`Code from ${sender}:`, code);
+    else if (link) showCode(`Here's the email from ${sender}.`, "", link);
     else showCode(NO_CODE[reason] || NO_CODE.none);
+  });
+});
+
+$("open-link").addEventListener("click", (event) => {
+  busy(event.currentTarget, async () => {
+    const reply = await send({ type: "codeLinkOpen", tabId: codeTab, link: codeLink });
+    if (!reply.ok) say(reply.error, true);
   });
 });
 

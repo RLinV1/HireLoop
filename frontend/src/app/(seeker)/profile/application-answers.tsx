@@ -55,7 +55,7 @@ const payOf = (answers: AutofillAnswers) =>
  * questions.tsx says why), with Settings' Save row pinned to the foot of
  * the screen, since the form runs past one. Groups: Availability, Start
  * Window, Relocation, Address, Languages, Age and Pay, More About You (role
- * interests, X profile, citizenship), Communities and Screener Facts. Pay is
+ * interests, X profile, citizenship), Communities, Screener Facts and Text Messages. Pay is
  * only ever the student's own figure.
  *
  * Languages lists English until the student says otherwise: a suggestion,
@@ -103,6 +103,7 @@ export function ApplicationAnswers({
       const value = answers[sc.key];
       return (Array.isArray(value) && value.length > 0) || screenerChoice(answers, sc.key) != null;
     }),
+    answers.text_messages != null,
   ];
 
   // The draft as Save would send it. Typed text is trimmed here, not as it
@@ -382,6 +383,20 @@ export function ApplicationAnswers({
 
           <Group title="Screener Facts" answered={groups[8]}>
             <ScreenerCard answers={draft} set={set} />
+          </Group>
+
+          <Group title="Text Messages" answered={groups[9]}>
+            <Question
+              id="answers-text-messages-label"
+              label="Do you agree to get text messages about your applications?"
+            >
+              <YesNoChips
+                labelledBy="answers-text-messages-label"
+                value={draft.text_messages}
+                onChange={(text_messages) => set({ text_messages })}
+              />
+            </Question>
+            <Note>HireLoop never agrees to marketing or job alert texts for you.</Note>
           </Group>
         </div>
 

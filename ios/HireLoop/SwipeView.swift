@@ -345,6 +345,7 @@ struct SwipeableCard: View {
     let logos: LogoCache?
     @Binding var fling: Swipe?
     let onSwiped: (Swipe) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset: CGSize = .zero
     @State private var gone = false
     @State private var path: [DragPoint] = []
@@ -405,6 +406,10 @@ struct SwipeableCard: View {
     private func flyOut(_ direction: Swipe, _ width: CGFloat) {
         guard !gone else { return }
         gone = true
+        if reduceMotion {
+            onSwiped(direction)
+            return
+        }
         withAnimation(.easeIn(duration: 0.22)) {
             offset = CGSize(width: direction == .right ? width * 1.5 : -width * 1.5, height: offset.height)
         } completion: {

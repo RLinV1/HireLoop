@@ -48,14 +48,22 @@
     let t = pageTitle.replace(/^job application for\s+/i, "");
     const at = t.match(/^(.*?)\s+at\s+(.+)$/i);
     if (at) t = at[1];
-    const parts = t.split(/\s+[-–—|·]\s+/).map((p) => p.trim()).filter(Boolean);
     const lowerCompany = (company || "").toLowerCase();
     const isCompany = (p) => {
       const l = p.toLowerCase();
       return l === lowerCompany || (!!lowerCompany && l.startsWith(lowerCompany + " ") && l.slice(lowerCompany.length).trim().split(/\s+/).every((w) => LEGAL.test(w)));
     };
-    const kept = parts.filter((p) => !isCompany(p) && !NOISE.test(p) || parts.length === 1);
-    return (kept[0] || parts[0] || "").trim();
+    const blocks = t.split(/\s+[|·@]\s+/).filter((block) => block.trim());
+    for (const block of blocks) {
+      const parts = block.split(/(\s+[-–—]\s+)/);
+      let title = "";
+      for (let i = 0; i < parts.length; i += 2) {
+        const part = parts[i].trim();
+        if (part && !isCompany(part) && !NOISE.test(part)) title += (title && parts[i - 1]) + part;
+      }
+      if (title) return title;
+    }
+    return (blocks[0] || "").split(/\s+[-–—]\s+/)[0].trim();
   }
 
   /**

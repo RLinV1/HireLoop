@@ -23,7 +23,10 @@ their own Gmail; app/services/gmail.py sends and holds the rules.
                                                 code of the site at url
                                                 (services/gmail_codes.py);
                                                 answers it, or reason "none" or
-                                                "several". 409 while read_codes
+                                                "several". A wide check with no
+                                                code may answer the site's
+                                                verification link instead.
+                                                409 while read_codes
                                                 is off, 429 past 120 in 10
                                                 minutes, 502 when Gmail refuses
     POST   /applicants/{id}/gmail/check         reads new email now for stage
@@ -309,6 +312,8 @@ async def find_code(
     response.headers["Cache-Control"] = "no-store"
     if isinstance(found, str):
         return CodeAnswer(reason=found)
+    if isinstance(found, gmail_codes.Link):
+        return CodeAnswer(reason="none", sender=found.sender, at=found.at, for_page=True, link=found.url)
     return CodeAnswer(code=found.code, sender=found.sender, at=found.at, for_page=found.for_page)
 
 

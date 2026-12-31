@@ -30,15 +30,16 @@ function frame(frameId, url, html = FORM) {
   return { frameId, documentId: `document-${frameId}`, document, location, clicks, root: {}, files: [], value: () => document.getElementById("c")?.value };
 }
 
-function tab({ url = SITE, frames = [frame(0, SITE)], answer = FOUND, status = 200, session = {}, onRun = () => {}, setTimeout, me = ME, meStatus = 200 } = {}) {
+function tab({ url = SITE, frames = [frame(0, SITE)], answer = FOUND, status = 200, session = {}, onRun = () => {}, setTimeout, me = ME, meStatus = 200, refuse = false } = {}) {
   const calls = [];
+  const opened = [];
   const send = worker(async (address, init = {}) => {
     const { pathname } = new URL(address);
     if (pathname !== ROUTE) return pathname === "/autofill/me" ? new Response(JSON.stringify(me), { status: meStatus }) : new Response(JSON.stringify({ account: { login: "a" }, created: true }));
     calls.push(JSON.parse(init.body));
     return new Response(JSON.stringify(typeof answer === "function" ? await answer() : answer), { status });
   }, { setTimeout, chromeExtra: {
-    tabs: { get: async (id) => ({ id, url }) },
+    tabs: { get: async (id) => ({ id, url }), create: async (one) => { if (refuse) throw new Error(`Invalid url: ${one.url}`); opened.push(plain(one)); } },
     scripting: { executeScript: async ({ target, files, func, args = [] }) => {
       await onRun({ target, files, func });
       const into = target.documentIds ? frames.filter((f) => target.documentIds.includes(f.documentId)) : frames.filter((f) => target.allFrames || !f.frameId);
@@ -54,7 +55,8 @@ function tab({ url = SITE, frames = [frame(0, SITE)], answer = FOUND, status = 2
     } },
   } });
   Object.assign(send.store.session, structuredClone(session));
-  return { send, calls, frames, store: send.store.session,
+  return { send, calls, opened, frames, store: send.store.session, kept: () => JSON.stringify(send.store),
+    open: async (link, tabId = 1) => plain(await send({ type: "codeLinkOpen", tabId, link }, 1, PANEL, { tab: undefined })),
     check: async () => plain(await send({ type: "codeCheckNow", tabId: 1 }, 1, PANEL, { tab: undefined })) };
 }
 
@@ -91,7 +93,7 @@ test("a press with the setting off says so and sends no page address", async () 
 
 test("a page may neither check Gmail nor read the status or the setting", async () => {
   const w = tab();
-  for (const type of ["codeCheckNow", "codeStatusOf", "gmailCodes"]) {
+  for (const type of ["codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes"]) {
     const reply = await w.send({ type, tabId: 1 }, 1, SITE);
     assert.equal(reply.ok, false);
     assert.match(reply.error, /Not allowed from a page/);
@@ -283,7 +285,7 @@ test("a press that found nothing leaves the automatic wait alone, and so does on
   assert.ok((await late.send({ type: "codePending" }, 1, SITE)).data);
 });
 
-async function panel(t, { signedIn = true, codes = async () => ({ ok: true, data: "on" }), answer = () => ({ ok: true, data: { filled: false, code: null, sender: null, reason: "none" } }), statuses = {}, clipboard = async () => {} } = {}) {
+async function panel(t, { signedIn = true, codes = async () => ({ ok: true, data: "on" }), answer = () => ({ ok: true, data: { filled: false, code: null, sender: null, reason: "none" } }), opens = () => ({ ok: true, data: true }), statuses = {}, clipboard = async () => {} } = {}) {
   const dom = new JSDOM(src("popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { runScripts: "outside-only", url: "https://panel.example/" });
   t.after(() => dom.window.close());
   const { window } = dom;
@@ -293,6 +295,7 @@ async function panel(t, { signedIn = true, codes = async () => ({ ok: true, data
   let account = { apiUrl: "https://a.example", webUrl: "", email: "sam@example.com", connected: true, signedIn };
   const reply = async (message) => {
     if (message.type === "codeCheckNow") return answer(message);
+    if (message.type === "codeLinkOpen") return opens(message);
     if (message.type === "gmailCodes") return codes();
     if (message.type === "codeStatusOf") return { ok: true, data: statuses[message.tabId] || null };
     return { ok: true, data: message.type === "status" ? account : false };
@@ -512,3 +515,138 @@ test("the envelope shows a code, never types it, while another company on the sa
   assert.deepEqual(await w.check(), { ok: true, data: { filled: false, code: FOUND.code, sender: FOUND.sender, reason: null } });
   assert.equal(w.frames[0].value(), "");
 });
+
+const WD = "https://acme.wd5.myworkdayjobs.com/en-US/Careers/login";
+const LINK = "https://acme.wd5.myworkdayjobs.com/en-US/Careers/activate/made-up-token/";
+const LINKED = { ...NOTHING, sender: "Workday <no-reply@otp.workday.com>", at: FOUND.at, for_page: true, link: LINK };
+
+test("a press with no code hands the panel the email's link and opens nothing", async () => {
+  const w = tab({ url: WD, answer: LINKED, session: wait() });
+  assert.deepEqual((await w.check()).data, { filled: false, code: null, sender: LINKED.sender, reason: "none", link: LINK });
+  assert.deepEqual(w.opened, []);
+  assert.ok(!w.kept().includes("made-up-token"));
+  assert.equal(w.store.codePending[1].closed, undefined, "the automatic wait goes on");
+});
+
+test("a code wins over a link", async () => {
+  const w = tab({ answer: { ...FOUND, link: "https://jobs.acme.example/verify/x" } });
+  assert.deepEqual((await w.check()).data, { filled: true, code: null, sender: FOUND.sender, reason: null });
+});
+
+const BAD_LINKS = [
+  undefined, null, 7, "", "javascript:alert(1)", "/activate/x",
+  LINK.replace("https:", "http:"), LINK.replace("https://", "https://sam@"), LINK.replace("https://", "https://sam:pw@"),
+  LINK.replace(".com/", ".com:8443/"), LINK.replace("acme.", "other."), LINK.replace("acme.wd5.myworkdayjobs.com", "evil.example"),
+  LINK.replace(".com/", ".com.evil.example/"), LINK.replace("acme", "\u0430cme"), LINK.replace("https://", "https://evil.example\\@"),
+  ` ${LINK}`, `${LINK}\n`, LINK + "x".repeat(2000),
+];
+
+test("a link that isn't the page's own is dropped, and never opened", async () => {
+  for (const link of BAD_LINKS) {
+    const w = tab({ url: WD, answer: { ...LINKED, link } });
+    assert.deepEqual((await w.check()).data, { filled: false, code: null, sender: null, reason: "none" }, String(link));
+    const reply = await w.open(link);
+    assert.equal(reply.ok, false, String(link));
+    assert.ok(!reply.error.includes("http"));
+    assert.deepEqual(w.opened, []);
+  }
+  const other = tab({ url: WD, answer: { ...LINKED, for_page: false } });
+  assert.equal((await other.check()).data.link, undefined);
+});
+
+test("a link may be on another host of the page's hiring system only", async () => {
+  for (const [page, link, yes] of [
+    ["https://careers-acme.icims.com/x", "https://login.icims.com/verify/x", true],
+    ["https://wd5.myworkdaysite.com/x", "https://acme.wd5.myworkdayjobs.com/activate/x", true],
+    ["https://careers-acme.icims.com/x", "https://boards.greenhouse.io/verify/x", false],
+    ["https://careers.acme.example/x", "https://login.acme.example/verify/x", false],
+    ["https://a.co.uk/x", "https://b.co.uk/verify/x", false],
+  ]) assert.equal((await tab({ url: page }).open(link)).ok, yes, link);
+});
+
+test("the button's press opens the link once, in a new tab, and a moved page opens nothing", async () => {
+  const w = tab({ url: WD });
+  assert.equal((await w.open(LINK)).ok, true);
+  assert.deepEqual(w.opened, [{ url: LINK }]);
+  assert.ok(!w.kept().includes("made-up-token"));
+  for (const url of [SITE, "chrome://extensions/"]) {
+    const moved = tab({ url });
+    assert.equal((await moved.open(LINK)).ok, false);
+    assert.deepEqual(moved.opened, []);
+  }
+  const refused = await tab({ url: WD, refuse: true }).open(LINK);
+  assert.equal(refused.ok, false);
+  assert.ok(!refused.error.includes("made-up-token"));
+});
+
+test("the automatic look never passes a link to the page", async () => {
+  const w = tab({ session: wait(), answer: { ...LINKED, link: "https://jobs.acme.example/verify/x" } });
+  const reply = await w.send({ type: "codeLook" }, 1, SITE, { frameId: 0, documentId: "document-0" });
+  assert.equal(reply.ok, true);
+  assert.ok(!JSON.stringify(reply).includes("verify/x"));
+  assert.deepEqual(w.opened, []);
+});
+
+const EMAILED = { ok: true, data: { filled: false, code: null, sender: "Workday <img src=x> <a@b.example>", reason: "none", link: LINK } };
+
+test("the panel shows the email's sender, the link's host and a button, and opens it only on a press", async (t) => {
+  const p = await panel(t, { answer: () => EMAILED });
+  assert.equal(p.$("open-link").hidden, true);
+  await p.press();
+  assert.equal(p.text(), "Here's the email from Workday <img src=x> <a@b.example>. Opens acme.wd5.myworkdayjobs.com");
+  assert.equal(p.$("code-result").querySelector("img"), null);
+  assert.equal(p.$("open-link").hidden, false);
+  assert.equal(p.$("open-link").textContent, "Open Verification Link");
+  assert.equal(p.$("copy-code").hidden, true);
+  assert.ok(!p.window.document.documentElement.outerHTML.includes("made-up-token"));
+  const opens = () => plain(p.sent.filter((m) => m.type === "codeLinkOpen"));
+  assert.deepEqual(opens(), []);
+  p.$("open-link").click();
+  await tick();
+  assert.deepEqual(opens(), [{ type: "codeLinkOpen", tabId: 1, link: LINK }]);
+});
+
+test("a link that can't be opened says so", async (t) => {
+  const p = await panel(t, { answer: () => EMAILED, opens: () => ({ ok: false, error: "No." }) });
+  await p.press();
+  p.$("open-link").click();
+  await tick();
+  assert.equal(p.$("message").textContent, "No.");
+  assert.equal(p.$("message").className, "error");
+});
+
+test("a new wait keeps the link's button, and a filled code takes it away", async (t) => {
+  const p = await panel(t, { answer: () => EMAILED });
+  await p.press();
+  await p.status(1, { state: "waiting", sender: "", at: Date.now() });
+  assert.equal(p.$("open-link").hidden, false);
+  await p.status(1, { state: "filled", sender: "x@acme.example", at: Date.now() + 1 });
+  assert.equal(p.$("open-link").hidden, true);
+  assert.equal(p.text(), "");
+});
+
+for (const [name, leave] of [
+  ["the panel moves to another tab", (p) => p.go(2)],
+  ["the page loads again", (p) => p.update(1, { status: "loading" })],
+  ["the page's address changes", (p) => p.update(1, { url: `${SITE}&next` })],
+  ["the person signs out", (p) => p.signOut()],
+]) {
+  test(`the link is gone once ${name}, shown or still on its way`, async (t) => {
+    const p = await panel(t, { answer: () => EMAILED });
+    await p.press();
+    await leave(p);
+    let done;
+    const late = await panel(t, { answer: () => new Promise((r) => { done = r; }) });
+    await late.press();
+    await leave(late);
+    done(EMAILED);
+    await tick();
+    for (const one of [p, late]) {
+      assert.equal(one.$("open-link").hidden, true);
+      assert.equal(one.text(), "");
+      one.$("open-link").click();
+      await tick();
+      assert.ok(!JSON.stringify(one.sent).includes("made-up-token"));
+    }
+  });
+}

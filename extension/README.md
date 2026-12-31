@@ -146,7 +146,7 @@ the check.
 | `GET /applicants/{id}/applications/next`, `PUT .../{job_id}/fill`, `POST .../{job_id}/finish` | Auto Apply's queue: the next jobs to open, each tab's fill state, and how a run ended (`src/queue.js`). |
 | `GET /applicants/{id}/gmail`, `GET /applicants/{id}/profile` | Email Notifications in Settings: whether the emails are connected, from which address, and whether any kind is on. The profile is read only when your server sends the emails itself. The panel gets only what the card shows. |
 | `POST /applicants/{id}/gmail/notify` | Asks your server to email you from your own Gmail about a tab that needs you or failed. Quietly not sent when Gmail is not connected or past `GMAIL_NOTICE_DAILY_CAP`. |
-| `POST /applicants/{id}/gmail/code` | Asks your server to look in your Gmail once for the verification code of the page at an address (see "Verification codes from Gmail"). 409 while the switch is off. |
+| `POST /applicants/{id}/gmail/code` | Asks your server to look in your Gmail once for the verification code, or on an envelope press the verification link, of the page at an address (see "Verification codes from Gmail"). 409 while the switch is off. |
 | `POST /site-accounts/typed` | The email and password you typed on a Create Account form yourself, sent when you press its button. |
 | `POST /site-accounts/for-page`, `POST /site-accounts/sign-in` | A job site's account for the page's Create Account or Sign In form (below). |
 
@@ -258,7 +258,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      saved. Fill never submits; only Auto Apply does, with Submit for Me on.
    - **Filled**: everything it filled, outlined on the page. Click a row to
      scroll to the field. Check each one. A list
-     answer the page dropped is picked once more. A box that stays empty is
+     answer the page dropped is picked once more, on Workday's list buttons too
+     ("Select One"). A box that stays empty is
      listed as needing you, never as filled.
 4. On Workday, fill once on the first step. After you press **Save and
    Continue**, the next step fills by itself (closing the panel pauses this until you open it again).
@@ -274,8 +275,13 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    a date when a box loses focus), searches Workday's school, field of study
    and skills lists, and adds your GitHub or website under Websites. If
    Workday already read your resume into a panel, it matches it to a saved
-   entry (company and title, school, address), fills only its empty boxes and
-   adds a panel for each saved entry that has none. A panel that matches
+   entry (company and title, else company and start month; school; address),
+   replaces what differs from the saved entry (bullets, dates, location, degree,
+   major, GPA) and marks it to check, fills its empty boxes and adds a panel for
+   each saved entry that has none. Text you typed and lists you opened stay,
+   and so does everything when **Replace What the Site Filled In** is off or
+   when you go back to a step HireLoop already filled. If Workday loads the whole
+   page again, HireLoop no longer knows what you typed before. A panel that matches
    nothing is left alone and nothing is added; the panel asks you to check
    for missing entries. A required date that only says "Date", "Today's Date",
    "Signature Date" or "Current Date" (the signing date on Self Identify)
@@ -617,7 +623,7 @@ Notifications, off by default). It needs Google sign-in
 with permission to read Gmail, never an app password, on a server with a
 Google client. With it off, the extension waits for no code
 and asks for none, and you enter it yourself. An emailed link is always
-yours to open.
+yours to open: the envelope can only show it to you (below).
 
 Your server reads Gmail for a code at two times only:
 
@@ -641,6 +647,16 @@ domain, or its hiring system's. The envelope also accepts a sender from any
 known hiring system or a company on your tracker. It shows such a code in the
 panel with its sender and **Copy**, and types nothing. It shows a matching code
 the same way when it could not fill the box.
+
+Some sites, such as Workday, email a link instead. When the envelope finds no
+code but the page's own site sent a verification link, the panel says "Here's the
+email from ...", names the host the link opens, and shows **Open Verification
+Link**. Nothing opens until you press it. The extension checks the link again
+at the press: https, and the page's own host or its hiring system's. On a
+`myworkdayjobs.com` page only the same host counts. The rest of the rules are in
+`../docs/email_tracker.md`. The automatic wait never shows a link. The link stays in
+the panel's memory only, and goes when the page or tab changes, you sign out or
+the panel closes.
 
 **Verify** is pressed for you only in a tab Auto Apply opened, once for each
 tab and site, with both **Submit for me** and **Create Accounts for Me** on. The
@@ -755,6 +771,14 @@ storage. The code box finder is `src/content/code.js`, the wait is
   `src/content/matcher.js`), never by default. A saved Yes is marked to check,
   and a criminal record Yes is left to you. Arrests and pending charges are
   not convictions, so those questions are left to you too.
+- Questions and boxes about text messages on your application follow the Text
+  Messages answer on My Profile (`textsAnswer` in `src/content/submit.js`). Yes
+  answers Yes and ticks the box, even with Tick Agreement Boxes for Me off. No
+  answers No and never ticks one: a required box is left to you, and so is one
+  the site ticked itself. With no answer saved, they are handled like any other
+  agreement. A question that also asks about something else (calls, email, a
+  privacy policy, a background check) never gets the saved answer, and marketing
+  or job alert texts are never agreed to.
 - When you decline to say, "Not Specified" counts as declining. A list with no
   way to decline is left for you, never answered with a guess.
 - Custom dropdowns are best effort. If a list does not open or no option
@@ -802,7 +826,8 @@ storage. The code box finder is `src/content/code.js`, the wait is
   the county is not the saved one. A saved answer
   replaces what a site put in a box by itself, such as a resume importer's
   guess (`siteAnswer`), never what the applicant typed or a job or school
-  entry. **Replace What the Site Filled In** in Settings turns it off. Oracle's unnamed licenses are removed. `test/oracle-address.test.js` fills whole
+  entry, except a Workday panel that matches a saved entry (`replaceAnswer`
+  in `workday.js`). **Replace What the Site Filled In** in Settings turns it off. Oracle's unnamed licenses are removed. `test/oracle-address.test.js` fills whole
   addresses in 20 places on a copy of these lists; the real site is not
   checked with this fix yet.
 - Tested on real postings with a made-up applicant, nothing submitted
