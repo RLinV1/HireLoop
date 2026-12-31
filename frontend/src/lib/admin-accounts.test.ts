@@ -64,6 +64,8 @@ test("the feedback tab's address keeps what it shows", () => {
   assert.equal(adminHref({ tab: "feedback", show: "done" }), "/admin?tab=feedback&show=done");
   assert.equal(readAdminQuery({ tab: "feedback", show: "done" }).show, "done");
   assert.equal(readAdminQuery({ tab: "stats" }).tab, "stats");
+  assert.equal(adminHref({ tab: "activity", page: 2 }), "/admin?tab=activity&page=2");
+  assert.equal(readAdminQuery({ tab: "activity" }).tab, "activity");
 });
 
 test("a chart's number is a total, or an average for people counted each day", () => {
