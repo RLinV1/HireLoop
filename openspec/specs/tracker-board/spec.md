@@ -343,3 +343,10 @@ With 2 to 11 applications picked in the Tracker, an admin SHALL have Merge Dupli
 
 - **WHEN** an admin picks two rows, presses Merge Duplicates and chooses one
 - **THEN** the Tracker shows one application, for the chosen job
+
+### Requirement: Not Interested on a saved job can be undone
+When the user presses Not Interested on a job they saved, the website SHALL say that the job also leaves the Tracker, and Undo SHALL save the job again.
+
+#### Scenario: Undo on a saved job
+- **WHEN** the user presses Not Interested on a saved job, then Undo
+- **THEN** the job is saved again and shows on the Tracker

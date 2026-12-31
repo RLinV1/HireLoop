@@ -28,6 +28,12 @@ async def count_uploads(db: AsyncSession, applicant_id: uuid.UUID) -> int:
         Cover_Letter.applicant_id == applicant_id, Cover_Letter.source == "upload")) or 0
 
 
+async def count_own(db: AsyncSession, applicant_id: uuid.UUID) -> int:
+    """The letters the applicant typed or pasted (POST /letters)."""
+    return await db.scalar(select(func.count()).select_from(Cover_Letter).where(
+        Cover_Letter.applicant_id == applicant_id, Cover_Letter.source == "own")) or 0
+
+
 async def by_hash(db: AsyncSession, applicant_id: uuid.UUID, digest: str | None) -> Cover_Letter | None:
     """The applicant's letter whose file read to the same text."""
     if digest is None:

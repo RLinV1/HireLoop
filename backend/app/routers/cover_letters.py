@@ -48,6 +48,7 @@ from app.deps import assert_applicant_owns, get_current_account
 from app.models.claude_requests import Claude_Request
 from app.models.cover_letters import Cover_Letter
 from app.queries import cover_letters as queries
+from app.queries.applicant_lock import lock_applicant
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.cover_letters import GenerateIn, Letter, LetterIn, LetterPatch
 from app.services import cover_letters as letters
@@ -150,6 +151,8 @@ async def upload_letter(
     # before the Storage upload, so a duplicate or a sixth-past-cap leaves no file.
     text = await letters.extract(contents, ext)
     digest = letters.text_hash(text) or letters.file_hash(contents)
+    # Uploads sent at once are counted in turn (routers/CLAUDE.md); the lock ends with the commit.
+    await lock_applicant(db, applicant_id)
     if (same := await queries.by_hash(db, applicant_id, digest)) is not None:
         raise _duplicate(same)
     if await queries.count_uploads(db, applicant_id) >= letters.MAX_UPLOADS:
@@ -200,6 +203,9 @@ async def create_letter(
     db: AsyncSession = Depends(get_session),
 ) -> Letter:
     assert_applicant_owns(account, applicant_id)
+    await lock_applicant(db, applicant_id)
+    if await queries.count_own(db, applicant_id) >= letters.MAX_OWN:
+        raise HTTPException(409, f"You can keep {letters.MAX_OWN} letters you typed. Delete one first.")
     company, title = body.company, body.title
     if body.job_id is not None:
         job = await _attach_job(db, applicant_id, body.job_id)
@@ -264,6 +270,9 @@ async def patch_letter(
             row.job_id, row.company, row.title = job.id, job.company_name, job.title
     if body.is_default is not None:
         if body.is_default:
+            # Two letters made default at once would both clear the other and
+            # break the one-default index (a 500): they take turns.
+            await lock_applicant(db, applicant_id)
             await queries.clear_default(db, applicant_id, besides=row.id)
         row.is_default = body.is_default
     await db.commit()

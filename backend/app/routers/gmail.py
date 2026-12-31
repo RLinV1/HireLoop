@@ -348,7 +348,7 @@ async def extension_notice(
     notice = gmail.build_notice(
         body.kind, title=body.title, company=body.company, detail=body.detail, link=body.link
     )
-    return TestResult(sent=await gmail.notify(applicant_id, notice))
+    return TestResult(sent=await gmail.notify(applicant_id, notice, counted=True))
 
 
 @router.delete(_PATH, status_code=status.HTTP_204_NO_CONTENT)

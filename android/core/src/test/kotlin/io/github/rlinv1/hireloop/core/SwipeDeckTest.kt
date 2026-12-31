@@ -49,8 +49,13 @@ private class FakeSource(jobs: List<String>) : DeckSource {
         return stages[jobId]
     }
 
+    /** When set, the next dequeue call waits for it: a slow Undo. */
+    var dequeueHold: CompletableDeferred<Unit>? = null
+
     override suspend fun dequeue(jobId: String) {
-        check(); calls += "dequeue $jobId"; stages[jobId] = null
+        check(); calls += "dequeue $jobId"
+        dequeueHold?.let { dequeueHold = null; it.await() }
+        stages[jobId] = null
     }
 
     override suspend fun pass(jobId: String): ApplicationStage {
@@ -503,6 +508,30 @@ class SavedSwipesTest {
         assertNull(source.stages["a"])
         assertEquals("a", deck.state.value.cards.first().id)
         assertNull(store.text)
+    }
+
+    @Test
+    fun aJobUndoneAfterAKillIsNotDealtTwice() = runTest {
+        // Fault (2026-12-31 audit): the saved Undo's job was not marked seen,
+        // so a refill while Undo was landing dealt it again beside itself.
+        val source = FakeSource(listOf("a", "b"))
+        source.stages["a"] = Stages.QUEUED
+        val store = killedWith(emptyList(), undo = SavedSwipe(card("a"), Swipe.RIGHT))
+        val deck = SwipeDeck(source, refillBelow = 3, saved = SavedSwipes(store, owner))
+        deck.load()
+        val slow = CompletableDeferred<Unit>()
+        source.dequeueHold = slow
+
+        val undo = launch { deck.undo() }
+        runCurrent()
+        // The next card is swiped before Undo lands; its refill reads after it.
+        val swipe = launch { deck.swipe(Swipe.RIGHT) }
+        runCurrent()
+        slow.complete(Unit)
+        joinAll(undo, swipe)
+
+        val ids = deck.state.value.cards.map { it.id }
+        assertEquals(listOf("a"), ids)
     }
 
     @Test

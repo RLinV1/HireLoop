@@ -77,8 +77,11 @@ class AddByLink(BaseModel):
     never HTML to render. It stays on their own application (ADR 0008)."""
 
     url: str = Field(max_length=2048)
-    company: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    # Postgres text takes no NUL byte: one would be a 500, so it is a 422 here.
+    company: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200,
+                                              pattern=r"^[^\x00]*$")]
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300,
+                                            pattern=r"^[^\x00]*$")]
     track_only: bool = False
     started: bool = False
     imported: bool = False

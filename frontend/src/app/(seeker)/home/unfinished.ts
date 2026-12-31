@@ -5,7 +5,7 @@ export const PROFILE_REMINDER_COOKIE = "hireloop-profile-reminder";
 
 export type Missing = { label: string; href: string };
 
-export const WORK_AUTHORIZATION = "/profile#section-work-authorization";
+const WORK_AUTHORIZATION = "/profile#section-work-authorization";
 
 export function missingFromProfile(
   profile: Pick<

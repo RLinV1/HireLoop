@@ -52,16 +52,23 @@ jobs:
     runs-on: ubuntu-latest
     # The scraper's own deadlines end a run by 40 minutes.
     timeout-minutes: 60
+    # bash with pipefail: a step piped into tee (trim_feed) fails when its
+    # script fails, so an untrimmed feed is never published.
+    defaults:
+      run:
+        shell: bash
     # Only contents: write, to force-push the job-postings branch. The Actions
     # cache needs no token permission.
     permissions:
       contents: write
     steps:
-      # Keeps its git credentials: "Fetch the last snapshot" runs git fetch
-      # with them.
+      # No git credentials on disk while the scraper reads untrusted pages and
+      # uv installs the backend's dependencies: the repository is public, so
+      # the fetches below need none, and the publish step passes its own token.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
