@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowsDownUpIcon } from "@phosphor-icons/react/ssr";
 import { LightningRoundedIcon } from "@/components/custom-icons";
 import { useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useState } from "react";
@@ -28,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { SITE_OPTIONS } from "@/lib/job-source";
 
 import { countJobs } from "./actions";
+import { defaultSortCookie, savedDefaultSort } from "./default-sort";
 import {
   addCustomRole,
   DATE_POSTED_OPTIONS,
@@ -40,11 +42,13 @@ import {
   roleOptions,
   roleValues,
   seasonLabel,
+  SORT_OPTIONS,
   splitRoleValues,
   statesNarrowCountries,
   VISA_OPTIONS,
   WORKPLACE_OPTIONS,
   type FeedFilters,
+  type Sort,
 } from "./filter-query";
 import type { JobFacets, JobLocationOption } from "./listings";
 
@@ -77,6 +81,7 @@ export function AllFiltersPanel({
   filters,
   locations,
   facets,
+  sorted,
   onApply,
 }: {
   open: boolean;
@@ -84,7 +89,8 @@ export function AllFiltersPanel({
   filters: FeedFilters;
   locations: Promise<JobLocationOption[]>;
   facets: Promise<JobFacets>;
-  onApply: (filters: FeedFilters) => void;
+  sorted: boolean;
+  onApply: (filters: FeedFilters, order?: Sort) => void;
 }) {
   return (
     <AllFiltersDialog open={open} onOpenChange={onOpenChange}>
@@ -94,8 +100,9 @@ export function AllFiltersPanel({
           filters={filters}
           locations={locations}
           facets={facets}
-          onApply={(next) => {
-            onApply(next);
+          sorted={sorted}
+          onApply={(next, order) => {
+            onApply(next, order);
             onOpenChange(false);
           }}
         />
@@ -108,12 +115,14 @@ function PanelBody({
   filters,
   locations,
   facets,
+  sorted,
   onApply,
 }: {
   filters: FeedFilters;
   locations: Promise<JobLocationOption[]>;
   facets: Promise<JobFacets>;
-  onApply: (filters: FeedFilters) => void;
+  sorted: boolean;
+  onApply: (filters: FeedFilters, order?: Sort) => void;
 }) {
   const places = use(locations);
   const facetOptions = use(facets);
@@ -122,6 +131,14 @@ function PanelBody({
   // search, a salary figure) in their own state, so they are remounted empty.
   const [cleared, setCleared] = useState(0);
   const count = useDraftCount(draft);
+  const [savedOrder] = useState(() => savedDefaultSort(document.cookie));
+  const [order, setOrder] = useState(savedOrder);
+
+  function show() {
+    const changed = order !== savedOrder;
+    if (changed) document.cookie = defaultSortCookie(order);
+    onApply(statesNarrowCountries(draft), changed ? order : undefined);
+  }
 
   const set = (change: Partial<FeedFilters>) => setDraft((d) => ({ ...d, ...change }));
   const allSites = SITE_OPTIONS.every((o) => draft.sites.includes(o.value));
@@ -132,7 +149,7 @@ function PanelBody({
         setDraft(NO_FILTERS);
         setCleared((n) => n + 1);
       }}
-      onShow={() => onApply(statesNarrowCountries(draft))}
+      onShow={show}
       showLabel={
         count == null
           ? "Show Jobs"
@@ -311,6 +328,19 @@ function PanelBody({
           Auto Apply Supported
         </Chip>
       </FilterSection>
+
+      {sorted && (
+        <FilterSection Icon={ArrowsDownUpIcon} label="Default Sort">
+          {SORT_OPTIONS.map((o) => (
+            <Chip key={o.value} pressed={order === o.value} onClick={() => setOrder(o.value)}>
+              {o.label}
+            </Chip>
+          ))}
+          <p className="text-note text-ink-meta w-full">
+            The Jobs page opens in this order on this browser. Clear All keeps it.
+          </p>
+        </FilterSection>
+      )}
     </AllFiltersBody>
   );
 }

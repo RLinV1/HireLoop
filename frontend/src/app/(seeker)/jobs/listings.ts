@@ -17,7 +17,9 @@ import {
   PAGE_SIZE,
   type FeedFilters,
   type SavedPreferences,
+  type Sort,
 } from "./filter-query";
+import { DEFAULT_SORT_COOKIE, readDefaultSort } from "./default-sort";
 import { JOBS_VIEW_COOKIE, readJobsView, type JobsView } from "./view";
 
 /**
@@ -299,6 +301,10 @@ export async function getSearchFacts(q: string): Promise<SearchFact[]> {
 /** The Jobs page's view, from the student's choice (./view). */
 export async function getJobsView(): Promise<JobsView> {
   return readJobsView((await cookies()).get(JOBS_VIEW_COOKIE)?.value);
+}
+
+export async function getDefaultSort(): Promise<Sort> {
+  return readDefaultSort((await cookies()).get(DEFAULT_SORT_COOKIE)?.value);
 }
 
 /** The Location filter's options. Empty when the API can't be reached: the

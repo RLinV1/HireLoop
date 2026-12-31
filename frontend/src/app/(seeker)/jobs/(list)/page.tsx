@@ -22,7 +22,14 @@ import {
   type FeedFilters,
   type Sort,
 } from "../filter-query";
-import { getJobListings, getJobsView, getRecommendedPage, getSavedFilters } from "../listings";
+import { freshAddress } from "../default-sort";
+import {
+  getDefaultSort,
+  getJobListings,
+  getJobsView,
+  getRecommendedPage,
+  getSavedFilters,
+} from "../listings";
 import { JobsListFrame, ListFallback, ListViews } from "../list-views";
 import type { JobsView } from "../view";
 
@@ -173,11 +180,11 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
   const params = await searchParams;
   // A fresh visit with saved preferences draws the address it stands for,
   // which ../canonical-url then puts in the address bar.
-  let canonical: string | null = null;
-  if (Object.keys(params).length === 0) {
-    const saved = await getSavedFilters();
-    if (saved && isFiltered(saved)) canonical = sortHref("match", saved);
-  }
+  const [saved, order] = await Promise.all([
+    Object.keys(params).length === 0 ? getSavedFilters() : null,
+    getDefaultSort(),
+  ]);
+  const canonical = freshAddress(params, saved, order);
   const shown = canonical ? queryParams(canonical.slice("/jobs".length)) : params;
   const sort = readSort(shown);
   const filters = readFilters(shown);
