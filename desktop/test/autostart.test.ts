@@ -17,6 +17,10 @@ test("the entry starts the app and nothing else", () => {
   assert.match(text, /^Exec="\/opt\/HireLoop\/hireloop"$/m);
   assert.equal(text.match(/^Exec=/gm)?.length, 1);
   assert.equal(autostartEntry("/x\n[Desktop Entry]"), null);
+  assert.match(
+    autostartEntry("/opt/HireLoop/hireloop", ["--hidden"])!,
+    /^Exec="\/opt\/HireLoop\/hireloop" "--hidden"$/m,
+  );
 });
 
 test("an entry the desktop switched off reads as off", () => {

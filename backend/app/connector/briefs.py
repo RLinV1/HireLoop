@@ -128,7 +128,7 @@ def register(server: MCPServer) -> None:
             "For a get_research_task of scope team, pass scope team, its job_id and the team the posting "
             "names as the posting writes it (null when it names none); a team brief needs one checked fact."
         ),
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False),
     )
     async def save_company_brief(
         company: str,

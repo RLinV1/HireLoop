@@ -14,7 +14,7 @@ Terms: a **hiring system** (Greenhouse, Workday, an ATS) hosts **company job boa
 | Admin | `/admin`, `/admin/scrape-health`, `/admin/resume-reading` |
 | Dev only | `/design-kit/*` (the design kit, see `design.md`) |
 
-Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pricing, blog, demo, `docs/mcp`, help-center, privacy, terms, download), `/uninstalled`, `/dev/app-host`, `/admin/fill-health` and `/admin/fill-reports`. They come from the upstream code. They are not part of HireLoop's self-hosted product. Do not extend them. Leave them alone or delete them in a cleanup of their own.
+Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pricing, blog, demo, `docs/mcp`, help-center, privacy, terms, download), `/uninstalled`, `/admin/fill-health` and `/admin/fill-reports`. They come from the upstream code. They are not part of HireLoop's self-hosted product. Do not extend them. Leave them alone or delete them in a cleanup of their own.
 
 `src/proxy.ts` sends `/company` and `/onboarding/company` to `/coming-soon` while the business side is hidden. Delete the page and the redirect together if the business side ships.
 
@@ -32,6 +32,7 @@ Inherited and inert: the landing pages (`(landing)`: home, `features/[slug]`, pr
 
 - `/jobs` is one list with a **Sort** dropdown in its filter row. **Best Match** (`?sort=match`, the default) scores the jobs the filters keep against the user's experience bank, best first (`GET /jobs/recommended/{id}`, same filters as `GET /jobs`). With an empty bank, and for a company account (the API answers 403), it shows newest first under the same filters, below a prompt to fill the bank. **Newest** (`?sort=newest`) is the plain feed. Old `?view=all` opens Newest and `?view=recommended` opens Best Match (`readSort`).
 - **Saved preferences apply on a fresh visit only.** A bare `/jobs` draws Best Match with the saved filters in the same response, then writes that exact address into the address bar in place (`jobs/canonical-url.tsx`, a shallow replace). After that the URL is the truth, so Clear All clears instead of bringing the saved filters back. Do not turn this into a `redirect()`: it cost the sidebar link two round trips and a blank panel.
+- **Default Sort** (All Filters, Jobs page only) is the order an address with no `?sort=` opens in, Best Match or Newest (`jobs/default-sort.ts`). It is a cookie, as the Jobs page's view is, so it stays with the browser and needs no API. Clear All leaves it alone, and the row's Sort changes one visit only.
 - A filtered list with no jobs offers **Clear Filters**, which lands where the row's Clear lands (`sortHref(sort, NO_FILTERS)`).
 - **The Jobs page reaches back two weeks.** An older job stays in the database but is not listed (`../../docs/job-pipeline.md`). Date Posted, in All Filters, narrows it to Past 24 Hours, 3 Days, Week or 2 Weeks (`?posted_within=`, `jobs/filter-query.ts`).
 - **A saved or applied job is not on the Jobs page.** It is on the Tracker. The API leaves out every tracked stage, and the browser drops a job the moment the user saves it, marks it applied or tailors for it (`jobs/feed-stages.ts`). Save's toast says "Saved to your Tracker." with View and Undo. A card for a job the user tailored for shows a Tailored chip.

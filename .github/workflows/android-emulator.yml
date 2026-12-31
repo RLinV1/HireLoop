@@ -70,7 +70,7 @@ jobs:
         env:
           AUTH_AUTOCONFIRM: "true"
           COMPANY_LOGOS: "0"
-        run: $COMPOSE up -d --wait --wait-timeout 600 --scale ollama=0 --scale jobs=0
+        run: $COMPOSE up -d --wait --wait-timeout 600 --scale jobs=0
       - name: Seed job postings and throwaway accounts
         run: python3 android/e2e/seed.py --api http://127.0.0.1:8000 --env-file "$GITHUB_ENV"
 

@@ -97,7 +97,7 @@ Env lives in `frontend/.env.local` (template: `.env.example`). Next reads
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | build time | The anon key. It is public by design. |
 | `NEXT_PUBLIC_SITE_URL` | build time | This deployment's own address, for share cards (`metadataBase`). Defaults to `http://localhost:3000`. |
 | `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | build time | Optional. Company logos beyond what the scraper found. |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional | Bot check on signup and sign-in. Leave empty and the widget and the check are off. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional | Bot check on signup, sign-in and Forgot Password. Leave empty and the widget and the check are off. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional, server | Google sign-in through the app's own callback. Unset, Google goes through Supabase. |
 | `CONNECTOR_API_URL` | server | The API's public address for the Claude connection's links, when it is not `API_URL`. Same value as the backend's. |
 | `UPDATE_CHECK` | server | `off` stops the account menu's check for a newer release (`lib/update-check.ts`, `docs/releases.md`). On by default. |
@@ -157,7 +157,7 @@ src/proxy.ts             Next 16's middleware (session refresh)
   `PRICING_LIVE`, so that module must stay import-free; keep the others that
   way too. Flip one to bring the feature back.
 - **Inherited and inert.** Some pages come from the upstream project and do
-  nothing in a self-hosted stack: `app-session`, `dev/app-host`, the Desktop
+  nothing in a self-hosted stack: `app-session`, the Desktop
   App tab under Auto Apply, `uninstalled`, the fill-health and fill-report
   admin pages. Leave them alone unless you are removing them.
 
@@ -329,6 +329,13 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   holds it.
   Possible Connections are drawn before applying too: the job page's Overview,
   the application page and the company page, never in the Company tab.
+- **An application changed outside this tab shows by itself.** `LiveStages`
+  (`(seeker)/jobs/live-stages-watch.tsx`, in the seeker layout) reads
+  `/api/application-stages` when the tab is shown again and every 15 seconds
+  while it is visible, and passes each changed job to `rememberStage`. Home, the
+  Tracker and Auto Apply are drawn again too (`needsRedraw`). Until 2026-12-30 a
+  job the extension had submitted stayed Queued on the Jobs page. A failed read
+  changes nothing, so it must never answer an empty list.
 - **Hide This Company** (`(seeker)/jobs/use-hide-company.ts`, #364) is in a
   job's menu and on the company's page, for a signed-in applicant. The API
   leaves the jobs out; `rememberHidden` takes them off the lists already on

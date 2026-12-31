@@ -224,23 +224,3 @@ export function StudioBox({
     </div>
   );
 }
-
-/**
- * "Coming soon" beside something the product does not do yet. The tracker
- * stores no employer replies, so the tour's Updates stop and the
- * applications route's Interview and Job Offers stops carry it: once the
- * "How it works" section went, which had carried it on its Hear back card,
- * the page showed replies as working.
- */
-export function SoonChip({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "bg-surface text-ink-muted shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-4 font-semibold ring-1 ring-slate-900/5",
-        className,
-      )}
-    >
-      Coming soon
-    </span>
-  );
-}

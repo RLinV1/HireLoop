@@ -109,8 +109,8 @@ final class JobFormatTests: XCTestCase {
 final class StatsTests: XCTestCase {
     let utc = TimeZone(identifier: "UTC")!
 
-    func app(_ stage: String, _ applied: String? = nil) -> Application {
-        Application(job: JobCard(id: UUID().uuidString, title: "t", company: "c"), stage: stage, appliedAt: applied)
+    func app(_ stage: String, _ applied: String? = nil) -> StageRow {
+        StageRow(stage: stage, appliedAt: applied)
     }
 
     func testCounts() {

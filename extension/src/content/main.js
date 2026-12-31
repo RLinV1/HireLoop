@@ -228,7 +228,7 @@
     // filled again: a second, late run could still be going when they press
     // Save and Continue, and would then mark the next step's fields.
     const stop = ns.workday.followSteps(document, (step) => {
-      if (step !== ns.filledStep) run();
+      if (step !== ns.filledStep) run(true);
     }, { busy: () => Boolean(ns.running), ...(ns.filledStep ? { from: ns.filledStep } : {}) });
     ask({ type: "followTab", on: true });
     ns.stopFollowing = () => {
@@ -290,7 +290,7 @@
     stopAwaitingForm();
   };
 
-  async function run() {
+  async function run(followed = false) {
     // One fill at a time per frame: a second injection while one runs is a no-op,
     // unless that one was stopped and has not finished yet.
     if (ns.running && !ns.control.stopped) return;
@@ -302,7 +302,7 @@
     // injection that returned above must not replace it.
     ns.autoSubmit = autoSubmit;
     try {
-      await runOnce(mine);
+      await runOnce(mine, followed);
     } finally {
       if (ns.control === mine) ns.running = false;
     }
@@ -383,7 +383,7 @@
     if (ns.scan.embeddedForms(document).length) fillFrames();
   }
 
-  async function runOnce(ctl) {
+  async function runOnce(ctl, followed) {
     const isTop = window.top === window;
     const isForm = isTop || ns.scan.isFormAddress(location.href);
     if (isTop) {
@@ -395,7 +395,8 @@
     if (isForm) await pageSettled();
     ns.questionButton.remove();
     stopAwaitingForm();
-    if (ns.workday && ns.workday.isWorkday(document)) ns.filledStep = ns.workday.stepName(document);
+    const step = ns.workday && ns.workday.isWorkday(document) ? ns.workday.stepName(document) : null;
+    if (step !== null) ns.filledStep = step;
     const fields = isForm ? await fieldsSoon() : ns.scan.scan(document);
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
@@ -446,15 +447,18 @@
     const stopped = () => ctl.stopped;
     const account = ctl.stopped ? null : await fillAccount(job);
     const skip = new Set(account ? account.results.map((r) => r.d.el) : []);
+    ns.filledSteps = ns.filledSteps || new Set();
+    const overwrite = choices.overwriteSite !== false && !(followed && ns.filledSteps.has(step));
+    if (step) ns.filledSteps.add(step);
     // Workday's own parts first (repeatable panels, prompts, split dates);
     // the general fill leaves every element they dealt with alone.
-    const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped, tickAgreements: choices.tickAgreements, skipSkills: choices.workdaySkills === false }) : null;
+    const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped, tickAgreements: choices.tickAgreements, skipSkills: choices.workdaySkills === false, overwrite }) : null;
     if (workday) workday.handled.forEach((el) => skip.add(el));
     const ownForm = !ns.applyLink || ns.applyLink.ownForm(fields, isTop ? ns.scan.embeddedForms(document, true) : []);
     const own = (d) => ownForm && !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel));
     const results = [
       ...(workday ? workday.results : []),
-      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickAgreements: choices.tickAgreements, overwrite: choices.overwriteSite })),
+      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickAgreements: choices.tickAgreements, overwrite })),
     ];
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);

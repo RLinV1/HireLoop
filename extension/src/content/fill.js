@@ -1235,14 +1235,16 @@
   function dropped(r) {
     const { d, value } = r;
     if (!went(r) || typeof value !== "string" || !value || !d.el.isConnected || !shown(d.el)) return false;
+    if (d.kind === "listbox") return !scan.filledNow(d);
     if (!["INPUT", "TEXTAREA"].includes(d.el.tagName) || d.el.classList.contains("cx-select-input")) return false;
     if (d.kind === "combobox") return !scan.filledNow(d) && !showsPick(d.el, value);
     return TEXT_KINDS.has(d.kind) && !String(d.el.value || "").trim();
   }
 
   async function checkDropped(results, facts, ctx) {
+    if (results.some((r) => r.d.kind === "listbox" && dropped(r))) await (ctx.wait || wait)(1200);
     for (const r of results.filter(dropped)) {
-      if (r.d.kind === "combobox" && !submit.typed(r.d.el) && !(ctx.stopped && ctx.stopped())) {
+      if (LIST_KINDS.has(r.d.kind) && !submit.typed(r.d.el) && !(ctx.stopped && ctx.stopped())) {
         const again = await fillOne({ ...r.d, filled: false }, { key: r.key, via: r.via }, facts, ctx);
         await (ctx.wait || wait)(600);
         if (went(again) && !dropped({ ...r, ...again })) {
@@ -1251,6 +1253,7 @@
           continue;
         }
       }
+      if (r.d.kind === "listbox") closeList(r.d.el);
       Object.assign(r, { status: "needs", value: undefined, reason: "This page dropped the answer; fill it in yourself" });
       if (ctx.mark !== false) mark(r.d, "needs");
     }

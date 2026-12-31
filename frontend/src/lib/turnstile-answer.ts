@@ -1,4 +1,4 @@
-export type TurnstileAction = "login" | "signup" | "waitlist";
+export type TurnstileAction = "login" | "signup" | "waitlist" | "reset";
 
 type TurnstileAnswer = { success?: unknown; action?: unknown; hostname?: unknown } | null;
 

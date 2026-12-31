@@ -186,9 +186,9 @@ It starts HireLoop the way a new user does (`README.md`):
 2. `docker compose config` checks the Compose file, and `docker compose build`
    builds the api and web images. Before the build it validates both live
    hosts' Caddyfiles, which no other check reads before a deploy.
-3. `docker compose up -d --wait --scale ollama=0` starts every service but
-   Ollama and waits for each health check. Ollama is left out because nothing
-   asks it until a user turns Local AI on, and its image is several GB.
+3. `docker compose up -d --wait` starts every service and waits for each health
+   check. Ollama and the monitoring sit behind Compose profiles, so they are
+   left out.
 4. `selfhost/smoke_test.py --jobs-wait 600 --logos` checks the running stack
    through its public addresses: the API, web and Supabase health, the
    sign-in and sign-up pages, the Jobs page filled from the postings
@@ -210,7 +210,7 @@ for testing, not the one that holds your own applications:
 
 ```bash
 sh selfhost/supabase/generate-keys.sh
-docker compose -f selfhost/docker-compose.yml up -d --build --wait --scale ollama=0
+docker compose -f selfhost/docker-compose.yml up -d --build --wait
 python3 selfhost/smoke_test.py --jobs-wait 600 --logos
 AUTH_AUTOCONFIRM=true docker compose -f selfhost/docker-compose.yml up -d --wait --no-deps api
 CHROME_PATH=/path/to/chrome-for-testing npm --prefix extension run test:e2e
