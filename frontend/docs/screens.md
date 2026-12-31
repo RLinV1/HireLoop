@@ -96,8 +96,13 @@ Sign-in lands here. On a computer it fits one screen without scrolling (the user
 
 ### Application page (`/applications/[jobId]`)
 
-- Its job half is the job page itself. Tabs sit beside Back, for every stage. Back names the page that opened it.
-- **Your Application** holds the user's own fields: stage, **Apply By**, the sent resume, notes. **What You Sent** holds Key Information (short facts such as name, email and salary), Files (the resume and cover letter the form took) and the rest of the answers, marking the ones HireLoop AI wrote. **Possible Connections** show here before and after applying. The company name links to its company page when it has one. Apply By saves on a pick and says so in a toast with Undo.
+- Its job half is the job page itself. Back names the page that opened it.
+- **Tabs sit under the job's header**, for every stage: Progress, Events, Answers, Interview Prep (while Interviewing), Job Description, Connections. Each is a `?tab=`; Progress has none.
+- **Progress is the home.** One line in the stage's tint says where the application stands: the stage menu, the applied or added day, whether the posting is open, the resume sent. Then the notes, then Events, Answers and Connections in short, each with View All. Keep that line one line: as a card with a timeline and stat tiles it took the whole first screen (Raymond, 2026-12-31).
+- **Events** holds the whole timeline, **Apply By** (until applied) and Interviews & Dates, where events are added and deleted. Apply By saves on a pick and says so in a toast with Undo.
+- **Answers** holds Key Information (short facts such as name, email and salary), Files (the resume and cover letter the form took) and the rest of the answers, marking the ones HireLoop AI wrote.
+- **Connections** holds Possible Connections with the links that find more people, before and after applying. The company name links to its company page when it has one.
+- **Job Description** is the posting. For a closed one, or one HireLoop has no page for, the match score shows here.
 - **Suggested stage changes from Gmail** sit over the Applications Tracker's list (`email-updates.tsx`), only while some wait: the job and its new stage, the email's sender, date, subject and deciding sentence, Move to and Dismiss. One press each. A suggestion the user already made by hand is left out, and a job with one waiting gets no follow-up suggestion (`../../docs/email_tracker.md`).
 - **Interview Prep** is a tab while the application is in Interviewing (`interview-prep.tsx`): likely questions with the words of the posting each comes from, the user's own experiences that answer it (each a link to `/experiences`), the written answers they sent, and questions to ask. A story is always the bank's own text: the model only picks it (`../../docs/ai-models.md`, "Interview prep"). Nothing is written before the press.
 - Dated events (Assessment, Interview, Offer, Rejection, Follow-Up) are added by hand and show on the application's timeline (and the Calendar, once it comes back).

@@ -3,72 +3,68 @@
 import type { ReactNode } from "react";
 
 import { useShallowParams } from "@/components/shallow-routing";
-import { TabLinks } from "@/components/ui/tabs";
+import { TabRow } from "@/components/ui/tab-row";
 
 import { INBOX_LIVE } from "../../inbox/live";
 
 /**
- * The application page's tabs (./page.tsx), Your Application, Emails and
- * Overview (the job page's name for the posting's tab, KAN-824), kept in
- * ?tab= so a tab can be linked to and survives a reload. Emails is hidden while the Inbox is archived (KAN-428), and its
- * ?tab= opens Your Application then.
+ * The application page's tabs (./page.tsx), kept in ?tab= so a tab can be
+ * linked to and survives a reload: Progress (the home, with no ?tab=),
+ * Events, Answers, Interview Prep while interviewing, Emails, Job
+ * Description and Connections. Emails is hidden while the Inbox is archived
+ * (KAN-428). A ?tab= the page doesn't have opens Progress.
+ *
+ * They sit between the job's header and the status line (Raymond's call,
+ * 2026-12-31); beside Back until then, where seven would not fit.
  *
  * THE TABS MOVE IN PLACE (`shallow`, components/shallow-routing.tsx). The
- * server draws both panes once and hands them to TabPanes, which shows the
+ * server draws every pane once and hands them to TabPanes, which shows the
  * one the query names. A tab was a link to the server: each click drew the
  * whole page again, the scored tracker read and the job's five reads with
  * it, for content the page already held, and the pane trailed the thumb by
  * that round trip (docs/motion.md: a choice the page can already draw never
  * waits on the server).
  *
- * Both read the tab with useShallowParams, so the thumb and the pane follow
- * the same query, Back and Forward included. A hard load or a reload
- * renders the pane ?tab= names on the server, since the query is the
- * request's there. They are tabs (`TabLinks`, KAN-766), not the switcher
- * they were: each is a different pane, not a look of one.
+ * Both read the tab with useShallowParams, so the underline and the pane
+ * follow the same query, Back and Forward included.
  */
-type Tab = "application" | "prep" | "emails" | "job";
+const LABELS = {
+  progress: "Progress",
+  events: "Events",
+  answers: "Answers",
+  prep: "Interview Prep",
+  emails: "Emails",
+  job: "Job Description",
+  connections: "Connections",
+};
+type Tab = keyof typeof LABELS;
+const TABS = Object.keys(LABELS) as Tab[];
 
-/** The tab the page is showing. Your Application leads: it is what this
- *  page adds to the job's own, so any other ?tab= opens it. */
-function useTab(prep: boolean): Tab {
-  const tab = useShallowParams().get("tab");
-  if (tab === "prep" && prep) return tab;
-  return tab === "job" || (tab === "emails" && INBOX_LIVE) ? tab : "application";
+function useTabs(prep: boolean) {
+  const asked = useShallowParams().get("tab");
+  const tabs = TABS.filter((tab) => (tab !== "prep" || prep) && (tab !== "emails" || INBOX_LIVE));
+  return { tabs, tab: tabs.find((tab) => tab === asked) ?? "progress" };
 }
 
-/** The tabs, in the action bar beside Back, where the job page's sit.
- *  `base` is the page's own address, with no query. */
+/** `base` is the page's own address, with no query. */
 export function ApplicationTabs({ base, prep }: { base: string; prep: boolean }) {
+  const { tabs, tab } = useTabs(prep);
   return (
-    <TabLinks
+    <TabRow
       shallow
+      className="mt-5"
       label="Application Tabs"
-      value={useTab(prep)}
-      options={[
-        { value: "application", label: "Your Application", href: base },
-        ...(prep ? [{ value: "prep", label: "Interview Prep", href: `${base}?tab=prep` }] : []),
-        // Archived with the Inbox (KAN-428, ../../inbox/live.ts).
-        ...(INBOX_LIVE ? [{ value: "emails", label: "Emails", href: `${base}?tab=emails` }] : []),
-        { value: "job", label: "Overview", href: `${base}?tab=job` },
-      ]}
+      value={tab}
+      options={tabs.map((value) => ({
+        value,
+        label: LABELS[value],
+        href: value === "progress" ? base : `${base}?tab=${value}`,
+      }))}
     />
   );
 }
 
-/** The pane for the tab shown, of the two the server drew. */
-export function TabPanes({
-  application,
-  prep,
-  emails,
-  job,
-}: {
-  application: ReactNode;
-  prep: ReactNode | null;
-  emails: ReactNode | null;
-  job: ReactNode;
-}) {
-  const tab = useTab(prep !== null);
-  if (tab === "prep") return prep;
-  return tab === "job" ? job : tab === "emails" ? emails : application;
+/** The pane for the tab shown, of those the server drew. */
+export function TabPanes(panes: Record<Tab, ReactNode>) {
+  return panes[useTabs(panes.prep !== null).tab];
 }
