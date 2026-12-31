@@ -10,7 +10,7 @@ such as the Swipe tab, and show what Auto Apply accepted for each application.
 
 ### Requirement: Settings shows the Auto Apply choices
 
-The website SHALL show two switches in Settings > Auto Apply: Auto Apply, off until the user allows it, and Submit for Me, on until the user turns it off. It SHALL save a change at once, and SHALL NOT show a choice about terms boxes. A setting the server cannot read SHALL show an error, never a guessed state.
+The website SHALL show two switches in Settings > Auto Apply: Auto Apply, off until the user allows it, and Submit for Me, on until the user turns it off. Submit for Me SHALL be saved by Save Changes; Auto Apply SHALL ask its own question to turn on and SHALL turn off at once. Settings SHALL NOT show a choice about terms boxes. A setting the server cannot read SHALL show an error, never a guessed state.
 
 #### Scenario: A new user opens Auto Apply settings
 
@@ -19,7 +19,7 @@ The website SHALL show two switches in Settings > Auto Apply: Auto Apply, off un
 
 #### Scenario: Turning one off keeps the other
 
-- **WHEN** the user turns off Submit for Me
+- **WHEN** the user turns off Submit for Me and saves
 - **THEN** it is saved off and the swipe choice is unchanged
 
 ### Requirement: Swipe is an experimental tab of Auto Apply

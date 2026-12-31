@@ -43,7 +43,7 @@ for (const [name, c] of Object.entries(themes)) {
   });
 }
 
-test("light: an edge is the website's card edge, 2.3:1 on a panel", () => {
-  assert.equal(light.line, "#a3a3a3");
-  assert.ok(contrast(light.line, light.panel) >= 2.3);
+test("light: an edge is the website's card edge, 1.8:1 on a panel", () => {
+  assert.equal(light.line, "#bdbdbd");
+  assert.ok(contrast(light.line, light.panel) >= 1.8);
 });

@@ -2,9 +2,11 @@
 
 import { useRef, useState, type ChangeEvent } from "react";
 
+import { ExperienceChangesDialog } from "@/components/experience-changes";
 import { PendingResumeCard, ResumeRow, type RowPick } from "@/components/resume-row";
 import { ResumeUploadDialog } from "@/components/resume-upload-dialog";
 import { RESUME_ACCEPT, resumeFileError } from "@/components/resume-upload";
+import { hasChanges } from "@/lib/import-summary";
 import { MAX_UPLOADS } from "@/lib/resume-limits";
 import { openDownload } from "@/lib/save-file";
 import {
@@ -48,6 +50,8 @@ const MAX_RESUMES = MAX_UPLOADS;
  * The upload fills only the profile's empty fields. When the new file is the
  * primary resume and says something else than the profile, Review Personal
  * Info opens by itself, so an older resume's details never stay unseen.
+ * What the reading changed in the Experiences opens first
+ * (`ExperienceChangesDialog`); an upload that changed nothing opens nothing.
  *
  * Every change calls `reload`, which reads both lists again: one star
  * spans every resume, and the API makes a student's only resume the
@@ -66,6 +70,7 @@ export function useResumeUpload({
   // The name of the file in flight, or null.
   const [uploading, setUploading] = useState<string | null>(null);
   const [review, setReview] = useState<ResumeItem | null>(null);
+  const [read, setRead] = useState<ResumeItem | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
@@ -88,6 +93,7 @@ export function useResumeUpload({
       if (duplicateOf) return onDuplicate(duplicateOf, duplicateName ?? "Uploaded resume");
       if (error) return setUploadError(error);
       await reload();
+      if (resume && hasChanges(resume.bank?.changes)) setRead(resume);
       if (resume?.is_default) {
         const preview = await previewPrimaryResume(resume.id).catch(() => null);
         if (preview?.changes?.length) setReview(resume);
@@ -112,7 +118,15 @@ export function useResumeUpload({
     <>
       <input ref={inputRef} type="file" accept={RESUME_ACCEPT} onChange={handleSelect} hidden />
       <ResumeUploadDialog name={uploading} />
-      {review && (
+      {read?.bank?.changes && (
+        <ExperienceChangesDialog
+          changes={read.bank.changes}
+          name={read.original_filename ?? "your resume"}
+          resumeId={read.id}
+          onClose={() => setRead(null)}
+        />
+      )}
+      {review && !read && (
         <PrimaryResumeDialog
           id={review.id}
           name={review.original_filename ?? "this resume"}

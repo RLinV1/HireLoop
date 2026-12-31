@@ -56,7 +56,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "bg-popover text-popover-foreground ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl p-4 text-sm ring-1 duration-100 outline-none sm:max-w-sm",
+          "bg-popover text-popover-foreground ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-2xl p-(--dialog-pad) text-sm ring-1 duration-100 outline-none [--dialog-pad:1.25rem] sm:max-w-md sm:[--dialog-pad:1.5rem]",
           className,
         )}
         {...props}
@@ -72,7 +72,7 @@ function DialogContent({
                 place="row"
                 label="Close"
                 tooltip={false}
-                className="absolute top-2 right-2"
+                className="absolute top-3 right-3"
               >
                 <XIcon aria-hidden />
               </IconButton>
@@ -98,10 +98,10 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
  * HireLoop's (KAN-820): what sits between a dialog's header and its footer,
  * the one part that scrolls. It runs to the dialog's edges, so its
  * scrollbar sits at the edge, and keeps the scrollbar's room
- * (`dialog-scroller`, globals.css): 8px of room and 8px of padding make the
- * 16px the header and the footer have, so the content lines up with both.
- * On a touch screen the bar overlays and takes no room, so the padding is
- * the full 16px. 4px over and under it keep a field's focus ring at its
+ * (`dialog-scroller`, globals.css): 8px of room and the padding less 8px make
+ * the padding the header and the footer have (`--dialog-pad`: 24px, 20px on
+ * a phone), so the content lines up with both. On a touch screen the bar
+ * overlays and takes no room, so the padding is whole. 4px over and under it keep a field's focus ring at its
  * top or foot from being cut off. Its children never shrink: a child with
  * `overflow-hidden` (Home's table in its rounded frame) has no minimum
  * height in a flex column, and it shrank and cut off its rows where the
@@ -112,7 +112,7 @@ function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="dialog-scroller"
       className={cn(
-        "-mx-4 -my-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-1 *:shrink-0 pointer-fine:pr-2",
+        "-mx-(--dialog-pad) -my-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-(--dialog-pad) py-1 *:shrink-0 pointer-fine:pr-[calc(var(--dialog-pad)-0.5rem)]",
         className,
       )}
       {...props}
@@ -132,7 +132,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "bg-muted/50 -mx-4 -mb-4 flex shrink-0 flex-col-reverse gap-2 rounded-b-xl border-t p-4 sm:flex-row sm:justify-end",
+        "bg-muted/50 -mx-(--dialog-pad) -mb-(--dialog-pad) flex shrink-0 flex-col-reverse gap-3 rounded-b-2xl border-t px-(--dialog-pad) py-4 sm:flex-row sm:justify-end",
         className,
       )}
       {...props}
