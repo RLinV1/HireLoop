@@ -434,7 +434,7 @@
     }
     const data = bundle.data;
     const facts = ns.profile.buildFacts(data);
-    if (choices.neverWorkedHere && ns.workday && ns.workday.isWorkday(document)) facts.never_worked_here = true;
+    if (ns.profile.doesForSite(data, "workday_never_worked_here", choices.neverWorkedHere) && ns.workday && ns.workday.isWorkday(document)) facts.never_worked_here = true;
     let profileUrl = null;
     try {
       profileUrl = data.web_url ? new URL("/profile", data.web_url).href : null;
@@ -452,7 +452,7 @@
     if (step) ns.filledSteps.add(step);
     // Workday's own parts first (repeatable panels, prompts, split dates);
     // the general fill leaves every element they dealt with alone.
-    const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped, tickAgreements: choices.tickAgreements, skipSkills: choices.workdaySkills === false, overwrite }) : null;
+    const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped, tickAgreements: choices.tickAgreements, skipSkills: !ns.profile.doesForSite(data, "workday_fill_skills", choices.workdaySkills), overwrite }) : null;
     if (workday) workday.handled.forEach((el) => skip.add(el));
     const ownForm = !ns.applyLink || ns.applyLink.ownForm(fields, isTop ? ns.scan.embeddedForms(document, true) : []);
     const own = (d) => ownForm && !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel));
@@ -660,11 +660,12 @@
   let submitFor = false;
   let handsOff = false;
   let recount = null;
-  const unread = (results) => (handsOff ? ns.questionButton.holdsGaps(results) : ns.questionButton.holdsWritten(results));
+  const odd = (results) => ns.questionButton.holdsOdd(results, pageText);
+  const unread = (results) => (handsOff ? ns.questionButton.holdsGaps(results) || odd(results) : ns.questionButton.holdsWritten(results));
 
   function whyWaits(results) {
     if (ns.submit.blocked(document, handsOff) === "bot_check") return "submit_captcha";
-    if (unread(results)) return "submit_answers";
+    if (unread(results)) return handsOff && odd(results) ? "submit_odd" : "submit_answers";
     return results.some((r) => r.preset) ? "submit_prefilled" : null;
   }
 

@@ -13,6 +13,8 @@ The app adds:
 - **Open at Login** in the icon's menu, so the notifications keep coming. The
   window stays closed until you open it from the icon.
 - **View > Appearance**: System, Light or Dark.
+- **The last page**: the app opens on the page you left, while you are still
+  signed in.
 - **Edit > Find** (Cmd+F or Ctrl+F): finds text on the page.
 - **File > Change Server**: signs you out (the session ends on the server
   too) and asks for another address.

@@ -25,6 +25,7 @@ import { cn } from "./cn.ts";
  */
 const TONES = {
   attention: { band: "bg-warning-tint/60 border-warning/25", icon: "text-warning" },
+  brand: { band: "bg-brand-tint border-brand/20", icon: "text-brand" },
   done: { band: "bg-positive-tint/60 border-positive/25", icon: "text-positive-ink" },
 };
 
@@ -52,7 +53,11 @@ export function Notice({
     >
       <Icon aria-hidden className={cn("size-4 shrink-0", TONES[tone].icon)} />
       <p className="text-body text-ink min-w-0 flex-1 basis-60">{children}</p>
-      {actions && <div className="flex shrink-0 items-center gap-4">{actions}</div>}
+      {actions && (
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

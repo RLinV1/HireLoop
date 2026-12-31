@@ -35,7 +35,11 @@ export function AnswerCards({ initial }: { initial: AutofillAnswers }) {
   useEffect(() => {
     const hash = window.location.hash;
     if (!hash.startsWith("#section-")) return;
-    document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
+    const target = document.getElementById(hash.slice(1));
+    if (hash.startsWith("#section-answers-")) {
+      target?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
+    }
+    target?.scrollIntoView({ block: "start" });
   }, []);
 
   return (

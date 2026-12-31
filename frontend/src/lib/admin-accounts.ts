@@ -95,7 +95,25 @@ export function dayName(day: string): string {
   });
 }
 
-export const ADMIN_TABS = ["users", "waitlist", "stats", "feedback", "admins", "health"] as const;
+export type AdminAction = {
+  id: string;
+  admin_email: string;
+  action:
+    "made_admin" | "revoked_admin" | "deleted_account" | "approved_request" | "declined_request";
+  account_email: string;
+  created_at: string;
+};
+export type AdminActions = { actions: AdminAction[]; total: number; page_size: number };
+
+export const ADMIN_TABS = [
+  "users",
+  "waitlist",
+  "stats",
+  "feedback",
+  "admins",
+  "activity",
+  "health",
+] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 export type AdminQuery = {
   tab: AdminTab;

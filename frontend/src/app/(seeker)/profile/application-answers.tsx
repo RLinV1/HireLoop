@@ -26,6 +26,7 @@ import {
   toggleCommunity,
   SCREENERS,
   screenerChoice,
+  SITE_QUESTIONS,
   SUGGESTED_LANGUAGES,
   type AutofillAnswers,
 } from "@/lib/autofill-answers";
@@ -400,7 +401,34 @@ export function ApplicationAnswers({
           </Group>
         </div>
 
-        <SaveRow changed={isChanged} saving={saving} error={error} onDiscard={() => reset(base)} />
+        <h3 id="section-answers-by-site" className={cn(GROUP_HEADING, "mt-6 scroll-mt-6")}>
+          By Site
+        </h3>
+        <Note>These apply only on that site. HireLoop does each one until you pick No.</Note>
+        <div className={cn(GROUP_LIST, "mt-3")}>
+          {SITE_QUESTIONS.map(({ site, questions }) => (
+            <Group key={site} title={site}>
+              {questions.map((q) => (
+                <Question key={q.key} id={`answers-${q.key}-label`} label={q.question}>
+                  <YesNoChips
+                    labelledBy={`answers-${q.key}-label`}
+                    value={draft[q.key]}
+                    onChange={(next) => set({ [q.key]: next })}
+                  />
+                  <Note>{q.note}</Note>
+                </Question>
+              ))}
+            </Group>
+          ))}
+        </div>
+
+        <SaveRow
+          className="mt-0"
+          changed={isChanged}
+          saving={saving}
+          error={error}
+          onDiscard={() => reset(base)}
+        />
       </form>
     </Card>
   );
@@ -432,7 +460,10 @@ function Group({
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <div className="min-w-0">
+    <div
+      id={`section-answers-${title.toLowerCase().replaceAll(" ", "-")}`}
+      className="min-w-0 scroll-mt-6"
+    >
       <h3 className={GROUP_HEADING}>
         <button
           type="button"

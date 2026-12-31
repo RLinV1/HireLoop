@@ -33,16 +33,14 @@ async function open(status, { granted = true, kept = {} } = {}) {
     storage: { local: { get: async () => kept, set: async (more) => { Object.assign(kept, more); } }, onChanged: { addListener: (listener) => listeners.push(listener) } },
     permissions: { request: async ({ origins }) => { calls.asked.push(...origins); return granted; } },
   };
-  let onPage;
-  window.takeSidebar = (options) => { onPage = options.page; };
-  window.eval("window.sidebar = (options) => { takeSidebar(options); return () => {}; };");
+  window.eval("window.sidebar = () => () => {};");
   window.eval(src("src/shared/server.js"));
   window.eval(src("src/popup/connect-prompt.js"));
   window.eval(src("src/popup/popup.js"));
   await tick();
   const $ = (id) => window.document.getElementById(id);
   return {
-    $, calls, onPage,
+    $, calls,
     shown: () => ["connect", "server", "sign-in", "ready"].filter((id) => !$(id).hidden),
     connects: () => calls.sent.filter((m) => m.type === "connect").map((m) => m.apiUrl),
     becomes: async (next, area, changes) => {
@@ -162,30 +160,20 @@ test("the password leaves its box as soon as Sign In is pressed", async () => {
 });
 
 test("Settings keeps each choice, on until turned off", async () => {
-  const kept = { workdaySkills: false };
+  const kept = { overwriteSite: false };
   const panel = await open(OUT, { kept });
-  assert.deepEqual(["answer-on-fill", "overwrite-site", "tick-agreements", "never-worked-here", "workday-skills"].map((id) => panel.$(id).checked), [true, true, true, true, false]);
+  assert.deepEqual(["answer-on-fill", "overwrite-site", "tick-agreements"].map((id) => panel.$(id).checked), [true, false, true]);
   assert.deepEqual([...panel.$("appearance").options].map((o) => o.textContent), ["System", "Light", "Dark"]);
   assert.equal(panel.$("appearance").value, "system");
   assert.equal((await open(OUT, { kept: { appearance: "website" } })).$("appearance").value, "system");
   await panel.press("tick-agreements");
   assert.equal(kept.tickAgreements, false);
   await panel.press("overwrite-site");
-  assert.equal(kept.overwriteSite, false);
+  assert.equal(kept.overwriteSite, true);
   panel.$("appearance").value = "dark";
   panel.$("appearance").dispatchEvent(new (panel.$("appearance").ownerDocument.defaultView.Event)("change"));
   assert.equal(kept.appearance, "dark");
-  for (const gone of ["auto-track", "auto-draft"]) assert.equal(panel.$(gone), null);
-});
-
-test("the Workday settings show only beside a Workday page", async () => {
-  const panel = await open(OUT);
-  for (const [address, hidden] of [
-    ["https://acme.wd1.myworkdayjobs.com/en-US/jobs/job/x", false], ["https://boards.greenhouse.io/acme", true], ["https://notmyworkdayjobs.com/", true], [undefined, true],
-  ]) {
-    panel.onPage(address);
-    assert.equal(panel.$("workday-settings").hidden, hidden, String(address));
-  }
+  for (const gone of ["auto-track", "auto-draft", "workday-settings"]) assert.equal(panel.$(gone), null);
 });
 
 test("signing in asks for the website too, and Settings links to Auto Apply with no job site switch", async () => {
@@ -198,5 +186,7 @@ test("signing in asks for the website too, and Settings links to Auto Apply with
   const ready = await open({ ...at, signedIn: true });
   assert.equal(ready.$("auto-apply-link").href, "http://127.0.0.1:3000/auto-apply");
   assert.equal(ready.$("auto-apply-link").hidden, false);
+  assert.equal(ready.$("answers-link").href, "http://127.0.0.1:3000/profile#section-answers-by-site");
+  assert.equal(ready.$("answers-link").hidden, false);
   assert.doesNotMatch(ready.$("ready").textContent, /every job site/i);
 });

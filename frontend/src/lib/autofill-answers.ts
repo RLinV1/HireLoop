@@ -86,6 +86,8 @@ export type AutofillAnswers = {
   outside_work: YesNo | null;
   criminal_record: YesNo | null;
   text_messages: YesNo | null;
+  workday_never_worked_here: YesNo | null;
+  workday_fill_skills: YesNo | null;
   pending_offers: string[] | null;
   age_18_or_over: YesNo | null;
   /** Dollars an hour, the student's own figure. */
@@ -174,6 +176,8 @@ export const NO_ANSWERS: AutofillAnswers = {
   outside_work: null,
   criminal_record: null,
   text_messages: null,
+  workday_never_worked_here: null,
+  workday_fill_skills: null,
   pending_offers: null,
   age_18_or_over: null,
   expected_hourly_pay: null,
@@ -578,6 +582,31 @@ export function noneOfTheseApply(answers: AutofillAnswers): Partial<AutofillAnsw
   }
   return change;
 }
+
+export const SITE_QUESTIONS: {
+  site: string;
+  questions: {
+    key: "workday_never_worked_here" | "workday_fill_skills";
+    question: string;
+    note: string;
+  }[];
+}[] = [
+  {
+    site: "Workday",
+    questions: [
+      {
+        key: "workday_never_worked_here",
+        question: "Answer No to \u201cHave you worked here before?\u201d",
+        note: "Left blank when the company is in your experience.",
+      },
+      {
+        key: "workday_fill_skills",
+        question: "Fill in your skills",
+        note: "Pick No to skip the Skills section.",
+      },
+    ],
+  },
+];
 
 /** The answers that differ from `base`, lists compared by value: what a
  *  Save sends, since the API merges only the keys it is sent. */

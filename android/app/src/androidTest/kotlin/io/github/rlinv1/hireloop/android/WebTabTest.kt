@@ -3,6 +3,8 @@ package io.github.rlinv1.hireloop.android
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -147,6 +149,65 @@ class WebTabTest {
                 it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
             assertEquals(before, currentUrl(scenario))
+        }
+    }
+
+    /** One finger, from a third of the way down the in-app view to near its foot. */
+    private fun pullDown(scenario: ActivityScenario<MainActivity>) {
+        val at = IntArray(2)
+        var width = 0
+        var height = 0
+        scenario.onActivity { activity ->
+            val view = findWebView(activity.window.decorView)!!
+            view.getLocationOnScreen(at)
+            width = view.width
+            height = view.height
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val x = at[0] + width / 2f
+        val from = at[1] + height * 0.3f
+        val to = at[1] + height * 0.9f
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, y: Float) {
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
+            instrumentation.sendPointerSync(event)
+            event.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, from)
+        for (step in 1..40) {
+            Thread.sleep(25)
+            send(MotionEvent.ACTION_MOVE, from + (to - from) * step / 40)
+        }
+        send(MotionEvent.ACTION_UP, to)
+    }
+
+    @Test
+    fun aPullFromTheTopReloadsAndScrollingBackUpDoesNot() {
+        E2e.launch().use { scenario ->
+            compose.signIn()
+            compose.onNode(tab("Documents")).performClick()
+            waitForUrl(scenario, "the website's sign-in page") { it.startsWith(E2e.webUrl) && "/login" in it }
+            compose.waitFor("the page to load") { script(scenario, "document.readyState") == "\"complete\"" }
+            script(
+                scenario,
+                """
+                window.samePage = true;
+                const box = document.createElement('div');
+                box.id = 'box';
+                box.style = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:white';
+                box.innerHTML = '<div style="height:9000px">A long page</div>';
+                document.body.append(box);
+                box.scrollTop = 5000;
+                """.trimIndent(),
+            )
+
+            pullDown(scenario)
+            Thread.sleep(2_000)
+            assertEquals("true", script(scenario, "window.samePage === true"))
+
+            script(scenario, "document.getElementById('box').scrollTop = 0")
+            pullDown(scenario)
+            compose.waitFor("the page to reload") { script(scenario, "window.samePage === true") == "false" }
         }
     }
 

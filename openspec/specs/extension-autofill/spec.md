@@ -2371,19 +2371,30 @@ When a tracked application goes in, the extension SHALL record the resume it att
 - **THEN** the Tracker shows that resume for the application
 
 ### Requirement: Workday has its own settings
-On a Workday page the panel's Settings SHALL show "Answer No to Have You Worked Here Before?" and "Fill In My Skills", both on by default. The first SHALL answer No, marked to check, unless the company is in the applicant's experience. With the second off, the Skills box SHALL be left alone.
+On Workday, a fill SHALL follow the two Workday answers saved on My Profile, each done until the applicant picks No. The first SHALL answer No to "Have you worked here before?", marked to check, unless the company is in the applicant's experience. With the second off, the Skills box SHALL be left alone. With no answer saved, a switch turned off in an older version's panel SHALL still count. The panel's Settings SHALL link to these answers and hold no switch for them.
 
 #### Scenario: Another site
-- **WHEN** the open tab is not a Workday page
-- **THEN** Settings shows neither
+- **WHEN** the applicant fills a form that is not on Workday
+- **THEN** neither answer is used
 
 #### Scenario: A company the applicant worked for
 - **WHEN** the question names a company in the applicant's experience
 - **THEN** it is left for the applicant
 
 #### Scenario: Skills turned off
-- **WHEN** Fill In My Skills is off and the applicant presses Fill on Workday
+- **WHEN** the saved answer to filling in skills is No and the applicant presses Fill on Workday
 - **THEN** nothing is searched or added in the Skills box
+
+#### Scenario: Turned off before the switches moved
+- **WHEN** a switch was off in the panel and no answer is saved on My Profile
+- **THEN** it stays off until the applicant picks Yes there
+
+### Requirement: The panel links each answer to where it is changed
+After a fill, each question the panel lists that has a saved answer on the website SHALL show an Edit link that opens, in a new tab, the part of the website where that answer is changed. Contact details and written questions SHALL NOT have one.
+
+#### Scenario: Worked here before
+- **WHEN** HireLoop answered No to "Have you worked here before?" on Workday and the applicant presses Edit beside it
+- **THEN** My Profile opens at Application Answers with the Workday row open
 
 ### Requirement: An answered field turns green
 A field marked as needing the applicant SHALL turn green, and count as already filled, as soon as they answer it, and on the next Fill.
@@ -2621,7 +2632,11 @@ When the applicant presses Auto Apply after changing a Submit setting, the exten
 - **THEN** the form is still not submitted
 
 ### Requirement: A Ready tab says why it was not submitted
-With Submit for me on, a Ready queue tab whose Submit is left to the applicant SHALL say why in the toolbar badge title, the side panel, `run/status` and the web app's Auto Apply page: `submit_captcha` for a bot check on the form, `submit_answers` for answers HireLoop AI wrote that wait for the applicant, `submit_prefilled` for required answers the page filled in by itself. It SHALL say so too when the bot check appears after the fill.
+With Submit for me on, a Ready queue tab whose Submit is left to the applicant SHALL say why in the toolbar badge title, the side panel, `run/status` and the web app's Auto Apply page: `submit_captcha` for a bot check on the form, `submit_answers` for answers HireLoop AI wrote that wait for the applicant, `submit_odd` for an answer of its own that looks off, `submit_prefilled` for required answers the page filled in by itself. It SHALL say so too when the bot check appears after the fill.
+
+#### Scenario: An AI answer holds a link
+- **WHEN** a queued form is filled completely with Auto Apply allowed and Submit for me on, and HireLoop AI's answer holds a link
+- **THEN** the tab stays Ready and says to check the answer and press Submit
 
 #### Scenario: A reCAPTCHA badge
 - **WHEN** a queued form is filled completely and has a reCAPTCHA
@@ -2864,3 +2879,14 @@ In a Workday Work Experience or Education panel that matches a saved entry, the 
 #### Scenario: Going back a step
 - **WHEN** the applicant returns to My Experience after HireLoop filled it
 - **THEN** the automatic fill changes no filled box
+
+### Requirement: An odd AI answer is never sent without a person
+With Auto Apply allowed and Submit for me on, it SHALL NOT press Submit, or a Workday step's Save and Continue, while the form holds an answer HireLoop AI wrote with a link, an email address, a phone number or 12 words in a row copied from the page. The question's own words SHALL NOT count as copied. Text the person typed SHALL NOT be checked.
+
+#### Scenario: A posting puts a link in the answer
+- **WHEN** a queued form is filled and HireLoop AI's answer holds a web address
+- **THEN** nothing is pressed, and the job says to check the answer and press Submit
+
+#### Scenario: An answer names a library
+- **WHEN** HireLoop AI's answer says ASP.NET or Socket.IO
+- **THEN** it is not held for that

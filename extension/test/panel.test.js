@@ -61,6 +61,31 @@ test("the panel lists filled, needs-you and questions, and shows page text as te
   assert.equal(doc.getElementById(panel.HOST_ID), null);
 });
 
+test("each answer to a question links to where it is changed in HireLoop", () => {
+  const { EDIT_AT } = require("../src/content/profile.js");
+  const doc = load("greenhouse-like.html").window.document;
+  const row = (key, status) => ({ key, status, value: "No", d: { label: key, index: 0 } });
+  const rows = [row("worked_here", "review"), row("gender", "needs"), row("workday_fill_skills", "unmatched"), row("first_name", "filled")];
+  const links = (webUrl) => [...panel.render(doc, { results: rows, webUrl }).querySelectorAll("a.edit")].map((a) => a.href);
+  assert.deepEqual(links("http://localhost:3000/profile").sort(), [
+    "http://localhost:3000/profile#section-answers-workday",
+    "http://localhost:3000/profile#section-answers-workday",
+    "http://localhost:3000/profile#section-self-identification",
+  ]);
+  assert.deepEqual(links(null), []);
+  const { readFileSync } = require("node:fs");
+  const { join } = require("node:path");
+  const web = join(__dirname, "../../frontend/src");
+  const page = readFileSync(join(web, "app/(seeker)/profile/application-answers.tsx"), "utf8");
+  const sites = readFileSync(join(web, "lib/autofill-answers.ts"), "utf8");
+  const slugs = [...page.matchAll(/<Group title="([^"]+)"/g), ...sites.matchAll(/site: "([^"]+)"/g)].map((m) => m[1].toLowerCase().replaceAll(" ", "-"));
+  for (const place of new Set(Object.values(EDIT_AT))) {
+    const group = place.split("#section-answers-")[1];
+    if (group) assert.ok(slugs.includes(group), place);
+  }
+  panel.remove(doc);
+});
+
 test("a second injection (the shortcut pressed again) redraws the panel it finds", async () => {
   const dom = load("greenhouse-like.html");
   const doc = dom.window.document;
