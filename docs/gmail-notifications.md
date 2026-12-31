@@ -54,7 +54,8 @@ Each user picks which of the three kinds they get, and can send a test email
   read the user's inbox, unless
   the user turns on **Suggest Stage Changes From Gmail** or **Fill Verification
   Codes From Gmail**, which ask Google for `gmail.readonly`. A Gmail
-  connected only for those cannot send (`can_send`)
+  connected only for those cannot send (`can_send`). `can_read` says whether
+  the stored sign-in may read
   (`email_tracker.md`, "What HireLoop reads today" and "Verification codes").
 - **Disconnect** deletes the row and, for OAuth, revokes the token at Google.
   Deleting the account deletes the row (foreign key cascade).

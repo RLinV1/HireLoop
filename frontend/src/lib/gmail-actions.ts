@@ -23,6 +23,7 @@ export type GmailStatus = {
   read_error: string | null;
   read_codes: boolean;
   can_send?: boolean;
+  can_read: boolean;
   notices_from?: string | null;
 };
 

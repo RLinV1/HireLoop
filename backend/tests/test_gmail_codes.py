@@ -335,7 +335,7 @@ def _row(me: uuid.UUID, **values) -> GmailConnection:
     return GmailConnection(**{
         "applicant_id": me, "method": "oauth", "address": "sam@gmail.com", "secret": gmail.encrypt("rt"),
         "notify_submitted": True, "notify_needs_input": True, "notify_errors": True,
-        "read_replies": False, "read_codes": True, "can_send": True} | values)
+        "read_replies": False, "read_codes": True, "can_send": True, "can_read": True} | values)
 
 
 def _fake(me: uuid.UUID, row: GmailConnection | None) -> httpx.AsyncClient:
@@ -502,18 +502,59 @@ async def test_a_reconnect_keeps_the_other_switch(oauth, inbox, before, read, co
 
 async def test_patch_needs_permission_and_touches_one_switch(oauth):  # noqa: F811
     me = uuid.uuid4()
-    row = _row(me, read_codes=False)
+    row = _row(me, read_codes=False, can_read=False)
     async with _fake(me, row) as client:
         async def patch(**body):
             return await client.patch(f"/applicants/{me}/gmail", json=body)
 
         assert (await patch(read_codes=True)).status_code == 409
         assert (await patch(read_codes=False)).status_code == 200
-        row.read_replies = True
+        row.can_read = row.read_replies = True
         assert (await patch(read_codes=True)).json()["read_codes"] is True
         assert (await patch(read_replies=False)).json()["read_codes"] is True
         row.read_replies = True
         assert (await patch(read_codes=False)).json()["read_replies"] is True
+
+
+async def test_codes_turn_off_and_on_again_without_google(oauth):  # noqa: F811
+    me = uuid.uuid4()
+    async with _fake(me, _row(me)) as client:
+        for on in (False, True):
+            answer = await client.patch(f"/applicants/{me}/gmail", json={"read_codes": on})
+            assert answer.status_code == 200, answer.text
+            assert (answer.json()["read_codes"], answer.json()["can_read"]) == (on, True)
+
+
+@pytest.mark.parametrize(("method", "address", "read", "codes", "after"), [
+    ("oauth", "sam@gmail.com", False, True, True),
+    ("oauth", "sam@gmail.com", True, False, True),
+    ("oauth", "sam@gmail.com", False, False, False),
+    ("smtp", "sam@gmail.com", False, False, False),
+])
+async def test_the_read_permission_follows_the_newest_sign_in(
+    oauth, inbox, method, address, read, codes, after,  # noqa: F811
+):
+    me = uuid.uuid4()
+    row = await routes._save(_Db(_row(me)), me, method, address, "rt", read=read, codes=codes)
+    assert row.can_read is after
+
+
+@pytest.mark.parametrize(("token", "search", "after"), [
+    (httpx.Response(400), 200, False),
+    (httpx.Response(200, json={"access_token": "at"}), 403, False),
+    (httpx.Response(503), 200, True),
+    (httpx.Response(200, json={"access_token": "at"}), 500, True),
+])
+async def test_only_a_lost_permission_asks_for_google_again(
+    oauth, monkeypatch, token, search, after,  # noqa: F811
+):
+    me = uuid.uuid4()
+    row = _row(me)
+    monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: token if str(request.url) == gmail.GOOGLE_TOKEN_URL else httpx.Response(search))))
+    async with _fake(me, row) as client:
+        assert (await _ask(client, me)).status_code == 502
+    assert row.can_read is after
 
 
 def test_asking_for_codes_asks_to_read(oauth):  # noqa: F811

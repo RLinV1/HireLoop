@@ -1,22 +1,17 @@
 import type { GmailStatus } from "@/lib/gmail-actions";
 
-type Reading = Pick<GmailStatus, "oauth_available" | "read_codes" | "read_replies">;
+type Reading = Pick<GmailStatus, "oauth_available" | "read_codes" | "can_read">;
 
 export function showCodes(status: Reading): boolean {
   return status.oauth_available || status.read_codes;
 }
 
-export function codesStep(status: Reading, on: boolean): "patch" | "google" {
-  return !on || status.read_replies ? "patch" : "google";
+export function needsConnect(status: Reading): boolean {
+  return status.oauth_available && !status.can_read;
 }
 
 export function asksForCodes(turnOn: string | null, status: Reading): boolean {
-  return (
-    turnOn === "codes" &&
-    status.oauth_available &&
-    !status.read_codes &&
-    codesStep(status, true) === "google"
-  );
+  return turnOn === "codes" && !status.read_codes && needsConnect(status);
 }
 
 export function waitsForGoogle(
