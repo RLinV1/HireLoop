@@ -1,0 +1,397 @@
+## Why
+
+Replace What the Site Filled In did nothing inside Workday's job and school panels. The Workday filler was never given the setting and kept every box that already had text, so the bullets Workday read badly from the resume stayed.
+
+## What Changes
+
+- -
+-  
+- I
+- n
+-  
+- a
+-  
+- p
+- a
+- n
+- e
+- l
+-  
+- t
+- h
+- a
+- t
+-  
+- m
+- a
+- t
+- c
+- h
+- e
+- s
+-  
+- a
+-  
+- s
+- a
+- v
+- e
+- d
+-  
+- e
+- n
+- t
+- r
+- y
+- ,
+-  
+- t
+- h
+- e
+-  
+- s
+- a
+- v
+- e
+- d
+-  
+- t
+- i
+- t
+- l
+- e
+- ,
+-  
+- c
+- o
+- m
+- p
+- a
+- n
+- y
+- ,
+-  
+- l
+- o
+- c
+- a
+- t
+- i
+- o
+- n
+- ,
+-  
+- d
+- a
+- t
+- e
+- s
+- ,
+-  
+- b
+- u
+- l
+- l
+- e
+- t
+- s
+- ,
+-  
+- d
+- e
+- g
+- r
+- e
+- e
+- ,
+-  
+- m
+- a
+- j
+- o
+- r
+-  
+- a
+- n
+- d
+-  
+- G
+- P
+- A
+-  
+- r
+- e
+- p
+- l
+- a
+- c
+- e
+-  
+- w
+- h
+- a
+- t
+-  
+- d
+- i
+- f
+- f
+- e
+- r
+- s
+- .
+-  
+- E
+- a
+- c
+- h
+-  
+- i
+- s
+-  
+- m
+- a
+- r
+- k
+- e
+- d
+-  
+- t
+- o
+-  
+- c
+- h
+- e
+- c
+- k
+- ,
+-  
+- w
+- i
+- t
+- h
+-  
+- w
+- h
+- a
+- t
+-  
+- W
+- o
+- r
+- k
+- d
+- a
+- y
+-  
+- h
+- a
+- d
+-  
+- p
+- u
+- t
+-  
+- t
+- h
+- e
+- r
+- e
+- .
+- 
+
+- -
+-  
+- A
+-  
+- j
+- o
+- b
+-  
+- W
+- o
+- r
+- k
+- d
+- a
+- y
+-  
+- r
+- e
+- a
+- d
+-  
+- w
+- i
+- t
+- h
+-  
+- t
+- h
+- e
+-  
+- w
+- r
+- o
+- n
+- g
+-  
+- t
+- i
+- t
+- l
+- e
+-  
+- i
+- s
+-  
+- m
+- a
+- t
+- c
+- h
+- e
+- d
+-  
+- b
+- y
+-  
+- c
+- o
+- m
+- p
+- a
+- n
+- y
+-  
+- a
+- n
+- d
+-  
+- s
+- t
+- a
+- r
+- t
+-  
+- m
+- o
+- n
+- t
+- h
+- .
+- 
+
+- -
+-  
+- T
+- e
+- x
+- t
+-  
+- t
+- h
+- e
+-  
+- a
+- p
+- p
+- l
+- i
+- c
+- a
+- n
+- t
+-  
+- t
+- y
+- p
+- e
+- d
+-  
+- a
+- n
+- d
+-  
+- l
+- i
+- s
+- t
+- s
+-  
+- t
+- h
+- e
+- y
+-  
+- o
+- p
+- e
+- n
+- e
+- d
+-  
+- s
+- t
+- a
+- y
+- .
+-  
+- R
+- e
+- t
+- u
+- r
+- n
+- i
+- n
+- g
+-  
+- t
+- o
+-  
+- a
+-  
+- f
+- i
+- l
+- l
+- e
+- d
+-  
+- s
+- t
+- e
+- p
+-  
+- r
+- e
+- p
+- l
+- a
+- c
+- e
+- s
+-  
+- n
+- o
+- t
+- h
+- i
+- n
+- g
+-  
+- b
+- y
+-  
+- i
+- t
+- s
+- e
+- l
+- f
+- .
+
+## Impact
+
+Extension only: `workday.js`, `submit.js`, `main.js`. No server or permission change. Port sync: Android, iOS, Windows and Mac have no form filling, so nothing to change.

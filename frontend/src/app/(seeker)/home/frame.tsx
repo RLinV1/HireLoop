@@ -7,8 +7,9 @@ import { RangeSwitch } from "./range-switch";
 
 /**
  * Home's frame: the page's width and gutters, the range switch, the numbers'
- * grid, then Top Matches beside the profile and Activity, so a computer
- * shows all of it without scrolling (the user's ask, 2026-12-25). The greeting is in the top bar
+ * grid, then Top Matches beside the profile, and Activity the full width
+ * under both. All of it fit one screen until Activity took a whole year at a
+ * readable size (the user's ask, 2026-12-30). The greeting is in the top bar
  * (../layout.tsx). The page (./page.tsx) fills it with what it read and
  * ./loading.tsx with skeletons, so the two are one layout by construction:
  * the loading state is replaced by the page without a pixel moving, which
@@ -51,11 +52,10 @@ export function HomeFrame({
 
       <div className="grid gap-4 @max-4xl/main:items-start @4xl/main:flex-1 @4xl/main:grid-cols-[minmax(0,1fr)_17rem] @6xl/main:grid-cols-[minmax(0,1fr)_21rem]">
         {topMatches}
-        <div className="flex min-w-0 flex-col gap-4">
-          {profile}
-          {activity}
-        </div>
+        {profile}
       </div>
+
+      {activity}
     </div>
   );
 }
