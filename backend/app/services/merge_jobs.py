@@ -172,8 +172,8 @@ async def _split(conn: AsyncConnection, was: Mapping, now: Mapping, current: Map
     undo = {column: now[column] for column in made if current[column] == made[column] != now[column]}
     resumes = set(await conn.scalars(select(Sent_Resume.id).where(
         Sent_Resume.id.in_({was["sent_resume_id"], now["sent_resume_id"]} - {None}))))
-    if undo.get("sent_resume_id") not in resumes:
-        undo.pop("sent_resume_id", None)
+    if undo.get("sent_resume_id") and undo["sent_resume_id"] not in resumes:
+        del undo["sent_resume_id"]
     if undo:
         await conn.execute(update(_apps).where(
             _apps.c.applicant_id == now["applicant_id"], _apps.c.job_id == now["job_id"]).values(undo))

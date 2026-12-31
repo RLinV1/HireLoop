@@ -247,6 +247,28 @@ async def test_a_restore_puts_both_applications_back(database, sign_in) -> None:
     assert (await _restore(OTHER)).status_code == 409
 
 
+async def test_a_restore_gives_each_application_its_own_resume(database, sign_in) -> None:
+    await _store(CITY, GOV)
+    person = await _person()
+    await _track(person, KEPT, "applied")
+    await _track(person, OTHER, "applied")
+    [(resume,)] = await _run(
+        "INSERT INTO sent_resumes (applicant_id, job_posting_id, storage_path, name)"
+        " SELECT :a, id, :path, 'resume.pdf' FROM job_postings WHERE apply_url = :url RETURNING id",
+        a=person, path=f"{person}/resume.pdf", url=OTHER)
+    await _run("UPDATE job_applications SET sent_resume_id = :r"
+               " WHERE job_id = (SELECT id FROM job_postings WHERE apply_url = :url)", r=resume, url=OTHER)
+    named = ("SELECT p.apply_url, a.sent_resume_id FROM job_applications a"
+             " JOIN job_postings p ON p.id = a.job_id ORDER BY 1")
+    before = await _run(named)
+    sign_in(await _person())
+    assert (await _merge(KEPT, OTHER)).status_code == 200
+    assert await _run(named) == [(KEPT, resume)]
+    assert (await _restore(OTHER)).status_code == 204
+    assert await _run(named) == before
+    assert await _run("SELECT job_posting_id FROM sent_resumes") == [(await _id(OTHER),)]
+
+
 async def test_a_restore_keeps_what_was_done_since(database, sign_in) -> None:
     await _store(CITY, GOV)
     only, both = await _person(), await _person()
