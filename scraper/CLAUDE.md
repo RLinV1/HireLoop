@@ -452,6 +452,10 @@ the right company. A wrong name (a careers page, an agency, a parent company)
 would reach job cards with no one looking. So **review every proposed row before
 you keep it**, by hand. Postings themselves are always read from the employer.
 
+HireLoop is for full-time jobs and internships (Raymond's call, 2026-12-31).
+Never add a board of gig work, such as freelance AI training or paid studies.
+An AI company's board of its own staff jobs is fine.
+
 - **A board on a provider's second host is still its board.** Greenhouse's EU
   boards (`job-boards.eu.greenhouse.io`) and Lever's (`jobs.eu.lever.co`, a token
   `eu/{slug}`). A pattern that misses says nothing, so check the links no
