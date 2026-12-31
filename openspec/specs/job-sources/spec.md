@@ -735,11 +735,11 @@ the day Jobright lists. A time before 2023 or in the future SHALL be ignored.
 
 Jobright postings of one company with the same title, level, term and place that
 no board or Simplify posting matches SHALL become one job, dated by its first
-listing. The same title in another city SHALL be another job. A copy a user
-saved, applied to, queued or made a document for SHALL be the one kept. When
-exactly one posting on another list or a board is that job, and no user works with
-it, the user's job SHALL take its link and keep its id, and the other copy SHALL
-close. Otherwise the user's job SHALL NOT close for another copy.
+listing. Another city SHALL be another job. A copy a user saved, applied to,
+queued or made a document for SHALL be the one kept. When exactly one other list
+or board posting is that job and no user works with it, the user's job SHALL take
+its link, keep its id and close the other copy. Otherwise it SHALL NOT close for
+another copy.
 
 #### Scenario: One job listed three times
 - **WHEN** Jobright lists the same title at one company in one city under three links
