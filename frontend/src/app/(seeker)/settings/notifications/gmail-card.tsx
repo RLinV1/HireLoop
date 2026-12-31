@@ -19,10 +19,11 @@ import {
 import { gmailErrorSentence } from "@/lib/gmail-connect-errors";
 
 import { SettingRow } from "../setting-row";
+import { useLeaveGuard } from "../unsaved-changes";
 import { GmailCodes } from "./gmail-codes";
 import { GMAIL_SETUP_PROMPT } from "./gmail-setup";
-import { GmailSwitch } from "./gmail-switch";
 import { GmailUpdates } from "./gmail-updates";
+import { NoticeSwitch } from "./notice-switch";
 import { NOTICES } from "./notices";
 
 const DISCONNECTED: Omit<
@@ -94,6 +95,7 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
   const [copied, setCopied] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  const leave = useLeaveGuard();
 
   if (!status) {
     return (
@@ -124,25 +126,20 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
 
   function google() {
     setError(null);
-    startTransition(async () => {
-      const { url, error } = await startGmailOAuth();
-      if (error || !url) return setError(error ?? "Something went wrong. Please try again.");
-      window.location.assign(url);
-    });
+    leave(() =>
+      startTransition(async () => {
+        const { url, error } = await startGmailOAuth();
+        if (error || !url) return setError(error ?? "Something went wrong. Please try again.");
+        window.location.assign(url);
+      }),
+    );
   }
 
-  function toggle(key: keyof GmailNotifyFlags, value: boolean) {
-    setError(null);
-    setStatus((latest) => latest && { ...latest, [key]: value });
-    startTransition(async () => {
-      const { status: next, error } = await updateGmailNotify({ [key]: value });
-      if (error || !next) {
-        setStatus((latest) => latest && { ...latest, [key]: !value }); // roll back
-        setError(error ?? "Something went wrong. Please try again.");
-        return;
-      }
-      setStatus(next);
-    });
+  async function saveNotice(key: keyof GmailNotifyFlags, value: boolean) {
+    const { status: next, error } = await updateGmailNotify({ [key]: value });
+    if (error || !next) return { error: error ?? "Something went wrong. Please try again." };
+    setStatus(next);
+    return { error: null };
   }
 
   function test() {
@@ -285,17 +282,16 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
         )}
         {sends &&
           NOTICES.map(({ key, title }) => (
-            <GmailSwitch
+            <NoticeSwitch
               key={key}
               id={`gmail-${key}`}
               title={title}
-              checked={current[key]}
-              disabled={pending}
-              onChange={(v) => toggle(key, v)}
+              initial={current[key]}
+              save={(value) => saveNotice(key, value)}
             />
           ))}
         <GmailUpdates status={current} onChange={setStatus} />
-        <GmailCodes status={current} onChange={setStatus} />
+        <GmailCodes key={String(current.read_codes)} status={current} onChange={setStatus} />
       </ul>
       {sends && current.last_error && (
         <p role="alert" className="text-note text-danger">
