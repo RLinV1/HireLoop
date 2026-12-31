@@ -82,7 +82,8 @@ The **HireLoop** tab opens the website your server names (its `WEB_URL`). A
 self-hosted stack's default is `http://localhost:3000`, which a phone can't
 reach, so the app uses your API's host with the website's port instead
 (`http://192.168.1.20:3000` for the example above). If the page doesn't
-open, the tab asks for the website's address. If you signed
+open, the tab offers **Try again** and **Change address**. Pull a page down
+from its top to reload it. If you signed
 in on the website, the app signs these tabs in for you. If you signed in
 with a password, the website has its own sign-in: sign in there once with
 your email and password. Google doesn't work inside an app.
