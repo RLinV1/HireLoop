@@ -175,9 +175,11 @@ export function ProgressTab({
             </ul>
           ) : (
             <p className="text-body text-ink-meta">
-              {hasConnections(connections)
-                ? "Nobody yet. Open Connections for links that find people."
-                : "No connections for this job."}
+              {connections == null
+                ? "Your connections aren't loading right now."
+                : hasConnections(connections)
+                  ? "Nobody yet. Open Connections for links that find people."
+                  : "No connections for this job."}
             </p>
           )}
         </Summary>

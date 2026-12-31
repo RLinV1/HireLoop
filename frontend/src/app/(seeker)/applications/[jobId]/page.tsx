@@ -258,7 +258,11 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
         events={<EventsTab app={app} sent={view.sent} now={getNow()} />}
         answers={<AnswersTab app={app} sent={view.sent} answers={answers} />}
         connections={
-          hasConnections(connections) ? (
+          connections == null ? (
+            <LoadFailed title="Your Connections Aren't Loading Right Now">
+              We couldn&apos;t reach them. Try again in a few minutes.
+            </LoadFailed>
+          ) : hasConnections(connections) ? (
             <ConnectionsSection
               target={{ jobId: app.id }}
               connections={connections}
