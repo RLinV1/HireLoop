@@ -174,7 +174,8 @@ Python tooling.
 - `infra/aws/` and `infra/gcp/`: Terraform to run your own instance of that
   stack on one VM in your own AWS account or Google Cloud project, and the host files a deploy uses
   (`infra/aws/README.md`, `infra/gcp/README.md`). Deploy workflows run on a
-  green CI run for `main` only once that cloud's variables are set; no
+  green CI run for `main` only once that cloud's variables are set, and skip a
+  commit when a newer one is on its way (`docs/ci.md`, "Skipped deploys"); no
   workflow applies Terraform. The deploys run only in `RLinV1/HireLoop` and
   set `HIRELOOP_HOSTED=true` (the live site); a fork that deploys its own
   instance changes both.
