@@ -84,6 +84,12 @@ def test_company_key_ignores_spaces_and_punctuation(one, other):
     ("Securitas Security Services USA, Inc.", "securitasinc.com", "Securitas"),
     ("Dollar Tree Stores", "dollartree.com", "Dollar Tree"),
     ("Nestl\u00e9", "nestle.com", "Nestle"),
+    ("Southwest Airline Career Page", "southwest.com", "Southwest Airlines"),
+    ("Gerber Collision & Glass", "gerbercollision.com", "The Boyd Group"),
+    ("N.C. Department of Information Technology", "it.nc.gov", "State of North Carolina"),
+    ("State of Oklahoma", "oklahoma.gov", "Oklahoma State Government"),
+    ("RSM US LLP", "rsmus.com", "RSM"),
+    ("Patterson Companies, Inc.", "pattersoncompanies.com", "Patterson"),
 ])
 def test_a_name_pair_joins_a_company_only_at_its_own_website(listed, website, board):
     assert company_key(listed, website) == company_key(board)

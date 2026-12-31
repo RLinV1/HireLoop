@@ -81,6 +81,12 @@ _NAMES_AT = {
     ("securitas security services usa", "securitasinc.com"): "securitas",
     ("teledyne technologies incorporated", "teledyne.com"): "teledyne",
     ("varda space industries", "varda.com"): "varda space",
+    ("southwest airline career page", "southwest.com"): "southwest airlines",
+    ("gerber collision glass", "gerbercollision.com"): "boyd",
+    ("n c department of information technology", "it.nc.gov"): "state of north carolina",
+    ("state of oklahoma", "oklahoma.gov"): "oklahoma state government",
+    ("rsm us llp", "rsmus.com"): "rsm",
+    ("patterson companies", "pattersoncompanies.com"): "patterson",
 }
 _TERM = re.compile(
     r"\b(?:summer|fall|autumn|winter|20[2-3]\d|spring(?= 20[2-3]\d))\b|(?<=\b20[2-3]\d )spring\b"
