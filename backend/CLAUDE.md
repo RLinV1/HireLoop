@@ -501,6 +501,12 @@ GitHub lists name, after each round's board cycle, with
 wins (same link, posting number, or company, title and place by
 `app/scraper/same_job.py`: a new noise word there needs a pair of real titles in
 `tests/test_same_job.py`, since a wrong match puts a wrong apply link on a job).
+A saved Jobright job takes the link of the one other copy that fits and keeps its id
+(`_take_links`).
+Two copies people already work with become one application (`join_copies`): move an application only through
+`services/same_application.py`, since `application_events`, `sent_applications` and `written_answers` hang on
+(applicant, job) with no cascade on update. A new table that hangs on an application or names a job for a
+person joins that file, or its rows are deleted with the emptied copy.
 A Jobright job its company's board lists moves to the employer's link and
 becomes the board's: `run_cycle(seen=...)` hands `refresh_lists` what the boards
 listed this round, since no table keeps a dropped title, and only for a company
