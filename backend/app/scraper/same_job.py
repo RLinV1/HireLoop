@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import NamedTuple
 
-from app.services.location_resolver import LocationResolver
+from app.services.location_resolver import LocationResolver, load_gazetteer, normalize
 
 _LEGAL = re.compile(r"^the (?=.)|\b(?:inc|llc|ltd|corp|corporation|co|company|group|plc)\b")
 _NAMES = {
@@ -41,6 +41,8 @@ _NAMES_AT = {
     ("sedgwick", "sedgwick.com"): "sedgwick claims management services",
     ("motorola solutions", "motorolasolutions.com"): "motorola",
     ("cable one sparklight careers", "cableone.biz"): "cable one",
+    ("dish tv", "dish.com"): "echostar",
+    ("boost mobile", "boostmobile.com"): "echostar",
     ("tgg", "tgg-accounting.com"): "tgg accounting",
     ("blueprint", "bpcs.com"): "blueprint technologies",
     ("baker tilly canada", "bakertilly.ca"): "baker tilly",
@@ -190,6 +192,20 @@ class Places:
         remote = "remote" in norm(one).split() and "remote" in norm(other).split()
         named = here or there
         return remote and (not named or any(spot.country == "US" for spot in named))
+
+    def other_town(self, one: str | None, other: str | None) -> bool:
+        here, there = self._towns(one or ""), self._towns(other or "")
+        return bool(here and there) and not here & there
+
+    def _towns(self, text: str) -> set[str]:
+        known, spots = load_gazetteer(), self._spots(text)
+        abroad = any(spot.country != "US" for spot in spots)
+        firsts = {normalize(segment.split(",")[0]) for segment in _BETWEEN_PLACES.split(text) if "," in segment}
+        named = {first for first in firsts
+                 if len(first) > 2 and not _STYLE.search(first)
+                 and not (known.countries.get(first) if abroad else "US" in known.countries.get(first, ()))
+                 and not any(country == "US" for country, _ in known.regions.get(first, ()))}
+        return named and named | {normalize(spot.city) for spot in spots if spot.city}
 
     def _spots(self, text: str) -> list[_Spot]:
         if text not in self._read:

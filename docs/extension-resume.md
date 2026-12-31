@@ -80,7 +80,7 @@ the two links name, for the apply link and the form link:
   Ashby, Rippling, Pinpoint, Workable, SmartRecruiters, Jobvite, Paylocity and
   Amazon ids are unique everywhere. Oracle, iCIMS, JazzHR, BambooHR, TikTok
   and Google ids, and those on a company's own careers site (SuccessFactors,
-  TalentBrew, Phenom, iCIMS), count only with the host. An id keeps its letter
+  TalentBrew, DirectApply, Phenom, iCIMS), count only with the host. An id keeps its letter
   case: Jobvite and JazzHR tell jobs apart by it.
 - **No job id in the path** (`same_page`: BrassRing, IBM): the same host and
   path, and the same job in the query. Tracking and language parts of a query

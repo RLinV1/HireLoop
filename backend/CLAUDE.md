@@ -505,6 +505,8 @@ A Jobright job its company's board lists moves to the employer's link and
 becomes the board's: `run_cycle(seen=...)` hands `refresh_lists` what the boards
 listed this round, since no table keeps a dropped title, and only for a company
 whose boards were all read (one unread board could hold the real posting).
+A posting that names another town never fits (`Places.other_town`): the resolver
+knows only the state of a small town, so Roma, TX once agreed with Port Lavaca, TX.
 Stored jobs move sooner: `_writer` calls `link_employers` after each batch, on its own
 connection, so it never races a board import. Only a list read whole
 closes its own jobs; `import_feed`'s close step never touches a job with a

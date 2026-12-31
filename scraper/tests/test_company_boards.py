@@ -177,3 +177,48 @@ class TestTalentBrew:
         assert read.page.offices[0].startswith("Mountain View, California")
         assert "Responsibilities" in (read.description or "")
         assert replace(read, page=None).location == "Mountain View"
+
+
+class TestDirectApply:
+    TOKEN = "echostar.directapply.one"
+
+    def test_a_board_is_its_sitemaps_jobs(self, monkeypatch) -> None:
+        asked: list[str] = []
+        text = fixture("directapply-sitemap.xml")
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: asked.append(url) or text)
+        jobs = providers.directapply(self.TOKEN, "EchoStar")
+        assert asked == ["https://echostar.directapply.one/sitemap.xml"]
+        assert [(job.title, job.location) for job in jobs] == [
+            ("Inventory Specialist", "Mokena, IL, US"),
+            ("Wireless Call Center Representative Paid Training", "Bluefield, WV, US"),
+            ("Remote Customer Retention Senior Account Executive", "Saint Louis, MO, US"),
+            ("Field Service Manager", "Fort Worth, US"),
+            ("Lead Engineer AWS Cloud", "Hyderabad, IN"),
+        ]
+        first = jobs[0]
+        assert first.apply_url == (
+            "https://echostar.directapply.one/jobs/view/Inventory-Specialist/Mokena-IL-US/"
+            "0cd687a92a24f14e2dd11234fc94c41d34c9988a741d5d8a78b43b50/"
+        )
+        assert board_keys(first.apply_url) == [("directapply", self.TOKEN)]
+
+    @pytest.mark.parametrize("answer", ["<html>", "<urlset><url><loc>https://x.co/</loc></url></urlset>"])
+    def test_an_answer_naming_no_job_is_not_an_empty_board(self, monkeypatch, answer) -> None:
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: answer)
+        with pytest.raises(Incomplete):
+            providers.directapply(self.TOKEN, "EchoStar")
+
+    def test_its_page_gives_date_place_and_text(self, monkeypatch) -> None:
+        sitemap, page = fixture("directapply-sitemap.xml"), fixture("directapply-job.html")
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: sitemap)
+        job = providers.directapply(self.TOKEN, "EchoStar")[0]
+        asked: list[str] = []
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: asked.append(url) or page)
+        read = providers.describe(job)
+        assert asked == [job.apply_url]
+        assert read.title == "Inventory Specialist"
+        assert read.posted_at == "2026-12-16T00:00:00+00:00"
+        assert read.page is not None
+        assert read.page.offices == ("Mokena, Illinois, US",)
+        assert read.page.facts.job_type == "full_time"
+        assert "satellite dishes" in (read.description or "")

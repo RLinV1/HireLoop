@@ -61,6 +61,7 @@ from workit_scraper.providers.systems.amazon import amazon
 from workit_scraper.providers.systems.ashby import ashby
 from workit_scraper.providers.systems.bamboohr import bamboohr, describe_bamboohr
 from workit_scraper.providers.systems.brassring import brassring
+from workit_scraper.providers.systems.directapply import directapply
 from workit_scraper.providers.systems.eightfold import describe_eightfold, eightfold
 from workit_scraper.providers.systems.greenhouse import describe_greenhouse, greenhouse
 from workit_scraper.providers.systems.icims import describe_icims, icims
@@ -118,6 +119,7 @@ PROVIDERS.update(
         "talentbrew": systems.talentbrew.PROVIDER,
         "phenom": systems.phenom.PROVIDER,
         "brassring": systems.brassring.PROVIDER,
+        "directapply": systems.directapply.PROVIDER,
     }
 )
 
@@ -154,6 +156,7 @@ __all__ = [
     "describe_talentbrew",
     "describe_workable",
     "describe_workday",
+    "directapply",
     "eightfold",
     "greenhouse",
     "icims",

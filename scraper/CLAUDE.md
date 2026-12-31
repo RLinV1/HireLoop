@@ -74,8 +74,8 @@ too), Jibe, SmartRecruiters, SuccessFactors, Eightfold, Jobvite and Amazon
 page (`Provider.paged`).
 So do Phenom and BrassRing, whose lists are a POST and whose pages share one
 cookie session (`web.cookie_opener`): without it a paged read missed postings.
-JazzHR, iCIMS and TalentBrew list in one HTML page or sitemap. JazzHR, Jobvite,
-iCIMS and TalentBrew need each kept posting's page. A Jobvite board page shows at most 20 postings of a
+JazzHR, iCIMS, TalentBrew and DirectApply list in one HTML page or sitemap. JazzHR,
+Jobvite, iCIMS, TalentBrew and DirectApply need each kept posting's page. A Jobvite board page shows at most 20 postings of a
 category, so its search links ("Show More", matched by address) are read too: reading the first page alone
 passed as whole and lost most of some boards. Quirks per system: `docs/providers.md`, `docs/workday.md`.
 
@@ -203,6 +203,13 @@ through the same robots and pacing.
   (`text._element`): SuccessFactors sites put `xml:lang` before `itemprop`, and 548
   jobs read as empty with no error. The backend now logs "Read no description on N
   <system> pages"; a system named there round after round has changed its pages.
+- **Build a page fixture from the page's own bytes, tags included.** DirectApply
+  writes `type='application/ld+json'` in single quotes. A fixture retyped with
+  double quotes passed while every live page read as empty; `_ld_posting` takes both.
+- **An employer's sitemap is one pattern on `talentbrew._sitemap_jobs`** (groups
+  `path`, `title`, `place`). Its URLs must name the place, or no Jobright job can
+  match it. Read the site's terms as well as its robots.txt first
+  (`docs/coverage.md`, "Employers' own sitemaps").
 - **A fact only the list states rides on the `Job` to the page read** (Rippling's
   and Oracle's work model on `Job.work_style`).
 - **The store carries a `Page` forward whole** (`job.page or old.page`), and

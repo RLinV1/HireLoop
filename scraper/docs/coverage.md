@@ -27,6 +27,32 @@ Checked and not built (2026-12-22):
   (`discovery-review.json`), since the lists' open links are JazzHR's.
 - **Pinpoint** also has a reader and no board; not checked.
 
+## Employers' own sitemaps
+
+Checked on 2026-12-31 for employers with many Jobright jobs (the count is of the
+last two weeks). Each one's robots.txt allows its sitemap.
+
+| Employer | Jobright jobs | Answer |
+|---|---|---|
+| DISH TV, EchoStar, Boost Mobile | 35 | Built (DirectApply). 33 get the employer's link |
+| Public Storage (`www.publicstoragejobs.com`) | 333 | Not read. The terms its careers site links forbid robots, spiders and scrapers. The sitemap has all it needs (489 jobs, title and place), so permission is the only thing missing |
+| Domino's (`jobs.dominos.com`) | 206 | Not read. See below |
+| Premium Retail (`premium.avature.net`) | 51 | Not read. The sitemap names no place |
+| Rack Room (`careers-rackroomshoes.gr8people.com`) | 18 | Not read. The sitemap names no place |
+| David's Bridal (`jobs.davidsbridal.com`) | 13 | Not read. The terms its careers site links forbid robots and data mining |
+
+**Domino's.** Its careers site links no terms. Those on `dominos.com` allow
+personal, noncommercial use, forbid copying without written permission, and hold
+robots to a person's pace. The sitemap (9.4 MB, about 19,700 jobs) names no city,
+and its search pages give a city with no state, so `surely_agree` finds no place
+and would refuse every match. 167 of the 206 titles, which hold the store's number
+and street, each name one posting. The date rule is not what stops them: `_can_be`
+refuses only a posting put up after Jobright first had the job, so a `datePosted`
+from 2021 passes.
+
+First Student (`jobs.firststudentinc.com`, 1,002 jobs) and GoTu are on DirectApply
+too. Neither is a board: Jobright had two First Student jobs and no GoTu job.
+
 ## How robots.txt is matched
 
 `polite.Robots` matches as RFC 9309 says, with its own matcher: the standard
