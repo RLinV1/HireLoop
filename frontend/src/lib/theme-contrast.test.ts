@@ -121,13 +121,28 @@ test("dark: a card, a row and an edge can be told from what is behind them", () 
   assert.deepEqual(short(floors), []);
 });
 
-function short(floors: [string, string, number][]): string[] {
+test("light: a card's edge and a rule can be seen on the page and the card", () => {
+  const floors: [string, string, number][] = [
+    ["--color-border", "--color-panel", 1.4],
+    ["--color-border-subtle", "--color-panel", 1.4],
+    ["--color-border-surface", "--color-panel", 1.65],
+    ["--color-border-surface", "--color-app", 1.65],
+  ];
+  assert.deepEqual(short(floors, light), []);
+});
+
+test("both themes draw an edge around Home's tiles", () => {
+  for (const [name, theme] of Object.entries(themes))
+    assert.match(theme.get("--shadow-tile") ?? "", /^0 0 0 1px /, name);
+});
+
+function short(floors: [string, string, number][], theme = themes.dark): string[] {
   return floors
     .map(([mark, ground, floor]) => ({
       mark,
       ground,
       floor,
-      ratio: contrast(hex(themes.dark, mark), hex(themes.dark, ground)),
+      ratio: contrast(hex(theme, mark), hex(theme, ground)),
     }))
     .filter(({ ratio, floor }) => ratio < floor)
     .map(
