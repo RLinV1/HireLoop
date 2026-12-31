@@ -155,7 +155,7 @@ export const monthLabels = (cells: Cell[], weeks: number) => {
   return out;
 };
 
-const WEEK_PX = 14;
+const WEEK_PX = 12;
 
 export const weeksThatFit = (width: number): number => Math.max(8, Math.floor(width / WEEK_PX));
 
