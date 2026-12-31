@@ -170,6 +170,7 @@ async def read_filters(
     # All Filters' "Auto Apply Supported": only job postings auto apply can
     # fill (every hiring system the Fill engine fills, app/auto_apply/hosts.py).
     auto_apply: bool = False,
+    ai_training: bool = False,
     # One company's openings, by its directory key (GET /companies).
     company: str | None = Query(None, max_length=200, pattern=r"^[a-z0-9]+$"),
     # /search's words, read by the role resolver (JobFilters.query_roles).
@@ -198,6 +199,7 @@ async def read_filters(
     return JobFilters(
         companies=companies,
         hidden_companies=hidden_companies,
+        hide_ai_training=not ai_training and company is None,
         sites=job_site,
         hidden_sites=hidden_sites,
         places=location,
@@ -432,6 +434,7 @@ async def preferred_filters(db: AsyncSession, applicant_id: uuid.UUID) -> JobFil
         start_term=saved.start_term,
         visa=saved.visa,
         auto_apply=False,
+        ai_training=False,
         company=None,
         q=None,
         applicant_id=applicant_id,

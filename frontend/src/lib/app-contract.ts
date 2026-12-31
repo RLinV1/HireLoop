@@ -322,6 +322,18 @@ const contract = {
           "label": "Sponsors Visas"
         }
       ]
+    },
+    {
+      "id": "ai_training",
+      "param": "ai_training",
+      "title": "AI Training Gigs",
+      "kind": "one",
+      "options": [
+        {
+          "value": "true",
+          "label": "Show AI Training Gigs"
+        }
+      ]
     }
   ]
 } as const;
