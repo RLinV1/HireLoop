@@ -42,7 +42,7 @@ export interface Stage {
   /** Text on a tint of `color`, at AA contrast. */
   ink: string;
   jobs: TrackedJob[];
-  /** Not built yet: the rail says "Coming soon" (`SoonChip`). The tracker
+  /** Not built yet: the rail says "Coming soon". The tracker
    * stores no employer replies, so its Interviewing and Offer columns stay
    * empty. */
   soon?: boolean;
