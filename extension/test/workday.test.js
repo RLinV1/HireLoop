@@ -206,7 +206,7 @@ describe("Workday", { concurrency: 8 }, () => {
     assert.ok(again.filter((r) => r.key === "workExperience" || r.key === "education").every((r) => r.status === "kept"));
   });
 
-  test("Workday's resume parse already filled the panels: left as they are", async () => {
+  test("Workday's resume parse already filled the panels: left as they are with replacing off", async () => {
     const { doc, W, run, next } = await flow();
     Object.assign(W.values, { "source--source": ["LinkedIn"], candidateIsPreviousWorker: "No", "name--legalName--firstName": "Sam", "name--legalName--lastName": "Seeker", "address--addressLine1": "1", "address--city": "x", "address--countryRegion": "Ohio", "address--postalCode": "1", "phoneNumber--phoneType": "Mobile", "phoneNumber--phoneNumber": "1" });
     await next(1);
@@ -215,7 +215,7 @@ describe("Workday", { concurrency: 8 }, () => {
     const [panel] = workday.panelsOf(doc, "workExperience");
     const title = doc.getElementById(`${panel.prefix}jobTitle`);
     title.value = "Parsed Title";
-    await run();
+    await run({ overwrite: false });
     assert.equal(workday.panelsOf(doc, "workExperience").length, 1);
     assert.equal(title.value, "Parsed Title");
     assert.equal(doc.getElementById(`${panel.prefix}companyName`).value, "");
@@ -309,6 +309,74 @@ describe("Workday", { concurrency: 8 }, () => {
     assert.equal(W.counts.workExperience, 1);
   });
 
+  const MISREAD = { jobTitle: "IntelHawk - Software Developer", companyName: "Clearwater Analytics", location: "Boise, ID", roleDescription: "Removed manual work across 5+\nplatforms.", "startDate-dateSectionMonth": "01", "startDate-dateSectionYear": "2026", "endDate-dateSectionMonth": "03", "endDate-dateSectionYear": "2026" };
+  const savedJob = (title, organization, start, end, text) => ({ section: "experience", title, organization, start_month: start, end_month: end, end_kind: end ? "month" : "present", bullets: text ? [{ position: 0, text }] : [] });
+  const intelhawk = (data) => { data.bank.entries = [savedJob("Software Developer", "IntelHawk", "2026-01-01", "2026-03-01", "Removed manual work across 5+ platforms.")]; };
+
+  test("a job Workday filled with another job's company becomes the saved job, with nothing of Workday's left", async () => {
+    const { doc, W, run } = await drafts("workExperience", [MISREAD], intelhawk);
+    const results = await run();
+    const jobs = workday.panelsOf(doc, "workExperience");
+    assert.equal(jobs.length, 1);
+    const at = (f) => doc.getElementById(`${jobs[0].prefix}${f}`).value;
+    assert.equal(at("jobTitle"), "Software Developer");
+    assert.equal(at("companyName"), "IntelHawk");
+    assert.equal(at("location"), "", "no saved location: Workday's goes");
+    assert.equal(at("roleDescription"), "• Removed manual work across 5+ platforms.");
+    assert.equal(at("endDate-dateSectionYear"), "2026");
+    assert.equal(W.counts.workExperience, 0);
+    const row = results.find((r) => r.d.el.id === `${jobs[0].prefix}companyName`);
+    assert.equal(row.status, "review");
+    assert.match(row.reason, /IntelHawk - Software Developer at Clearwater Analytics/);
+    const again = await run();
+    assert.ok(again.filter((r) => r.d.el.id.startsWith(jobs[0].prefix)).every((r) => r.status === "kept"), "a second fill changes nothing");
+  });
+
+  test("a job Workday misread becomes the saved current job", async () => {
+    const { doc, run } = await drafts("workExperience", [MISREAD], (data) => { data.bank.entries = [savedJob("Engineer", "Initech", "2026-04-01", null)]; });
+    await run();
+    const [job] = workday.panelsOf(doc, "workExperience");
+    const at = (f) => doc.getElementById(`${job.prefix}${f}`);
+    assert.equal(at("companyName").value, "Initech");
+    assert.equal(at("roleDescription").value, "");
+    assert.equal(at("currentlyWorkHere").checked, true);
+    assert.equal(at("startDate-dateSectionMonth").value, "04");
+  });
+
+  test("a misread job Workday marked as current gets the saved end date, however late its boxes come", async () => {
+    const { "endDate-dateSectionMonth": m, "endDate-dateSectionYear": y, ...open } = MISREAD;
+    const { doc, run } = await drafts("workExperience", [{ ...open, currentlyWorkHere: true }], intelhawk);
+    await run();
+    const [job] = workday.panelsOf(doc, "workExperience");
+    const at = (f) => doc.getElementById(`${job.prefix}${f}`);
+    assert.equal(at("currentlyWorkHere").checked, false);
+    assert.equal(at("endDate-dateSectionMonth").value, m);
+    assert.equal(at("endDate-dateSectionYear").value, y);
+  });
+
+  test("a misread job whose saved dates are not known has its date marked to check", async () => {
+    const { doc, run } = await drafts("workExperience", [MISREAD], (data) => { intelhawk(data); data.bank.entries[0].end_month = null; });
+    const results = await run();
+    const [job] = workday.panelsOf(doc, "workExperience");
+    const row = results.find((r) => r.key === "date" && r.d.el.id.startsWith(`${job.prefix}endDate`));
+    assert.equal(row.status, "review");
+    assert.match(row.reason, /another job/);
+  });
+
+  test("a job Workday misread stays when replacing is off or the applicant typed in it", async () => {
+    const off = await drafts("workExperience", [MISREAD], intelhawk);
+    await off.run({ overwrite: false });
+    const [kept] = workday.panelsOf(off.doc, "workExperience");
+    for (const f of Object.keys(MISREAD)) assert.equal(off.doc.getElementById(`${kept.prefix}${f}`).value, MISREAD[f], f);
+
+    const own = await drafts("workExperience", [MISREAD], intelhawk);
+    watchTyping(own.doc, (e) => e.mine);
+    const [mine] = workday.panelsOf(own.doc, "workExperience");
+    own.doc.getElementById(`${mine.prefix}location`).dispatchEvent(Object.assign(new own.dom.window.Event("input", { bubbles: true }), { mine: true }));
+    await own.run();
+    assert.equal(own.doc.getElementById(`${mine.prefix}companyName`).value, "Clearwater Analytics");
+  });
+
   test("a degree, major and GPA Workday read wrongly are replaced, unless the applicant picked them", async () => {
     const wrong = { school: ["Stony Brook University"], degree: "Master's Degree", gradeAverage: "2.1", fieldOfStudy: ["Mathematics"] };
     const one = await drafts("education", [wrong]);
@@ -348,9 +416,9 @@ describe("Workday", { concurrency: 8 }, () => {
     assert.equal(W.counts.education, 1, "a second fill adds nothing");
   });
 
-  test("a filled panel that matches no saved entry stays alone and nothing is added", async () => {
+  test("with replacing off, a filled panel that matches no saved entry stays alone and nothing is added", async () => {
     const { doc, W, run } = await drafts("workExperience", [{ jobTitle: "Barista", companyName: "Cafe Zed", location: "Buffalo" }]);
-    const results = await run();
+    const results = await run({ overwrite: false });
     const jobs = workday.panelsOf(doc, "workExperience");
     assert.equal(jobs.length, 1);
     assert.equal(doc.getElementById(`${jobs[0].prefix}jobTitle`).value, "Barista");

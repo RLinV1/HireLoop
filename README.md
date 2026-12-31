@@ -6,6 +6,9 @@ A self-hostable job search app: a jobs feed, a resume builder with AI
 tailoring, a job assistant, application tracking, and a Chrome extension that
 fills job applications from your own data for you to review and submit.
 
+HireLoop's main goal is to help you find a full-time job or an internship. Its
+list of job boards leaves out gig work, such as freelance AI training tasks.
+
 Everything runs on your own machine or server with Docker Compose, including
 the database, auth and file storage (self-hosted Supabase). Nothing is sent to
 any hosted service unless you configure one, such as an LLM API key. The same
