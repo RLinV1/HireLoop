@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { bestToKeep, siteOf, type DuplicateJob } from "./duplicates.ts";
+import { bestToKeep, canReport, firstToKeep, siteOf, type DuplicateJob } from "./duplicates.ts";
 
 const job = (id: string, more: Partial<DuplicateJob> = {}): DuplicateJob => ({
   id,
@@ -31,6 +31,21 @@ test("the job picked first is open, on the Jobs page and from the employer's boa
 test("a job already deleted is never picked", () => {
   assert.equal(bestToKeep([job("gone", { merged: true, people: 9 }), job("left")]), "left");
   assert.equal(bestToKeep([job("gone", { merged: true })]), null);
+});
+
+test("the job the reporter picked comes first, unless it is already deleted", () => {
+  const jobs = [job("board"), job("list", { source: "jobright" })];
+  assert.equal(firstToKeep({ jobs, keep_id: "list" }), "list");
+  assert.equal(firstToKeep({ jobs, keep_id: null }), "board");
+  assert.equal(firstToKeep({ jobs: [job("a"), job("b", { merged: true })], keep_id: "b" }), "a");
+});
+
+test("a report says enough for its reason", () => {
+  assert.equal(canReport({ reason: "duplicate", note: "same" }), false);
+  assert.equal(canReport({ reason: "duplicate", jobIds: ["1"], note: "" }), true);
+  assert.equal(canReport({ reason: "closed", note: "" }), true);
+  assert.equal(canReport({ reason: "other", note: "  " }), false);
+  assert.equal(canReport({ reason: "other", note: "Asks for a fee" }), true);
 });
 
 test("a link that is no address names no site", () => {

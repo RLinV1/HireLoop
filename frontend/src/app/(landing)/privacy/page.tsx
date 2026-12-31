@@ -60,9 +60,9 @@ export default function PrivacyPage() {
           is removed after a year.
         </li>
         <li>
-          If you report duplicate jobs: the jobs and your note. Admins see them with your name and
-          email. When an admin merges two jobs, your applications to them as they were, kept for 90
-          days so the merge can be undone.
+          If you report a job: the job, your reason, any copies you name and your note. Admins see
+          them with your name and email. When an admin merges two jobs, your applications to them as
+          they were, kept for 90 days so the merge can be undone.
         </li>
       </ul>
       <p>

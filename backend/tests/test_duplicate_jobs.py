@@ -296,11 +296,37 @@ async def test_the_jobs_offered_are_the_same_companys_or_what_was_searched(datab
         answer = await _call("GET", f"/jobs/{await _id(KEPT)}/duplicates{query}")
         return [job["company"] for job in answer.json()]
 
-    assert await offered() == []
+    assert await offered() == ["City of New York"]
+    assert await offered("?q=asociate%20software") == ["City of New York"]
+    assert await offered("?q=steward,%20boston") == ["NYC Gov"]
+    assert await offered(f"?q={OTHER}?utm_source=x") == ["NYC Gov"]
+    assert await offered("?q=https://example.com/none") == []
     assert await offered("?q=associate%20city") == ["City of New York"]
     assert await offered("?q=steward") == ["NYC Gov"]
     sign_in(await _person(), admin=False)
     assert await offered("?q=associate") == []
+
+
+async def test_a_job_is_reported_for_a_reason_with_a_note(database, sign_in) -> None:
+    await _store(CITY, GOV)
+    sign_in(await _person(), admin=False)
+    path = f"/jobs/{await _id(KEPT)}/duplicates"
+    others = [str(await _id(OTHER))]
+    for wrong in ({"reason": "other"}, {"reason": "duplicate"}, {"reason": "scam", "job_ids": others}, {"reason": "x"}):
+        assert (await _call("POST", path, json=wrong)).status_code == 422
+    assert (await _call("POST", path, json={"reason": "closed", "note": "The page is gone"})).status_code == 204
+    kept = {"reason": "duplicate", "job_ids": [str(await _id(KEPT))], "keep_id": str(await _id(KEPT))}
+    away = kept | {"keep_id": str(uuid.uuid4())}
+    path = f"/jobs/{await _id(OTHER)}/duplicates"
+    assert (await _call("POST", path, json=away)).status_code == 409
+    assert (await _call("POST", path, json=kept)).status_code == 204
+    assert await _open() == sorted([KEPT, OTHER])
+
+    sign_in(await _person())
+    reports = {entry["reason"]: entry for entry in (await _call("GET", "/admin/duplicates")).json()["reports"]}
+    assert reports["closed"]["note"] == "The page is gone"
+    assert [job["apply_url"] for job in reports["closed"]["jobs"]] == [KEPT]
+    assert reports["duplicate"]["keep_id"] == str(await _id(KEPT))
 
 
 async def test_a_report_reaches_every_admin_once_and_is_settled_by_a_merge(database, sign_in) -> None:

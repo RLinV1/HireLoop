@@ -5,16 +5,16 @@ import { useState, useTransition } from "react";
 import Link from "@/components/intent-link";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { OPTION_ROW, Radio } from "@/components/ui/radio-row";
 import { useToast } from "@/components/ui/toast";
 import { adminHref } from "@/lib/admin-accounts";
 import { API_UNREACHABLE } from "@/lib/api-answer";
 import { dismissReport, mergeJobs, restoreJob } from "@/lib/duplicate-actions";
 import {
-  bestToKeep,
-  deletedMessage,
   DUPLICATES_SHOWN,
+  firstToKeep,
+  keptMessage,
+  REPORT_REASONS,
   siteOf,
   type DuplicateJob,
   type DuplicatesPage,
@@ -49,7 +49,7 @@ export function Duplicates({
   const empty = shown === "open" ? reports.length === 0 : merges.length === 0;
   return (
     <>
-      <nav aria-label="Duplicate Jobs" className="mb-3 flex flex-wrap gap-2">
+      <nav aria-label="Job Reports" className="mb-3 flex flex-wrap gap-2">
         {DUPLICATES_SHOWN.map((option) => (
           <Link
             key={option}
@@ -72,7 +72,7 @@ export function Duplicates({
       )}
       {empty ? (
         <p className="text-body text-ink-meta py-10 text-center">
-          {shown === "open" ? "No duplicates to review." : "No duplicates were deleted."}
+          {shown === "open" ? "No reports to review." : "No duplicates were deleted."}
         </p>
       ) : (
         <ul className={LIST}>
@@ -87,9 +87,11 @@ export function Duplicates({
 
 function Report({ report }: { report: ReportEntry }) {
   const { busy, act } = useAct();
-  const [keep, setKeep] = useState(() => bestToKeep(report.jobs));
+  const [keep, setKeep] = useState(() => firstToKeep(report));
   const [asking, setAsking] = useState(false);
   const drop = report.jobs.filter((job) => !job.merged && job.id !== keep).map((job) => job.id);
+  const duplicate = report.reason === "duplicate";
+  const reason = REPORT_REASONS.find((option) => option.value === report.reason)?.label;
 
   return (
     <li className="px-4 py-3">
@@ -99,51 +101,79 @@ function Report({ report }: { report: ReportEntry }) {
         <span className="text-note text-ink-meta">
           <LocalDate at={report.created_at} />
         </span>
+        <Badge variant="tag" tone="inert">
+          {reason}
+        </Badge>
       </p>
       {report.note && <LongText text={report.note} className="text-body mt-1" />}
       <fieldset className="mt-3 flex flex-col gap-2">
-        <legend className="text-label text-ink mb-2 font-medium">Which One Do You Keep?</legend>
+        <legend className="text-label text-ink mb-2 font-medium">
+          {duplicate ? "Select the Job to Keep" : "Reported Job"}
+        </legend>
         {report.jobs.map((job) => (
           <div key={job.id} className="flex items-center gap-2">
-            <label className={`${OPTION_ROW} flex-1`}>
-              <Radio
-                name={`keep-${report.id}`}
-                checked={job.id === keep}
-                disabled={job.merged}
-                onChange={() => setKeep(job.id)}
-              />
-              <JobFacts job={job} />
-            </label>
+            {duplicate ? (
+              <label className={`${OPTION_ROW} flex-1`}>
+                <Radio
+                  name={`keep-${report.id}`}
+                  checked={job.id === keep}
+                  disabled={job.merged || asking}
+                  onChange={() => setKeep(job.id)}
+                />
+                <JobFacts job={job} pick={job.id === report.keep_id} />
+              </label>
+            ) : (
+              <div className="min-w-0 flex-1">
+                <JobFacts job={job} />
+              </div>
+            )}
             <OpenPosting job={job} />
           </div>
         ))}
       </fieldset>
       {asking && keep ? (
-        <ConfirmButtons
-          act={drop.length > 1 ? `Delete ${drop.length} Jobs` : "Delete Job"}
-          size="sm"
-          busy={busy}
-          onKeep={() => setAsking(false)}
-          onAct={() => act(() => mergeJobs(keep, drop, report.id), deletedMessage(drop.length))}
-          className="mt-3"
-        />
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+          <p className="text-body text-ink mr-auto">
+            Are you sure? Everyone&apos;s applications move to the job you keep, and the other{" "}
+            {drop.length === 1 ? "copy leaves" : `${drop.length} copies leave`} HireLoop.
+          </p>
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => setAsking(false)}>
+            Cancel
+          </Button>
+          <Button
+            key="sure"
+            size="sm"
+            disabled={busy}
+            onClick={() => act(() => mergeJobs(keep, drop, report.id), keptMessage(drop.length))}
+          >
+            {busy ? "Keeping…" : "Yes, Keep This Job"}
+          </Button>
+        </div>
       ) : (
         <div className="mt-3 flex flex-wrap justify-end gap-2">
           <Button
             variant="secondary"
             size="sm"
             disabled={busy}
-            onClick={() => act(() => dismissReport(report.id), "Report closed. The jobs stay.")}
+            onClick={() =>
+              act(
+                () => dismissReport(report.id),
+                duplicate ? "Report closed. The jobs stay." : "Report closed.",
+              )
+            }
           >
-            Not Duplicates
+            {duplicate ? "Not Duplicates" : "Mark as Reviewed"}
           </Button>
-          <Button
-            size="sm"
-            disabled={busy || !keep || drop.length === 0}
-            onClick={() => setAsking(true)}
-          >
-            {drop.length > 1 ? `Delete the Other ${drop.length}` : "Delete the Other"}
-          </Button>
+          {duplicate && (
+            <Button
+              key="keep"
+              size="sm"
+              disabled={busy || !keep || drop.length === 0}
+              onClick={() => setAsking(true)}
+            >
+              Keep This Job
+            </Button>
+          )}
         </div>
       )}
     </li>
@@ -176,7 +206,15 @@ function Merge({ merge }: { merge: MergeEntry }) {
   );
 }
 
-function JobFacts({ job, label }: { job: DuplicateJob; label?: "Kept" | "Deleted" }) {
+function JobFacts({
+  job,
+  label,
+  pick = false,
+}: {
+  job: DuplicateJob;
+  label?: "Kept" | "Deleted";
+  pick?: boolean;
+}) {
   const facts = [
     job.company,
     job.location,
@@ -190,6 +228,11 @@ function JobFacts({ job, label }: { job: DuplicateJob; label?: "Kept" | "Deleted
         {label && (
           <Badge variant="tag" tone={label === "Kept" ? "positive" : "inert"}>
             {label}
+          </Badge>
+        )}
+        {pick && (
+          <Badge variant="tag" tone="inert">
+            Reporter&apos;s Pick
           </Badge>
         )}
         {!label && job.merged && (

@@ -1,0 +1,5 @@
+- [x] Tests: reasons and notes, the job to keep, the search, the reporter's pick
+- [x] Migration, API and search
+- [x] Report Job form, button and menu row
+- [x] Tracker and Admin windows ask which job to keep
+- [x] Privacy Policy, docs, spec and session note

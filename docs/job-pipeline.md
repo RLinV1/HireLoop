@@ -170,8 +170,8 @@ Jobright's links are never opened.
   read on both sides, dates within 30 days, one posting that fits. An application in progress or
   queued waits, since the extension holds its job id, unless the other copy was already sent.
 - **An admin merges what the rules miss** (`services/merge_jobs.py`), from a person's report
-  (Report as Duplicate in a job's menu), in Admin > Duplicates, or on two rows picked in the
-  Tracker. The deleted copy keeps its row, closed, with `merged_into` naming the kept job: imports
+  (Report Job on a job, or Report Duplicates on rows picked in the Tracker), in Admin > Job Reports,
+  or on two rows an admin picks in the Tracker. A report changes no job, whatever its reason. The deleted copy keeps its row, closed, with `merged_into` naming the kept job: imports
   and lists skip such a row, so a scrape never reopens it, and its link leads to the kept job
   (`kept_job_by_link`, which follows a chain of merges). Unlike `join_copies` it can be undone for
   90 days (`job_merges`, `job_merge_people`): Restore gives each person their own two applications

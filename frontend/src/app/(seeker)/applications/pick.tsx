@@ -90,8 +90,9 @@ export function useTrackerPick() {
  * toast's Undo moves each back to its own stage), then **Delete** as a trash
  * glyph, at any stage (Raymond, 2026-12-30). It asks first, since an
  * application's events and answers go with it. Escape or Select All
- * clears the pick. An admin with several rows picked also gets **Merge
- * Duplicates** (./merge-dialog.tsx), which keeps one job for everyone.
+ * clears the pick. With several rows picked an admin also gets **Merge
+ * Duplicates** (./merge-dialog.tsx), which keeps one job for everyone, and
+ * anyone else **Report Duplicates**, the same choice sent to the admins.
  */
 export function TrackerSelectionBar() {
   const { admin, picked, setPicked, shown } = useTrackerPick();
@@ -174,9 +175,9 @@ export function TrackerSelectionBar() {
             );
           })}
         </SelectionMenu>
-        {admin && rows.length > 1 && rows.length <= DUPLICATES_MAX + 1 && (
+        {rows.length > 1 && rows.length <= DUPLICATES_MAX + 1 && (
           <SelectionAction
-            label="Merge Duplicates"
+            label={admin ? "Merge Duplicates" : "Report Duplicates"}
             icon={<CopyIcon aria-hidden />}
             disabled={pending}
             onClick={() => setMerging(true)}
@@ -194,6 +195,7 @@ export function TrackerSelectionBar() {
 
       {merging && rows.length > 1 && (
         <MergeDialog
+          admin={admin}
           rows={rows}
           onClose={() => setMerging(false)}
           onMerged={() => {

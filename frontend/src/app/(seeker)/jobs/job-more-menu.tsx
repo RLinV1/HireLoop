@@ -1,6 +1,6 @@
 "use client";
 
-import { CopyIcon, ExportIcon, EyeSlashIcon } from "@phosphor-icons/react/ssr";
+import { ExportIcon, EyeSlashIcon, FlagIcon } from "@phosphor-icons/react/ssr";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -16,7 +16,7 @@ import { useToast } from "@/components/ui/toast";
 
 import { STAGE_ICON } from "../stage-colors";
 import { ApplyDialog } from "./apply-button";
-import { ReportDuplicate } from "./report-duplicate";
+import { ReportJob } from "./report-job";
 import { useHideCompany } from "./use-hide-company";
 
 /**
@@ -39,9 +39,9 @@ import { useHideCompany } from "./use-hide-company";
  * theirs: no padding or type of their own, ink glyphs, 192px wide. Until
  * KAN-818 this one drew larger rows with grey glyphs.
  *
- *   Report as Duplicate  names the other copies of this job
- *                      (./report-duplicate.tsx); an admin picks which one
- *                      stays (../admin/duplicates.tsx). Only for a signed-in
+ *   Report Job         a reason and a note (./report-job.tsx); for a
+ *                      duplicate, the other copies too. An admin decides
+ *                      (../admin/duplicates.tsx). Only for a signed-in
  *                      applicant.
  *
  * The trigger is a bare glyph (IconButton's `glyph` look, with its "More
@@ -130,8 +130,8 @@ export function JobMoreMenu({
           )}
           {canMarkApplied && (
             <DropdownMenuItem onClick={() => setReporting(true)}>
-              <CopyIcon aria-hidden className="text-ink size-4" />
-              Report as Duplicate
+              <FlagIcon aria-hidden className="text-ink size-4" />
+              Report Job
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={() => void share()}>
@@ -141,7 +141,7 @@ export function JobMoreMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {canMarkApplied && (
-        <ReportDuplicate
+        <ReportJob
           jobId={jobId}
           title={title}
           company={company}

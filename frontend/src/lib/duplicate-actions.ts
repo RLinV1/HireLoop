@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { jobCall } from "@/lib/applicant-call";
 import { apiFetch, extractErrorMessage } from "@/lib/auth";
 import { API_UNREACHABLE } from "@/lib/api-answer";
-import type { DuplicateOption } from "@/lib/duplicates";
+import type { JobReport } from "@/lib/duplicates";
 import { isReportId as isId } from "@/lib/fill-reports";
 import { getAccessToken } from "@/lib/session";
 
@@ -13,18 +13,15 @@ type Answer = { error: string | null };
 
 const GONE = "That job is gone. Load the page again.";
 
-export async function findDuplicates(jobId: string, q: string) {
-  return jobCall<DuplicateOption[]>(jobId, `/duplicates?q=${encodeURIComponent(String(q))}`);
-}
-
-export async function reportDuplicates(
-  jobId: string,
-  jobIds: string[],
-  note: string,
-): Promise<Answer> {
+export async function reportJob(jobId: string, report: JobReport): Promise<Answer> {
   const { error } = await jobCall<null>(jobId, "/duplicates", {
     method: "POST",
-    body: JSON.stringify({ job_ids: jobIds, note }),
+    body: JSON.stringify({
+      reason: report.reason,
+      job_ids: report.jobIds,
+      keep_id: report.keepId,
+      note: report.note,
+    }),
   });
   return { error };
 }
