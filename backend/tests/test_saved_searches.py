@@ -42,7 +42,7 @@ async def test_a_search_is_kept_replaced_by_name_and_deleted(client, database):
 
 
 async def test_searches_are_private_and_checked(client, database, monkeypatch):
-    me, other = await _applicant(database), await _applicant(database)
+    me, other = await _applicant(database), await _applicant(database, email="pat@example.com")
     _signed_in(me)
     base = f"/applicants/{me}/saved-searches"
     mine = (await client.post(base, json={"name": "a", "query": "q=1"})).json()["id"]

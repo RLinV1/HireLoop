@@ -17,9 +17,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.deps import assert_applicant_owns, get_current_account
+from app.deps import owned_applicant
 from app.models.saved_searches import Saved_Search
-from app.schemas.auth import AuthenticatedAccount
 from app.schemas.saved_searches import SavedSearch, SearchToSave
 
 MOST_SEARCHES = 30
@@ -27,14 +26,9 @@ MOST_SEARCHES = 30
 router = APIRouter(prefix="/applicants/{applicant_id}/saved-searches", tags=["jobs"])
 
 
-def owned(applicant_id: uuid.UUID, account: AuthenticatedAccount = Depends(get_current_account)) -> uuid.UUID:
-    assert_applicant_owns(account, applicant_id)
-    return applicant_id
-
-
 @router.get("", response_model=list[SavedSearch])
 async def list_saved_searches(
-    applicant_id: uuid.UUID = Depends(owned), db: AsyncSession = Depends(get_session)
+    applicant_id: uuid.UUID = Depends(owned_applicant), db: AsyncSession = Depends(get_session)
 ) -> list[Saved_Search]:
     return list(await db.scalars(
         select(Saved_Search)
@@ -45,7 +39,7 @@ async def list_saved_searches(
 
 @router.post("", response_model=SavedSearch)
 async def save_search(
-    body: SearchToSave, applicant_id: uuid.UUID = Depends(owned), db: AsyncSession = Depends(get_session)
+    body: SearchToSave, applicant_id: uuid.UUID = Depends(owned_applicant), db: AsyncSession = Depends(get_session)
 ) -> Saved_Search:
     others = await db.scalar(
         select(func.count()).where(Saved_Search.applicant_id == applicant_id, Saved_Search.name != body.name)
@@ -66,7 +60,7 @@ async def save_search(
 
 @router.delete("/{search_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_search(
-    search_id: uuid.UUID, applicant_id: uuid.UUID = Depends(owned), db: AsyncSession = Depends(get_session)
+    search_id: uuid.UUID, applicant_id: uuid.UUID = Depends(owned_applicant), db: AsyncSession = Depends(get_session)
 ) -> Response:
     gone = await db.scalar(
         delete(Saved_Search)
