@@ -424,6 +424,10 @@ Next** gets that resume, for its file and its AI answers:
   answers HireLoop AI wrote, or answers the page filled in by itself. A page where nothing was filled, where only its
   own pickers (language, country, location, city, state) were, or only an
   email and phone box, is never Ready: it shows Needs you.
+  An answer HireLoop AI wrote that holds a link, an email address, a phone
+  number or 12 words in a row copied from the page is never sent this way
+  (`holdsOdd` in `question-button.js`): a job posting could tell the AI what to
+  write. The job stays Ready and says why (`submit_odd`).
 - **Needs you** (`!`): a required field your data doesn't answer, a written
   question, or a job-site account form is left for you. Your server emails
   you once if you connected Gmail (`../docs/gmail-notifications.md`). A tab
