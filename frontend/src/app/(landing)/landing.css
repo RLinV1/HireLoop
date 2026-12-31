@@ -1561,23 +1561,11 @@ html:has(.landing) {
 .loop-stage[data-live] .loop-tilt {
   transform: var(--lean, none);
 }
-.loop-stage[data-live] :is(.loop-tilt, .loop-stops, .loop-core, .loop-steps) {
-  transform-style: preserve-3d;
-}
-.loop-stage[data-live] .loop-stop {
-  translate: 0 0 4px;
-}
 .loop-stage[data-live] .loop-marker {
   opacity: 0;
 }
 .loop-stage[data-live] .loop-icon {
   filter: drop-shadow(0 1.5px 2px rgb(15 23 42 / 0.3));
-}
-.loop-stage[data-live] .loop-steps li {
-  translate: 0 0 4px;
-}
-.loop-stage[data-live] .loop-scene {
-  translate: 0 0 36px;
 }
 .loop-stop {
   position: absolute;
