@@ -37,19 +37,21 @@ async function queueTab(press) {
   return q;
 }
 
-async function apply({ settings, cached = settings, answer = "I like careful billing work.", extra = "", refuse = false, again = false, until = (_, states) => states.includes("ready") }) {
+async function apply({ settings, cached = settings, answer = "I like careful billing work.", extra = "", answers = {}, refuse = false, again = false, until = (_, states) => states.includes("ready") }) {
   const dom = load("workday-short.html", { url: URL_AT }).window;
   Object.defineProperty(dom.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
   if (refuse) dom.__workday.refuse = true;
   if (extra) dom.document.querySelector("[data-automation-id=applyFlowPage]").insertAdjacentHTML("beforeend", extra);
-  const data = { ...sampleData(), auto_apply: { submit_for_me: true, create_account_for_me: false, ...settings } };
+  const saved = sampleData();
+  const data = { ...saved, answers: { ...saved.answers, ...answers }, auto_apply: { submit_for_me: true, create_account_for_me: false, ...settings } };
   const states = [];
+  const worked = dom.document.querySelectorAll("[name=worked]");
   const ns = modules();
   ns.review = { show() {} };
   const q = await queueTab(async () => ns.autoSubmit());
   const replies = {
     bundle: async (m) => (m.fresh ? data : { ...data, auto_apply: { ...data.auto_apply, ...cached } }),
-    fillChoices: async () => ({ tickAgreements: true, neverWorkedHere: true, workdaySkills: true }),
+    fillChoices: async () => ({ tickAgreements: true, workdaySkills: true }),
     aiStatus: async () => ({ writer: "local", local: true, claude: false, drafts_left: 20, auto: true }),
     draft: async () => ({ answer, missing: [], placeholders: [] }),
     queueFill: async (m) => {
@@ -75,7 +77,7 @@ async function apply({ settings, cached = settings, answer = "I like careful bil
   while (Date.now() < end && !W.submitted && !until(W, states)) await tick(50);
   await tick(1500);
   ns.stopFill();
-  const out = { jobs: (await q.status()).jobs, submitted: W.submitted && { ...W.submitted }, states, presses: [...W.presses] };
+  const out = { jobs: (await q.status()).jobs, submitted: W.submitted && { ...W.submitted }, states, presses: [...W.presses], worked: [...worked].map((el) => el.checked) };
   if (ns.stopWatchingSubmit) ns.stopWatchingSubmit();
   dom.close();
   return out;
@@ -138,6 +140,27 @@ describe("Submit Without Review", { concurrency: 6 }, () => {
     assert.deepEqual(r.presses, ["My Information"]);
     assert.equal(r.submitted, null);
     assert.equal(r.jobs[0].reason, "submit_odd");
+  });
+
+  const asked = (company) => `<fieldset><legend>Have you previously worked for ${company}?*</legend><label><input type="radio" name="worked" required> Yes</label><label><input type="radio" name="worked"> No</label></fieldset>`;
+  for (const [name, answers, company] of [
+    ["never answered", {}, "this organization"],
+    ["left for the person", { workday_never_worked_here: "no" }, "this organization"],
+    ["about a company in their experience", { workday_never_worked_here: "yes" }, "Acme"],
+  ]) {
+    test(`worked here before, ${name}, stays blank and is not sent`, async () => {
+      const r = await apply({ settings: ON, extra: asked(company), answers, until: (_, states) => states.includes("needs_you") });
+      assert.deepEqual(r.worked, [false, false]);
+      assert.deepEqual(r.presses, []);
+      assert.equal(r.submitted, null);
+      assert.equal(r.states.at(-1), "needs_you");
+    });
+  }
+
+  test("worked here before is answered No once the person picked that in HireLoop", async () => {
+    const r = await apply({ settings: ON, extra: asked("this organization"), answers: { workday_never_worked_here: "yes" }, until: (W) => W.step === 1 });
+    assert.deepEqual(r.worked, [false, true]);
+    assert.equal(r.presses[0], "My Information");
   });
 
   test("a step the site refuses is handed over, and not pressed again", async () => {

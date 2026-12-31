@@ -434,7 +434,7 @@
     }
     const data = bundle.data;
     const facts = ns.profile.buildFacts(data);
-    if (ns.profile.doesForSite(data, "workday_never_worked_here", choices.neverWorkedHere) && ns.workday && ns.workday.isWorkday(document)) facts.never_worked_here = true;
+    if (ns.workday && ns.workday.isWorkday(document)) facts.never_worked_here = (data.answers || {}).workday_never_worked_here === "yes";
     let profileUrl = null;
     try {
       profileUrl = data.web_url ? new URL("/profile", data.web_url).href : null;

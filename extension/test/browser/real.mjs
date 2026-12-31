@@ -294,8 +294,8 @@ await check("workday-like step: listbox state picked, country kept, device type 
   assert.equal(await page.textContent("#country-btn"), "United States of America");
   assert.equal(await page.textContent("#dev-btn"), "Select One");
   assert.equal(await mark(page, "#dev-btn"), "needs");
-  assert.equal(await checked(page, "#prev-no"), true);
-  assert.equal(await mark(page, "#prev-no"), "review");
+  assert.equal(await checked(page, "#prev-no"), false);
+  assert.equal(await mark(page, "#prev-no"), "needs");
 });
 
 await check("React + react-select: React state updated, follow-up question answered, unknowns flagged", async () => {
@@ -392,8 +392,8 @@ await check("workday multi-step: each step filled after the applicant moves on; 
   assert.equal(await page.textContent("#addressSection_countryRegion"), "New York");
   assert.equal(await page.textContent("#country"), "United States of America");
   assert.equal(await mark(page, "#source"), "filled");
-  assert.equal(await checked(page, "#prevWorker1"), true);
-  assert.equal(await mark(page, "#prevWorker0"), "review");
+  assert.equal(await checked(page, "#prevWorker1"), false);
+  assert.equal(await mark(page, "#prevWorker0"), "needs");
   assert.equal(await page.textContent("#phone-device-type"), "Mobile");
   assert.equal(await mark(page, "#phone-device-type"), "review");
   // The applicant answers the rest and moves on.
@@ -418,8 +418,9 @@ await check("workday multi-step: each step filled after the applicant moves on; 
   assert.equal(await page.textContent("#q-auth"), "Yes");
   assert.equal(await page.textContent("#q-sponsor"), "No");
   assert.equal(await page.textContent("#q-age"), "Yes");
-  assert.equal(await page.textContent("#q-former"), "No");
-  assert.equal(await mark(page, "#q-former"), "review");
+  assert.equal(await page.textContent("#q-former"), "Select One");
+  assert.equal(await mark(page, "#q-former"), "needs");
+  await choose("q-former", "No");
   assert.equal(await val(page, "#q-salary"), "");
   assert.equal(await mark(page, "#q-salary"), "needs");
   await page.fill("#q-salary", "Open to discussing");
