@@ -2822,6 +2822,10 @@ The side panel's Settings SHALL show whether HireLoop's notification emails are 
 - **WHEN** the user opens Settings or comes back to the panel
 - **THEN** the state is read again
 
+#### Scenario: A switch turned on beside the open panel
+- **WHEN** Settings is open in the panel and the user turns on an email on the website
+- **THEN** the card shows it within a few seconds, without a click in the panel
+
 #### Scenario: A page asks
 - **WHEN** a web page's script asks the extension for the state
 - **THEN** it is refused; only the side panel gets it
@@ -2837,6 +2841,10 @@ The side panel's Settings SHALL show whether HireLoop's notification emails are 
 #### Scenario: The server sends the emails
 - **WHEN** the server sends notification emails from its own address
 - **THEN** the card says whether they are on and does not ask for Gmail
+
+#### Scenario: Gmail connected only for codes
+- **WHEN** the server sends the emails, every email is off and a Gmail is connected
+- **THEN** the card says every email is off and that the Gmail is only for verification codes
 
 #### Scenario: The state cannot be read
 - **WHEN** the server does not answer

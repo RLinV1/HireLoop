@@ -632,7 +632,8 @@ you, and from which address. Its button opens Settings > Notifications on your
 HireLoop website, where you connect. Never add an app password box here or call
 the Google sign-in route from the extension: the sign-in is checked against the
 website's session (`../docs/gmail-notifications.md`). The card reads the state
-again when you open Settings or come back to the panel.
+again when you open Settings or come back to the panel, and every 5 seconds
+while Settings is open, so a switch turned on in the website beside it shows.
 
 ## Verification codes from Gmail
 

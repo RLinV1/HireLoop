@@ -40,6 +40,9 @@ async function panel(t, { state = OFF, webUrl = WEB } = {}) {
     tabs: { query: async () => [], create: async ({ url }) => { opened.push(url); } },
   };
   window.eval("window.sidebar = () => () => {};");
+  const later = [];
+  const realTimeout = window.setTimeout.bind(window);
+  window.setTimeout = (run, ms, ...rest) => (ms === 5000 ? later.push(run) : realTimeout(run, ms, ...rest));
   for (const file of ["shared/server.js", "popup/connect-prompt.js", "popup/popup.js"]) window.eval(src(file));
   await tick();
   const $ = (id) => window.document.getElementById(id);
@@ -48,6 +51,7 @@ async function panel(t, { state = OFF, webUrl = WEB } = {}) {
     text: () => $("email-state").textContent,
     press: async (id) => { $(id).click(); await tick(); },
     focus: async () => { window.dispatchEvent(new window.Event("focus")); await tick(); },
+    wait: async () => { for (const run of later.splice(0)) run(); await tick(); },
     asks: () => sent.filter((type) => type === "emailNotifications").length,
   };
 }
@@ -75,6 +79,7 @@ for (const [name, state, line, button] of [
   ["connected with a failed send", { ...ON, error: "Gmail refused the sign-in." }, "Connected as sam@gmail.com. Last send failed: Gmail refused the sign-in.", "Manage"],
   ["a server that sends the emails itself", SUPPORT, "HireLoop emails you from support@hire.example.", "Manage"],
   ["a server that sends them, not turned on", { ...SUPPORT, on: false }, "Off. HireLoop can email you when a job is submitted or needs you.", "Turn On Emails"],
+  ["a server that sends them, every email off, with Gmail kept for codes", { ...ON, ...SUPPORT, connected: true, canSend: false, on: false }, "Every email is off. Your connected Gmail is only for verification codes.", "Turn On Emails"],
   ["a server that sends them, with Gmail kept for codes", { ...ON, ...SUPPORT, connected: true, canSend: false }, "HireLoop emails you from support@hire.example.", "Manage"],
 ]) {
   test(`${name}: says so`, async (t) => {
@@ -115,11 +120,36 @@ test("coming back to the panel reads the state again", async (t) => {
   assert.equal(p.$("email-open").textContent, "Connect Gmail");
 });
 
+test("a switch turned on beside the open panel shows without a click", async (t) => {
+  const p = await panel(t, { state: { ...SUPPORT, on: false } });
+  assert.equal(p.$("email-open").textContent, "Turn On Emails");
+  p.live.state = SUPPORT;
+  await p.wait();
+  assert.equal(p.text(), "HireLoop emails you from support@hire.example.");
+  p.live.state = { ...SUPPORT, on: false };
+  await p.wait();
+  assert.equal(p.$("email-open").textContent, "Turn On Emails");
+});
+
+test("a slow answer is waited for, not asked again", async (t) => {
+  const p = await panel(t);
+  let land;
+  p.live.state = new Promise((resolve) => { land = resolve; });
+  await p.wait();
+  const asked = p.asks();
+  await p.wait();
+  assert.equal(p.asks(), asked);
+  land(ON);
+  await tick();
+  assert.equal(p.text(), "Connected as sam@gmail.com.");
+});
+
 test("nothing is read while Settings is closed or the person is signed out", async (t) => {
   const p = await panel(t);
   const before = p.asks();
   p.$("home").hidden = true;
   await p.focus();
+  await p.wait();
   assert.equal(p.asks(), before);
   p.$("home").hidden = false;
   await p.press("settings");

@@ -56,6 +56,7 @@ function show(id) {
 let envelopeView = 0;
 let connectView = 0;
 let emailView = 0;
+const SETTINGS_MS = 5000;
 let accountsView = 0;
 let accountsSaving = false;
 let emailUrl = "";
@@ -266,6 +267,7 @@ async function drawConnect(ready) {
 }
 
 function emailLine({ connected, address, canSend, error, from, on }) {
+  if (from && !on && connected) return ["Every email is off. Your connected Gmail is only for verification codes.", "Turn On Emails"];
   if (from) return on ? [`HireLoop emails you from ${from}.`, "Manage"] : ["Off. HireLoop can email you when a job is submitted or needs you.", "Turn On Emails"];
   if (!connected) return ["HireLoop can email you from your own Gmail when a job is submitted or needs you.", "Connect Gmail"];
   if (!canSend) return [`Connected as ${address}, but HireLoop can't send emails from it.`, "Manage"];
@@ -290,9 +292,13 @@ async function drawEmail(ready) {
 
 function refreshSettings() {
   if (!document.hidden && !$("ready").hidden && !$("home").hidden) {
-    drawEmail(true);
-    drawAccounts(true);
+    return Promise.all([drawEmail(true), drawAccounts(true)]);
   }
+}
+
+async function watchSettings() {
+  await refreshSettings();
+  setTimeout(watchSettings, SETTINGS_MS);
 }
 
 async function drawAccounts(ready) {
@@ -455,6 +461,7 @@ const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAc
 window.addEventListener("focus", refreshSettings);
 document.addEventListener("visibilitychange", refreshSettings);
 $("settings").addEventListener("click", refreshSettings);
+setTimeout(watchSettings, SETTINGS_MS);
 
 const CHOICES = {
   "answer-on-fill": "answerOnFill", "overwrite-site": "overwriteSite", "tick-agreements": "tickAgreements", "never-worked-here": "neverWorkedHere", "workday-skills": "workdaySkills",

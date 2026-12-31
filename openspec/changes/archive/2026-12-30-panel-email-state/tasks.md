@@ -1,0 +1,3 @@
+- [x] Read the state again while Settings is open
+- [x] Say what the connected Gmail is for
+- [x] Tests, README and session note
