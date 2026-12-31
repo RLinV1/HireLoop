@@ -165,3 +165,10 @@ export async function setApplyBy(jobId: string, applyBy: string | null) {
     body: JSON.stringify({ apply_by: applyBy }),
   });
 }
+
+export async function saveNotes(jobId: string, notes: string) {
+  return send(`/applications/${encodeId(jobId)}/notes`, {
+    method: "PUT",
+    body: JSON.stringify({ notes }),
+  });
+}

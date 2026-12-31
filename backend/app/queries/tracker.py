@@ -158,6 +158,20 @@ async def set_stage(
     return stage
 
 
+async def set_notes(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID, notes: str) -> bool:
+    '''replaces the notes on an application; False when there is no application'''
+    found = await db.scalar(
+        update(Job_Application)
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.job_id == job_id)
+        .values(notes=notes if notes.strip() else None)
+        .returning(Job_Application.job_id)
+    )
+    if found is None:
+        return False
+    await db.commit()
+    return True
+
+
 async def set_apply_by(
     db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID, apply_by: datetime.date | None
 ) -> bool:

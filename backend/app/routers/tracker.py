@@ -39,6 +39,9 @@ DELETE /applicants/{id}/applications/{job_id}/record
 PUT    /applicants/{id}/applications/{job_id}/apply-by  {"apply_by": "2026-11-10"}
        A saved job's Apply by (KAN-429), the student's own day to apply by,
        or null to clear it: 204. 404 with no application.
+PUT    /applicants/{id}/applications/{job_id}/notes  {"notes": "..."}
+       The applicant's own notes on an application, at most 5,000 characters;
+       empty clears them: 204. 404 with no application.
 POST   /applicants/{id}/applications/{job_id}/follow-up/dismiss
        The suggestion to follow up on a quiet application is settled and
        not made again: 204. 404 with no application.
@@ -111,6 +114,7 @@ from app.queries.tracker import (
     fetch_resume_replies,
     mark_read,
     set_apply_by,
+    set_notes,
     set_stage,
 )
 from app.schemas.tracker import (
@@ -120,6 +124,7 @@ from app.schemas.tracker import (
     EventAdded,
     EventCreate,
     EventResponse,
+    NotesChange,
     ResumeReplies,
     ResumeReplyRow,
     RowsDelete,
@@ -187,6 +192,19 @@ async def remove_application(
     db: AsyncSession = Depends(get_session),
 ) -> Response:
     if not await delete_application(db, applicant_id, job_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/applications/{job_id}/notes", status_code=status.HTTP_204_NO_CONTENT)
+async def put_notes(
+    job_id: uuid.UUID,
+    body: NotesChange,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    """Replaces the notes on an application."""
+    if not await set_notes(db, applicant_id, job_id, body.notes):
         raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
