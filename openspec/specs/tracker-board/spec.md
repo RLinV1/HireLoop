@@ -334,3 +334,10 @@ The API SHALL answer an applicant's tracker events and emails newest first, 50 a
 #### Scenario: More emails than one page
 - **WHEN** the Inbox holds more emails than it shows
 - **THEN** Load More adds the next 50 and the unread count covers all of them
+
+### Requirement: Not Interested on a saved job can be undone
+When the user presses Not Interested on a job they saved, the website SHALL say that the job also leaves the Tracker, and Undo SHALL save the job again.
+
+#### Scenario: Undo on a saved job
+- **WHEN** the user presses Not Interested on a saved job, then Undo
+- **THEN** the job is saved again and shows on the Tracker

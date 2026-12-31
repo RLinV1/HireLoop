@@ -37,3 +37,10 @@ A row of tabs that scrolls sideways SHALL fade at each end that has more tabs pa
 #### Scenario: Admin on a phone
 - **WHEN** the Admin page opens on a phone too narrow for its tabs
 - **THEN** the right end of the row fades, and the open tab is whole
+
+### Requirement: The intake's draft sheet takes the focus
+On a narrow screen, the experience intake's draft sheet SHALL take the keyboard focus when it opens, SHALL close on Escape, and SHALL give the focus back to what opened it when it closes.
+
+#### Scenario: Escape closes the sheet
+- **WHEN** the user opens the draft sheet with the keyboard and presses Escape
+- **THEN** the sheet closes and the focus is back on the draft's title

@@ -245,6 +245,15 @@ export function Intake({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<BankEntry<Section> | null>(null);
   const [sheet, setSheet] = useState(false);
+  // The draft sheet takes the focus when it opens, so Escape reaches it and
+  // Tab starts inside it, and gives it back to what opened it on close.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sheet) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    sheetRef.current?.focus();
+    return () => opener?.focus();
+  }, [sheet]);
   const [skipped, setSkipped] = useState<Section[]>([]);
   const [importing, setImporting] = useState(autoImport);
   // The upload's own import; unset, the card runs Import Again on the default one.
@@ -923,9 +932,12 @@ export function Intake({
 
         {sheet && draft && (
           <div
+            ref={sheetRef}
+            tabIndex={-1}
             role="dialog"
+            aria-modal="true"
             aria-label="Edit entry"
-            className="animate-rise bg-panel absolute inset-0 z-10 flex flex-col"
+            className="animate-rise bg-panel absolute inset-0 z-10 flex flex-col focus:outline-none"
             onKeyDown={(e) => {
               // Back to the chat, not out of the panel.
               if (e.key === "Escape") {
@@ -990,9 +1002,12 @@ export function Intake({
             onClick={() => setSheet(false)}
           />
           <div
+            ref={sheetRef}
+            tabIndex={-1}
             role="dialog"
+            aria-modal="true"
             aria-label="Draft entry"
-            className="animate-rise bg-panel absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-[2rem] pb-6 shadow-2xl"
+            className="animate-rise bg-panel absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-[2rem] pb-6 shadow-2xl focus:outline-none"
           >
             <div aria-hidden className="bg-brand-pale mx-auto mt-3 h-1.5 w-12 rounded-full" />
             {card}
