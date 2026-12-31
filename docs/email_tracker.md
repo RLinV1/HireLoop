@@ -96,7 +96,7 @@ Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):
 
 | Method | Path | Does |
 |---|---|---|
-| PUT | `/applicants/{id}/applications/{job_id}/stage` | The stage menu |
+| PUT | `/applicants/{id}/applications/{job_id}/stage` | The stage menu. Import CSV sends `applied_on` too |
 | GET | `/applicants/{id}/events` | Accepted events, soonest first. `?status=proposed` lists emails waiting for review |
 | POST | `/applicants/{id}/applications/{job_id}/events` | Create Event |
 | DELETE | `/applicants/{id}/applications/{job_id}/record` | Delete an application at any stage, with its events and answers. A job already applied to is left as skipped, so Auto Apply never applies twice |

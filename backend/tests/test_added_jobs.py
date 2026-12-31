@@ -184,6 +184,21 @@ async def test_adding_is_capped_a_day(students, monkeypatch):
     assert refused.json()["detail"].startswith("You've added a lot of jobs today.")
 
 
+async def test_an_import_has_its_own_cap(students, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "added_job_daily_cap", 0)
+    monkeypatch.setattr(get_settings(), "imported_job_daily_cap", 1)
+    client, _ = students
+    row = {**_page(_form()), "track_only": True, "imported": True}
+    first = await client.post("/jobs/added-by-link", json=row)
+    assert first.status_code == 200 and first.json()["stage"] == "saved"
+    assert (await client.post("/jobs/added-by-link", json=row)).json() == first.json()
+    refused = await client.post("/jobs/added-by-link", json={**row, "url": _form()})
+    assert refused.status_code == 429 and "imported" in refused.json()["detail"]
+    assert (await client.post("/jobs/added-by-link", json={**row, "track_only": False})).status_code == 422
+
+
 def _listing(url: str):
     from app.schemas.jobs import JobListing
 

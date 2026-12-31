@@ -88,7 +88,9 @@ POST /jobs/added-by-link     {"url", "company", "title", "track_only"?,
                              never move back). The answer is the same
                              {"job_id", "stage"}, repeated calls change
                              nothing, and only a new added job spends the
-                             daily cap. POST /jobs/{job_id}/applied marks an
+                             daily cap ("imported": true, the Tracker's
+                             Import CSV, spends IMPORTED_JOB_DAILY_CAP
+                             instead). POST /jobs/{job_id}/applied marks an
                              added job, and a Sent resume can name it; the
                              same holds for a job the feed closed after the
                              student tracked it (postings.tracked_by).
@@ -252,7 +254,7 @@ async def post_added_by_link(
         if known is not None:
             job_id = known[0]
         else:
-            await take_daily(db, applicant_id, Capped.ADDED_JOB)
+            await take_daily(db, applicant_id, Capped.IMPORTED_JOB if body.imported else Capped.ADDED_JOB)
             job_id = await add_job(db, body.url, body.company, body.title)
             if job_id is None:
                 raise HTTPException(status.HTTP_409_CONFLICT, "That link is a company's own job posting on HireLoop.")
