@@ -184,6 +184,11 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   the desktop's autostart entry, `~/.config/autostart/hireloop.desktop`
   (`core/autostart.ts`, the path quoted as the Desktop Entry spec asks),
   starting the AppImage's own file when run from one (`APPIMAGE`).
+- **Find in Page** (Edit > Find): Electron has no find bar, so the app's own page
+  draws one and the website's view moves down 48 px under it (`FIND_BAR_HEIGHT`,
+  the bar's height in `styles.css`). It is the one thing of the app's own beside
+  the website, only while it is open. In Electron, `findNext: true` starts a new
+  search and `false` goes on from the last match.
 - **Light and dark** (View > Appearance: System, Light, Dark, kept in
   settings). It sets `nativeTheme.themeSource`, so every page in the app
   reports that theme through `prefers-color-scheme`: the website follows on
