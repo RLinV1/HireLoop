@@ -32,10 +32,10 @@ export const metadata: Metadata = {
 };
 
 /**
- * /applications — every application the seeker is tracking, as a board of
- * stage columns (./board.tsx, the default), a table (?view=list) or a list of
- * wide cards (./cards.tsx; its URL value is still `grid`, so old links keep
- * working): their saved and applied jobs, live (KAN-261).
+ * /applications — every application the seeker is tracking, as a table (the
+ * default) or a list of wide cards (./cards.tsx; its URL value is still
+ * `grid`, so old links keep working) or a board of stage columns
+ * (./board.tsx, ?view=board): their saved and applied jobs, live (KAN-261).
  *
  * The URL carries all of it (./query.ts): the view, the search and the
  * Status and field dropdowns in the filter bar, and the list's sort. So the filtering
