@@ -267,3 +267,9 @@ async def test_an_added_jobs_company_is_not_a_known_company(student, database): 
     # The known companies feed every student's essay check: one student's typing stays out.
     async with database() as session:
         assert await fetch_company_names(session) == ["Acme"]
+
+
+@pytest.mark.parametrize("field", ["company", "title"])
+async def test_a_nul_byte_in_an_added_job_is_a_422_not_a_500(student, field):  # noqa: F811
+    client, _ = student
+    assert (await client.post("/jobs/added-by-link", json=_add(LOCKHEED, **{field: "a\u0000b"}))).status_code == 422

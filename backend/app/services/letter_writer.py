@@ -27,6 +27,7 @@ from app.models.cover_letters import Cover_Letter
 from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.queries import cover_letters as queries
+from app.queries.applicant_lock import lock_applicant
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.cover_letters import (
     ClaimOut,
@@ -260,6 +261,9 @@ async def _ask_claude(
     db: AsyncSession, applicant_id: uuid.UUID, job: Job_Post | None, posting: str,
     company: str | None, title: str | None, page_url: str | None,
 ) -> Cover_Letter:
+    # The same lock as the extension's own requests (routers/claude_requests.py),
+    # so letters asked for at once can't all pass MAX_OPEN_REQUESTS.
+    await lock_applicant(db, applicant_id)
     since = datetime.datetime.now(datetime.UTC) - WAIT
     await db.execute(delete(Claude_Request).where(
         Claude_Request.applicant_id == applicant_id, Claude_Request.created_at < since))
