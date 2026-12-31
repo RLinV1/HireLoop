@@ -10,7 +10,7 @@ import {
 } from "./dedupe-release-notes.mjs";
 
 export const WHATS_NEW = "frontend/src/lib/whats-new.json";
-const LONGEST = 100;
+const LONGEST = 240;
 const MOST = 5;
 const QUIET = "Fixes and small improvements.";
 const LINE = /^\**What['’]s New:\**[ \t]*(\S.*?)\s*$/im;
@@ -21,8 +21,8 @@ export const noteLine = (body) => LINE.exec(body ?? "")?.[1] ?? null;
 export function noteProblem(title, body) {
   const line = noteLine(body);
   if (!line)
-    return /^feat(\([^)]*\))?!?:/.test(title)
-      ? `A feature needs a line in its description that tells users about it in plain English, such as "What's New: Swipe right on a job to queue it." Write "What's New: none" when users won't notice it.`
+    return /^(feat|fix)(\([^)]*\))?!?:/.test(title)
+      ? `A feature or bug fix needs a line in its description that tells users about it in plain English: a short title, then what it does for them, such as "What's New: Swipe to apply. Swipe right on a job and Auto Apply puts it in your queue." Write "What's New: none" when users won't notice it.`
       : null;
   return line.length > LONGEST
     ? `The "What's New:" line has ${line.length} characters. Keep it to ${LONGEST}.`
@@ -41,19 +41,28 @@ export function releaseEntry(section, bodyOf) {
 
   const features = [];
   const others = [];
-  let inFeatures = false;
+  const fixes = [];
+  let part = "";
   for (const row of section.split("\n")) {
-    if (row.startsWith("### ")) inFeatures = row.trim() === "### Features";
+    if (row.startsWith("### ")) part = row.slice(4).trim();
     const bullet = /^\* (.+?) \(\[/.exec(row);
     if (!bullet) continue;
     const number = /\(\[#(\d+)\]\([^)]*\)\) \(\[[0-9a-f]{7}/.exec(row)?.[1];
     const line = number ? noteLine(bodyOf(Number(number))) : null;
     if (line) {
-      if (!isNone(line)) (inFeatures ? features : others).push(line);
-    } else if (inFeatures) features.push(fromTitle(bullet[1]));
+      if (!isNone(line))
+        ({ Features: features, Fixes: fixes })[part]?.push(line) ??
+          others.push(line);
+    } else if (part === "Features") features.push(fromTitle(bullet[1]));
   }
-  const changes = [...new Set([...features, ...others])].slice(0, MOST);
-  return { version, date, changes: changes.length ? changes : [QUIET] };
+  const top = (lines) => [...new Set(lines)].slice(0, MOST);
+  const changes = top([...features, ...others]);
+  return {
+    version,
+    date,
+    changes: changes.length ? changes : [QUIET],
+    ...(fixes.length && { fixes: top(fixes) }),
+  };
 }
 
 export const addRelease = (releases, entry) => [
