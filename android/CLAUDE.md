@@ -43,7 +43,7 @@ launch (Try again, Sign out) and one the server ends mid-session, swiping
 right and left and Undo, the buttons, Date Posted, the Filters (kept across
 a relaunch), Swipe as the main screen with its four tabs, the Auto Apply
 tab's statistics, the Documents tab signing in to the website, a rotation
-keeping its page, Back on another tab, a server that goes away after
+keeping its page, a pull down that reloads it, Back on another tab, a server that goes away after
 sign-in (the app signs in through `Relay`, a port the test closes: the
 swipe comes back on top and Undo stays), Undo after the app closes, and a
 swipe a killed app never sent (sent at the next launch). `.github/workflows/android-emulator.yml` runs them:
@@ -225,6 +225,11 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   - survives a gone renderer (`onRenderProcessGone` returns true): the dead
     view is destroyed and `WebHolder.renders` keys a new one, which opens
     the tab's page again. Returning false would close the app.
+- **Pull to reload asks the page first** (`core/PullToReload.kt`). The website
+  scrolls inside its `<main>`, so the web view itself always says it is at the
+  top: `SwipeRefreshLayout` would reload the page each time someone scrolls
+  back up. A script answers whether anything under the finger is scrolled
+  down, is a dialog or a field, or drags by itself.
 - **The website comes from `GET /autofill/config`'s `web_url`**, the
   server's `WEB_URL`. A loopback `web_url` (the self-host default) becomes
   the API's host with the website's port (`WebAddress.guess`); the user can

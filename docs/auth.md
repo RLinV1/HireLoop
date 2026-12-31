@@ -285,7 +285,7 @@ database has no GoTrue.
 
 The Chrome extension (`extension/`) signs in through the API:
 `POST /autofill/session` proxies a password sign-in to GoTrue, with 5 failures
-per email per 15 minutes (kept in one process's memory, so a restart resets
+per email per 15 minutes (kept in the database, so a restart keeps
 it). `POST /autofill/session/refresh` renews it, and
 `POST /autofill/session/logout` revokes the refresh token at GoTrue. The
 extension keeps the refresh token in its own IndexedDB, never

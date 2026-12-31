@@ -26,6 +26,11 @@ const REASONS = {
     label: "Read Answers, Then Submit",
     title: "HireLoop AI wrote answers on this form. Read them, then press Submit yourself.",
   },
+  submit_odd: {
+    label: "Check AI Answer, Then Submit",
+    title:
+      "An answer HireLoop AI wrote has a link, an email address, a phone number or words copied from the page. Check it, then press Submit yourself.",
+  },
   submit_prefilled: {
     label: "Check Boxes, Then Submit",
     title: "This page filled in some answers by itself. Check them, then press Submit yourself.",

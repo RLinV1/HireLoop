@@ -135,6 +135,7 @@ export function ApplySplitButton({
             aria-label="Ways to apply"
             render={
               <Button
+                data-shortcut="apply"
                 variant={variant}
                 size="sm"
                 segment="end"

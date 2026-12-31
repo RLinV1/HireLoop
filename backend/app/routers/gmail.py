@@ -69,7 +69,7 @@ from app.schemas.gmail import (
 )
 from app.services import gmail, gmail_codes, gmail_reading, site_secrets
 from app.services.daily_caps import Capped, OverDailyCap, take_daily
-from app.services.rate_limit import FailedAttempts
+from app.services.shared_limit import SharedLimit
 
 log = logging.getLogger(__name__)
 
@@ -155,7 +155,7 @@ async def get_gmail(
 
 # Each try logs in to Gmail from the server's address, so a stolen token could
 # use this route to test app passwords. 5 refusals per applicant / 10 minutes.
-failed_app_passwords = FailedAttempts(limit=5, window_seconds=600)
+failed_app_passwords = SharedLimit("gmail-app-password", 5, 600)
 
 
 @router.put(_PATH + "/app-password", response_model=GmailStatus)
@@ -167,21 +167,20 @@ async def connect_app_password(
     password = "".join(body.app_password.split())
     address = str(body.address).strip().lower()
     key = str(applicant_id)
-    failed_app_passwords.check(key)
     # Counted as refused until Gmail answers, so tries sent at once cannot all
-    # pass the check above while the first is still out.
-    at = failed_app_passwords.begin(key)
+    # pass while the first is still out.
+    at = await failed_app_passwords.begin(key)
     try:
         gmail.encrypt("")  # 503 before Google sees anything
         await gmail.check_app_password(address, password)
     except gmail.GmailRefused as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     except BaseException as exc:
-        failed_app_passwords.forgive(key, at)
+        await failed_app_passwords.forgive(at)
         if isinstance(exc, gmail.GmailNotConfigured):
             raise _unavailable(exc) from exc
         raise
-    failed_app_passwords.succeeded(key)
+    await failed_app_passwords.succeeded(key)
     return _status(await _save(session, applicant_id, "smtp", address, password))
 
 
@@ -282,7 +281,7 @@ async def check_now(
     return CheckResult(found=found, error=error)
 
 
-code_checks = FailedAttempts(limit=120, window_seconds=600)
+code_checks = SharedLimit("gmail-code", 120, 600)
 
 
 @router.post(_PATH + "/code", response_model=CodeAnswer)
@@ -299,8 +298,7 @@ async def find_code(
     host = site_secrets.site_of(body.url)
     if host is None or not gmail_codes.HOST.fullmatch(host):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "That page's address can't be used.")
-    code_checks.check(str(applicant_id))
-    code_checks.begin(str(applicant_id))
+    await code_checks.begin(str(applicant_id))
     earliest = datetime.datetime.now(datetime.UTC) - datetime.timedelta(minutes=14)
     since = max(body.since, earliest) - datetime.timedelta(minutes=1)
     try:

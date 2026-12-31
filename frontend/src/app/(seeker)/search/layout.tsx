@@ -1,3 +1,5 @@
+import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
+
 import { getApplicationStages } from "../auto-apply/applications";
 import { JobsRailFrame } from "../jobs/jobs-rail";
 import { FilterOptionsProvider, ListDataProvider } from "../jobs/list-data";
@@ -39,6 +41,7 @@ export default async function SearchLayout({ children }: LayoutProps<"/search">)
         drawnAt={at}
         bankPrompt={null}
       >
+        <KeyboardShortcuts jobs />
         <JobsRailFrame view={view}>{children}</JobsRailFrame>
       </ListDataProvider>
     </FilterOptionsProvider>

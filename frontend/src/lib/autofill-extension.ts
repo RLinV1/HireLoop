@@ -2,14 +2,6 @@
 
 import { useSyncExternalStore } from "react";
 
-/** Where a student adds the extension: `NEXT_PUBLIC_EXTENSION_INSTALL_URL`
- *  where it is set, else this site's own setup page. Self-host: the Chrome
- *  Web Store's listing (`https://chromewebstore.google.com/detail/<id>`,
- *  upstream's default) installs HireLoop's published extension, which talks
- *  to HireLoop's own servers, so it is offered only when the env names it. */
-export const EXTENSION_INSTALL_URL =
-  process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL || "/extension-setup";
-
 /** How long a message waits for the extension before it counts as "no extension". */
 const ANSWER_MS = 1500;
 /** A message that starts work (opening tabs, reading the queue) gets longer. */

@@ -6,6 +6,7 @@ import { PageLinks } from "@/components/page-links";
 import { PAGE_SEARCH, SearchField } from "@/components/ui/search-field";
 import { TabRow } from "@/components/ui/tab-row";
 import {
+  getAdminActions,
   getAdminCounts,
   getAdminStats,
   getAdminUsers,
@@ -18,6 +19,7 @@ import { cn } from "@/lib/cn";
 import { getCurrentAccount } from "@/lib/session";
 
 import { SEEKER_GUTTER } from "../gutter";
+import { Activity } from "./activity";
 import { FeedbackList } from "./feedback";
 import { HealthLinks } from "./health-links";
 import { Stats } from "./stats";
@@ -34,7 +36,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   ]);
   if (!counts) refuse(status);
   if (!account) refuse(401);
-  if (query.tab === "health" && !account.is_owner) redirect(adminHref({}));
+  if ((query.tab === "health" || query.tab === "activity") && !account.is_owner)
+    redirect(adminHref({}));
 
   return (
     <div className={cn("max-w-app mx-auto w-full flex-1 py-5", SEEKER_GUTTER)}>
@@ -64,7 +67,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             href: adminHref({ tab: "admins" }),
           },
           ...(account.is_owner
-            ? [{ value: "health", label: "App Health", href: adminHref({ tab: "health" }) }]
+            ? [
+                { value: "activity", label: "Activity", href: adminHref({ tab: "activity" }) },
+                { value: "health", label: "App Health", href: adminHref({ tab: "health" }) },
+              ]
             : []),
         ]}
       />
@@ -74,6 +80,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         <StatsTab />
       ) : query.tab === "feedback" ? (
         <FeedbackTab query={query} />
+      ) : query.tab === "activity" ? (
+        <ActivityTab query={query} />
       ) : query.tab === "health" ? (
         <HealthLinks />
       ) : (
@@ -125,6 +133,22 @@ async function WaitlistTab({ query }: { query: AdminQuery }) {
         counts={data.counts}
         status={query.status}
       />
+      {pages > 1 && (
+        <PageLinks page={query.page} pages={pages} href={(page) => adminHref({ ...query, page })} />
+      )}
+    </>
+  );
+}
+
+async function ActivityTab({ query }: { query: AdminQuery }) {
+  const { data, status } = await getAdminActions(query);
+  if (!data) refuse(status);
+  const pages = Math.max(1, Math.ceil(data.total / data.page_size));
+  if (query.page > pages) redirect(adminHref({ ...query, page: pages }));
+
+  return (
+    <>
+      <Activity actions={data.actions} />
       {pages > 1 && (
         <PageLinks page={query.page} pages={pages} href={(page) => adminHref({ ...query, page })} />
       )}

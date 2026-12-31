@@ -128,7 +128,7 @@ An event's Join Meeting link SHALL be drawn only when its stored address is http
 - **THEN** the application's page and the Calendar show the event with no Join Meeting link
 
 ### Requirement: The Tracker exports the shown applications as CSV
-The Tracker SHALL offer Export CSV, which downloads `hireloop-applications-YYYY-MM-DD.csv` with the columns Company, Title, Location, Stage, Saved, Applied, Link and Resume Sent for the applications the search and filters show, in the layout's order. The file SHALL be UTF-8 with a byte order mark, with CRLF rows and RFC 4180 quoting. Dates SHALL be YYYY-MM-DD in the viewer's time zone. Link SHALL hold only the employer's http or https link of an open posting.
+The Tracker SHALL offer Export CSV, which downloads `hireloop-applications-YYYY-MM-DD.csv` with the columns Company, Title, Location, Stage, Saved, Applied, Link, Resume Sent and Notes for the applications the search and filters show, in the layout's order. The file SHALL be UTF-8 with a byte order mark, with CRLF rows and RFC 4180 quoting. Dates SHALL be YYYY-MM-DD in the viewer's time zone. Link SHALL hold only the employer's http or https link of an open posting.
 
 #### Scenario: Export a filtered list
 - **WHEN** the user filters the Tracker and presses Export CSV
@@ -264,6 +264,41 @@ While a signed-in page is visible, the website SHALL read the person's applicati
 #### Scenario: The server can't be reached
 - **WHEN** the read fails
 - **THEN** every job keeps the stage it shows
+
+### Requirement: Notes on an application
+An application's page SHALL have a Notes box for up to 5,000 characters of plain text, saved while the person types and when they leave the box. A save that fails SHALL say so and keep the text, with Try Again. Only the applicant SHALL see the notes. Deleting the application SHALL delete them.
+
+#### Scenario: Write a note
+- **WHEN** the person types in Notes and stops
+- **THEN** the note is saved with no button to press, and it is there when they come back
+
+#### Scenario: The save fails
+- **WHEN** the server cannot be reached
+- **THEN** the text stays in the box and the page offers Try Again
+### Requirement: Applications can be imported from a CSV
+The Tracker SHALL import a CSV of up to 500 rows. It SHALL match the company, title, link, stage and applied date columns, let the person change the match, and show each row before adding any. A row with no company, title or web link, one already on the Tracker and one listed twice SHALL be left out with the reason. An application past saved SHALL keep its stage. The file SHALL be read in the browser only.
+
+#### Scenario: Import from another tracker
+- **WHEN** the person picks a CSV whose columns are Company Name, Job Title, Job URL, Status and Applied Date, and confirms
+- **THEN** each row with a link is on the Tracker at its stage with its applied date
+
+#### Scenario: The same file again
+- **WHEN** the person imports a file they already imported
+- **THEN** its rows are shown as already on the Tracker and nothing changes
+
+#### Scenario: The daily limit is reached
+- **WHEN** the import passes the day's limit part way
+- **THEN** it stops, says how many rows were not tried, and the same file can be imported again later
+### Requirement: Selected applications change in one request
+Status and Delete on a selection SHALL send the selected applications together, up to 200 in a request, and SHALL say how many could not be changed. The others SHALL still change.
+
+#### Scenario: Fifty rows move
+- **WHEN** the applicant selects 50 applications and picks Interviewing
+- **THEN** one request moves them
+
+#### Scenario: One row is gone
+- **WHEN** one of the selected applications no longer exists
+- **THEN** the others move, and the message says one could not be moved
 
 ### Requirement: Tracker events and emails come in pages
 The API SHALL answer an applicant's tracker events and emails newest first, 50 at a time unless asked for fewer or up to 100, and SHALL take the last one read to answer the next page. It SHALL answer the number of emails and of unread emails apart from the page. The Tracker SHALL still show every event. The Inbox SHALL show Load More while there are more emails.
