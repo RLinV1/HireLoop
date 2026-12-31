@@ -33,6 +33,7 @@ class Capped(StrEnum):
     FILL_EVENT = "fill_event"
     # A job a student added from its form (KAN-515, POST /jobs/added-by-link).
     ADDED_JOB = "added_job"
+    IMPORTED_JOB = "imported_job"
     # What an application sent (W11, routers/sent_applications.py), and the answers kept while it is in progress.
     SENT_APPLICATION = "sent_application"
     SENT_APPLICATION_DRAFT = "sent_application_draft"
@@ -51,6 +52,7 @@ REFUSALS = {
     # Never shown: the extension drops a refused fill event.
     Capped.FILL_EVENT: "This account sent its fill numbers for today.",
     Capped.ADDED_JOB: "You've added a lot of jobs today. Try again tomorrow.",
+    Capped.IMPORTED_JOB: "You've imported a lot of jobs today. Import the same file again tomorrow for the rest.",
     # Never shown: the app keeps the write and sends it after the reset (apply.workit.CapReached).
     Capped.SENT_APPLICATION: "HireLoop kept what your applications sent today. Try again tomorrow.",
     Capped.SENT_APPLICATION_DRAFT: "HireLoop kept the answers of your applications in progress today. Try again tomorrow.",

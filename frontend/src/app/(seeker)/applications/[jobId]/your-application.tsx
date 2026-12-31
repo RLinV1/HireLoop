@@ -32,6 +32,7 @@ import { SentResumeRow } from "../view-resume";
 import { splitAnswers } from "./key-answers";
 import { SentLetterRow } from "./sent-letter";
 import { ApplyBy } from "./apply-by";
+import { Notes } from "./notes";
 import { ONE_ACTION_MS, sentFiles } from "./sent-files";
 import { EmptySlot } from "./empty-slot";
 import { StageMenu, TrackerEvents } from "./tracker-controls";
@@ -249,6 +250,8 @@ export function YourApplication({
           )}
         </div>
       </Card>
+
+      <Notes key={app.id} jobId={app.id} notes={app.notes ?? ""} />
 
       {/* INTERVIEWS & DATES (KAN-413): the events the student adds, and
           later the ones the email tracker proposes (docs/email_tracker.md). */}

@@ -10,6 +10,7 @@ const COLUMNS = [
   "Applied",
   "Link",
   "Resume Sent",
+  "Notes",
 ];
 
 function cell(value: string) {
@@ -27,6 +28,7 @@ export function toCsv(apps: Application[], stageLabel: Record<StageKey, string>)
     app.appliedOn ? localDay(app.appliedOn) : "",
     app.postingHref ?? "",
     app.sentResume?.name ?? app.resume ?? "",
+    app.notes ?? "",
   ]);
   return "\uFEFF" + [COLUMNS, ...rows].map((row) => `${row.map(cell).join(",")}\r\n`).join("");
 }

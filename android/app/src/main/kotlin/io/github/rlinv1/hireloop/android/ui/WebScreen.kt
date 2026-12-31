@@ -14,6 +14,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.util.Base64
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -39,11 +41,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +64,7 @@ import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.github.rlinv1.hireloop.android.AppViewModel
+import io.github.rlinv1.hireloop.core.PullToReload
 import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.WebSignIn
 import org.json.JSONObject
@@ -81,6 +87,8 @@ class WebHolder {
     var loadedFor: String? = null
     var canGoBack by mutableStateOf(false)
     var progress by mutableIntStateOf(100)
+    /** How far the page is pulled down to reload, 0 to 1. */
+    var pull by mutableFloatStateOf(0f)
     /** Why the page didn't open, for the user. */
     var failed by mutableStateOf<String?>(null)
     /** The website's file picker waiting on the phone's. */
@@ -107,6 +115,7 @@ class WebHolder {
         loadedFor = null
         canGoBack = false
         progress = 100
+        pull = 0f
         renders++
     }
 }
@@ -125,8 +134,8 @@ fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
         AddressForm(model, null, "Enter your HireLoop website's address to open it here.")
         return
     }
-    holder.failed?.let { why ->
-        AddressForm(model, web, why) {
+    holder.failed?.takeIf { holder.loadedFor == web }?.let { why ->
+        LoadFailed(model, web, why) {
             holder.failed = null
             holder.loadedFor = null
         }
@@ -140,7 +149,10 @@ fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
-                    val view = holder.view ?: newWebView(ctx).also { holder.view = it }
+                    val view = holder.view ?: newWebView(ctx).also {
+                        holder.view = it
+                        reloadOnPull(it, holder)
+                    }
                     (view.parent as? ViewGroup)?.removeView(view)
                     view
                 },
@@ -173,6 +185,70 @@ fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
                 modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
             )
         }
+        PullHint(holder, Modifier.align(Alignment.TopCenter))
+    }
+}
+
+@Composable
+private fun PullHint(holder: WebHolder, modifier: Modifier) {
+    if (holder.pull <= 0f) return
+    Surface(
+        modifier.padding(top = 12.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.inverseSurface,
+    ) {
+        Text(
+            if (holder.pull >= 1f) "Release to reload" else "Pull to reload",
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+/** The touches still go to the page: this only watches them. */
+@SuppressLint("ClickableViewAccessibility")
+private fun reloadOnPull(view: WebView, holder: WebHolder) {
+    val density = view.resources.displayMetrics.density
+    val pull = PullToReload(
+        distance = 120 * density,
+        slop = ViewConfiguration.get(view.context).scaledTouchSlop.toFloat(),
+        holdMillis = ViewConfiguration.getLongPressTimeout().toLong(),
+    )
+    view.setOnTouchListener { _, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val touch = pull.down(event.x, event.y, event.eventTime)
+                view.evaluateJavascript(PullToReload.mayPull(event.x, event.y)) { pull.answer(touch, it == "true") }
+            }
+            MotionEvent.ACTION_MOVE -> holder.pull = pull.move(event.x, event.y, event.eventTime)
+            MotionEvent.ACTION_UP -> {
+                holder.pull = 0f
+                if (pull.up()) view.reload()
+            }
+            else -> {
+                holder.pull = 0f
+                pull.cancel()
+            }
+        }
+        false
+    }
+}
+
+@Composable
+private fun LoadFailed(model: AppViewModel, web: String, why: String, onRetry: () -> Unit) {
+    var changing by remember(web) { mutableStateOf(false) }
+    if (changing) {
+        AddressForm(model, web, "Enter your HireLoop website's address to open it here.", onRetry)
+        return
+    }
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        Text("HireLoop website", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(why)
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth(), colors = brandButtonColors()) { Text("Try again") }
+        OutlinedButton(onClick = { changing = true }, modifier = Modifier.fillMaxWidth()) { Text("Change address") }
     }
 }
 
@@ -203,7 +279,7 @@ private fun AddressForm(model: AppViewModel, current: String?, why: String, onRe
             },
             modifier = Modifier.fillMaxWidth(),
             colors = brandButtonColors(),
-        ) { Text(if (onRetry != null) "Try again" else "Open") }
+        ) { Text("Open") }
     }
 }
 
@@ -249,7 +325,7 @@ private class SiteClient(
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
         if (request.isForMainFrame) {
-            holder.failed = "Couldn't open $web (${error.description}). Check that the website is running and that your phone is on the same network, or fix the address."
+            holder.failed = "Couldn't open $web (${error.description}). Check that the website is running and that your phone is on the same network, or change the address."
         }
     }
 

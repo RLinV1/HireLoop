@@ -32,6 +32,7 @@ export type Application<Stage extends ApplicationStage = ApplicationStage> = {
   applied_at: string | null;
   /** The student's own day to apply by, "YYYY-MM-DD" (KAN-429), or null. */
   apply_by?: string | null;
+  notes?: string | null;
   follow_up_dismissed_at?: string | null;
   /** When the job posting stops taking applications, an ISO instant, where
    *  it says; null for most scraped postings. */

@@ -24,6 +24,13 @@ PUT    /applicants/{id}/applications/{job_id}/stage  {"stage": "interviewing"}
 PUT    /applicants/{id}/applications/{job_id}/offer  (schemas/applications.py, OfferDetails)
        What the applicant typed about an offer, whole; nothing typed clears
        it: 204. 404 with no application.
+PUT    /applicants/{id}/tracker/stages  {"changes": [{"job_id", "stage"}]}
+       The stage menu on many rows at once, 200 at most, each as the route
+       above moves one. Answers {"failed": [job ids]}: the rows with no
+       application, or already applied for needs_you. The others move.
+POST   /applicants/{id}/tracker/delete  {"job_ids": [...]}
+       The Tracker's Delete on many rows, 200 at most: 204. A row already
+       gone is fine.
 DELETE /applicants/{id}/applications/{job_id}/record
        The Tracker's Delete: takes the application off the Tracker at any
        stage, with its events, sent answers and drafted answers (they
@@ -35,6 +42,9 @@ DELETE /applicants/{id}/applications/{job_id}/record
 PUT    /applicants/{id}/applications/{job_id}/apply-by  {"apply_by": "2026-11-10"}
        A saved job's Apply by (KAN-429), the student's own day to apply by,
        or null to clear it: 204. 404 with no application.
+PUT    /applicants/{id}/applications/{job_id}/notes  {"notes": "..."}
+       The applicant's own notes on an application, at most 5,000 characters;
+       empty clears them: 204. 404 with no application.
 POST   /applicants/{id}/applications/{job_id}/follow-up/dismiss
        The suggestion to follow up on a quiet application is settled and
        not made again: 204. 404 with no application.
@@ -107,6 +117,7 @@ from app.queries.tracker import (
     fetch_resume_replies,
     mark_read,
     set_apply_by,
+    set_notes,
     set_offer,
     set_stage,
 )
@@ -118,9 +129,13 @@ from app.schemas.tracker import (
     EventAdded,
     EventCreate,
     EventResponse,
+    NotesChange,
     ResumeReplies,
     ResumeReplyRow,
+    RowsDelete,
+    RowsFailed,
     StageChange,
+    StageChanges,
     StageSet,
 )
 
@@ -162,6 +177,34 @@ async def put_offer(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.put("/tracker/stages", response_model=RowsFailed)
+async def put_stages(
+    body: StageChanges,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> RowsFailed:
+    failed = []
+    for row in body.changes:
+        try:
+            moved = await set_stage(db, applicant_id, row.job_id, application_stage(row.stage), row.applied_on)
+        except AlreadyApplied:
+            moved = None
+        if moved is None:
+            failed.append(row.job_id)
+    return RowsFailed(failed=failed)
+
+
+@router.post("/tracker/delete", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_applications(
+    body: RowsDelete,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    for job_id in body.job_ids:
+        await delete_application(db, applicant_id, job_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.delete("/applications/{job_id}/record", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_application(
     job_id: uuid.UUID,
@@ -169,6 +212,19 @@ async def remove_application(
     db: AsyncSession = Depends(get_session),
 ) -> Response:
     if not await delete_application(db, applicant_id, job_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/applications/{job_id}/notes", status_code=status.HTTP_204_NO_CONTENT)
+async def put_notes(
+    job_id: uuid.UUID,
+    body: NotesChange,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    """Replaces the notes on an application."""
+    if not await set_notes(db, applicant_id, job_id, body.notes):
         raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
