@@ -62,8 +62,7 @@ class ParityTest {
 
     @Test
     fun trackerStages() = cases.trackerStages.forEach { c ->
-        val job = JobCard("1", "Engineer", "Acme")
-        val stats = Stats.from(listOf(Application(job, c.stage, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z")))
+        val stats = Stats.from(listOf(StageRow(c.stage, "2026-12-01T00:00:00Z")))
         val shown = mapOf(
             "in_progress" to stats.inProgress + stats.queued + stats.needsYou,
             "interviewing" to stats.interviewing,

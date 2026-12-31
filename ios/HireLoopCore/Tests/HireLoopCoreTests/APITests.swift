@@ -230,6 +230,21 @@ final class HireLoopAPITests: XCTestCase {
         XCTAssertEqual(store.load()?.email, "me@example.com")
     }
 
+    func testStagesComeFromTheLightReadAndAnOlderServersFullList() async throws {
+        let row = #"{"job":{"id":"j1","title":"t","company":"c"},"stage":"queued","added_at":"2026-12-01T00:00:00Z"}"#
+        for (status, body, want) in [
+            (200, #"[{"job_id":"j1","stage":"applied","applied_at":"2026-12-01T00:00:00Z"}]"#, StageRow(stage: "applied", appliedAt: "2026-12-01T00:00:00Z")),
+            (422, #"{"detail":[{"msg":"Input should be a valid UUID"}]}"#, StageRow(stage: "queued")),
+        ] {
+            let t = FakeTransport()
+            t.on("GET", "/applicants/me1/applications/stages") { _ in (status, body) }
+            t.on("GET", "/applicants/me1/applications") { _ in (200, "[\(row)]") }
+            let store = MemorySessionStore(Session(accessToken: "a1", refreshToken: "r1", expiresAt: 99_999, email: "me@example.com"))
+            let got = try await api(t, store, now: 1_000).stages(applicantId: "me1")
+            XCTAssertEqual(got, [want])
+        }
+    }
+
     func testA401RefreshesAndRetriesOnce() async throws {
         let t = FakeTransport()
         t.on("POST", "/autofill/session/refresh", #"{"access_token":"a2","refresh_token":"r2"}"#)

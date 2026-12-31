@@ -190,6 +190,19 @@ class HireLoopApiTest {
     }
 
     @Test
+    fun stagesComeFromTheLightReadAndAnOlderServersFullList() = runTest {
+        server.enqueue(json("""[{"job_id":"j1","stage":"applied","applied_at":"2026-12-01T00:00:00Z"}]"""))
+        assertEquals(listOf(StageRow("applied", "2026-12-01T00:00:00Z")), api(signedIn()).stages(applicant))
+        assertEquals("/applicants/$applicant/applications/stages", server.takeRequest().path)
+
+        server.enqueue(json("""{"detail":[{"msg":"Input should be a valid UUID"}]}""", 422))
+        server.enqueue(json("""[{"job":{"id":"j1","title":"t","company":"c"},"stage":"queued","added_at":"2026-12-01T00:00:00Z"}]"""))
+        assertEquals(listOf(StageRow("queued")), api(signedIn()).stages(applicant))
+        assertEquals("/applicants/$applicant/applications/stages", server.takeRequest().path)
+        assertEquals("/applicants/$applicant/applications", server.takeRequest().path)
+    }
+
+    @Test
     fun aRefusedRefreshSignsOut() = runTest {
         server.enqueue(json("""{"detail":"expired"}""", 401))
         server.enqueue(json("""{"detail":"Signed out. Sign in again."}""", 401))
