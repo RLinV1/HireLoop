@@ -6,7 +6,6 @@ import type { AutoApplySettings } from "@/lib/auto-apply-settings";
 import { getAutoApplySettings } from "@/lib/auto-apply-settings-actions";
 import { listBuiltResumes } from "@/lib/built-resume-actions";
 import { listResumes } from "@/lib/resume-actions";
-import { getAppMode } from "@/lib/workit-app-server";
 
 import { RememberFeed } from "../../jobs/[jobId]/page-actions";
 import { formatPlaces } from "../../jobs/format";
@@ -14,7 +13,6 @@ import { activityOf } from "../activity-list";
 import { getApplications, getRunApplications } from "../applications";
 import { getWrittenQuestions } from "../answers/questions";
 import type { SavedJob } from "../add-jobs-dialog";
-import { AppQueue } from "../app-queue";
 import { ExtensionNotice } from "../extension-notice";
 import { ruleResume } from "../resume-rule";
 import { UpNext } from "../up-next";
@@ -91,14 +89,8 @@ export const metadata: Metadata = {
  * Everything is read here, on the server, and passed through the client
  * panel; a batch or a queueing refreshes the route to redraw it. A failed
  * read says so, never a fixture (backend/CLAUDE.md).
- *
- * IN WORKIT AUTO APPLY'S WINDOW (D36) the queue is the app's own screen,
- * which the app draws when the shell tells it this page shows, so this page
- * reads nothing (../app-queue.tsx): Up Next's tab states and the Chrome
- * extension notice are the extension's.
  */
 export default async function AutoApplyPage() {
-  if (await getAppMode()) return <AppQueue />;
   const [run, saved, built, uploaded, written, settings] = await Promise.all([
     getRunApplications(),
     getApplications(["saved"] as const, { scored: true }),

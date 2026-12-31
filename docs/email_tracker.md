@@ -182,12 +182,23 @@ from Suggest Stage Changes From Gmail: neither switch turns the other on.
   tabs signed up on one hiring system within 15 minutes, even at one company. The envelope also
   takes a sender from any known hiring system or a tracked company, and the
   panel shows that code with its sender.
+- **A link instead of a code.** Some sites email a link (Workday: from
+  `otp.workday.com`, to activate the account). Only the envelope's check answers
+  one (`link`, beside `reason: "none"`), and only when it found no code
+  (`link_for`). The email's sender must match the page. The link must be https, at
+  most 2,000 plain ASCII characters, with no user name, password or port, and hold
+  no other address, as a redirect would. Its host is the page's own, or another host of the
+  page's hiring system in `MAIL_OF`, never a click-tracking one. On
+  `myworkdayjobs.com`, where the host names the company, it is the page's own only.
+  Its words or path say verify, activate or confirm, and not unsubscribe, privacy,
+  help and the like. The newest such email from each sender counts; two different
+  links give none. The server never opens the link.
 - **Off or not offered.** `GET /autofill/me` answers `gmail_codes`: `on`, `off`,
   or null when this server cannot read Gmail. It shares its check with the code
   route (`gmail_codes.setting`). The extension waits for a code only when it is
   `on`, and shows the envelope only when it is `on` or `off`.
 - **Limits.** 120 checks in 10 minutes for each applicant, then 429.
-- **Stored:** nothing. The code, the subject and the body are never stored or
+- **Stored:** nothing. The code, the link, the subject and the body are never stored or
   logged, and the answer has `Cache-Control: no-store`.
 
 The extension's half, and when it presses Verify: `../extension/README.md`,

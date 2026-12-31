@@ -46,6 +46,21 @@ The desktop app SHALL accept an `https://` address anywhere and an `http://` add
 - **WHEN** the applicant picks Change Server
 - **THEN** the app asks the website to end the session at the server, clears the website's sign-in here and asks for an address
 
+### Requirement: The desktop app opens on the last page
+The desktop app SHALL remember the path of the last page of the applicant's own on the website and open it at the next start. It SHALL never remember a sign-in, session, saved password or admin page, nor anything after `?` or `#` in an address, and SHALL forget the page on sign-out and Change Server.
+
+#### Scenario: Still signed in
+- **WHEN** a person quits the app on their Applications page and starts it again while signed in
+- **THEN** the app opens on Applications
+
+#### Scenario: Signed out
+- **WHEN** the person signs out
+- **THEN** the page is forgotten and the next start opens as before
+
+#### Scenario: The page is gone
+- **WHEN** the website answers the remembered page with an error
+- **THEN** the app opens Home
+
 ### Requirement: Plain http works for a single-word home server name
 The desktop app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
 
@@ -77,13 +92,11 @@ While signed in, the desktop app SHALL look at the queue's counts in the backgro
 - **THEN** the tray says signed out and clears the count
 
 ### Requirement: The desktop app can open at login
-
-The installed desktop app on a Mac or Windows SHALL offer Open at Login in its tray menu, using the system's own login item. On Windows, a start at login SHALL wait in the notification area without opening the window.
+The installed desktop app SHALL offer Open at Login in its tray menu, using the system's own login item. On Mac, Windows and Linux, a start at login with a server saved SHALL wait behind the tray icon without opening the window.
 
 #### Scenario: Turned on
-
 - **WHEN** the applicant ticks Open at Login and later signs in to their computer
-- **THEN** HireLoop starts and its background check runs
+- **THEN** HireLoop starts, its background check runs and no window opens until they ask for it
 
 ### Requirement: The desktop app has a light and a dark theme
 
@@ -160,17 +173,28 @@ The connect form SHALL accept the address of any page of a HireLoop website: it 
 - **WHEN** the person enters `https://host/jobs` and the website is at `https://host`
 - **THEN** the app connects to `https://host`
 
-### Requirement: The desktop app opens on the last page
-The desktop app SHALL remember the path of the last page of the applicant's own on the website and open it at the next start. It SHALL never remember a sign-in, session, saved password or admin page, nor anything after `?` or `#` in an address, and SHALL forget the page on sign-out and Change Server.
+### Requirement: Closing the window keeps the desktop app in the tray
+While the app has a tray icon, closing its window SHALL leave it running, so the count and the notifications go on. Quit SHALL be in the icon's menu. Starting the app again SHALL open the window.
 
-#### Scenario: Still signed in
-- **WHEN** a person quits the app on their Applications page and starts it again while signed in
-- **THEN** the app opens on Applications
+#### Scenario: The window closes on Windows or Linux
+- **WHEN** a person closes the window while a server is saved
+- **THEN** the app keeps checking the queue behind its icon
 
-#### Scenario: Signed out
-- **WHEN** the person signs out
-- **THEN** the page is forgotten and the next start opens as before
+#### Scenario: Started again
+- **WHEN** the person starts HireLoop while it runs with no window
+- **THEN** the window opens on the website
 
-#### Scenario: The page is gone
-- **WHEN** the website answers the remembered page with an error
-- **THEN** the app opens Home
+#### Scenario: No server saved
+- **WHEN** a person on Windows or Linux closes the window before a server is saved
+- **THEN** the app quits
+
+### Requirement: The website opens again when the server is back
+When the website could not open, the app SHALL offer Try Again, and SHALL open the website by itself once a check reaches the server after one that could not.
+
+#### Scenario: The server comes back
+- **WHEN** the window says the website couldn't open and a later check reaches the server
+- **THEN** the website opens with no press
+
+#### Scenario: Try Again
+- **WHEN** the person presses Try Again
+- **THEN** the app opens the saved address

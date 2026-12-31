@@ -913,11 +913,17 @@ When three boxes labelled month, day and year sit together, the scan SHALL recor
 
 ### Requirement: The job title is never the company's name
 The extension SHALL NOT take the company's name, with or without a legal or
-business suffix, as the job title.
+business suffix, as the job title. A title read from the
+page's own title SHALL keep the parts after a dash, except the company's name
+and words such as Careers.
 
 #### Scenario: A Lever page titled with the fuller company name
 - **WHEN** the page title is "Palantir Technologies - Backend Software Engineer"
 - **THEN** the job title is "Backend Software Engineer"
+
+#### Scenario: A title with a dash in it
+- **WHEN** the page's title is "Software Engineer - December 2026 Graduates @ Meow" and no heading names the job
+- **THEN** the job title is "Software Engineer - December 2026 Graduates"
 
 ### Requirement: Filling an application form tracks it as In Progress
 When the applicant presses Fill on an application form (two or more real
@@ -1243,12 +1249,12 @@ When Site access is limited in Chrome, pressing Fill on a tab the panel cannot r
 
 ### Requirement: Every saved entry gets one Workday panel
 
-The extension SHALL match each filled Workday panel to a saved entry (work by company and job title, education by school, websites by address, ignoring case, punctuation and endings such as Inc), fill only its empty boxes, then add a panel for each saved entry with none, using an empty panel first.
+The extension SHALL match each filled Workday panel to a saved entry (work by company and job title, or by company and start month when only one unmatched saved job fits; education by school; websites by address; ignoring case, punctuation and endings such as Inc), fill its empty boxes, then add a panel for each saved entry with none, using an empty panel first.
 
 #### Scenario: A saved draft of one job
 
 - **WHEN** My Experience shows one filled panel for the first of two saved jobs
-- **THEN** the panel keeps its values, its empty boxes are filled, and a panel is added for the second job
+- **THEN** the panel stays the first job's, its empty boxes are filled, and a panel is added for the second job
 
 #### Scenario: A second fill
 
@@ -2216,6 +2222,25 @@ With "Tick Agreement Boxes for Me" on (the default), a fill SHALL tick a box, or
 - **WHEN** a box says "By checking this box you agree to the accuracy of the following 2 questions"
 - **THEN** it is left for the applicant
 
+### Requirement: Texts about the application follow the saved answer
+A fill SHALL answer a question or box that only asks about texts on the application from the Text Messages answer: Yes agrees, whatever Tick Agreement Boxes for Me says; No answers No and SHALL NOT tick a box for texts. After a No, a required box, or one the site ticked, SHALL be left to the applicant. With none saved, the agreement rules above SHALL apply. A fill SHALL NOT agree to marketing or job alert texts, whatever is saved.
+
+#### Scenario: A saved No on a question
+- **WHEN** the applicant saved No and a list asks "By providing your phone number, do you agree to receive text message updates about your application?"
+- **THEN** No is picked
+
+#### Scenario: A saved No on an optional box
+- **WHEN** the applicant saved No and an optional box says "I agree to receive SMS messages about my application"
+- **THEN** it stays unticked and does not stop Submit for Me
+
+#### Scenario: A saved Yes and marketing
+- **WHEN** the applicant saved Yes and a question asks to send texts about the application and promotions
+- **THEN** it is left for the applicant
+
+#### Scenario: A question that asks for more
+- **WHEN** the applicant saved No and a question asks to agree to the privacy policy and to texts
+- **THEN** it is left for the applicant
+
 ### Requirement: Tracking has no setting
 The extension SHALL track the forms it fills and save their answers for every signed-in person, and SHALL ignore an off choice saved by an older version.
 
@@ -2387,7 +2412,7 @@ On an Oracle form, a fill SHALL remove each license the site read from the resum
 - **THEN** the unnamed ones are removed, the named one stays, and the panel says "Removed 2"
 
 ### Requirement: Saved answers replace a site's guesses
-When a box, list or choice already holds something other than the saved answer, the extension SHALL write the saved answer over it, mark it to check and name what the site had put there. It SHALL NOT replace what the applicant typed or picked since the extension started on the page, a job or school entry, or anything it has no saved answer for.
+When a box, list or choice already holds something other than the saved answer, the extension SHALL write the saved answer over it, mark it to check and name what the site had put there. It SHALL NOT replace what the applicant typed or picked since the extension started on the page, a job or school entry (except in a Workday panel that matches a saved entry), or anything it has no saved answer for.
 
 #### Scenario: A site reads the resume wrongly
 - **WHEN** a site's resume importer writes the wrong first name
@@ -2498,7 +2523,7 @@ The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gm
 - **THEN** nothing is typed, and the panel shows the code, its sender and Copy
 
 #### Scenario: No code
-- **WHEN** no email of the last 15 minutes holds a code
+- **WHEN** no email of the last 15 minutes holds a code or a verification link for the page
 - **THEN** the panel says so
 
 #### Scenario: The switch is off
@@ -2508,6 +2533,21 @@ The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gm
 #### Scenario: The server does not offer codes
 - **WHEN** the server does not offer codes, is too old to say, or the setting cannot be read
 - **THEN** the envelope stays hidden
+
+### Requirement: The envelope shows an emailed verification link
+When a press of the envelope finds no code but the page's own site emailed a verification link, the panel SHALL show the email's sender, the link's host and a button. The link SHALL open only when the person presses the button, after the extension checks again that it is https and on the page's host or its hiring system. The automatic wait SHALL NOT show or open a link, and no page SHALL be able to get it. The link SHALL NOT be saved.
+
+#### Scenario: Workday emails a link
+- **WHEN** the person presses the envelope on a Workday page and Workday emailed a link to activate the account there
+- **THEN** the panel shows the sender, the host and Open Verification Link, and nothing opens until it is pressed
+
+#### Scenario: The page changes
+- **WHEN** the tab or its page changes, the person signs out or the panel closes
+- **THEN** the link is gone from the panel
+
+#### Scenario: The link is for another site
+- **WHEN** the server answers a link that is not on the page's host or its hiring system
+- **THEN** the panel shows no link
 
 ### Requirement: Verify is pressed only in Auto Apply's tabs
 After the automatic fill of a code, the extension SHALL press Verify only in a tab Auto Apply opened, once for each tab and site, with Submit for me and Create Accounts for Me both on, read fresh. The form SHALL ask for nothing but the code and have exactly one Verify button. It SHALL NOT press with a CAPTCHA or a password box, or while the person is typing.
@@ -2561,7 +2601,7 @@ When a Workday search box answers with "No Items" and keeps saying so for about 
 - **THEN** the school is picked from that same search
 
 ### Requirement: Filled means the box still holds the answer
-After a fill, the extension SHALL read again each text box and search list it
+After a fill, the extension SHALL read again each text box, search list and list button it
 filled. It SHALL pick a list answer the page dropped once more. A box that is
 still empty SHALL be listed as needing the person, never as filled.
 
@@ -2580,6 +2620,10 @@ still empty SHALL be listed as needing the person, never as filled.
 #### Scenario: The person stopped the fill or changed the box
 - **WHEN** the box is empty and the person pressed Cancel or typed in it
 - **THEN** nothing is picked again, and the review lists it as needing the person
+
+#### Scenario: A Workday list still says Select One
+- **WHEN** HireLoop picks Yes for "Are you at least 18 years old?" and the list button still says "Select One"
+- **THEN** HireLoop picks Yes again, and if the button still says "Select One" the review lists the question as needing the person and the list is closed
 
 ### Requirement: Screening questions come from the saved Screener Facts
 A fill SHALL answer a yes or no screening question about relatives at the company, a relative in public office, government work, agreements with an employer, other offers, a referral, being asked to leave a job, outside work or a criminal record only from the applicant's saved Screener Facts. With no saved fact it SHALL leave the question empty.
@@ -2651,3 +2695,18 @@ The side panel's Settings SHALL show whether HireLoop's notification emails are 
 #### Scenario: Sign out while it is read
 - **WHEN** the user signs out before the answer arrives
 - **THEN** the answer is dropped
+
+### Requirement: Saved entries replace what Workday read into their panels
+In a Workday Work Experience or Education panel that matches a saved entry, the extension SHALL replace a title, company, location, date, description, degree, major or GPA that differs from the saved one, mark it to check and name what was there. It SHALL NOT replace text the applicant typed, a list or search box they opened, or anything when Replace What the Site Filled In is off. When the applicant returns to a step already filled, the automatic fill SHALL replace nothing.
+
+#### Scenario: Bullets read badly from the resume
+- **WHEN** Workday put its own text in Role Description of a job the applicant saved, and HireLoop fills the step
+- **THEN** the saved bullets replace it and the panel says what Workday had put there
+
+#### Scenario: The applicant's own bullets
+- **WHEN** the applicant typed in Role Description and presses Fill again
+- **THEN** their words stay
+
+#### Scenario: Going back a step
+- **WHEN** the applicant returns to My Experience after HireLoop filled it
+- **THEN** the automatic fill changes no filled box

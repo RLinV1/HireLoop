@@ -127,13 +127,17 @@ Python tooling.
   the page, and none by itself while two tabs signed up on one hiring system
   within 15 minutes (`sharedSystem` in `background.js`: they send from one
   address, so the codes could cross). For the envelope, the panel can also show a code from another hiring
-  system or a company on the tracker, to copy. It presses Verify only in Auto
+  system or a company on the tracker, to copy. When no code matched, the envelope
+  can show a verification link the page's own site emailed (`link_for` in
+  `gmail_codes.py`, checked again by `linkFor` in `background.js`): its sender, its
+  host and a button. Only the person's press opens it, never HireLoop, and the
+  server never fetches it. It presses Verify only in Auto
   Apply's own tabs, once for each tab and site, with Submit for me and Create
   Accounts for Me on, on a form that asks for nothing but the code
   (`pressVerify`), never for the envelope. With the switch off
   the extension neither waits nor asks for a code; where the server does not
   offer the switch, the envelope is hidden (`gmail_codes` in `/autofill/me`).
-  Never store or log a code, nor save one as an answer (`isCodeBox` in
+  Never store or log a code or an emailed link, nor save a code as an answer (`isCodeBox` in
   `src/content/code.js`; `docs/email_tracker.md`, "Verification codes"). It
   never touches a CAPTCHA, and talks only to the server the user connected to:
   the live site by default, or their own, set in the panel's Settings (Raymond's call, 2026-12-26).

@@ -143,8 +143,9 @@ applicant may change it.
 
 ### Local AI is off until turned on
 
-A self-hosted stack's `ollama` service always runs, idle and with no model
-(the live hosts never start it), but no
+A self-hosted stack's `ollama` service starts only with the `local-ai` Compose
+profile (`COMPOSE_PROFILES=local-ai` in `selfhost/.env`, or
+`up -d ollama`), and the live hosts never start it. Even when it runs, no
 feature asks it until a user presses **Turn On Local AI** on this page
 (Raymond's call, 2026-12-12: nothing local by default). The switch is one
 setting for the stack (`ai_settings.local_enabled`, `PUT .../ai/local`).
@@ -160,9 +161,8 @@ setting for the stack (`ai_settings.local_enabled`, `PUT .../ai/local`).
 - A stack that had already picked a model (`ollama_model` set) was turned on
   by the migration, so an install that used Ollama keeps working.
 - The API can't start or stop a container (it has no Docker access, on
-  purpose), which is why the switch is a setting and the service always
-  runs. To free the idle service's memory on a stack that only uses a hosted
-  provider: `docker compose -f selfhost/docker-compose.yml stop ollama`.
+  purpose), so the switch is a setting, and with Ollama not running the page
+  shows the command that starts it.
 
 ### When there is nothing to pick
 
@@ -176,10 +176,11 @@ With Local AI on, the page says which is missing (`pickerState` in
 - **Ollama answers with nothing installed.** It offers the suggested model
   with one **Download** button.
 
-Before 2026-12-12 the service sat in a `local-llm` Compose profile, so a
-plain `up` left it out while the API still pointed at
-`http://ollama:11434`: the page greyed out every choice with no reason
-given. The profile is gone.
+Before 2026-12-12 the service sat in a `local-llm` Compose profile and the
+page greyed out every choice with no reason given, so the service was made to
+always run. Since 2026-12-30 it is behind a profile again (`local-ai`): its
+image is several GB, Local AI is off by default, and the page now gives the
+reason and the command.
 
 ### Resume reading's own model
 

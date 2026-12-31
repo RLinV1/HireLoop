@@ -10,7 +10,8 @@ The app adds:
   shows how many jobs are in your Auto Apply queue and how many need you.
 - A notification when a job needs you. Turn it off with **Notify Me When Jobs
   Need Me** in the icon's menu. On a Mac, the Dock icon shows the count.
-- **Open at Login** in the icon's menu, so the notifications keep coming.
+- **Open at Login** in the icon's menu, so the notifications keep coming. The
+  window stays closed until you open it from the icon.
 - **View > Appearance**: System, Light or Dark.
 - **The last page**: the app opens on the page you left, while you are still
   signed in.
@@ -25,8 +26,10 @@ website's Settings > Experimental Features.
 The app never fills or submits an application. The HireLoop extension in
 Chrome does that; **Open Auto Apply** in the icon's menu takes you there.
 
-On a Mac, closing the window leaves HireLoop in the menu bar; quit it from
-the icon's menu or with Cmd+Q.
+Closing the window leaves HireLoop running behind its icon in the menu bar or
+notification area, so the count and the notifications keep coming. Quit it from
+the icon's menu, with Cmd+Q on a Mac, or with File > Quit. If your Linux desktop
+shows no icon, start HireLoop again to bring the window back.
 
 ## Install it
 

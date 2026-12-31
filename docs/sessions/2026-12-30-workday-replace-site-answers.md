@@ -1,0 +1,4 @@
+- **Done:** Replace What the Site Filled In now works in Workday's job and school panels (Raymond's report, 2026-12-30: Workday's bullets stayed).
+- **Cause:** `fillWorkday` was not given the setting, and `panelText` and `panelDate` kept every filled box.
+- **Decided:** a panel that matches no saved entry still stays alone. The automatic fill replaces nothing on a step it already filled, so edits survive going Back.
+- **Open:** checked on the mock Workday page only, not on a real one. After a full page reload HireLoop does not know what was typed before.

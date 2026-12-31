@@ -7,12 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class StatsTest {
-    private fun app(stage: String, appliedAt: String? = null) = Application(
-        job = JobCard(id = stage + appliedAt, title = "t", company = "c"),
-        stage = stage,
-        addedAt = "2026-12-01T00:00:00+00:00",
-        appliedAt = appliedAt,
-    )
+    private fun app(stage: String, appliedAt: String? = null) = StageRow(stage, appliedAt)
 
     // A Tuesday.
     private val today = LocalDate.of(2026, 12, 15)

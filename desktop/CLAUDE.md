@@ -161,6 +161,15 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   maximized are saved on close; a maximized window opens maximized (on a
   hidden start, when the tray first opens it). A window placed off every
   screen opens at the default place.
+- **Closing the window** keeps the app running while the tray icon exists
+  (`statusIcon.inTray`), on every system. With no server saved there is no icon,
+  so on Windows and Linux it quits. Starting the app again always opens the
+  window (`second-instance`), the way back on a Linux desktop that draws no
+  tray icon.
+- **A website that didn't open** opens again by itself when a tray look reaches
+  the server after one that couldn't (`TrayHooks.back`). A failed load looks at
+  once, so that look sets the 1, 2, then 5 minute waits. It never reopens
+  without a failed look first, or a page that can't load would load forever.
 - **Crashes**: a crashed website page (`render-process-gone` in
   `website.ts`) shows the address form saying so, and Open HireLoop loads it
   again; the app's own page loads again by itself, at most once a minute so
@@ -168,8 +177,10 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
 - **Open at Login** (the tray menu) is the system's own login item, read
   back from it each time, so there is no setting of ours to fall out of
   step. Only the installed app offers it (`app.isPackaged`): from a dev or
-  test Electron it would register that Electron. On Windows the login start
-  passes `--hidden` and the window waits for the tray icon. On Linux it is
+  test Electron it would register that Electron. On Windows and Linux the login
+  start passes `--hidden`, and on a Mac the system says so (`wasOpenedAtLogin`):
+  the window waits for the tray icon. A Linux entry written before 2026-12-30
+  has no `--hidden` until Open at Login is turned off and on. On Linux it is
   the desktop's autostart entry, `~/.config/autostart/hireloop.desktop`
   (`core/autostart.ts`, the path quoted as the Desktop Entry spec asks),
   starting the AppImage's own file when run from one (`APPIMAGE`).

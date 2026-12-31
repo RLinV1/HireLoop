@@ -79,6 +79,10 @@ def test_company_key_ignores_spaces_and_punctuation(one, other):
     ("PNC", "pnc.com", "PNC Financial Services"),
     ("The TJX Companies, Inc.", "tjx.com", "TJX"),
     ("Cable One/Sparklight Careers", "cableone.biz", "Cable One"),
+    ("Albertsons Companies", "albertsonscompanies.com", "Albertsons"),
+    ("Intermountain Health", "intermountainhealthcare.org", "Intermountain Healthcare"),
+    ("Securitas Security Services USA, Inc.", "securitasinc.com", "Securitas"),
+    ("Dollar Tree Stores", "dollartree.com", "Dollar Tree"),
     ("Nestl\u00e9", "nestle.com", "Nestle"),
 ])
 def test_a_name_pair_joins_a_company_only_at_its_own_website(listed, website, board):
@@ -168,5 +172,5 @@ def test_a_job_near_the_windows_edge_may_be_an_unseen_older_posting(days, can):
     now = dt.datetime(2026, 12, 24, tzinfo=dt.UTC)
     first = (now - dt.timedelta(days=days)).isoformat()
     either = SimpleNamespace(posted_at=first)
-    assert _can_be(either, either, True, now) is can
-    assert _can_be(either, either, False, now)
+    assert _can_be(either, either.posted_at, True, now) is can
+    assert _can_be(either, either.posted_at, False, now)

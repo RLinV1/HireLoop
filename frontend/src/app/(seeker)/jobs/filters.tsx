@@ -389,19 +389,21 @@ export function JobFilters({
    *  so Back leaves the list for the page before it, whatever was picked on
    *  it. The sort pushed until then, so Back stepped through each order but
    *  skipped every filter, and a student could not tell what Back would undo. */
-  function apply(next: FeedFilters) {
+  function apply(next: FeedFilters, order?: Sort) {
     // The feed's transition, so the list dims the moment this starts
     // (./feed-transition).
     startFeedTransition(() => {
       show(next);
+      if (order) showSort(order);
       const query = new URLSearchParams(list?.query ?? window.location.search);
       for (const key of FILTER_KEYS) query.delete(key);
       for (const [key, value] of filterEntries(next)) query.append(key, value);
+      if (order) query.set("sort", order);
       let search = query.toString();
       // Bare /jobs is a fresh visit, which the page sends on to the saved
       // preferences, so a cleared row with no ?sort (as Home's
       // week and month links open it) names the default order instead.
-      if (!search && pathname === "/jobs") search = "sort=match";
+      if (!search && pathname === "/jobs") search = `sort=${shownSort ?? "match"}`;
       router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false });
     });
   }
@@ -551,6 +553,7 @@ export function JobFilters({
         filters={shown}
         locations={locations}
         facets={facets}
+        sorted={sort != null}
         onApply={apply}
       />
     </>

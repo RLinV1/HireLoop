@@ -6,7 +6,7 @@
 // it listens on 127.0.0.1 only.
 import http from "node:http";
 
-export function startStandIn() {
+export function startStandIn(port = 0) {
   const state = {
     counts: { queued: 2, needs_you: 1 },
     countsDown: false,
@@ -63,7 +63,7 @@ export function startStandIn() {
   });
 
   return new Promise((resolve) => {
-    server.listen(0, "127.0.0.1", () => {
+    server.listen(port, "127.0.0.1", () => {
       resolve({
         url: `http://127.0.0.1:${server.address().port}`,
         state,
