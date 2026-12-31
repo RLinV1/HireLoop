@@ -145,6 +145,7 @@ class Application(BaseModel):
     # The student's own day to apply by (KAN-429), the Calendar's Apply by;
     # null while none is set.
     apply_by: datetime.date | None = None
+    notes: str | None = None
     # When the job posting stops taking applications, where it says
     # (KAN-429, the Calendar's Application Closes): a company's own job sets
     # it; a scraped one rarely publishes one.

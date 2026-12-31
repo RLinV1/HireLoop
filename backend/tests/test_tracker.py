@@ -770,6 +770,23 @@ async def test_a_dismissed_follow_up_keeps_the_day_it_was_dismissed(student, dat
     assert (await client.post(missing)).status_code == 404
 
 
+async def test_notes_are_kept_replaced_and_cleared(student, database):
+    client, me = student
+    job = await _seed_posting(database)
+    url = f"/applicants/{me}/applications/{job}/notes"
+    assert (await client.put(url, json={"notes": "Lee referred me"})).status_code == 404
+    await client.post(f"/jobs/{job}/saved")
+    assert (await _listed(client, me, job))["notes"] is None
+
+    assert (await client.put(url, json={"notes": "Lee referred me\n$55/hour"})).status_code == 204
+    assert (await _listed(client, me, job))["notes"] == "Lee referred me\n$55/hour"
+    assert (await client.put(url, json={"notes": "a\x00b"})).status_code == 204
+    assert (await _listed(client, me, job))["notes"] == "ab"
+    assert (await client.put(url, json={"notes": "x" * 5001})).status_code == 422
+    await client.put(url, json={"notes": "  "})
+    assert (await _listed(client, me, job))["notes"] is None
+
+
 async def test_apply_by_for_a_job_with_no_application_is_404(student, database):
     client, me = student
     job = await _seed_posting(database)
