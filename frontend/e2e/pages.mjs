@@ -29,7 +29,7 @@ export const SIGNED_IN = [
   "/jobs",
   "/search?q=engineer",
   "/applications",
-  "/applications?view=board",
+  "/applications?view=list",
   "/calendar",
   "/calendar?view=week",
   "/calendar?view=agenda",

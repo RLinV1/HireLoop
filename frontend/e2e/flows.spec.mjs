@@ -23,6 +23,28 @@ test("a card dragged on the board moves the application's stage", async ({
   expect(problems).toEqual([]);
 });
 
+test("a column on the board is selected and deleted", async ({ page, problems, account }) => {
+  await signIn(page, account);
+  await page.goto("/applications");
+  const board = page.getByRole("region", { name: "Applications Board" });
+  const column = board
+    .locator("section")
+    .filter({ has: page.locator("h2", { hasText: "Applied" }) });
+  const others = async () =>
+    (await account.mine("GET", "/applications")).filter((one) => one.stage !== "applied").length;
+  const kept = await others();
+  await expect(column.locator("li").first()).toBeVisible();
+  await column.getByRole("checkbox", { name: "Select All in Applied" }).click();
+  await page.getByRole("toolbar").getByRole("button", { name: "Delete" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Delete/ })
+    .click();
+  await expect(column.locator("li")).toHaveCount(0);
+  expect(await others()).toBe(kept);
+  expect(problems).toEqual([]);
+});
+
 test("the swipe page queues, skips and takes back", async ({ page, problems, account }) => {
   await signIn(page, account);
   const queued = async () => {

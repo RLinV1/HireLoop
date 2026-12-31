@@ -159,8 +159,8 @@ export function FilterBar({
           not it shows, so a pick never pushes a dropdown out. */}
       <div className={cn("@container flex items-center gap-2", SELECTION_ROW)}>
         {/* The picked rows' bar, over this row while any is picked
-            (./pick.tsx); the list's alone, as the grid has no boxes. */}
-        {query.view === "list" && <TrackerSelectionBar />}
+            (./pick.tsx); the grid has no boxes. */}
+        {query.view !== "grid" && <TrackerSelectionBar />}
         <SortMenu
           value={query.sort}
           options={SORT_OPTIONS}

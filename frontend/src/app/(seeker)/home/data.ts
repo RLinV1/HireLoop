@@ -176,14 +176,14 @@ export async function getHeadline(): Promise<Record<RangeKey, HomeStat[]>> {
       value: inProgress,
       previous: null,
       note: "Not applied to yet",
-      href: "/applications?stage=in_progress",
+      href: "/applications?view=list&stage=in_progress",
     },
     {
       key: "applied",
       label: "Applied",
       value: applications[range][0],
       previous: applications[range][1],
-      href: "/applications?stage=applied",
+      href: "/applications?view=list&stage=applied",
     },
     {
       key: "interviewing",
@@ -191,7 +191,7 @@ export async function getHeadline(): Promise<Record<RangeKey, HomeStat[]>> {
       value: interviewing,
       previous: null,
       note: "Right now",
-      href: "/applications?stage=interviewing",
+      href: "/applications?view=list&stage=interviewing",
     },
   ];
 
