@@ -1,14 +1,14 @@
 """
 How long HireLoop keeps each kind of data, and the purge that enforces it
-(KAN-482). RETENTION is the one place a period lives: the daily job
-(app/scripts/purge_old_data.py, run by .github/workflows/retention-purge.yml)
-reads it, and the privacy policy's retention section quotes the same
-numbers (KAN-474). Change a period here and in the policy together.
+(KAN-482). RETENTION is the one place a period lives: the purge
+(app/scripts/job_refresh.py, `clean_up`, after each round of the stack's
+`jobs` service; app/scripts/purge_old_data.py by hand) reads it, and the
+privacy page says the same (KAN-474). Change a period here and there together.
 
 A rule can keep the rows of HireLoop's own developers (keep_developers,
 KAN-1048): the accounts on DESKTOP_APP_DEVELOPERS, matched as deps.listed
 matches them, by sign-in email or account id. The purge reads the list from
-its own environment, so the workflow passes it; with no list it keeps no
+its own environment; with no list it keeps no
 one's rows.
 
 The purge logs and returns how many rows it deleted per table, never their
