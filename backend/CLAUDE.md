@@ -206,6 +206,12 @@ Layers, from the outside in. Keep them apart.
   the last two weeks (`in_window()` in `app/queries/jobs/filters.py`,
   `RECENT_DAYS` in `app/scraper/constants.py`); `LISTED` itself has no date
   limit, so an older open job stays reachable by id.
+- **One student never closes a shared job for everyone.** A batch tab's
+  closed report (`POST .../finish`, outcome `closed`) skips that student's
+  application and adds a `closed_reports` row; the posting closes only once
+  `CLOSED_REPORTS` (2) different students have said so
+  (`auto_apply/queries.py`, `close_posting`). Before this, any student with
+  the job queued could hide it from every Jobs page.
 - **Identity fields load through `services/identity.py`.** A resume header
   prints them as display; they never become model input there.
 - **No identity data reaches a model.** Prompts get placeholders. Tests
