@@ -402,5 +402,31 @@
     return (results || []).some((r) => r.d && r.d.el && written.has(r.d.el) && /\[[^\]\n]{1,80}\]/.test(boxText(r.d.el)));
   }
 
-  return { show, remove, answerAll, holdsWritten, holdsGaps, isFollowUp, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
+  const LINK = /\bhttps?:|\bwww\.|\b(?!(?:asp|ado|vb|ml|socket)\.(?:net|io)\b)[a-z0-9-]+\.(?:com|org|net|edu|gov|io|ai|app|dev|co|me|ly|gg|gl|link|info|biz|site|online|shop|xyz|top)\b/i;
+  const EMAIL = /[^\s@]@[^\s@]/;
+  const PHONE = /(?<![\d,.])(?:\+?\d{1,3}[\s.-]*)?\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}(?!\d)/;
+  const COPIED_WORDS = 12;
+
+  const wordsOf = (words) => ` ${(String(words || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(" ")} `;
+
+  function copied(el, label, page) {
+    const answer = wordsOf(boxText(el));
+    const words = answer.trim().split(" ");
+    if (words.length < COPIED_WORDS) return false;
+    let rest = wordsOf(page);
+    if (!("value" in el)) rest = rest.replace(answer, " | ");
+    const asked = wordsOf(label);
+    if (asked.trim()) rest = rest.split(asked).join(" | ");
+    return words.some((_, i) => i + COPIED_WORDS <= words.length && rest.includes(` ${words.slice(i, i + COPIED_WORDS).join(" ")} `));
+  }
+
+  function holdsOdd(results, pageText) {
+    const drafted = (results || []).filter((r) => r.d && r.d.el && written.has(r.d.el) && boxText(r.d.el));
+    if (drafted.some((r) => [LINK, EMAIL, PHONE].some((sign) => sign.test(boxText(r.d.el))))) return true;
+    if (!drafted.length) return false;
+    const page = pageText();
+    return drafted.some((r) => copied(r.d.el, r.d.label, page));
+  }
+
+  return { show, remove, answerAll, holdsWritten, holdsGaps, holdsOdd, isFollowUp, draftSize, pickWriter, noWriterNote, botCheck, written, HOST_ID };
 });
