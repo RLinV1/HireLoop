@@ -650,7 +650,6 @@ export function OnboardingForm({
       // the API before a dropped connection, sent again on retry. Not a
       // reason to keep the student here.
       if (uploadError && !duplicateOf) return fail(uploadError);
-      if (saved && changesExisting(saved.bank?.changes)) setRead(saved);
       setSavedResume(resume!.name);
       setResumePlan("upload");
       setToured(false);
@@ -659,6 +658,7 @@ export function OnboardingForm({
       // AN UPLOAD STAYS THE FILE ALONE (Raymond, 2026-12-26), with no copy
       // and no editor: the student just checked its reading, so setup goes on.
       if (uploadedId) setMade({ uploaded_resume_id: uploadedId });
+      if (saved && changesExisting(saved.bank?.changes)) setRead(saved);
       pickResume(null);
       setBusy(null);
       setReplacing(false);
