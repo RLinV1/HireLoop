@@ -26,6 +26,26 @@ others carry on.
   dates before the last two weeks is not kept.
 - Unknown tenant, or the right one on the wrong `wd{N}`: a 422, read as "no such
   board". A careers site that does not exist: a 404.
+- **A `-` in the host is a `_` in the tenant's own name** (`_parts`, `api_tenant`): the host
+  is `sallie-mae.wd5`, the API path `/wday/cxs/sallie_mae/`. Asked for `sallie-mae` it answers
+  the same 422 as a tenant that is gone. Until 2026-12-31 that hid every hyphenated tenant
+  that was tried, 10 of the 44 boards a run called "no such board".
+
+## A board that is gone has usually moved
+
+Workday moves tenants to newer data centers and the old address answers 422 with no
+redirect. Of 34 boards that were really gone on 2026-12-30, 18 had the same tenant and
+site name elsewhere: from `wd1` and `wd5` on `wd115` (11) or `wd504` (6), and from `wd3` on
+`wd116` (1). To find one, in this order:
+
+1. The company's own careers page: its Workday link, or an "introduce yourself" link.
+2. `nslookup {tenant}.myworkdayjobs.com`: for some tenants it is an alias that names the
+   current data center (NXP's named `wd116`), at no request to Workday.
+3. `commoncrawl-boards.json`, which can hold the old and the new address.
+
+Then read the new host's robots.txt before the list: Insmed's and Netflix's new sites
+forbid it. Ask one host at a time: two scripts at once set off the bot check on
+`wd115` and `wd504` within a minute.
 
 ## The window read
 
@@ -128,8 +148,8 @@ tried 6 or 7 times, so none was waiting its turn):
 | 1 | Its count ran 2 over its list (Corewell Health) | Yes, since a count within 1 in 500 passes |
 
 A board that is gone ("no such board") was counted as read, since its second such answer
-is a complete read with nothing open. All 44 that GitHub's run of 2026-12-30 found gone
-were. The worker logs the reason now, and Scrape Health counts them as gone.
+is a complete read with nothing open. Of the 44 that GitHub's run of 2026-12-30 found gone,
+34 were (above). The worker logs the reason now, and Scrape Health counts them as gone.
 
 **429s are random here, not a matter of speed.** On 2026-12-22, 20 boards asked
 3 s apart from a home network gave 13 answers and 7 refusals with no

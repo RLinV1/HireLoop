@@ -321,7 +321,7 @@ PROVIDER = Provider(
     # What a Workday careers page itself calls: a POST of a search, answered 20
     # postings at a time. Not a documented public API (an accepted risk, like
     # Workable's per-posting page). `token` is "{tenant}.{wd}/{site}".
-    listing_url="https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs",
+    listing_url="https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{api_tenant}/{site}/jobs",
     read=workday,
     # {tenant}.wd{N}.myworkdayjobs.com/{locale}/{site}/job/..., whose token is
     # "{tenant}.wd{N}/{site}": all three are needed to reach the board. The
@@ -336,7 +336,7 @@ PROVIDER = Provider(
     # Workday's list has the title, the place and a relative date; the
     # description, the exact date and the job type are on the posting's own
     # record. `job_id` is the posting's path ("/job/China-Shanghai/..._JR2024692").
-    job_url="https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}{job_id}",
+    job_url="https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{api_tenant}/{site}{job_id}",
     describe=describe_workday,
     paged=True,
     page_date=True,
@@ -363,5 +363,5 @@ PROVIDER = Provider(
     # The careers site's settings, as JSON: what its header draws from. Its logo
     # (`/{site}/assets/logo`) is the site's banner, not a square -- NVIDIA's is
     # 1200x627 -- so only the website it names is read (no `logo_pattern`).
-    logo_page="https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/approot",
+    logo_page="https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{api_tenant}/{site}/approot",
 )

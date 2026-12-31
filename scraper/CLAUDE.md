@@ -469,7 +469,9 @@ you keep it**, by hand. Postings themselves are always read from the employer.
 - **To retire a board, delete its row and add `"ats/token": {"decision":
   "rejected"}` to `discovery-review.json`** in the same change. Deleting the row
   alone is not enough: discovery would propose it again. Dead boards need no
-  retiring; they rest by themselves.
+  retiring; they rest by themselves. One that moved does: replace its row, once the
+  new board is proved the company's (`docs/workday.md`, "A board that is gone has
+  usually moved").
 - `discovery-review.md` is generated from that ledger; never hand-edit it.
 
 How to run discovery by hand, and its rules: `docs/discovery.md`.

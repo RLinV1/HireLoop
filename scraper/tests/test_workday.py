@@ -204,6 +204,20 @@ def board_pages(monkeypatch, pages: dict) -> list:
 
 
 class TestTokens:
+    def test_a_hyphen_in_the_host_is_an_underscore_in_the_tenant(self) -> None:
+        token = "sallie-mae.wd5/careers"
+        api = "https://sallie-mae.wd5.myworkdayjobs.com/wday/cxs/sallie_mae/careers"
+        assert providers.listing_url("workday", token) == f"{api}/jobs"
+        assert providers.job_url("workday", token, "/job/Newark-DE/X_R1") == (
+            f"{api}/job/Newark-DE/X_R1"
+        )
+        assert providers.PROVIDERS["workday"].logo_page.format(
+            **providers.registry._parts("workday", token)
+        ) == (f"{api}/approot")
+        assert "https://sallie-mae.wd5.myworkdayjobs.com/careers/" in providers.robots_urls(
+            "workday", token
+        )
+
     def test_a_token_names_tenant_data_centre_and_site(self) -> None:
         assert providers.listing_url("workday", "nvidia.wd5/nvidiaexternalcareersite") == (
             "https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/nvidiaexternalcareersite/jobs"
