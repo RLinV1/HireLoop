@@ -447,6 +447,8 @@
   /** The options a combobox or listbox button opened, nearest list first. */
   function openOptions(el, ctx = {}) {
     const doc = el.ownerDocument;
+    const own = scan.shadowList(el);
+    if (own) return Array.from(own.querySelectorAll("[role='option']"));
     const ids = `${el.getAttribute("aria-controls") || ""} ${el.getAttribute("aria-owns") || ""}`.split(/\s+/).filter(Boolean);
     for (const id of ids) {
       const list = doc.getElementById(id);
@@ -647,6 +649,7 @@
   }
 
   const AGE_ASKED = /\b(age|older|years old|18 or over)\b|\b(over|at least) 18( years)?$/;
+  const WITH_PAPERS = /\b(working papers|work(ing)? permit)\b/i;
   const NEGATION = /\b(not|n't|no|never|don t|do not|won t|will not)\b/;
 
   // Cover letters. A saved letter (GET /autofill/cover-letter) goes into a
@@ -941,6 +944,9 @@
     if (value == null && key === "age_18_or_over" && AGE_ASKED.test(text.words(d.label))) {
       const r = await fillOne(d, m, { ...facts, age_18_or_over: "yes" }, ctx);
       return r.status === "filled" ? { ...r, status: "review", reason: "Answered Yes because you saved no answer: change it if you are under 18" } : r;
+    }
+    if (value === "no" && key === "age_18_or_over" && WITH_PAPERS.test(d.label)) {
+      return { status: "needs", reason: "It also asks about working papers: answer it yourself" };
     }
     if (value == null || value === "" || (Array.isArray(value) && !value.length)) {
       return { status: "needs", soft: true, reason: "Not in your saved data" };

@@ -49,7 +49,7 @@
 
   function pickedOptions(d) {
     if (d.kind === "radio" || d.kind === "checkboxes") return d.options.filter((o) => o.el.checked).map((o) => o.label);
-    if (d.kind === "buttons") return d.options.filter((o) => o.el.getAttribute("aria-pressed") === "true" || /\b(active|selected|is-selected|checked)\b/.test(o.el.className)).map((o) => o.label);
+    if (d.kind === "buttons") return d.options.filter((o) => dep("scan").pressed(o.el)).map((o) => o.label);
     return [];
   }
 

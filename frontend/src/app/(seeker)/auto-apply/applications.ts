@@ -11,6 +11,7 @@ import type { JobListing } from "../jobs/listings";
 import type { SentResume } from "@/lib/sent-resume-actions";
 
 import type { ApplicationStage, RunStage } from "./actions";
+import type { Offer } from "../applications/offers";
 
 /**
  * The signed-in seeker's applications, from the API's auto apply routes
@@ -31,10 +32,12 @@ export type Application<Stage extends ApplicationStage = ApplicationStage> = {
   applied_at: string | null;
   /** The student's own day to apply by, "YYYY-MM-DD" (KAN-429), or null. */
   apply_by?: string | null;
+  notes?: string | null;
   follow_up_dismissed_at?: string | null;
   /** When the job posting stops taking applications, an ISO instant, where
    *  it says; null for most scraped postings. */
   closes_at?: string | null;
+  offer?: Offer | null;
   /** False once the job posting has closed; its page is gone. */
   open: boolean;
   description?: string | null;

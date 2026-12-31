@@ -12,7 +12,8 @@ public GitHub lists name (`app.scraper.lists`; JOBS_LISTS=0 turns it off).
 Then it reads the postings behind list jobs that have no description yet
 (`app.scraper.descriptions.describe_lists`). Then it tells the followers
 of a company about its new jobs (`app.services.company_follows`). Then it fills in the logos of jobs that have none (`app.scraper.logo_backfill`;
-COMPANY_LOGOS=0 turns it off). Then it reads Tailor's keywords for up to
+COMPANY_LOGOS=0 turns it off). Then it deletes rows past their period
+(`app.services.retention`). Then it reads Tailor's keywords for up to
 JOBS_KEYWORDS_PER_ROUND postings that have none.
 
 **The keyword step is local only.** It asks one endpoint, the Ollama at
@@ -58,6 +59,7 @@ import os
 import signal
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.llm import LLM
 from workit_scout.settings import Endpoint
 
@@ -70,6 +72,7 @@ from app.scraper.worker import run_cycle
 from app.scripts.import_jobs import KEYWORDS_PER_RUN, _extract_keywords, retag
 from app.services.company_follows import notify_followers
 from app.services.local_models import OLLAMA_TEMPERATURE
+from app.services.retention import purge
 
 logger = logging.getLogger("job_refresh")
 
@@ -145,6 +148,13 @@ def lists_on() -> bool:
     return os.environ.get("JOBS_LISTS", "").strip().lower() not in {"0", "off", "false", "no"}
 
 
+async def clean_up(engine) -> int:
+    async with AsyncSession(engine) as db:
+        counts = await purge(db)
+        await db.commit()
+    return sum(count or 0 for count in counts.values())
+
+
 async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> dict:
     """One scrape cycle, then the public lists, then keywords. Returns the
     cycle's summary, with the lists' under "lists" and the number of postings
@@ -189,6 +199,10 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
                 summary["logos"] = await backfill_logos(engine)
             except Exception:
                 logger.exception("Filling in company logos failed")
+            try:
+                summary["old_rows_deleted"] = await clean_up(engine)
+            except Exception:
+                logger.exception("Deleting rows past their period failed")
         if keywords_limit and not summary.get("lease_held"):
             async with engine.connect() as conn:
                 if await local_on(conn):

@@ -52,6 +52,17 @@ class ApplyByChange(BaseModel):
     apply_by: datetime.date | None
 
 
+class NotesChange(BaseModel):
+    """PUT .../applications/{job_id}/notes: the applicant's own notes, whole."""
+
+    notes: str = Field(max_length=5000)
+
+    @field_validator("notes")
+    @classmethod
+    def _no_nul(cls, value: str) -> str:
+        return value.replace("\x00", "")
+
+
 class StageSet(BaseModel):
     """The application's stage after a change."""
 
@@ -135,6 +146,11 @@ class EventResponse(BaseModel):
     created_at: datetime.datetime
     # When the student first read the email; null is unread (KAN-427)
     read_at: datetime.datetime | None = None
+
+
+class EmailCounts(BaseModel):
+    total: int
+    unread: int
 
 
 class EmailsRead(BaseModel):

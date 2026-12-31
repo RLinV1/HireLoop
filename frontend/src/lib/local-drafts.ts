@@ -39,6 +39,8 @@ export const QUEUE_GROUP_KEY = `${PREFIX}auto-apply-group`;
 export const RESUMES_GROUP_KEY = `${PREFIX}resumes-group`;
 
 /** The resume editor's zoom, a percent of the page's printed size. */
+export const SHORTCUTS_KEY = `${PREFIX}keyboard-shortcuts`;
+
 export const EDITOR_ZOOM_KEY = `${PREFIX}editor-zoom`;
 
 /** What a Tailor run changed, for the editor's per-line Revert controls. */

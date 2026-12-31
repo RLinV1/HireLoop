@@ -74,6 +74,7 @@ function ApplicationCard({
     <Card
       as="li"
       padding="none"
+      data-shortcut-row
       // Rises in after the cards before it and lifts under the pointer.
       className="hover:border-ink-meta hover:shadow-lift ease-glide animate-rise @container relative transition-[box-shadow,border-color] duration-200"
       style={{ animationDelay: `${delay}ms` }}

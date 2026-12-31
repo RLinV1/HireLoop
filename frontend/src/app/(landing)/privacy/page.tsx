@@ -65,6 +65,11 @@ export default function PrivacyPage() {
         stack (a self-hosted Supabase). The live site runs on Google Cloud, which also keeps its
         daily backups for 7 days.
       </p>
+      <p>
+        Some records are deleted by themselves: notifications you have read, the log of how each
+        upload was read and the extension&apos;s record of each fill after 90 days, daily usage
+        counts after 30 days, and problem reports about a fill after a year.
+      </p>
 
       <h2>How Secrets Are Protected</h2>
       <ul>

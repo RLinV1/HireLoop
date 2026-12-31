@@ -253,6 +253,7 @@ export type UpNextItem = TrackerEvent;
 const KIND_ORDER: EventKind[] = [
   "interview",
   "assessment",
+  "answer-by",
   "offer",
   "apply-by",
   "closes",

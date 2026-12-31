@@ -33,8 +33,8 @@ test("a byte order mark, the columns and CRLF rows", () => {
   assert.equal(csv.charCodeAt(0), 0xfeff);
   assert.equal(
     csv.slice(1),
-    "Company,Title,Location,Stage,Saved,Applied,Link,Resume Sent\r\n" +
-      "Acme,Engineer,,In Progress,2026-10-07,,,\r\n",
+    "Company,Title,Location,Stage,Saved,Applied,Link,Resume Sent,Notes\r\n" +
+      "Acme,Engineer,,In Progress,2026-10-07,,,,\r\n",
   );
 });
 
@@ -47,11 +47,12 @@ test("every field, with dates on the viewer's own day", () => {
       places: ["Austin, TX", "Remote"],
       postingHref: "https://example.com/apply",
       sentResume: { id: "r", name: "Main Résumé", format: "pdf" },
+      notes: "Lee referred me\n$55/hour",
     }),
   ])[1];
   assert.equal(
     row,
-    'Acme,Engineer,"Austin, TX; Remote",Applied,2026-10-07,2026-10-08,https://example.com/apply,Main Résumé',
+    'Acme,Engineer,"Austin, TX; Remote",Applied,2026-10-07,2026-10-08,https://example.com/apply,Main Résumé,"Lee referred me\n$55/hour"',
   );
 });
 

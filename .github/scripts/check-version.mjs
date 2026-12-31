@@ -15,12 +15,22 @@ const lookup = (json, jsonpath) => {
   throw new Error(`unknown jsonpath ${jsonpath}`);
 };
 
+const marked = (file) =>
+  readFileSync(path.resolve(file), "utf8")
+    .split("\n")
+    .filter((line) => line.includes("x-release-please-version"))
+    .map((line) => line.match(/\d+\.\d+\.\d+/)?.[0]);
+
 const checks = [
   { path: "package.json", jsonpath: "$.version" },
   ...config.packages["."]["extra-files"],
 ];
 const wrong = checks
-  .map((c) => ({ ...c, found: lookup(read(c.path), c.jsonpath) }))
+  .flatMap((c) =>
+    c.type === "generic"
+      ? marked(c.path).map((found) => ({ ...c, found }))
+      : [{ ...c, found: lookup(read(c.path), c.jsonpath) }],
+  )
   .filter((c) => c.found !== expected);
 
 const whatsNew = "frontend/src/lib/whats-new.json";
@@ -33,7 +43,7 @@ if (wrong.length) {
     `Version ${expected} expected (.release-please-manifest.json). Found:`,
   );
   for (const w of wrong)
-    console.error(`  ${w.path} ${w.jsonpath} = ${w.found}`);
+    console.error(`  ${w.path} ${w.jsonpath ?? "marked line"} = ${w.found}`);
   process.exit(1);
 }
 console.log(`All ${checks.length + 1} version fields are ${expected}.`);

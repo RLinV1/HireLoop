@@ -1,0 +1,5 @@
+- [x] Read and fill drawn radio buttons, nameless radio buttons and shadow-root drop-downs
+- [x] Save and fill the weekend, weeknight, overtime and current employer answers
+- [x] Match ADP's start date, working papers and close relationship wordings
+- [x] Hide the AI button and its note under the page's own fixed bars
+- [x] Tests, docs and session note

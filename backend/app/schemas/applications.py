@@ -70,6 +70,9 @@ class AddByLink(BaseModel):
     instead and a saved one moves there; any other stage stays. `started`
     goes with `track_only` only (422 otherwise).
 
+    `imported` (the Tracker's Import CSV) counts a new job against the import's
+    own daily cap. It goes with `track_only` only.
+
     `description` is the job's text as this student sent it, plain text and
     never HTML to render. It stays on their own application (ADR 0008)."""
 
@@ -78,6 +81,7 @@ class AddByLink(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
     track_only: bool = False
     started: bool = False
+    imported: bool = False
     description: str | None = Field(default=None, max_length=60_000)
 
     @field_validator("description")
@@ -91,6 +95,8 @@ class AddByLink(BaseModel):
     def _started_is_tracking(self) -> "AddByLink":
         if self.started and not self.track_only:
             raise ValueError("started goes with track_only")
+        if self.imported and not self.track_only:
+            raise ValueError("imported goes with track_only")
         return self
 
     @field_validator("url")
@@ -126,6 +132,18 @@ class ChooseResume(BaseModel):
         return self
 
 
+class OfferDetails(BaseModel):
+    """What the applicant typed about an offer, to compare it with others."""
+
+    base_pay: float | None = Field(default=None, ge=0, le=10_000_000, allow_inf_nan=False)
+    pay_per: Literal["year", "hour"] = "year"
+    bonus: float | None = Field(default=None, ge=0, le=10_000_000, allow_inf_nan=False)
+    location: str | None = Field(default=None, max_length=200, pattern=r"^[^\x00]*$")
+    start_on: datetime.date | None = None
+    answer_by: datetime.date | None = None
+    notes: str | None = Field(default=None, max_length=2000, pattern=r"^[^\x00]*$")
+
+
 class Application(BaseModel):
     """One job in the applicant's auto apply list: the job posting as the Jobs
     page's card has it, and where its application stands."""
@@ -139,6 +157,7 @@ class Application(BaseModel):
     # The student's own day to apply by (KAN-429), the Calendar's Apply by;
     # null while none is set.
     apply_by: datetime.date | None = None
+    notes: str | None = None
     # When the job posting stops taking applications, where it says
     # (KAN-429, the Calendar's Application Closes): a company's own job sets
     # it; a scraped one rarely publishes one.
@@ -150,6 +169,7 @@ class Application(BaseModel):
     # their labels (Settings > Auto Apply).
     ticked_consents: list[str] = []
     follow_up_dismissed_at: datetime.datetime | None = None
+    offer: OfferDetails | None = None
     # False once the job posting has closed: the extension skips it. True
     # on a job a student added (KAN-515), which is open though no feed lists it.
     open: bool

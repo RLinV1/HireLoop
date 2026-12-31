@@ -1,3 +1,5 @@
+import { publicSetting } from "./public-settings.ts";
+
 /**
  * Where a company's logo comes from (KAN-442). A plain module, not
  * `company-logo.tsx`'s: a server module builds a job's sources too, and it
@@ -39,7 +41,7 @@ export function jobLogo(job: {
  *  tile moves on to the next source; its default is a made-up lettermark.
  *  Null without the client ID (the default). */
 function brandfetchLogo(domain: string | null | undefined): string | null {
-  const client = process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID;
+  const client = publicSetting("NEXT_PUBLIC_BRANDFETCH_CLIENT_ID");
   if (!domain || !client) return null;
   return `${BRANDFETCH}${encodeURIComponent(domain)}/fallback/404/icon?c=${encodeURIComponent(client)}`;
 }

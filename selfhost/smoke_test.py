@@ -135,7 +135,17 @@ def main():
 
     check("API /health", lambda: get_ok(api + "/health") and "")
     check("API /health/db", lambda: get_ok(api + "/health/db") and "")
-    check("Web root", lambda: get_ok(web + "/", want=(200,)) and "")
+
+    def web_settings():
+        site = env.get("SITE_URL") or "http://localhost:3000"
+        for page in ("/", "/login"):
+            html = str(get_ok(web + page))
+            assert ".invalid" not in html, f"{page} still holds a placeholder setting"
+            assert "window.hireloopSettings" in html, f"{page} has no settings script"
+            assert f'content="{site.rstrip("/")}/' in html, f"{page} has no share image at {site}"
+        return ""
+
+    check("Web pages hold this stack's settings", web_settings)
     check("Supabase auth health", lambda: get_ok(sb + "/auth/v1/health", sb_headers) and "")
     check("Web sign-in page", lambda: get_ok(web + "/login") and "")
     check("Web sign-up page", lambda: get_ok(web + "/signup") and "")

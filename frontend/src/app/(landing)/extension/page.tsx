@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { EXTENSION_INSTALL_URL } from "@/lib/autofill-extension";
 import { cn } from "@/lib/cn";
 
 import { SecondaryButton } from "../buttons";
@@ -51,7 +50,7 @@ export default function ExtensionPage() {
           your Auto Apply queue for you.
         </p>
         <div className="mt-8 flex justify-center">
-          <SecondaryButton href={EXTENSION_INSTALL_URL} size="lg">
+          <SecondaryButton href="/extension-setup" size="lg">
             Add to Chrome
           </SecondaryButton>
         </div>

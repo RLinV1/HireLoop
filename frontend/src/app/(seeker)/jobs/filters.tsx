@@ -17,6 +17,7 @@ import {
   facetsOn,
   FILTER_KEYS,
   filterEntries,
+  filtersQuery,
   isFiltered,
   JOB_TYPE_OPTIONS,
   NO_FILTERS,
@@ -28,9 +29,12 @@ import {
   SORT_OPTIONS,
   sortHref,
   type Sort,
+  queryParams,
+  readFilters,
 } from "./filter-query";
 import { AllFiltersPanel } from "./all-filters";
 import { useFeedTransition } from "./feed-transition";
+import { SavedSearches } from "./saved-searches";
 import type { JobFacets, JobLocationOption } from "./listings";
 
 /**
@@ -499,14 +503,15 @@ export function JobFilters({
           every facet, and Salary, Start Date and Date Posted, which the row has no
           room for. */}
       {/* Sort is always in the row, first, so on the Jobs page each facet steps
-          out one place sooner: Sort takes Location's place on a phone. */}
+          out one place sooner: Sort takes Location's place on a phone. Saved
+          Searches (44px with its gap) moves each step out 2.75rem more. */}
       {shownSort && <SortMenu value={shownSort} options={SORT_OPTIONS} onChange={applySort} />}
       {sort ? (
         <>
-          {facet.location("hidden @min-[26.75rem]:flex")}
-          {facet.role("hidden @min-[36.25rem]:flex")}
-          {facet.workplace("hidden @min-[46.25rem]:flex")}
-          {facet.jobType("hidden @min-[55.75rem]:flex")}
+          {facet.location("hidden @min-[29.5rem]:flex")}
+          {facet.role("hidden @min-[39rem]:flex")}
+          {facet.workplace("hidden @min-[49rem]:flex")}
+          {facet.jobType("hidden @min-[58.5rem]:flex")}
         </>
       ) : (
         <>
@@ -546,6 +551,12 @@ export function JobFilters({
         onClick={() => setAllFiltersOpen(true)}
         className={cn("shrink-0", !filtered && "ml-auto")}
       />
+      {sort && (
+        <SavedSearches
+          current={filtersQuery(shown).slice(1)}
+          onPick={(query) => apply(readFilters(queryParams(query)))}
+        />
+      )}
 
       <AllFiltersPanel
         open={allFiltersOpen}

@@ -233,7 +233,8 @@ BEFORE_APPLIED = (
 )
 
 # The stages that keep a job on the Jobs page (JobFilters.tracked_by): a job
-# auto apply holds is still the student's to see there. Every other stage
+# auto apply holds is still the student's to see there. A skipped one (Not
+# Interested, a left swipe) is on neither. Every other stage
 # is on the Tracker instead: saved (the Save button and every
 # Tailor run, KAN-217), in_progress and applied and after. Asked as NOT IN
 # these, as BEFORE_APPLIED is, and for the same reason. A new stage before
@@ -241,7 +242,6 @@ BEFORE_APPLIED = (
 ON_THE_JOBS_PAGE = (
     application_stage.queued,
     application_stage.needs_you,
-    application_stage.skipped,
 )
 
 

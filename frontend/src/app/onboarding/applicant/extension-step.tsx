@@ -6,18 +6,17 @@ import { CheckIcon, ExternalLinkIcon, ToolbarPinIcon } from "@/components/icons"
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { extensionState, type ExtensionState } from "@/lib/autofill-extension";
+import { usePublicSetting } from "@/lib/use-public-setting";
 
 /**
  * Where the student adds the HireLoop extension (KAN-378). Unset until the
  * extension has a Chrome Web Store listing; the step then links to
- * /extension-setup, which has the download.
+ * /extension-setup, which has the download, and the wizard makes Skip Setup
+ * its main button (./onboarding-form).
  */
-const INSTALL_URL = process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL;
-
-/** Whether the step can offer the extension at all. Without a listing Next
- *  can never turn on, so the wizard makes Skip Setup its main button
- *  (./onboarding-form). */
-export const CAN_INSTALL = Boolean(INSTALL_URL);
+export function useInstallUrl(): string | undefined {
+  return usePublicSetting("NEXT_PUBLIC_EXTENSION_INSTALL_URL");
+}
 
 /** How often the step asks the extension again, so it sees an install or a pin without a reload. */
 const POLL_MS = 1500;
@@ -53,6 +52,7 @@ export function useExtensionState(active: boolean): ExtensionState | null {
  * away on any form; Chrome has no way for a page to pin it.
  */
 export function ExtensionStep({ state }: { state: ExtensionState | null }) {
+  const installUrl = useInstallUrl();
   const installed = state?.installed === true;
   const pinned = installed ? state.pinned : null;
   return (
@@ -72,9 +72,9 @@ export function ExtensionStep({ state }: { state: ExtensionState | null }) {
               permission before it runs. Then it creates accounts, signs in and submits for you. A
               form with a CAPTCHA or a question it can&apos;t answer waits for you.
             </p>
-            {INSTALL_URL ? (
+            {installUrl ? (
               <ButtonLink
-                href={INSTALL_URL}
+                href={installUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 variant="secondary"
