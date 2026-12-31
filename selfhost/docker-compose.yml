@@ -145,7 +145,7 @@ services:
 
   # Supabase Storage on the local disk (storage-data volume).
   storage:
-    image: supabase/storage-api:v1.112.46
+    image: supabase/storage-api:v1.112.49
     restart: unless-stopped
     depends_on:
       db:
@@ -179,7 +179,7 @@ services:
 
   # Makes the Resume and Avatar buckets, then exits.
   supabase-buckets:
-    image: supabase/storage-api:v1.112.46
+    image: supabase/storage-api:v1.112.49
     restart: "no"
     depends_on:
       storage:
