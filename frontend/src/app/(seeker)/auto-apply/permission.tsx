@@ -43,7 +43,10 @@ export function AutoApplyPermission({ children }: { children: ReactNode }) {
 
   const ask = useCallback(async () => {
     const settings = await getAutoApplySettings();
-    if (settings === null || settings.enabled) return true;
+    // Only a read that says it is on skips the question: a failed read
+    // (null) asks, and Allow saves it, so the switch never shows On while
+    // the server still has it off.
+    if (settings?.enabled) return true;
     answer.current?.(false);
     setError(null);
     setOpen(true);
