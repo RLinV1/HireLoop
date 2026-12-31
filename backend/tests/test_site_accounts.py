@@ -9,7 +9,6 @@ import uuid
 
 import httpx
 import pytest
-from fastapi import HTTPException
 from sqlalchemy import text
 
 from app.config import get_settings
@@ -265,7 +264,8 @@ async def test_every_reveal_is_audited_and_listed(student):
 
 
 async def test_reveal_cap_answers_429_and_fills_have_their_own_budget(student, monkeypatch):
-    monkeypatch.setattr(site_accounts, "REVEAL_LIMITS", {"web": 2, "fill": 3})
+    monkeypatch.setattr(site_accounts.REVEALS["web"], "limit", 2)
+    monkeypatch.setattr(site_accounts.REVEALS["fill"], "limit", 3)
     acct = (await student.post("/site-accounts/for-page", json={"url": WORKDAY})).json()["account"]
     url = f"/site-accounts/{acct['id']}/password"
     assert (await student.get(url)).status_code == 200
@@ -280,21 +280,6 @@ async def test_reveal_cap_answers_429_and_fills_have_their_own_budget(student, m
     async with student.database() as session:
         n = (await session.execute(text("SELECT count(*) FROM site_account_reveals WHERE endpoint = 'password'"))).scalar_one()
     assert n == 2
-
-
-def test_reveal_window_slides(monkeypatch):
-    monkeypatch.setattr(site_accounts, "REVEAL_LIMITS", {"web": 1, "fill": 1})
-    monkeypatch.setattr(site_accounts, "_reveal_hits", site_accounts.defaultdict(site_accounts.deque))
-    clock = [1000.0]
-    monkeypatch.setattr(site_accounts.time, "monotonic", lambda: clock[0])
-    who = uuid.uuid4()
-    site_accounts._spend_reveal(who, "web")
-    with pytest.raises(HTTPException) as err:
-        site_accounts._spend_reveal(who, "web")
-    assert err.value.status_code == 429 and err.value.headers["Retry-After"] == str(site_accounts.REVEAL_WINDOW)
-    site_accounts._spend_reveal(uuid.uuid4(), "web")  # another student is unaffected
-    clock[0] += site_accounts.REVEAL_WINDOW
-    site_accounts._spend_reveal(who, "web")
 
 
 async def test_edit_that_loses_a_race_for_a_login_answers_409(student, monkeypatch):

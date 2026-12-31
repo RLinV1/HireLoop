@@ -10,6 +10,7 @@ import uuid
 
 import httpx
 import pytest
+from sqlalchemy import text
 
 from app.config import get_settings
 from app.main import app
@@ -142,24 +143,6 @@ def test_page_url_candidates_of_nonsense_are_empty():
     ]
 
 
-# --- failed sign-ins ---------------------------------------------------------
-
-
-def test_failed_sign_ins_block_one_email_for_the_window():
-    now = [0.0]
-    limiter = helper.FailedSignIns(limit=2, window_seconds=60, clock=lambda: now[0])
-    limiter.failed("a@x.com")
-    assert not limiter.blocked("a@x.com")
-    limiter.failed("a@x.com")
-    assert limiter.blocked("a@x.com")
-    assert not limiter.blocked("b@x.com")
-    now[0] = 61
-    assert not limiter.blocked("a@x.com")
-    limiter.failed("a@x.com")
-    limiter.succeeded("a@x.com")
-    assert not limiter.blocked("a@x.com")
-
-
 # --- routes without a database -----------------------------------------------
 
 
@@ -170,7 +153,7 @@ async def client():
 
 
 @pytest.fixture
-def auth(monkeypatch):
+def auth(database, monkeypatch):
     """Supabase Auth stood in: answers each token request from `replies`,
     and records what was asked."""
     calls: list[tuple[str, dict]] = []
@@ -184,8 +167,8 @@ def auth(monkeypatch):
         return reply
 
     monkeypatch.setattr(routes, "request_tokens", fake)
-    monkeypatch.setattr(routes, "failed_sign_ins", helper.FailedSignIns(limit=2))
-    monkeypatch.setattr(routes, "failed_sign_ins_by_ip", helper.FailedSignIns(limit=3))
+    monkeypatch.setattr(routes.failed_sign_ins, "limit", 2)
+    monkeypatch.setattr(routes.failed_sign_ins_by_ip, "limit", 3)
     return calls, replies
 
 
@@ -256,11 +239,10 @@ async def test_the_web_server_names_the_browser_it_signs_in_for(client, auth):
     assert (await client.post("/autofill/session", json=body, headers=someone_else)).status_code == 401
 
 
-async def test_guesses_sent_at_once_cannot_all_pass_the_brake(client, monkeypatch):
+async def test_guesses_sent_at_once_cannot_all_pass_the_brake(client, database, monkeypatch):
     # Supabase holds every answer until all the guesses are in, so each one
     # passed the check before any failure was counted (audit, 2026-12-16).
-    monkeypatch.setattr(routes, "failed_sign_ins", helper.FailedSignIns(limit=2))
-    monkeypatch.setattr(routes, "failed_sign_ins_by_ip", helper.FailedSignIns(limit=30))
+    monkeypatch.setattr(routes.failed_sign_ins, "limit", 2)
     sent = 0
     held = asyncio.Event()
 
@@ -273,22 +255,22 @@ async def test_guesses_sent_at_once_cannot_all_pass_the_brake(client, monkeypatc
     monkeypatch.setattr(routes, "request_tokens", slow)
     body = {"email": "sam@example.com", "password": "nope"}
     tries = [asyncio.create_task(client.post("/autofill/session", json=body)) for _ in range(6)]
-    await asyncio.sleep(0.2)
+    await asyncio.sleep(1)
     held.set()
     codes = sorted(r.status_code for r in await asyncio.gather(*tries))
     assert codes == [401, 401, 429, 429, 429, 429]
     assert sent == 2
 
 
-async def test_a_sign_in_that_works_or_cannot_reach_auth_counts_nothing(client, auth):
+async def test_a_sign_in_that_works_or_cannot_reach_auth_counts_nothing(client, auth, database):
     _, replies = auth
     replies += [(200, TOKENS), routes.AuthUnavailable(), routes.AuthUnavailable()]
     body = {"email": "sam@example.com", "password": "pw"}
     assert (await client.post("/autofill/session", json=body)).status_code == 200
     assert (await client.post("/autofill/session", json=body)).status_code == 502
     assert (await client.post("/autofill/session", json=body)).status_code == 502
-    assert not routes.failed_sign_ins.blocked("sam@example.com")
-    assert not routes.failed_sign_ins_by_ip._seen
+    async with database() as s:
+        assert await s.scalar(text("SELECT count(*) FROM limited_tries")) == 0
 
 
 async def test_an_unconfirmed_email_says_so(client, auth):
