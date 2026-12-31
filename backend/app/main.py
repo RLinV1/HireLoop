@@ -48,6 +48,7 @@ from app.routers.connector import added_router as connector_added_router
 from app.routers.connector import router as connector_router
 from app.routers.cover_letters import router as cover_letters_router
 from app.routers.documents import router as documents_router
+from app.routers.duplicates import router as duplicates_router
 from app.routers.education import router as education_router
 from app.routers.extension_config import router as extension_config_router
 from app.routers.feedback import router as feedback_router
@@ -194,6 +195,7 @@ app.include_router(sent_applications_router)
 app.include_router(uninstall_answers_router)
 app.include_router(waitlist_router)
 app.include_router(admin_accounts_router)
+app.include_router(duplicates_router)
 app.include_router(feedback_router)
 app.include_router(apply_app_router)
 app.include_router(education_router)

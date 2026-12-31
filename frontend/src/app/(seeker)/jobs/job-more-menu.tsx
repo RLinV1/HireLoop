@@ -1,6 +1,6 @@
 "use client";
 
-import { ExportIcon, EyeSlashIcon } from "@phosphor-icons/react/ssr";
+import { CopyIcon, ExportIcon, EyeSlashIcon } from "@phosphor-icons/react/ssr";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/toast";
 
 import { STAGE_ICON } from "../stage-colors";
 import { ApplyDialog } from "./apply-button";
+import { ReportDuplicate } from "./report-duplicate";
 import { useHideCompany } from "./use-hide-company";
 
 /**
@@ -38,9 +39,10 @@ import { useHideCompany } from "./use-hide-company";
  * theirs: no padding or type of their own, ink glyphs, 192px wide. Until
  * KAN-818 this one drew larger rows with grey glyphs.
  *
- * Not here yet: Report This Job Posting, which needs somewhere to store a
- * report (a table and an endpoint). A menu row that does nothing is a dead
- * button.
+ *   Report as Duplicate  names the other copies of this job
+ *                      (./report-duplicate.tsx); an admin picks which one
+ *                      stays (../admin/duplicates.tsx). Only for a signed-in
+ *                      applicant.
  *
  * The trigger is a bare glyph (IconButton's `glyph` look, with its "More
  * actions" tooltip): it sits on a white card or header, and a circle with
@@ -66,6 +68,7 @@ export function JobMoreMenu({
   const toast = useToast();
   const { hide } = useHideCompany();
   const [asking, setAsking] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const askable = canMarkApplied && !applied;
   const Applied = STAGE_ICON.applied;
 
@@ -125,12 +128,27 @@ export function JobMoreMenu({
               Hide This Company
             </DropdownMenuItem>
           )}
+          {canMarkApplied && (
+            <DropdownMenuItem onClick={() => setReporting(true)}>
+              <CopyIcon aria-hidden className="text-ink size-4" />
+              Report as Duplicate
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => void share()}>
             <ExportIcon aria-hidden className="text-ink size-4" />
             Share
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {canMarkApplied && (
+        <ReportDuplicate
+          jobId={jobId}
+          title={title}
+          company={company}
+          open={reporting}
+          onOpenChange={setReporting}
+        />
+      )}
       {askable && (
         <ApplyDialog
           jobId={jobId}

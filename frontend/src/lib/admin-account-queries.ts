@@ -9,6 +9,7 @@ import {
   type FeedbackPage,
   type WaitlistPage,
 } from "@/lib/admin-accounts";
+import type { DuplicatesPage } from "@/lib/duplicates";
 import { readAdmin, type Read } from "@/lib/fill-report-queries";
 
 export function getAdminCounts(): Promise<Read<AdminCounts>> {
@@ -21,6 +22,10 @@ export function getAdminStats(): Promise<Read<AdminStats>> {
 
 export function getFeedback({ show, page }: AdminQuery): Promise<Read<FeedbackPage>> {
   return readAdmin(`/admin/feedback?status=${show}&page=${page}`);
+}
+
+export function getDuplicates({ dupes, page }: AdminQuery): Promise<Read<DuplicatesPage>> {
+  return readAdmin(`/admin/duplicates?show=${dupes}&page=${page}`);
 }
 
 export function getAdminUsers({ q, page, tab }: AdminQuery): Promise<Read<AdminUsers>> {

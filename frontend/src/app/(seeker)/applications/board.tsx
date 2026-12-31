@@ -186,9 +186,7 @@ export function ApplicationsBoard({ applications }: { applications: Application[
   const [over, setOver] = useState<StageKey | null>(null);
   const { picked: chosen, setPicked, setShown } = useTrackerPick();
   useEffect(() => {
-    setShown(
-      applications.map(({ id, role, stage, storedStage }) => ({ id, role, stage, storedStage })),
-    );
+    setShown(applications);
   }, [applications, setShown]);
   const picking = applications.some((app) => chosen.has(app.id));
   function pick(ids: string[], on: boolean) {

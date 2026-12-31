@@ -43,6 +43,7 @@ class Capped(StrEnum):
     GMAIL_TEST = "gmail_test"
     SERVER_NOTICE = "server_notice"
     FEEDBACK = "feedback"
+    DUPLICATE_REPORT = "duplicate_report"
 
 
 # What the 429 says, which the extension shows as it is.
@@ -60,6 +61,7 @@ REFUSALS = {
     Capped.GMAIL_NOTICE: "You've sent a lot of notice emails today. Try again tomorrow.",
     Capped.GMAIL_TEST: "You've sent a lot of test emails today. Try again tomorrow.",
     Capped.SERVER_NOTICE: "You've had a lot of notice emails today. The rest wait in HireLoop.",
+    Capped.DUPLICATE_REPORT: "You've reported a lot of jobs today. Try again tomorrow.",
     Capped.FEEDBACK: "You've sent a lot of feedback today. Try again tomorrow.",
 }
 

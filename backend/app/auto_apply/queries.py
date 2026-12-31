@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.applications import Job_Application
 from app.models.built_resume import Built_Resume
+from app.models.closed_reports import Closed_Report
 from app.models.disabled_job_systems import Disabled_Job_System
 from app.models.dto import BEFORE_APPLIED, application_stage, job_post_status
 from app.models.jobs import Job_Post
@@ -403,11 +404,34 @@ async def set_stage(
     )
 
 
-async def close_posting(db: AsyncSession, job_id: uuid.UUID) -> None:
-    """Marks an open scraped job posting (or one a student added) closed, as the import does for one
-    gone from the feed: a batch tab found the job system saying the job is
-    closed (KAN-369). An employer's own posting is theirs to close, so it is
-    left alone; a job still in the feed is published again by the next import."""
+# How many different students' batch tabs must find a job closed before its
+# posting closes for everyone: one report, or one misread page, only skips
+# that student's own application (closed_reports).
+CLOSED_REPORTS = 2
+
+
+async def close_posting(db: AsyncSession, job_id: uuid.UUID, applicant_id: uuid.UUID) -> bool:
+    """Records that this student's batch tab found the job system saying the
+    job is closed (KAN-369), and marks an open scraped job posting (or one a
+    student added) closed, as the import does for one gone from the feed,
+    once CLOSED_REPORTS different students have said so. Answers whether it
+    closed. An employer's own posting is theirs to close, so it is left
+    alone; a job still in the feed is published again by the next import.
+    The posting row is locked first, so two reports at once are counted one
+    after the other."""
+    locked = await db.scalar(select(Job_Post.id).where(Job_Post.id == job_id, OPEN).with_for_update())
+    if locked is None:
+        return False
+    await db.execute(
+        insert(Closed_Report)
+        .values(job_id=job_id, applicant_id=applicant_id)
+        .on_conflict_do_nothing(index_elements=["job_id", "applicant_id"])
+    )
+    reports = await db.scalar(
+        select(func.count()).select_from(Closed_Report).where(Closed_Report.job_id == job_id)
+    )
+    if (reports or 0) < CLOSED_REPORTS:
+        return False
     now = func.now()
     await db.execute(
         update(Job_Post)
@@ -417,6 +441,7 @@ async def close_posting(db: AsyncSession, job_id: uuid.UUID) -> None:
             closes_at=func.least(func.coalesce(Job_Post.closes_at, now), now),
         )
     )
+    return True
 
 
 @dataclass(frozen=True)
