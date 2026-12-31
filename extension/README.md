@@ -202,6 +202,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    keys until you pick some.
    Pick the panel's **Appearance** in its Settings: System (the default, the
    same as this computer), Light or Dark.
+   **Next** under **Needs you**, or **Alt+Shift+N** on the page, goes to the next
+   field that still needs an answer, in page order (change the key at
+   `chrome://extensions/shortcuts`).
    Beside a Workday page, Settings also has **Answer No to Have You Worked Here
    Before?** and **Fill In My Skills**, both on by default. A field marked red
    turns green as soon as you answer it.

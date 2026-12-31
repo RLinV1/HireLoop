@@ -6,6 +6,7 @@
   if (ns.review) return; // Reinjection uses this document's existing listeners.
   let current;
   let sequence = 0;
+  let last = null;
 
   function announce() {
     if (!current || !chrome.runtime?.id) return;
@@ -62,18 +63,36 @@
     });
   });
 
+  function reveal(el) {
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.setAttribute("data-jfh-flash", "");
+    setTimeout(() => el.removeAttribute("data-jfh-flash"), 1200);
+  }
+
+  function nextNeed() {
+    if (!current) return;
+    const { view, rows } = current;
+    const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & 4);
+    const open = rows.filter((r) => r.status === "needs" && r.d.el?.isConnected)
+      .map(({ d }) => ({ el: d.el, box: view.targetOf(d) }))
+      .sort((a, b) => (a.el === b.el ? 0 : follows(a.el, b.el) ? -1 : 1));
+    const to = (last?.isConnected && open.find((o) => follows(last, o.el))) || open[0];
+    if (!to) return;
+    last = to.el;
+    reveal(to.box);
+    to.el.focus({ preventScroll: true });
+  }
+
   async function act({ id, action, arg }) {
     if (!current || current.display.id !== id) throw new Error("This form changed. Fill the page again.");
     const { view, rows } = current;
     switch (action) {
       case "show": {
         const el = view.targetOf(rows[arg].d);
-        if (!el) return;
-        el.scrollIntoView({ block: "center", behavior: "smooth" });
-        el.setAttribute("data-jfh-flash", "");
-        setTimeout(() => el.removeAttribute("data-jfh-flash"), 1200);
+        if (el) reveal(el);
         return;
       }
+      case "next": return nextNeed();
       case "password": {
         const row = rows[arg];
         if (row?.key !== "account_password") throw new Error("That box is not a password this filled.");
@@ -102,6 +121,10 @@
     // Auto Apply's Submit for me, from the service worker only (src/queue.js).
     if (message?.type === "autoSubmit" && sender.id === chrome.runtime.id && !sender.tab) {
       respond({ ok: true, data: Boolean(ns.autoSubmit && ns.autoSubmit()) });
+      return false;
+    }
+    if (message?.type === "nextNeed" && sender.id === chrome.runtime.id && !sender.tab) {
+      nextNeed();
       return false;
     }
     if (!trusted(sender)) return false;
