@@ -1,5 +1,0 @@
-- [ ] Server: `agreed_at`, `enabled`, no next job and no submit without it, the bell notification
-- [ ] Extension: Auto Apply's tabs always create accounts and sign in; say when permission is missing
-- [ ] Website: the permission step, Settings, the queue's line, the bell
-- [ ] Android and iPhone
-- [ ] Privacy policy, terms, store listing, docs, session note

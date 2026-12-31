@@ -20,7 +20,7 @@ const FAQS = [
   {
     question: "When does it submit for me?",
     answer:
-      "Only for jobs in your Auto Apply queue, on a one-page form, when nothing is left for you. A form with a CAPTCHA or an answer written by AI waits for you. Submit Without Review, off until you turn it on, also sends AI answers. Auto Apply does not take Workday jobs yet. Turn Submit for Me off in Settings > Auto Apply.",
+      "Only for jobs in your Auto Apply queue, after you allow Auto Apply, when nothing is left for you. That includes answers written by AI. A form with a CAPTCHA waits for you. Auto Apply does not take Workday jobs yet. Turn Submit for Me off in Settings > Auto Apply.",
   },
   {
     question: "Does it submit when I press Fill myself?",
