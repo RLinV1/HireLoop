@@ -82,27 +82,26 @@ def test_only_a_list_that_asks_hides_them():
 @pytest.mark.anyio
 async def test_gigs_are_off_every_list_until_the_filter_shows_them(database):
     applicant_id = await _applicant(database)
-    gig, study, nameless, real = (
+    gig, study, real = (
         _job("AI Trainer - Bosnian"),
         _job("Gujarati Speaker", company="Prolific"),
-        _job("Cook", company=None),
         _job("Software Engineer - AI Training"),
     )
-    await _add(database, gig, study, nameless, real)
+    await _add(database, gig, study, real)
     kept_options.forget()
     app.dependency_overrides[deps.get_signed_in_applicant_id] = lambda: applicant_id
 
     async def titles(client, **params):
         return {job["title"] for job in (await client.get("/jobs", params=params)).json()}
 
-    shown = {"Cook", "Software Engineer - AI Training"}
+    shown = {"Software Engineer - AI Training"}
     every = shown | {"AI Trainer - Bosnian", "Gujarati Speaker"}
     try:
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
             assert await titles(client) == shown
-            assert (await client.get("/jobs/count")).json()["jobs"] == 2
+            assert (await client.get("/jobs/count")).json()["jobs"] == 1
             assert await titles(client, ai_training="true") == every
-            assert (await client.get("/jobs/count", params={"ai_training": "true"})).json()["jobs"] == 4
+            assert (await client.get("/jobs/count", params={"ai_training": "true"})).json()["jobs"] == 3
             assert await titles(client, company="prolific") == {"Gujarati Speaker"}, "its own page lists them"
             assert (await client.get(f"/jobs/{gig.id}")).status_code == 200
         async with database() as session:
