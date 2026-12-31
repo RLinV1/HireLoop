@@ -36,8 +36,13 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
 - **A cap counted before an insert takes a lock first.** Count-then-insert
   lets requests sent at once all see room (8 of 8 passed a cap of 3 in
   `test_requests_sent_at_once_never_pass_the_open_cap`). Take
-  `pg_advisory_xact_lock` on a key from the owner's id before counting, as
-  `claude_requests.create_request` does; it ends with the commit.
+  `pg_advisory_xact_lock` on a key from the owner's id before counting, with
+  `queries/applicant_lock.py` (`lock_applicant`), as
+  `claude_requests.create_request` and the cover-letter routes do; it ends
+  with the commit. Every cap on one applicant's rows takes that one lock, so
+  a letter's Claude request and the extension's own are counted in turn.
+- **A text field that reaches Postgres refuses a NUL byte** (`pattern=r"^[^\x00]*$"`
+  or a validator that drops it): Postgres text takes none, and one gives a 500.
 - **Clean up on failure.** If the commit fails after a Storage upload, delete
   the orphaned file before returning the error.
 - **Storage buckets** are made by the Compose `supabase-buckets` service, not

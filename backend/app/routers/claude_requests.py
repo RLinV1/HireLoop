@@ -40,6 +40,7 @@ from app.connector.hireloop import WAIT
 from app.db import get_session
 from app.deps import get_current_account
 from app.models.claude_requests import Claude_Request
+from app.queries.applicant_lock import lock_applicant
 from app.queries.autofill import resume_rows
 from app.schemas.auth import AccountType, AuthenticatedAccount
 
@@ -122,11 +123,6 @@ async def _own_resume(session: AsyncSession, applicant_id: uuid.UUID, kind: str 
     return next((r for r in await resume_rows(session, applicant_id) if r.kind == kind and r.id == resume_id), None)
 
 
-def _lock_key(applicant_id: uuid.UUID) -> int:
-    """A signed 64-bit advisory lock key for one applicant's Claude requests."""
-    return int.from_bytes(applicant_id.bytes[:8], "big", signed=True)
-
-
 @router.post("/requests", response_model=Created, status_code=status.HTTP_201_CREATED)
 async def create_request(
     body: RequestIn,
@@ -142,7 +138,7 @@ async def create_request(
     # One request at a time per applicant from the count to the insert, so
     # requests sent at once can't all pass MAX_OPEN. The lock ends with the
     # transaction (the commit below).
-    await session.execute(select(func.pg_advisory_xact_lock(_lock_key(applicant_id))))
+    await lock_applicant(session, applicant_id)
     since = datetime.datetime.now(datetime.UTC) - WAIT
     await session.execute(delete(Claude_Request).where(
         Claude_Request.applicant_id == applicant_id, Claude_Request.created_at < since,

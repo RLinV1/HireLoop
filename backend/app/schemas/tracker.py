@@ -77,13 +77,14 @@ class EventCreate(BaseModel):
     email, so it is not offered."""
 
     kind: Literal["assessment", "interview", "offer", "rejection", "other"]
-    title: str = Field(min_length=1, max_length=120)
+    # Postgres text takes no NUL byte: one would be a 500, so it is a 422 here.
+    title: str = Field(min_length=1, max_length=120, pattern=r"^[^\x00]*$")
     at: datetime.datetime | None = None
     # When a timed event ends (KAN-429): only with `at`, and after it.
     ends_at: datetime.datetime | None = None
     on_day: datetime.date | None = None
-    note: str | None = Field(None, max_length=1000)
-    meeting_url: str | None = Field(None, max_length=500)
+    note: str | None = Field(None, max_length=1000, pattern=r"^[^\x00]*$")
+    meeting_url: str | None = Field(None, max_length=500, pattern=r"^[^\x00]*$")
 
     @field_validator("title")
     @classmethod

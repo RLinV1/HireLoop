@@ -6,8 +6,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+# Postgres text takes no NUL byte: one would be a 500, so it is a 422 here.
+NO_NUL = r"^[^\x00]*$"
+Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300, pattern=NO_NUL)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=NO_NUL)]
 
 # A letter is a page; the cap stops a pasted book, and matches the MCP tool's.
 TEXT_LIMIT = 10_000
@@ -61,7 +63,7 @@ class LetterIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     name: Name
-    text: str = Field(min_length=1, max_length=TEXT_LIMIT)
+    text: str = Field(min_length=1, max_length=TEXT_LIMIT, pattern=NO_NUL)
     job_id: uuid.UUID | None = None
     company: Short | None = None
     title: Short | None = None
@@ -73,7 +75,7 @@ class LetterPatch(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     name: Name | None = None
-    text: str | None = Field(default=None, min_length=1, max_length=TEXT_LIMIT)
+    text: str | None = Field(default=None, min_length=1, max_length=TEXT_LIMIT, pattern=NO_NUL)
     is_default: bool | None = None
     job_id: uuid.UUID | None = None
 
