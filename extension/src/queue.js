@@ -291,6 +291,7 @@
         const picked = (Array.isArray(jobIds) ? jobIds : []).filter((id) => JOB_ID.test(String(id))).slice(0, 50);
         const applicant = await deps.applicantId();
         const mode = deps.submitMode ? await deps.submitMode().catch(() => null) : null;
+        if (mode === "denied") return { opened: false, reason: "not_allowed" };
         const all = await tabs();
         const started = [];
         let free = MAX_TABS - openJobs(all).filter((t) => t.reason !== "site_down").length;

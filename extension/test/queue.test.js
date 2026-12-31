@@ -265,6 +265,14 @@ test("picked jobs open alone", async () => {
   assert.doesNotMatch(w.calls[0].path, /not-an-id/);
 });
 
+test("nothing opens until the person allows Auto Apply", async () => {
+  const w = world({ queued: 3 });
+  w.deps.submitMode = async () => "denied";
+  assert.deepEqual(await w.q.open({ jobIds: [job(1)] }), { opened: false, reason: "not_allowed" });
+  assert.equal(w.tabs.size, 0);
+  assert.equal(w.calls.length, 0);
+});
+
 test("an empty queue, or a signed-out extension, opens nothing and says why", async () => {
   assert.deepEqual(await world({ queued: 0 }).q.open({}), { opened: false, reason: "queue_empty" });
   const out = world({ signedIn: false });

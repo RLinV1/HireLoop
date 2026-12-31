@@ -805,6 +805,18 @@ test("Sign In is not pressed with Create Accounts for Me off", async () => {
   assert.match((await signIn(w)).data, /off/);
 });
 
+test("Auto Apply's own tabs sign in and create accounts whatever the panel's switch says, with the permission only", async () => {
+  const w = (auto_apply) => worker({ answers: { "/autofill/me": { auto_apply } }, session: { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, ...QUEUED } });
+  const off = { create_account_for_me: false };
+  assert.equal((await signIn(w({ ...off, enabled: true }))).data, "");
+  assert.equal((await press(w({ ...off, enabled: true }), undefined, undefined, 3)).data, "");
+  assert.match((await signIn(w({ ...off, enabled: true }), 9)).data, /off/, "a page the person opened follows the switch");
+  assert.match((await signIn(w({ ...off, enabled: false }))).data, /off/);
+  const seen = async (one, tabId) => (await send(one, { type: "bundle" }, page("https://acme.wd5.myworkdayjobs.com/login", tabId))).data.auto_apply.create_account_for_me;
+  assert.equal(await seen(w({ ...off, enabled: true }), 3), true);
+  assert.equal(await seen(w({ ...off, enabled: true }), 9), false);
+});
+
 test("a queue tab refilled after a restart never gets Create Account pressed", async () => {
   const w = worker({ answers: ME });
   await w.chrome.storage.session.set({ queueTabs: { 3: { state: "needs_you", refilled: true } } });
