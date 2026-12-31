@@ -16,6 +16,7 @@ import {
   type GmailNotifyFlags,
   type GmailStatus,
 } from "@/lib/gmail-actions";
+import { gmailErrorSentence } from "@/lib/gmail-connect-errors";
 
 import { SettingRow } from "../setting-row";
 import { GmailCodes } from "./gmail-codes";
@@ -43,15 +44,15 @@ const DISCONNECTED: Omit<
 };
 
 /** What Google's callback says on the way back (`?gmail=connected`, or
- *  `?gmail=error&gmail_error=<message>`). Read in the browser: the section
+ *  `?gmail=error&gmail_error=<code>`). Read in the browser: the section
  *  is drawn by a layout, which gets no search params. */
 function ReturnNotice() {
   const params = useSearchParams();
   // Read once, then drop the params from the address bar, so a refresh or a
   // shared link doesn't show the notice again.
-  const [{ result, message }] = useState(() => ({
+  const [{ result, code }] = useState(() => ({
     result: params.get("gmail"),
-    message: params.get("gmail_error"),
+    code: params.get("gmail_error"),
   }));
   useEffect(() => {
     if (!result) return;
@@ -70,7 +71,7 @@ function ReturnNotice() {
   if (result === "error") {
     return (
       <p role="alert" className="bg-danger-tint text-ink rounded-control text-body px-4 py-3">
-        {message || "Could not connect Gmail. Please try again."}
+        {gmailErrorSentence(code)}
       </p>
     );
   }
