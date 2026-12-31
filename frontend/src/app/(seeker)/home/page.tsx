@@ -65,10 +65,11 @@ export const metadata: Metadata = {
  * sections separated only by whitespace read as cluttered and fit little.
  *
  * From @4xl/main the numbers run four across the top in their own grid,
- * and Top Matches sits beside the profile and Activity under them:
+ * Top Matches sits beside the profile under them, and Activity runs along the foot:
  *
  *   Excellent Matches   In Progress   Applied   Interviewing
- *   Top Matches         Profile, then Activity
+ *   Top Matches         Profile
+ *   Activity
  *
  * Next Up, Up Next and Waiting are archived for now (the note above says
  * why and how to bring them back); the notes below still describe them, for

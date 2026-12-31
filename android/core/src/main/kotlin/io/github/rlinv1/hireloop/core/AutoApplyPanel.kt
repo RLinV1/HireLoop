@@ -9,12 +9,12 @@ import java.io.IOException
 /** What the Auto Apply tab needs from the server; [HireLoopApi] behind it in the app, a fake in tests. */
 interface AutoApplySource {
     suspend fun read(): AutoApplySettings
-    suspend fun save(settings: AutoApplySettings): AutoApplySettings
+    suspend fun save(switch: AutoApplySwitch, on: Boolean): AutoApplySettings
 }
 
 fun HireLoopApi.autoApplySource(applicantId: String) = object : AutoApplySource {
     override suspend fun read() = autoApplySettings(applicantId)
-    override suspend fun save(settings: AutoApplySettings) = saveAutoApplySettings(applicantId, settings)
+    override suspend fun save(switch: AutoApplySwitch, on: Boolean) = saveAutoApplySwitch(applicantId, switch, on)
 }
 
 /** Auto Apply's settings as the server keeps them; null until read. A save in flight shows as [saving]. */
@@ -31,7 +31,7 @@ fun autoApplyError(e: IOException, fallback: String): String =
     if (e.olderServer) OLD_SERVER else e.message ?: fallback
 
 /**
- * The Auto Apply tab's two switches (the website's Settings > Auto Apply).
+ * The Auto Apply tab's switches (the website's Settings > Auto Apply).
  * A switch flips at once and goes back if the save fails. One save at a
  * time: a second tap while one is on its way changes nothing. A read that
  * overlapped a save (it may have reached the server before the save did)
@@ -65,17 +65,17 @@ class AutoApplyPanel {
     private fun current(read: Int, started: Int) = read == reads && version == started && !_state.value.saving
 
     /**
-     * Saves one switch. The server takes the whole object, so this reads it
-     * first: a change made on the website since the tab opened is kept.
+     * Saves one switch and only that one, so a change made on the website
+     * since the tab opened is kept.
      */
-    suspend fun set(source: AutoApplySource, change: (AutoApplySettings) -> AutoApplySettings) {
+    suspend fun set(source: AutoApplySource, switch: AutoApplySwitch, on: Boolean) {
         val now = _state.value
         val shown = now.settings ?: return
         if (now.saving) return
         val started = ++version
-        _state.value = AutoApplyState(settings = change(shown), saving = true)
+        _state.value = AutoApplyState(settings = shown.with(switch, on), saving = true)
         val next = try {
-            AutoApplyState(settings = source.save(change(source.read())))
+            AutoApplyState(settings = source.save(switch, on))
         } catch (e: IOException) {
             AutoApplyState(settings = shown, error = autoApplyError(e, "Couldn't save that."))
         }

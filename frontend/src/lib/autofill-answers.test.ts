@@ -38,6 +38,11 @@ test("changed answers compare lists by value", () => {
   assert.deepEqual(changedAnswers(draft, base), { onsite_ok: null });
 });
 
+test("text messages start unanswered and None of These Apply leaves them so", () => {
+  assert.equal(NO_ANSWERS.text_messages, null);
+  assert.ok(!("text_messages" in noneOfTheseApply(NO_ANSWERS)));
+});
+
 test("a typed list splits on commas and drops blanks and repeats", () => {
   assert.deepEqual(parseList(" Acme, , Globex,acme "), ["Acme", "Globex"]);
 });

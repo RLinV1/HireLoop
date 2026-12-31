@@ -27,10 +27,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rlinv1.hireloop.android.AppViewModel
+import io.github.rlinv1.hireloop.core.AutoApplySwitch
 
 /**
- * The Auto Apply tab: the two choices of the website's Settings > Auto Apply
- * (both on until the user turns them off), then the statistics, which used
+ * The Auto Apply tab: the switches of the website's Settings > Auto Apply, then the statistics, which used
  * to be a tab of their own. Kept to one scrolling column.
  */
 @Composable
@@ -64,13 +64,15 @@ fun AutoApplyScreen(model: AppViewModel) {
             if (settings == null) {
                 Text(state.error ?: "Loading your settings…", color = if (state.error != null) MaterialTheme.colorScheme.error else Brand.Muted)
             } else {
-                Choice(
-                    tag = "submit-for-me",
-                    title = "Submit for me",
-                    line = "Submit a queued job's form once every field it needs is filled. Forms with a CAPTCHA or an account to make wait for you.",
-                    on = settings.submitForMe,
-                    enabled = !state.saving,
-                ) { on -> model.setAutoApply { it.copy(submitForMe = on) } }
+                AutoApplySwitch.entries.forEach { switch ->
+                    Choice(
+                        tag = switch.key.replace('_', '-'),
+                        title = switch.title,
+                        line = switch.line,
+                        on = settings.isOn(switch),
+                        enabled = !state.saving,
+                    ) { on -> model.setAutoApply(switch, on) }
+                }
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }

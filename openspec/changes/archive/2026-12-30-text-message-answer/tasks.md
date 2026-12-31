@@ -1,0 +1,4 @@
+- [x] Save the answer on the server and ask it on My Profile
+- [x] Answer questions and boxes about texts from it
+- [x] Keep marketing, mixed questions and Auto Apply's submit checks safe
+- [x] Tests, docs and session note

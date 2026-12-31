@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.rlinv1.hireloop.core.AutoApplySettings
+import io.github.rlinv1.hireloop.core.AutoApplySwitch
 import io.github.rlinv1.hireloop.core.OLD_SERVER
 import io.github.rlinv1.hireloop.core.olderServer
 import kotlinx.coroutines.runBlocking
@@ -67,7 +68,7 @@ class AutoApplyTest {
                 val switch = compose.onNodeWithTag("switch:submit-for-me")
                 if (before.submitForMe) switch.assertIsOff() else switch.assertIsOn()
             } finally {
-                runBlocking { server.api.saveAutoApplySettings(server.id, before) }
+                runBlocking { server.api.saveAutoApplySwitch(server.id, AutoApplySwitch.SUBMIT_FOR_ME, before.submitForMe) }
             }
         }
     }

@@ -7,7 +7,7 @@ public struct WeekCount: Equatable, Identifiable, Sendable {
     public var id: Int { start }
 }
 
-/// The statistics screen, worked out from the applications list (every stage).
+/// The statistics screen, worked out from the applications' stages (every stage).
 public struct Stats: Equatable, Sendable {
     public var queued: Int
     public var needsYou: Int
@@ -29,7 +29,7 @@ public struct Stats: Equatable, Sendable {
     public var weeks: [WeekCount]
 
     public static func from(
-        _ applications: [Application],
+        _ applications: [StageRow],
         today: Int? = nil,
         zone: TimeZone = .current,
         weekCount: Int = 8

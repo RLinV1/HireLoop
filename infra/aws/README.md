@@ -95,12 +95,13 @@ terraform init -backend-config=backend.hcl
 State locking uses a lock file in the same bucket (`use_lockfile`). No
 DynamoDB table is needed.
 
-This folder has no `.terraform.lock.hcl` yet, because it was written without
-Terraform at hand. After your first `init`, record the provider checksums for
-every platform you use and commit the file:
+`.terraform.lock.hcl`, here and in `bootstrap/`, pins the provider's exact
+version and its checksums for Linux, macOS and Windows. `init` refuses any
+other build. To raise the provider, run this in the folder and commit the file:
 
 ```sh
-terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64
+terraform init -upgrade -backend=false
+terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_amd64 -platform=darwin_arm64 -platform=windows_amd64
 ```
 
 ### 3. Fill in your settings

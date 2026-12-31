@@ -67,7 +67,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from sqlalchemy import and_, func, or_, select, update
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from workit_scraper import lists
 from workit_scraper.shortlist import _REPOST_DAYS
 
@@ -85,6 +85,7 @@ from app.scraper.same_job import (
 )
 from app.scraper.worker import _build_resolvers
 from app.scripts.import_jobs import USED_BY, import_feed, parse_posted_at
+from app.services.location_resolver import LocationResolver
 
 logger = logging.getLogger(__name__)
 
@@ -198,18 +199,46 @@ def _only_one(fits: list[Posting]) -> Posting | None:
     return next(iter(postings.values())) if len(postings) == 1 else None
 
 
-def _can_be(posting: Posting, job: lists.Listed, windowed: bool, now: dt.datetime) -> bool:
+def _can_be(posting: Posting, listed_at: str | None, windowed: bool, now: dt.datetime) -> bool:
     """Whether the dates let a posting be the listed job. The employer puts it
     up first (a day of slack, since some boards give only the day). A board read
     only through the window cannot show an older job's own posting, so nothing
     there may stand in for it. Jobright can be a few days late, so the window
     is taken `WINDOW_SLACK_DAYS` short."""
-    put_up, first_listed = parse_posted_at(posting.posted_at), parse_posted_at(job.posted_at)
+    put_up, first_listed = parse_posted_at(posting.posted_at), parse_posted_at(listed_at)
     if windowed and (
         not put_up or not first_listed or first_listed < now - dt.timedelta(days=RECENT_DAYS - WINDOW_SLACK_DAYS)
     ):
         return False
     return not put_up or not first_listed or put_up <= first_listed + dt.timedelta(days=1)
+
+
+class _Employers:
+    """The one posting on a company's own boards that a Jobright job is."""
+
+    def __init__(self, places: Places, seen: dict[str, BoardPostings]) -> None:
+        self._places, self._seen = places, seen
+        self._on_boards = _Jobs(places)
+        self._now = dt.datetime.now(dt.UTC)
+        for company, boards_read in seen.items():
+            for posting in boards_read.postings:
+                self._on_boards.add(company, read_title(posting.title), posting.location, posting.apply_url, posting)
+
+    def posting(self, company: str, title: Title, location: str | None, url: str,
+                listed_at: str | None) -> Posting | None:
+        fit = _only_one(self._on_boards.like(company, title, location, url, any_level=False))
+        if fit and self._places.surely_agree(location, fit.location) and _can_be(
+            fit, listed_at, self._seen[company].windowed, self._now
+        ):
+            return fit
+        return None
+
+
+async def _used(conn: AsyncConnection) -> set[str]:
+    return set((await conn.scalars(select(_jobs.c.apply_url).where(
+        _jobs.c.source.is_not(None),
+        or_(*(_jobs.c.id.in_(select(column)) for column in USED_BY)),
+    ))).all())
 
 
 def _same_place(copies: list[lists.Listed], places: Places) -> list[list[lists.Listed]]:
@@ -254,6 +283,39 @@ def without_old(
     }
 
 
+async def link_employers(
+    conn: AsyncConnection, seen: dict[str, BoardPostings], resolver: LocationResolver
+) -> int:
+    rows = (await conn.execute(
+        select(_jobs.c.id, _jobs.c.apply_url, _jobs.c.company_name, _jobs.c.company_domain, _jobs.c.title,
+               _jobs.c.location_raw, _jobs.c.experience_level, _jobs.c.posted_at)
+        .where(_jobs.c.source == "jobright", _jobs.c.status == dto.job_post_status.published,
+               _jobs.c.added_by_student.is_(False))
+    )).all()
+    waiting = [(row, company) for row in rows
+               if (company := company_key(row.company_name, row.company_domain)) in seen]
+    if not waiting:
+        return 0
+    used = await _used(conn)
+    urls = set((await conn.scalars(select(_jobs.c.apply_url).where(_jobs.c.apply_url.is_not(None)))).all())
+    keys = {posting_key(url) for url in urls} - {None}
+    employers = _Employers(Places(resolver), seen)
+    linked = 0
+    for row, company in sorted(waiting, key=lambda pair: pair[0].apply_url not in used):
+        posting = employers.posting(company, _stored_title(row), row.location_raw, row.apply_url,
+                                    row.posted_at and row.posted_at.isoformat())
+        if posting is None or posting.apply_url in urls or posting_key(posting.apply_url) in keys:
+            continue
+        await conn.execute(update(_jobs).where(_jobs.c.id == row.id).values(
+            apply_url=posting.apply_url, form_url=posting.form_url, title=posting.title, source=None,
+            posted_at=parse_posted_at(posting.posted_at) or row.posted_at, updated_at=func.now(),
+        ))
+        urls.add(posting.apply_url)
+        keys |= {posting_key(posting.apply_url)} - {None}
+        linked += 1
+    return linked
+
+
 async def refresh_lists(
     engine: AsyncEngine, *, read: Callable[[], lists.ListRead] = lists.read,
     seen: dict[str, BoardPostings] | None = None,
@@ -284,25 +346,10 @@ async def refresh_lists(
                 open_jobs.add(company, title, row.location_raw, row.apply_url)
             elif row.closed_reason == "gone_from_board":
                 gone.add(company, title, row.location_raw, row.apply_url, row.closes_at)
-        on_boards, on_direct = _Jobs(places), _Jobs(places)
-        seen = seen or {}
-        for company, boards_read in seen.items():
-            for posting in boards_read.postings:
-                on_boards.add(company, read_title(posting.title), posting.location,
-                              posting.apply_url, posting)
-        used = set((await conn.scalars(select(_jobs.c.apply_url).where(
-            _jobs.c.source.is_not(None),
-            or_(*(_jobs.c.id.in_(select(column)) for column in USED_BY)),
-        ))).all())
+        on_direct = _Jobs(places)
+        employers = _Employers(places, seen or {})
+        used = await _used(conn)
         now = dt.datetime.now(dt.UTC)
-
-        def employers(job: lists.Listed, company: str, title: Title, location: str | None) -> Posting | None:
-            fit = _only_one(on_boards.like(company, title, location, job.apply_url, any_level=False))
-            if fit and places.surely_agree(location, fit.location) and _can_be(
-                fit, job, seen[company].windowed, now
-            ):
-                return fit
-            return None
 
         def has(url: str) -> bool:
             key = posting_key(url)
@@ -328,7 +375,7 @@ async def refresh_lists(
                 kept[url] = job
                 on_direct.add(company, title, location, url, early=early)
                 direct_keys.add(posting_key(url) or (url, ""))
-            elif posting := employers(job, company, title, location):
+            elif posting := employers.posting(company, title, location, url, job.posted_at):
                 replaced.add(url)
                 link = posting.apply_url
                 key = posting_key(link) or (link, "")

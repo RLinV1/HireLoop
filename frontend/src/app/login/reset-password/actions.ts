@@ -2,14 +2,18 @@
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requestOrigin } from "@/lib/request-origin";
+import { verifyTurnstile } from "@/lib/verify-turnstile";
 
-export type ResetState = { sent: boolean; error: string | null };
+export type ResetState = { sent: boolean; error: string | null; email: string };
 
 export async function requestReset(_prev: ResetState, formData: FormData): Promise<ResetState> {
   const email = formData.get("email");
   if (typeof email !== "string" || !email.trim()) {
-    return { sent: false, error: "Please enter your email address." };
+    return { sent: false, error: "Please enter your email address.", email: "" };
   }
+
+  const captchaError = await verifyTurnstile(formData, "reset");
+  if (captchaError) return { sent: false, error: captchaError, email };
 
   const supabase = await createSupabaseServerClient();
   const origin = await requestOrigin();
@@ -28,9 +32,10 @@ export async function requestReset(_prev: ResetState, formData: FormData): Promi
       return {
         sent: false,
         error: "We couldn't send the email right now. Try again in a few minutes.",
+        email,
       };
     }
   }
 
-  return { sent: true, error: null };
+  return { sent: true, error: null, email };
 }
