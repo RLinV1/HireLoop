@@ -80,7 +80,7 @@ the two links name, for the apply link and the form link:
   Ashby, Rippling, Pinpoint, Workable, SmartRecruiters, Jobvite, Paylocity and
   Amazon ids are unique everywhere. Oracle, iCIMS, JazzHR, BambooHR, TikTok
   and Google ids, and those on a company's own careers site (SuccessFactors,
-  TalentBrew, Phenom, iCIMS), count only with the host. An id keeps its letter
+  TalentBrew, DirectApply, Phenom, iCIMS), count only with the host. An id keeps its letter
   case: Jobvite and JazzHR tell jobs apart by it.
   SmartRecruiters' application page (`/oneclick-ui/...`) names no such id, so
   the extension reads the posting's number from the page and sends the

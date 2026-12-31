@@ -21,6 +21,7 @@ _PER_HOST = tuple((hosts, re.compile(path, re.IGNORECASE)) for hosts, path in (
     (("bamboohr.com",), r"^/careers/(\d+)(?:/|$)"),
     (("lifeattiktok.com", "careers.tiktok.com", "jobs.bytedance.com", "joinbytedance.com", "careers.tiktokusds.com"),
      r"/(?:search|resume|position)/(\d{10,})(?:/|$)"),
+    (("directapply.one",), r"^/jobs/(?:view/[^/]+/[^/]+|apply)/([0-9a-f]{40,})(?:/|$)"),
     (("google.com",), r"/jobs/results/(\d+)(?:[-/]|$)"),
 ))
 
