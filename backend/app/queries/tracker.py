@@ -10,16 +10,16 @@ import uuid
 from typing import NamedTuple
 
 from sqlalchemy import (
-    DateTime,
     Row,
+    Select,
     case,
-    cast,
     delete,
     exists,
     func,
     insert,
     or_,
     select,
+    tuple_,
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -237,26 +237,41 @@ async def add_event(
     return event, stage or current
 
 
+class NoCursor(Exception):
+    '''the event a page starts after is not the applicant's, or is gone'''
+
+
+async def _page(
+    db: AsyncSession, applicant_id: uuid.UUID, query: Select, limit: int, before: uuid.UUID | None
+) -> list[Application_Event]:
+    if before is not None:
+        last = (await db.execute(
+            select(Application_Event.created_at, Application_Event.id)
+            .where(Application_Event.applicant_id == applicant_id, Application_Event.id == before)
+        )).one_or_none()
+        if last is None:
+            raise NoCursor()
+        query = query.where(tuple_(Application_Event.created_at, Application_Event.id) < tuple_(*last))
+    return list((await db.scalars(
+        query.order_by(Application_Event.created_at.desc(), Application_Event.id.desc()).limit(limit)
+    )).all())
+
+
 async def fetch_events(
     db: AsyncSession,
     applicant_id: uuid.UUID,
     status: application_event_status = application_event_status.accepted,
+    limit: int = 50,
+    before: uuid.UUID | None = None,
 ) -> list[Application_Event]:
     '''
-    the applicant's events in `status`. Accepted ones (the timeline, the
-    Calendar, the Dashboard) come soonest first; proposed ones (Email Updates,
-    unmatched included) newest first, the order they arrived in
+    one page of the applicant's events in `status`, newest added first.
+    `before` is the last event of the page above
     '''
-    query = select(Application_Event).where(
+    return await _page(db, applicant_id, select(Application_Event).where(
         Application_Event.applicant_id == applicant_id,
         Application_Event.status == status,
-    )
-    if status == application_event_status.proposed:
-        return list((await db.scalars(query.order_by(Application_Event.created_at.desc()))).all())
-    # A day sorts at its start in UTC, ahead of that day's interviews, as
-    # the tracker's own sortKey orders them
-    when = func.coalesce(Application_Event.at, cast(Application_Event.on_day, DateTime(timezone=True)))
-    return list((await db.scalars(query.order_by(when, Application_Event.created_at))).all())
+    ), limit, before)
 
 
 class AlreadyApplied(Exception):
@@ -404,18 +419,36 @@ async def delete_event(db: AsyncSession, applicant_id: uuid.UUID, event_id: uuid
     return True
 
 
-async def fetch_emails(db: AsyncSession, applicant_id: uuid.UUID) -> list[Application_Event]:
-    '''every event read from the applicant's email, whatever its status,
-    newest first by when it was read: the Inbox (an email stays a record
-    after it is accepted or left off the tracker)'''
-    return list((await db.scalars(
-        select(Application_Event)
-        .where(
-            Application_Event.applicant_id == applicant_id,
-            Application_Event.source == application_event_source.gmail,
-        )
-        .order_by(Application_Event.created_at.desc())
-    )).all())
+def _emails(applicant_id: uuid.UUID) -> tuple:
+    return (
+        Application_Event.applicant_id == applicant_id,
+        Application_Event.source == application_event_source.gmail,
+    )
+
+
+async def fetch_emails(
+    db: AsyncSession,
+    applicant_id: uuid.UUID,
+    limit: int = 50,
+    before: uuid.UUID | None = None,
+    job_id: uuid.UUID | None = None,
+) -> list[Application_Event]:
+    '''one page of the events read from the applicant's email, whatever
+    their status, newest first by when each was read: the Inbox (an email
+    stays a record after it is accepted or left off the tracker). `job_id`
+    keeps one application's'''
+    query = select(Application_Event).where(*_emails(applicant_id))
+    if job_id is not None:
+        query = query.where(Application_Event.job_id == job_id)
+    return await _page(db, applicant_id, query, limit, before)
+
+
+async def count_emails(db: AsyncSession, applicant_id: uuid.UUID) -> tuple[int, int]:
+    '''how many emails there are, and how many are unread'''
+    total, read = (await db.execute(
+        select(func.count(), func.count(Application_Event.read_at)).where(*_emails(applicant_id))
+    )).one()
+    return total, total - read
 
 
 def needs_review(current: application_stage | None, kind: application_event_kind) -> bool:

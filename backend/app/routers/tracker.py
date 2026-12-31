@@ -37,7 +37,7 @@ POST   /applicants/{id}/applications/{job_id}/follow-up/dismiss
        not made again: 204. 404 with no application.
 GET    /applicants/{id}/events?status=accepted
        The applicant's events in one status, as EventResponses. accepted
-       (the default): every event on the tracker, soonest first; the
+       (the default): the events on the tracker, newest added first; the
        timeline, the Calendar and the Dashboard read them, joined to the
        applications by job_id. proposed: Email Updates, newest first,
        with job_id null for one that matched no application (Couldn't
@@ -51,11 +51,15 @@ POST   /applicants/{id}/applications/{job_id}/events  EventCreate
        and `on_day` (a date).
 DELETE /applicants/{id}/events/{event_id}
        204; the stage stays. 404 for an event not the applicant's.
+       50 at a time (?limit=, 100 at most); ?before= takes the id of the
+       last event read and answers the page after it, 404 once it is gone.
 GET    /applicants/{id}/emails
        The Inbox: every event read from email, whatever its status (an
        accepted or left-off one stays a record), newest first by when it
        was read, as EventResponses. Proposed ones need review
        (queries/tracker.py, needs_review).
+       Paged as the events are; ?job_id= keeps one application's.
+GET    /applicants/{id}/emails/count  {"total", "unread"}
 PUT    /applicants/{id}/emails/read  {"ids": [...], "read": true}
        The Inbox's Mark as Read and Mark as Unread (KAN-427), all or none:
        204. Read keeps the time it was first read; unread clears it. 404
@@ -77,6 +81,7 @@ Applicant accounts only, and only their own id (owned_applicant).
 """
 
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -92,9 +97,11 @@ from app.queries.tracker import (
     AlreadyApplied,
     NewEvent,
     NoApplication,
+    NoCursor,
     NotProposed,
     accept_event,
     add_event,
+    count_emails,
     delete_application,
     delete_event,
     dismiss_event,
@@ -108,6 +115,7 @@ from app.queries.tracker import (
 )
 from app.schemas.tracker import (
     ApplyByChange,
+    EmailCounts,
     EmailsRead,
     EventAccept,
     EventAdded,
@@ -178,24 +186,52 @@ async def post_follow_up_dismiss(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+NO_CURSOR = "That page starts after an event that is gone. Load the list again."
+
+Limit = Annotated[int, Query(ge=1, le=100)]
+Before = Annotated[uuid.UUID | None, Query()]
+
+
 @router.get("/events", response_model=list[EventResponse])
 async def list_events(
     event_status: application_event_status = Query(application_event_status.accepted, alias="status"),
+    limit: Limit = 50,
+    before: Before = None,
     applicant_id: uuid.UUID = Depends(owned_applicant),
     db: AsyncSession = Depends(get_session),
 ) -> list[EventResponse]:
-    """The applicant's events in one status."""
-    events = await fetch_events(db, applicant_id, event_status)
+    """One page of the applicant's events in one status, newest added first."""
+    try:
+        events = await fetch_events(db, applicant_id, event_status, limit, before)
+    except NoCursor as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_CURSOR) from exc
     return [EventResponse.model_validate(e, from_attributes=True) for e in events]
 
 
 @router.get("/emails", response_model=list[EventResponse])
 async def list_emails(
+    limit: Limit = 50,
+    before: Before = None,
+    job_id: uuid.UUID | None = None,
     applicant_id: uuid.UUID = Depends(owned_applicant),
     db: AsyncSession = Depends(get_session),
 ) -> list[EventResponse]:
-    """The applicant's emails, newest first."""
-    return [EventResponse.model_validate(e, from_attributes=True) for e in await fetch_emails(db, applicant_id)]
+    """One page of the applicant's emails, newest first."""
+    try:
+        emails = await fetch_emails(db, applicant_id, limit, before, job_id)
+    except NoCursor as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_CURSOR) from exc
+    return [EventResponse.model_validate(e, from_attributes=True) for e in emails]
+
+
+@router.get("/emails/count", response_model=EmailCounts)
+async def get_email_counts(
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> EmailCounts:
+    """How many emails the applicant has, and how many are unread."""
+    total, unread = await count_emails(db, applicant_id)
+    return EmailCounts(total=total, unread=unread)
 
 
 @router.put("/emails/read", status_code=status.HTTP_204_NO_CONTENT)

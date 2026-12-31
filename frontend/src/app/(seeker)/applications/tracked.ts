@@ -18,11 +18,12 @@ import {
   placesOf,
 } from "../jobs/format";
 import { getTailoredJobIds, type JobListing, type ListingSalaryPeriod } from "../jobs/listings";
-import type { Application, ApplicationEvent } from "../tracker";
+import { sortKey, type Application, type ApplicationEvent } from "../tracker";
 import { jobLogo } from "@/lib/job-logo";
 import { siteLabel } from "@/lib/job-source";
 import { externalHref } from "@/lib/path-segment";
 import { continueLinkOf } from "../continue-link";
+import { PAGE, readPages } from "./pages";
 import { sentOn, trackerStage } from "./tracker-stage";
 
 /** The stages the tracker lists: everything not sent yet, shown as In
@@ -115,19 +116,44 @@ const KIND: Record<StoredEvent["kind"], ApplicationEvent["kind"]> = {
   confirmation: "follow-up",
 };
 
-/** The seeker's events in one status (GET .../events?status=), as the API
- *  orders them; null with the reason when the read failed. */
+/** The seeker's events in one status (GET .../events?status=), newest added
+ *  first, every page: the Tracker needs them all, or an interview goes
+ *  missing. Null with the reason when a read failed. */
 async function readEvents(
   status: "accepted" | "proposed",
 ): Promise<{ events: StoredEvent[]; error: null } | { events: null; error: string }> {
+  const { rows, error } = await readList<StoredEvent>("/events", { status });
+  return rows == null ? { events: null, error } : { events: rows, error: null };
+}
+
+class ReadFailed extends Error {}
+
+async function readList<Row extends { id: string }>(
+  path: string,
+  filters: Record<string, string>,
+  enough?: (rows: Row[]) => boolean,
+  size?: number,
+): Promise<{ rows: Row[]; error: null } | { rows: null; error: string }> {
   await connection();
   try {
     const { id, token } = await getApplicantSession();
-    const res = await apiGet(`/applicants/${id}/events?status=${status}`, token);
-    if (!res.ok) return { events: null, error: await extractErrorMessage(res) };
-    return { events: (await res.json()) as StoredEvent[], error: null };
-  } catch {
-    return { events: null, error: "Could not reach the server." };
+    const rows = await readPages<Row>(
+      async (limit, before) => {
+        const query = new URLSearchParams({ ...filters, limit: String(limit) });
+        if (before) query.set("before", before);
+        const res = await apiGet(`/applicants/${id}${path}?${query}`, token);
+        if (!res.ok) throw new ReadFailed(await extractErrorMessage(res));
+        return (await res.json()) as Row[];
+      },
+      enough,
+      size,
+    );
+    return { rows, error: null };
+  } catch (error) {
+    return {
+      rows: null,
+      error: error instanceof ReadFailed ? error.message : "Could not reach the server.",
+    };
   }
 }
 
@@ -160,6 +186,7 @@ async function getEvents(): Promise<
     if (!event.job_id) continue;
     byJob.set(event.job_id, [...(byJob.get(event.job_id) ?? []), toEvent(event)]);
   }
+  for (const own of byJob.values()) own.sort((a, b) => sortKey(a.at) - sortKey(b.at));
   return { byJob, error: null };
 }
 
@@ -205,35 +232,52 @@ export type Email = ApplicationEvent & {
   readAt: string | null;
 };
 
-/** The seeker's emails, newest first (GET .../emails), for the Inbox and
- *  an application's Emails tab. A failed read is an error, never an empty
- *  inbox, which would say no employer wrote. */
-export async function getEmails(): Promise<
-  { emails: Email[]; error: null } | { emails: null; error: string }
-> {
+type StoredEmail = StoredEvent & { status: Email["status"]; read_at: string | null };
+
+function toEmail(event: StoredEmail): Email {
+  return {
+    ...toEvent(event),
+    id: event.id,
+    jobId: event.job_id,
+    emailKind: event.kind,
+    status: event.status,
+    receivedAt: event.created_at,
+    readAt: event.read_at,
+  };
+}
+
+/** The seeker's emails, newest first (GET .../emails), for the Inbox: at
+ *  least `shown` of them, and on to the open one. A failed read is an error,
+ *  never an empty inbox, which would say no employer wrote. */
+export async function getEmails(
+  shown: number,
+  open: string | null,
+): Promise<{ emails: Email[]; error: null } | { emails: null; error: string }> {
+  const { rows, error } = await readList<StoredEmail>(
+    "/emails",
+    {},
+    (read) => read.length >= shown && (!open || read.some(({ id }) => id === open)),
+    PAGE,
+  );
+  return rows == null ? { emails: null, error } : { emails: rows.map(toEmail), error: null };
+}
+
+/** One application's emails, for its Emails tab; null when the read failed. */
+export async function getJobEmails(jobId: string): Promise<Email[] | null> {
+  const { rows } = await readList<StoredEmail>("/emails", { job_id: jobId });
+  return rows?.map(toEmail) ?? null;
+}
+
+export type EmailCounts = { total: number; unread: number };
+
+export async function getEmailCounts(): Promise<EmailCounts | null> {
   await connection();
   try {
     const { id, token } = await getApplicantSession();
-    const res = await apiGet(`/applicants/${id}/emails`, token);
-    if (!res.ok) return { emails: null, error: await extractErrorMessage(res) };
-    const rows = (await res.json()) as (StoredEvent & {
-      status: Email["status"];
-      read_at: string | null;
-    })[];
-    return {
-      emails: rows.map((event) => ({
-        ...toEvent(event),
-        id: event.id,
-        jobId: event.job_id,
-        emailKind: event.kind,
-        status: event.status,
-        receivedAt: event.created_at,
-        readAt: event.read_at,
-      })),
-      error: null,
-    };
+    const res = await apiGet(`/applicants/${id}/emails/count`, token);
+    return res.ok ? ((await res.json()) as EmailCounts) : null;
   } catch {
-    return { emails: null, error: "Could not reach the server." };
+    return null;
   }
 }
 

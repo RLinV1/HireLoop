@@ -97,11 +97,12 @@ Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):
 | Method | Path | Does |
 |---|---|---|
 | PUT | `/applicants/{id}/applications/{job_id}/stage` | The stage menu |
-| GET | `/applicants/{id}/events` | Accepted events, soonest first. `?status=proposed` lists emails waiting for review |
+| GET | `/applicants/{id}/events` | Accepted events, newest added first. `?status=proposed` lists emails waiting for review. 50 at a time: `?limit=` (100 at most) and `?before=` (the last event's id). The website reads every page, since the Tracker needs them all |
 | POST | `/applicants/{id}/applications/{job_id}/events` | Create Event |
 | DELETE | `/applicants/{id}/applications/{job_id}/record` | Delete an application at any stage, with its events and answers. A job already applied to is left as skipped, so Auto Apply never applies twice |
 | DELETE | `/applicants/{id}/events/{event_id}` | Delete an event. The stage stays |
-| GET | `/applicants/{id}/emails` | Every email event, newest first |
+| GET | `/applicants/{id}/emails` | Email events, newest first, paged the same way. `?job_id=` keeps one application's |
+| GET | `/applicants/{id}/emails/count` | How many emails there are, and how many are unread |
 | PUT | `/applicants/{id}/emails/read` | Mark emails read |
 | POST | `/applicants/{id}/events/{event_id}/accept` | Optional `job_id` for an unmatched email. Puts it on the tracker through `advance` |
 | POST | `/applicants/{id}/events/{event_id}/dismiss` | Keeps it off the tracker |
