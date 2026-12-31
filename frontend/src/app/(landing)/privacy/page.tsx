@@ -143,15 +143,21 @@ export default function PrivacyPage() {
       <p>
         The HireLoop extension talks only to the server you connect it to. It fills job applications
         from your own HireLoop data for you to review. It never solves a CAPTCHA: you always do that
-        yourself. Auto Apply runs only after you allow it, and you can turn it off in Settings. In the tabs Auto Apply opens, it creates accounts on job sites and signs in to them with the account saved for you: it presses Create Account once for each account and Sign In once. On a page you fill yourself, it does the same with Create Accounts and Sign In for Me on in the extension (on until you turn it off). With Fill
-        Verification Codes From Gmail on, it types only a code whose email matches the page. When
-        you press the envelope, it can also show you a code from another hiring system or a company
-        on your tracker, for you to copy. It presses the Verify button (it may say Confirm, Continue
-        or Submit Code) on a code it filled only in the tabs Auto Apply opens, with Submit for Me on. For jobs in your Auto Apply queue, with Submit for Me on in Settings (on until you turn it off), it goes through the form&apos;s steps and presses Submit without you reading it first. That includes answers AI wrote. With Tick
-        Agreement Boxes for Me on in the extension (on until you turn it off), it accepts the terms,
-        privacy, required agreement and application message boxes on the forms it fills and lists
-        each one so you can untick it. It also presses I Agree on a site&apos;s own privacy or terms
-        notice and lists that too. Installing it lets it work on every https site, because job
+        yourself. Auto Apply runs only after you allow it, and you can turn it off in Settings. In
+        the tabs Auto Apply opens, it creates accounts on job sites and signs in to them with the
+        account saved for you: it presses Create Account once for each account and Sign In once. On
+        a page you fill yourself, it does the same with Create Accounts and Sign In for Me on in the
+        extension (on until you turn it off). With Fill Verification Codes From Gmail on, it types
+        only a code whose email matches the page. When you press the envelope, it can also show you
+        a code from another hiring system or a company on your tracker, for you to copy. It presses
+        the Verify button (it may say Confirm, Continue or Submit Code) on a code it filled only in
+        the tabs Auto Apply opens, with Submit for Me on. For jobs in your Auto Apply queue, with
+        Submit for Me on in Settings (on until you turn it off), it goes through the form&apos;s
+        steps and presses Submit without you reading it first. That includes answers AI wrote. With
+        Tick Agreement Boxes for Me on in the extension (on until you turn it off), it accepts the
+        terms, privacy, required agreement and application message boxes on the forms it fills and
+        lists each one so you can untick it. It also presses I Agree on a site&apos;s own privacy or
+        terms notice and lists that too. Installing it lets it work on every https site, because job
         applications are on many sites; it sends nothing about a page that is not a job or an
         application, unless you turned on Fill Verification Codes From Gmail and press the envelope
         there, which sends that page&apos;s address to this server. You can limit its site access in

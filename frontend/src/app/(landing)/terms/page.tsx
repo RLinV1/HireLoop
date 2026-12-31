@@ -48,7 +48,16 @@ export default function TermsPage() {
         The Chrome extension fills application forms from your saved data. It never solves a
         CAPTCHA: you do that yourself. You also enter any emailed code that HireLoop does not fill
         with Fill Verification Codes From Gmail (off until you turn it on, and not on the live
-        site). Auto Apply runs only after you allow it, and you can turn it off in Settings at any time. When you allow it, you let HireLoop create accounts on job sites in your name, sign in to them, accept their terms and privacy boxes, write answers with AI and submit the applications you queue. On a page you fill yourself, it presses Create Account or Sign In with Create Accounts and Sign In for Me on in the extension (on until you turn it off). In the tabs Auto Apply opens, with Submit for Me on, it also presses Verify on a code it filled. It accepts the terms and privacy boxes on the forms it fills. With Submit for Me on in Settings (on until you turn it off), Auto Apply submits the jobs you queue without you reading them first, answers AI wrote included. Turn it off to press Submit yourself. An application can&apos;t be taken back once it is sent. You are responsible for every
+        site). Auto Apply runs only after you allow it, and you can turn it off in Settings at any
+        time. When you allow it, you let HireLoop create accounts on job sites in your name, sign in
+        to them, accept their terms and privacy boxes, write answers with AI and submit the
+        applications you queue. On a page you fill yourself, it presses Create Account or Sign In
+        with Create Accounts and Sign In for Me on in the extension (on until you turn it off). In
+        the tabs Auto Apply opens, with Submit for Me on, it also presses Verify on a code it
+        filled. It accepts the terms and privacy boxes on the forms it fills. With Submit for Me on
+        in Settings (on until you turn it off), Auto Apply submits the jobs you queue without you
+        reading them first, answers AI wrote included. Turn it off to press Submit yourself. An
+        application can&apos;t be taken back once it is sent. You are responsible for every
         application you send.
       </p>
 
