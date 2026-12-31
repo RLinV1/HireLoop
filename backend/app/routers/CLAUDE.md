@@ -31,7 +31,9 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
   a repeated form or query field a most (`Query([], max_length=N)`, or a check
   in the body for a `Form` list). Keep an upload's name with
   `stored_files.upload_name`: no folder path, no control characters, at most
-  255 characters. A resume's facts are never client-supplied: the upload is
+  255 characters. A new document's name goes through
+  `document_names.free_name`, which numbers one the applicant already has
+  (`docs/resume.md`, "Document names"). A resume's facts are never client-supplied: the upload is
   read on the server.
 - **A cap counted before an insert takes a lock first.** Count-then-insert
   lets requests sent at once all see room (8 of 8 passed a cap of 3 in

@@ -36,7 +36,7 @@ from app.schemas.cover_letters import (
     LetterJob,
     LetterReading,
 )
-from app.services import ai_writer, postings
+from app.services import ai_writer, document_names, postings
 from app.services import autofill as helper
 from app.services import cover_letters as letters
 from app.services.ai_messages import AIMessages
@@ -202,13 +202,18 @@ async def _write_local(
                           + (f" It needs: {need}." if need else ""))
     await count_use(db, applicant_id, Feature.COVER_LETTER)
     row = Cover_Letter(
-        id=uuid.uuid4(), applicant_id=applicant_id, name=letters.default_name(company, title), source="ollama",
+        id=uuid.uuid4(), applicant_id=applicant_id, name=await _name(db, applicant_id, company, title), source="ollama",
         job_id=job.id if job else None, company=company, title=title, page_url=page_url,
         text=letters.framed(text, identity, datetime.datetime.now(datetime.UTC).date(), company), status="ready",
     )
     db.add(row)
     await db.flush()
     return row
+
+
+async def _name(db: AsyncSession, applicant_id: uuid.UUID, company: str | None, title: str | None) -> str:
+    return await document_names.free_name(
+        db, applicant_id, letters.default_name(company, title), limit=letters.NAME_MAX)
 
 
 async def _again(
@@ -280,7 +285,7 @@ async def _ask_claude(
     db.add(request)
     await db.flush()
     row = Cover_Letter(
-        id=uuid.uuid4(), applicant_id=applicant_id, name=letters.default_name(company, title), source="claude",
+        id=uuid.uuid4(), applicant_id=applicant_id, name=await _name(db, applicant_id, company, title), source="claude",
         job_id=job.id if job else None, company=company, title=title, page_url=page_url or None, text="",
         status="pending", claude_request_id=request.id,
     )
@@ -304,7 +309,7 @@ async def save_claude_letter(db: AsyncSession, applicant_id: uuid.UUID, request:
                 postings.LISTED,
             ).order_by(Job_Post.id).limit(1))
         row = Cover_Letter(
-            id=uuid.uuid4(), applicant_id=applicant_id, name=letters.default_name(request.company, request.title),
+            id=uuid.uuid4(), applicant_id=applicant_id, name=await _name(db, applicant_id, request.company, request.title),
             source="claude", job_id=job_id, company=request.company, title=request.title,
             page_url=request.page_url or None, claude_request_id=request.id,
         )
