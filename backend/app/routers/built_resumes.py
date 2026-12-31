@@ -26,10 +26,10 @@ POST   /applicants/{id}/built-resumes/stream       BuiltResumeCreate -> NDJSON
        frontend/src/lib/built-resume-actions.ts.
 POST   /applicants/{id}/built-resumes/copy         BuiltResumeCopy -> 201 BuiltResumeResponse
        Start From a Resume You Have (2026-11-11), from the Resumes page's
-       Generate Resume dialog. With `built_resume_id`: a copy, "<name>
-       (Copy)", printing as the source does, with its own skills and typed
+       Generate Resume dialog. With `built_resume_id`: a copy, "<name>_2"
+       (`services/document_names.py`), printing as the source does, with its own skills and typed
        wordings copied, untailored. With `uploaded_resume_id`: a resume of
-       that upload's own entries and skills, "<file name> (Copy)". 404 for a
+       that upload's own entries and skills, "<file name>_2". 404 for a
        source not the applicant's; 409 for an upload whose import wrote
        nothing; 422 unless exactly one source is named. No duplicate check.
 GET    /applicants/{id}/built-resumes              -> [BuiltResumeResponse], newest first

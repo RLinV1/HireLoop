@@ -38,7 +38,7 @@ function Reading({ name }: { name: string }) {
 
   return (
     <Dialog open={open}>
-      <DialogContent showCloseButton={false} className="gap-6 p-6 sm:max-w-md">
+      <DialogContent showCloseButton={false} className="gap-6">
         <DialogHeader className="items-center text-center">
           <span className="bg-brand-tint text-brand rounded-card mb-2 flex size-12 items-center justify-center">
             <FileTextIcon aria-hidden className="size-6" />
@@ -61,7 +61,7 @@ function Reading({ name }: { name: string }) {
           </span>
         </div>
         {slow && (
-          <DialogFooter className="-mx-6 -mb-6">
+          <DialogFooter>
             <p role="status" className="text-note text-ink-meta sm:mr-auto">
               This is taking longer than usual.
             </p>

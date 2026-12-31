@@ -223,7 +223,7 @@ export async function listBuiltResumes(): Promise<Result<BuiltResume[]>> {
 
 /** Copy a Resume You Have (2026-11-11, the Resumes page's Generate Resume
  *  dialog): a new resume copied from one of the student's built resumes,
- *  or made of one upload's own entries ("<name> (Copy)", POST
+ *  or made of one upload's own entries ("<name>_2", POST
  *  .../built-resumes/copy). */
 export async function startFromResume(
   source: { built_resume_id: string } | { uploaded_resume_id: string },

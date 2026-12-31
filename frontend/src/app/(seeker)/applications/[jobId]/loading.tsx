@@ -1,6 +1,5 @@
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { Card } from "@/components/ui/card";
-import { SectionHeadingSkeleton } from "@/components/ui/section-heading";
 import { cn } from "@/lib/cn";
 
 import { BackLink } from "../../back-link";
@@ -22,10 +21,8 @@ import { JOB_PAGE_WIDTH, JobViewHeaderSkeleton } from "../../jobs/[jobId]/job-vi
  * the scored tracker (./page.tsx).
  *
  * The page's own frame: the job page's width, the action bar with Back to
- * the tracker (live) and the tabs' pill as a bar beside it, where the page
- * draws them for every stage (KAN-824), the job's header card
- * (JobViewHeaderSkeleton, the job page's), then Your Application's card,
- * the tab that opens first, with its rail, and What You Sent.
+ * the tracker (live), the job's header card (JobViewHeaderSkeleton, the job
+ * page's), the tabs, then Progress, the tab that opens first.
  */
 export default function ApplicationLoading() {
   return (
@@ -38,35 +35,25 @@ export default function ApplicationLoading() {
             className="group/back"
           />
         }
-        tabs={<Skeleton aria-hidden="true" className="h-9 w-64 rounded-full" />}
       />
 
       <div role="status">
         <span className="sr-only">Loading the application</span>
         <JobViewHeaderSkeleton />
 
-        <Card aria-hidden="true" className="@container mt-6">
-          <div className="flex flex-col gap-4 @xl:flex-row">
-            <div className="flex min-w-0 flex-1 flex-col">
-              <Skeleton className="h-6 w-24 rounded-full" />
-              <Skeleton className="mt-3 h-6 w-2/3" />
-              <Skeleton className="mt-1 h-4 w-1/3" />
-              <Skeleton className="mt-5 h-12 w-full" />
-              <div className="mt-5 grid grid-cols-1 gap-3 @md:grid-cols-2">
-                <Skeleton className="h-16" />
-                <Skeleton className="h-16" />
-              </div>
-            </div>
-            <div className="bg-panel border-border-subtle rounded-card flex shrink-0 flex-col items-center gap-2 border p-4 @xl:w-52">
-              <Skeleton className="size-16 rounded-full" />
-              <Skeleton className="h-3 w-24" />
-            </div>
+        <Skeleton aria-hidden="true" className="mt-5 h-9 w-full max-w-lg" />
+        <Card aria-hidden="true" className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Skeleton className="h-10 w-40" />
+          <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+            <Skeleton className="h-5 w-48" />
+            <Skeleton className="h-4 w-2/3" />
           </div>
         </Card>
-
-        <div className="mt-5">
-          <SectionHeadingSkeleton />
-          <Skeleton aria-hidden="true" className="mt-3 h-12 w-full" />
+        <Skeleton aria-hidden="true" className="rounded-card mt-6 h-40 w-full" />
+        <div aria-hidden="true" className="mt-5 grid gap-3 md:grid-cols-3">
+          <Skeleton className="rounded-card h-40" />
+          <Skeleton className="rounded-card h-40" />
+          <Skeleton className="rounded-card h-40" />
         </div>
       </div>
     </div>

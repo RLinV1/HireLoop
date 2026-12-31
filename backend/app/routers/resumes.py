@@ -28,7 +28,9 @@ uploads (`text_hash`, which says what "matches" means) answers 409
 `{"detail": {"message": "Duplicate Resume found: <name>", "resume_id",
 "name"}}` before anything is stored (`name` for the Resumes page's
 duplicate modal to name the upload it matches); Import Updated Resume checks the student's other
-uploads. Checked before the 5-upload limit, so a student at the limit still
+uploads. A new text under a name another of the student's documents has is
+kept as `<name>_2`, then `_3` (`services/document_names.py`), here and on
+Import Updated Resume. Checked before the 5-upload limit, so a student at the limit still
 learns the file is already there.
 `PUT .../{resume_id}` (a file, as upload takes it) is Import Updated Resume:
 it replaces the row's file with a newer version and reads it into the bank
@@ -99,6 +101,7 @@ from app.services import (
     bank,
     bank_import,
     built_resumes,
+    document_names,
     header_fill,
     local_files,
     public_urls,
@@ -322,6 +325,9 @@ async def upload_resume(
 
     # The row and what it adds to the bank commit together (ADR 0003).
     try:
+        if name:
+            resume.original_filename = await document_names.free_name(
+                session, applicant_id, name, limit=stored_files.NAME_MAX, file=True)
         session.add(resume)
         # The bank's entries point at the resume, and no relationship()
         # orders the inserts (models/CLAUDE.md).
@@ -408,7 +414,6 @@ async def replace_resume(
         logger.exception("Storage upload failed", extra={"storage_path": storage_path})
         raise HTTPException(502, "File upload failed")
 
-    resume.original_filename = name
     resume.raw_text = raw_text
     resume.text_hash = digest
     resume.storage_path = storage_path
@@ -417,6 +422,9 @@ async def replace_resume(
     resume.created_at = datetime.now(UTC)
 
     try:
+        resume.original_filename = name and await document_names.free_name(
+            session, applicant_id, name, limit=stored_files.NAME_MAX, file=True,
+            replacing=resume.original_filename)
         # A newer file: its reading replaces what the old one held (ADR 0005).
         imported = await bank.import_upload(session, applicant_id, resume.id, entries, skills)
         default_id = await _default_id(session, applicant_id)

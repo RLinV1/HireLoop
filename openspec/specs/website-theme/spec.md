@@ -74,7 +74,7 @@ In the dark palette, the website SHALL draw words on a card at 15:1 or more for 
 - **THEN** each card stands out from the page, each match row stands out from its card, and the company and date line reads at 7:1 or more on the row
 
 ### Requirement: Light pages show where a section ends
-In the light palette, a line inside a card SHALL hold 1.6:1 or more against the card, and a card's edge SHALL hold 2.3:1 or more against the card and the page. Every tile and every job row on Home SHALL have that edge, and a job row's edge SHALL hold 2.3:1 or more against its own fill.
+In the light palette, a line inside a card SHALL hold between 1.45:1 and 1.6:1 against the card, and a card's edge between 1.75:1 and 2:1 against the card and the page. Every tile and every job row on Home SHALL have that edge. An empty day in Home's activity chart SHALL be fainter than a line.
 
 #### Scenario: Home in light mode
 - **WHEN** a student on the light theme opens Home

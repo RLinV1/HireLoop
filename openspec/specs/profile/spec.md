@@ -67,11 +67,15 @@ The Application Answers card SHALL ask whether the user agrees to text messages 
 - **THEN** the group shows Answered, and the extension uses the No on forms
 
 ### Requirement: Application Answers has answers for one site
-Application Answers SHALL list, under By Site, a row for each site with answers of its own, Workday first. Workday SHALL ask whether to answer No to "Have you worked here before?" and whether to fill in the user's skills, with neither Yes nor No picked until the user picks one. A link to a row SHALL open it.
+Application Answers SHALL list, under By Site, a row for each site with answers of its own, Workday first. Workday SHALL ask what to do when a form asks "Have you worked here before?", with Answer No and Leave It for Me and neither picked until the user picks one. It SHALL ask whether to fill in the user's skills, with Yes shown until the user picks No. Showing Yes SHALL NOT save it. A link to a row SHALL open it.
 
 #### Scenario: Save an answer for Workday
 - **WHEN** the user opens Workday under By Site, picks No for skills and presses Save
 - **THEN** the extension leaves Workday's Skills box alone, and other sites are filled as before
+
+#### Scenario: Saving another answer
+- **WHEN** the user has not touched the Workday row and saves a different answer
+- **THEN** no Workday answer is saved
 
 ### Requirement: A resume upload shows a popup until it is read
 While an uploaded resume is read, the web app SHALL show a popup with the

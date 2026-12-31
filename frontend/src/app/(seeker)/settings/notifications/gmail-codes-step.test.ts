@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { codesStep, showCodes, waitsForGoogle } from "./gmail-codes-step.ts";
+import { asksForCodes, codesStep, showCodes, waitsForGoogle } from "./gmail-codes-step.ts";
 
 const status = (over = {}) => ({
   oauth_available: true,
@@ -40,4 +40,13 @@ test("only the live site says Google has not approved it, until Google is connec
   assert.equal(waitsForGoogle({ ...live, method: "oauth" }), false);
   assert.equal(waitsForGoogle({ ...live, read_available: true }), false);
   assert.equal(waitsForGoogle({ ...live, oauth_available: false }), false);
+});
+
+test("a link that asks for codes opens Google only where Google is the next step", () => {
+  assert.equal(asksForCodes("codes", status()), true);
+  assert.equal(asksForCodes(null, status()), false);
+  assert.equal(asksForCodes("replies", status()), false);
+  assert.equal(asksForCodes("codes", status({ read_codes: true })), false);
+  assert.equal(asksForCodes("codes", status({ read_replies: true })), false);
+  assert.equal(asksForCodes("codes", status({ oauth_available: false })), false);
 });

@@ -218,6 +218,23 @@ test("worked here before is No only when the setting says so and no saved job is
   assert.deepEqual(await worked("Do you have a relative who has worked for Initech?"), [false, false, "needs"]);
 });
 
+test("worked here before with no saved Yes is listed as needing the person, required or not", async () => {
+  const ask = async (label, facts, required = true) => {
+    const { document } = new JSDOM(`<form>${required ? radios(label) : radios(label).replace("*", "").replace(" required", "")}</form>`, { pretendToBeVisual: true }).window;
+    const [r] = await fillAll(scan(document), { ...buildFacts(sampleData()), ...facts }, { wait: () => Promise.resolve() });
+    return [document.querySelectorAll(":checked").length, r.status, r.key, r.reason];
+  };
+  const needs = [0, "needs", "worked_here", "Needs your input: answer it here, or set your answer in HireLoop"];
+  const ORG = "Have you previously worked for this organization? If Yes, please answer the questions below. If No, please continue to the next page.";
+  const TEMP = "Have you previously done work for Initech, its subsidiaries, or affiliates , or prior banks acquired by Initech as an independent contractor or temporary worker (i.e. through an agency)?";
+  for (const label of [ORG, TEMP]) {
+    assert.deepEqual(await ask(label, { never_worked_here: false }), needs);
+    assert.deepEqual(await ask(label, { never_worked_here: false }, false), needs);
+    assert.deepEqual(await ask(label, { never_worked_here: true }), [1, "review", "worked_here", "Answered No, as set in HireLoop: change it if you have worked here"]);
+    assert.deepEqual(await ask(label, {}), [0, "needs", null, "Required, and not in your saved data"]);
+  }
+});
+
 test("a field the person answered turns green, at once and on the next Fill", async () => {
   const fills = require("../src/content/fill.js");
   const { window } = new JSDOM(`<form>${list("q", "Which office is closest to you?", ["Reno", "Provo"])}<label for="b">Badge number*</label><input id="b" required></form>`, { pretendToBeVisual: true });

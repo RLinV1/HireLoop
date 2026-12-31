@@ -35,9 +35,13 @@ test("a column on the board is selected and deleted", async ({ page, problems, a
   const column = board
     .locator("section")
     .filter({ has: page.locator("h2", { hasText: "Applied" }) });
-  const others = async () =>
-    (await account.mine("GET", "/applications")).filter((one) => one.stage !== "applied").length;
-  const kept = await others();
+  const stages = async () => {
+    const all = await account.mine("GET", "/applications");
+    return Object.groupBy(all, (one) =>
+      one.stage === "applied" || one.stage === "skipped" ? one.stage : "kept",
+    );
+  };
+  const before = await stages();
   await expect(column.locator("li").first()).toBeVisible();
   await column.getByRole("checkbox", { name: "Select All in Applied" }).click();
   await page.getByRole("toolbar").getByRole("button", { name: "Delete" }).click();
@@ -46,7 +50,10 @@ test("a column on the board is selected and deleted", async ({ page, problems, a
     .getByRole("button", { name: /^Delete/ })
     .click();
   await expect(column.locator("li")).toHaveCount(0);
-  expect(await others()).toBe(kept);
+  const after = await stages();
+  expect(after.applied ?? []).toEqual([]);
+  expect(after.kept.length).toBe(before.kept.length);
+  expect(after.skipped.map((one) => one.job.id)).toEqual(before.applied.map((one) => one.job.id));
   expect(problems).toEqual([]);
 });
 
