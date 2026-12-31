@@ -123,10 +123,11 @@ test("dark: a card, a row and an edge can be told from what is behind them", () 
 
 test("light: a card's edge and a rule can be seen on the page and the card", () => {
   const floors: [string, string, number][] = [
-    ["--color-border", "--color-panel", 1.4],
-    ["--color-border-subtle", "--color-panel", 1.4],
-    ["--color-border-surface", "--color-panel", 1.65],
-    ["--color-border-surface", "--color-app", 1.65],
+    ["--color-border", "--color-panel", 1.6],
+    ["--color-border-subtle", "--color-panel", 1.6],
+    ["--color-border-surface", "--color-panel", 2.3],
+    ["--color-border-surface", "--color-app", 2.3],
+    ["--color-border-surface", "--color-well", 2.3],
   ];
   assert.deepEqual(short(floors, light), []);
 });

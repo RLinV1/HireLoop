@@ -18,7 +18,7 @@ import { cn } from "./cn.ts";
  * (the search detail header): the mockup draws no shadow there, and a shadow
  * against an identical background would only muddy the edge.
  *
- * THE EDGE IS --color-border-surface (#c4c4c4, 2026-12-31), a mid grey
+ * THE EDGE IS --color-border-surface (#a3a3a3, 2026-12-31), a mid grey
  * between a rule and a control's edge. From 2026-11-03 it was
  * --color-border-control (#878c97), the edge of a button and a field, and
  * the user found every card ringed in near black too strong and confusing:
