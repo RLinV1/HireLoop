@@ -8,6 +8,8 @@ const { JSDOM } = require("jsdom");
 
 const src = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const tick = () => new Promise((r) => setTimeout(r, 10));
+const opened = [];
+test.after(() => { for (const window of opened) window.close(); });
 const LIVE = "https://api.gethireloop.me";
 const SITE = "https://gethireloop.me";
 const OUT = { apiUrl: "", webUrl: "", email: "", connected: false, signedIn: false };
@@ -15,6 +17,7 @@ const OUT = { apiUrl: "", webUrl: "", email: "", connected: false, signedIn: fal
 async function open(status, { granted = true, kept = {} } = {}) {
   const dom = new JSDOM(src("src/popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { runScripts: "outside-only" });
   const { window } = dom;
+  opened.push(window);
   const calls = { sent: [], asked: [] };
   const listeners = [];
   let now = status;

@@ -692,7 +692,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "emailNotifications",
+  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "emailNotifications", "turnOnEmails",
   "accountChoice", "setAccountChoice",
 ]);
 
@@ -998,6 +998,13 @@ async function emailNotifications() {
     from: gmail.notices_from || null,
     on: Boolean(kinds.notify_submitted || kinds.notify_needs_input || kinds.notify_errors),
   };
+}
+
+async function turnOnEmails() {
+  await api(`/applicants/${await applicantId()}/profile`, {
+    method: "PATCH",
+    body: { notify_submitted: true, notify_needs_input: true, notify_errors: true },
+  });
 }
 
 async function startCodeWait(tabId, url, kept) {
@@ -1975,6 +1982,8 @@ async function handle(message, sender) {
       return setAccountChoice(message.on === true);
     case "emailNotifications":
       return emailNotifications();
+    case "turnOnEmails":
+      return turnOnEmails();
     case "codeCheckNow":
       return codeCheckNow(tabOf(message, sender));
     case "codeLinkOpen":
