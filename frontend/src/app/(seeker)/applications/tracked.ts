@@ -279,6 +279,7 @@ function toApplication(
     apply_by,
     follow_up_dismissed_at,
     closes_at,
+    offer,
     open,
     match,
     highlights,
@@ -326,6 +327,7 @@ function toApplication(
     applyBy: apply_by ?? null,
     followUpDismissed: follow_up_dismissed_at != null,
     closesAt: closes_at ?? null,
+    offer: offer ?? null,
     events,
     tickedConsents: ticked_consents ?? [],
   } satisfies Application;

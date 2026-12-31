@@ -362,6 +362,21 @@ async def mark_read(
     return True
 
 
+async def set_offer(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID, offer: dict | None) -> bool:
+    '''replaces what the applicant typed about an offer; False when there is
+    no application'''
+    found = await db.scalar(
+        update(Job_Application)
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.job_id == job_id)
+        .values(offer=offer)
+        .returning(Job_Application.job_id)
+    )
+    if found is None:
+        return False
+    await db.commit()
+    return True
+
+
 async def delete_application(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> bool:
     removed = (await db.execute(
         delete(Job_Application)

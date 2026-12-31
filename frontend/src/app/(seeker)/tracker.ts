@@ -1,4 +1,5 @@
 import { differenceInCalendarDays, format, getYear, parseISO } from "date-fns";
+import type { Offer } from "./applications/offers";
 import type { Highlight } from "./jobs/data";
 import type { ApplicationStage } from "./auto-apply/actions";
 import type { StageKey } from "./stage-colors";
@@ -32,6 +33,7 @@ export type EventKind =
   | "applied"
   | "apply-by"
   | "closes"
+  | "answer-by"
   | "interview"
   | "assessment"
   | "offer"
@@ -44,7 +46,7 @@ export type EventKind =
 export type ApplicationEvent = {
   /** The API's id (`application_events.id`, KAN-413), what Delete names. */
   id?: string;
-  kind: Exclude<EventKind, "applied" | "apply-by" | "closes">;
+  kind: Exclude<EventKind, "applied" | "apply-by" | "closes" | "answer-by">;
   /** "Technical Interview", "Application Closes", "Respond By". */
   title: string;
   /** An instant for something at a time, a bare date for something due on a day. */
@@ -136,6 +138,7 @@ export type Application = {
   /** When its job posting stops taking applications, an instant, where the
    *  posting says (a company's own job; a scraped one rarely does). */
   closesAt?: string | null;
+  offer?: Offer | null;
   /** Interviews, deadlines, offers and follow-ups, past and still to come. */
   events: ApplicationEvent[];
   /** The consent boxes HireLoop's extension ticked on its form, in its own
@@ -237,9 +240,20 @@ export function eventsOf(app: Application): TrackerEvent[] {
             ]
           : []),
       ];
+  const answer =
+    app.stage === "offer" && app.offer?.answer_by
+      ? [
+          {
+            id: `${app.id}-answer-by`,
+            kind: "answer-by" as const,
+            title: "Answer By",
+            at: app.offer.answer_by,
+          },
+        ]
+      : [];
   const own = app.events.map((event, i) => ({ ...event, id: event.id ?? `${app.id}-${i}` }));
 
-  return [...applied, ...ahead, ...own]
+  return [...applied, ...ahead, ...answer, ...own]
     .map((event) => ({ ...event, applicationId: app.id, role: app.role, company: app.company }))
     .sort(bySortKey);
 }

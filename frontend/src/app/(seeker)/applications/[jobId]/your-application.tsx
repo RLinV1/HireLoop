@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { FileIcon } from "@/components/icons";
 import { StatTile } from "@/components/stat-tile";
 import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { Section } from "@/components/ui/section";
@@ -204,6 +205,14 @@ export function YourApplication({
                   table showed as Source until 2026-11-05. */}
               {app.source && <> · Posted on {app.source}</>}
             </p>
+
+            {app.stage === "offer" && (
+              <div className="mt-4">
+                <ButtonLink href="/applications/offers" variant="secondary" size="sm">
+                  Offer Details
+                </ButtonLink>
+              </div>
+            )}
 
             {/* Before it goes in, the student's own day to apply by
                 (KAN-429), which the Calendar shows. */}

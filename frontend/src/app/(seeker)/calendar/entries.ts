@@ -17,6 +17,7 @@ export const KIND_LABEL: Record<EventKind, string> = {
   applied: "Applied",
   "apply-by": "Apply By",
   closes: "Closes",
+  "answer-by": "Answer By",
   interview: "Interview",
   assessment: "Assessment",
   offer: "Offer",
@@ -27,6 +28,7 @@ export const KIND_LABEL: Record<EventKind, string> = {
 /** The filter row's order (KAN-429): what to act on first, the dates before
  *  applying, then a search's own order to its end. */
 export const KIND_ORDER: EventKind[] = [
+  "answer-by",
   "apply-by",
   "closes",
   "applied",
@@ -70,7 +72,12 @@ export function shortTime(at: string) {
 /** Kinds drawn without a time even when stored as an instant: an applied
  *  day's instant is only when Applied was clicked, Apply By is a day, and a
  *  closing date is a deadline, not an appointment (KAN-429). */
-const UNTIMED: ReadonlySet<EventKind> = new Set<EventKind>(["applied", "apply-by", "closes"]);
+const UNTIMED: ReadonlySet<EventKind> = new Set<EventKind>([
+  "applied",
+  "apply-by",
+  "closes",
+  "answer-by",
+]);
 
 /** Whether an entry sits at a time: the Week's grid draws it as a
  *  block there, and the Month as a dot with its time. Everything else is

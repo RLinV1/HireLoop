@@ -103,6 +103,7 @@ export function EventEntry({
 const MEANING: Partial<Record<EventKind, string>> = {
   applied: "Application sent",
   "apply-by": "Your own day to apply by",
+  "answer-by": "The day to answer this offer by",
   closes: "The posting stops taking applications",
 };
 
@@ -117,10 +118,11 @@ function whatOf(event: TrackerEvent) {
   return `${KIND_LABEL[event.kind]} · ${by}`;
 }
 
-/** How far off a deadline is, for Apply By and Closes only: "Today", "In 3
+/** How far off a deadline is, for Apply By, Closes and Answer By only: "Today", "In 3
  *  days", "2 days ago". Once the student applied, neither is drawn. */
 function dueIn(event: TrackerEvent) {
-  if (event.kind !== "apply-by" && event.kind !== "closes") return null;
+  if (event.kind !== "apply-by" && event.kind !== "closes" && event.kind !== "answer-by")
+    return null;
   const days = differenceInCalendarDays(parseISO(localDay(event.at)), parseISO(dayKey(new Date())));
   if (days === 0) return "Today";
   if (days === 1) return "Tomorrow";

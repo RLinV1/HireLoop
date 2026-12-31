@@ -21,6 +21,9 @@ PUT    /applicants/{id}/applications/{job_id}/stage  {"stage": "interviewing"}
        though GET /jobs/{id}/applied reads no date until it is applied
        again. saved, skipped and queued are 422 (queued is the batch apply
        queue: the extension would fill the application).
+PUT    /applicants/{id}/applications/{job_id}/offer  (schemas/applications.py, OfferDetails)
+       What the applicant typed about an offer, whole; nothing typed clears
+       it: 204. 404 with no application.
 DELETE /applicants/{id}/applications/{job_id}/record
        The Tracker's Delete: takes the application off the Tracker at any
        stage, with its events, sent answers and drafted answers (they
@@ -104,8 +107,10 @@ from app.queries.tracker import (
     fetch_resume_replies,
     mark_read,
     set_apply_by,
+    set_offer,
     set_stage,
 )
+from app.schemas.applications import OfferDetails
 from app.schemas.tracker import (
     ApplyByChange,
     EmailsRead,
@@ -140,6 +145,21 @@ async def put_stage(
     if stage is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
     return StageSet(job_id=job_id, stage=stage)
+
+
+@router.put("/applications/{job_id}/offer", status_code=status.HTTP_204_NO_CONTENT)
+async def put_offer(
+    job_id: uuid.UUID,
+    body: OfferDetails,
+    applicant_id: uuid.UUID = Depends(owned_applicant),
+    db: AsyncSession = Depends(get_session),
+) -> Response:
+    """Replaces what the applicant typed about an offer."""
+    typed = body.model_dump(mode="json", exclude_none=True)
+    offer = typed if set(typed) - {"pay_per"} else None
+    if not await set_offer(db, applicant_id, job_id, offer):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NO_APPLICATION)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/applications/{job_id}/record", status_code=status.HTTP_204_NO_CONTENT)

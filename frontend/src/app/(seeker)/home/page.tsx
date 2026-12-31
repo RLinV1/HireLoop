@@ -5,8 +5,10 @@ import { Suspense } from "react";
 import { getAutofillAnswers } from "@/lib/autofill-answers-actions";
 import { getProfilePage } from "@/lib/profile-page-actions";
 
-import { getTrackerUnscored } from "../applications/data";
+import { getNow, getTrackerUnscored } from "../applications/data";
 import { FollowUps } from "../applications/follow-ups";
+import { nextAnswer } from "../applications/offers";
+import { OffersNotice } from "../applications/offers-notice";
 import { getAppliedApplications, getHeadline } from "./data";
 import { HomeFrame } from "./frame";
 import { Headline, HeadlineSkeleton } from "./headline";
@@ -171,12 +173,14 @@ async function HomeNotice({
   answers: ReturnType<typeof getAutofillAnswers>;
 }) {
   const className = "min-w-0 flex-1 basis-80";
+  const { applications } = await getTrackerUnscored();
+  if (applications && nextAnswer(applications, getNow()))
+    return <OffersNotice applications={applications} onlyDated className={className} />;
   const [{ profile: read }, saved, kept] = await Promise.all([profile, answers, cookies()]);
   if (read.profile && kept.get(PROFILE_REMINDER_COOKIE)?.value !== read.profile.id) {
     const missing = missingFromProfile(read.profile, saved.error ? null : saved.answers);
     if (missing.length > 0) return <ProfileReminder href={missing[0].href} className={className} />;
   }
-  const { applications } = await getTrackerUnscored();
   return <FollowUps applications={applications} className={className} />;
 }
 
