@@ -675,8 +675,9 @@ SHALL stay. HireLoop SHALL NOT request a jobright.ai page.
 
 ### Requirement: Two postings are one job by title, place and number
 
-Titles SHALL be compared as words without season, year, work style and new-grad
-synonyms, and any other differing word SHALL make two jobs. Two stated places
+Titles SHALL be compared as words without season, year, length, work style and new-grad
+synonyms, and without the posting's own place at the end, and any other differing
+word SHALL make two jobs. Two stated lengths that differ SHALL make two jobs. Two stated places
 that cannot be one SHALL make two jobs. Two different posting numbers on the
 same site SHALL make two jobs, whatever their titles.
 
@@ -695,6 +696,14 @@ same site SHALL make two jobs, whatever their titles.
 #### Scenario: The same title in another city
 - **WHEN** Jobright lists a job in Plano, TX and Simplify lists the same title at the same company in Austin, TX
 - **THEN** both are listed
+
+#### Scenario: The city in the title
+- **WHEN** Jobright lists "2027 New Grad / AI Software Engineer (NY)" in New York and Simplify lists "AI Software Engineer New Grad" at the same company in New York
+- **THEN** only Simplify's job is listed
+
+#### Scenario: Two lengths
+- **WHEN** one company lists "Business Analyst Intern - 4 Months" and "Business Analyst Intern - 8 Months"
+- **THEN** they are two jobs
 
 ### Requirement: An employer link needs a certain match
 
@@ -727,8 +736,10 @@ the day Jobright lists. A time before 2023 or in the future SHALL be ignored.
 Jobright postings of one company with the same title, level, term and place that
 no board or Simplify posting matches SHALL become one job, dated by its first
 listing. The same title in another city SHALL be another job. A copy a user
-saved, applied to, queued or made a document for SHALL be the one kept, and
-SHALL NOT close for another copy.
+saved, applied to, queued or made a document for SHALL be the one kept. When
+exactly one posting on another list or a board is that job, and no user works with
+it, the user's job SHALL take its link and keep its id, and the other copy SHALL
+close. Otherwise the user's job SHALL NOT close for another copy.
 
 #### Scenario: One job listed three times
 - **WHEN** Jobright lists the same title at one company in one city under three links
@@ -739,8 +750,12 @@ SHALL NOT close for another copy.
 - **THEN** the saved copy stays open and the other two close
 
 #### Scenario: The employer's board has a job the user saved from a list
-- **WHEN** a user saved a listed job and a company job board then lists the same job
-- **THEN** the saved job stays open until neither the list nor the board has it
+- **WHEN** a user saved a Jobright job and Simplify or the company's board lists the same job
+- **THEN** the user's saved job opens the employer's link, and the job is listed once
+
+#### Scenario: The user saved both copies
+- **WHEN** a user saved both Jobright's and Simplify's copy of a job
+- **THEN** both stay open
 
 ### Requirement: The daily digest follows the job preferences
 The daily digest, in the bell and by email, SHALL list only jobs the user's saved Job Preferences keep, by the Jobs page's own filter rules. When none fit, no digest SHALL be sent that day.
@@ -1068,3 +1083,18 @@ All Filters on the Jobs page SHALL offer a Default Sort of Best Match or Newest,
 #### Scenario: The panel is closed without applying
 - **WHEN** the person picks another order and closes All Filters
 - **THEN** the default order stays as it was
+
+### Requirement: A posting number is the hiring system's own
+
+The posting number in a link SHALL be read where that hiring system puts it, never
+from a company's id, a street address or a title. A link that names only the
+company SHALL have no number, and its title, company and place SHALL decide. One
+list's own repeats of a job SHALL be one job.
+
+#### Scenario: Two jobs of one ADP company
+- **WHEN** two links share ADP's `cid` and name two `jobId`s
+- **THEN** both jobs are listed
+
+#### Scenario: One Workday posting listed twice
+- **WHEN** two links on one company's Workday site end in `_R-125692` and `_R-125692-1`
+- **THEN** one job is listed
