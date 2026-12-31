@@ -256,7 +256,7 @@ Two separate systems send mail.
 verifications, 150 token refreshes, 10 one-time-code and 10 SSO requests per
 5 minutes per address. Everyone reaches Auth through the stack's gateway, so
 they share one address: raise a value there if many people use one stack. The
-API adds its own brakes on guessing, in memory (`backend/CLAUDE.md`, "Auth").
+API adds its own brakes on guessing, kept in the database (`backend/CLAUDE.md`, "Auth").
 Auth has no limit on wrong passwords, so every password sign-in goes through
 the API, which has one. Keep `/auth/v1/token` off the public internet.
 

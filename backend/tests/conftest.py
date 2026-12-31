@@ -173,6 +173,23 @@ def anyio_backend():
 
 
 @pytest.fixture(autouse=True)
+def _no_limits_without_a_database(request, monkeypatch):
+    if "database" in request.fixturenames:
+        return
+    from app.services.shared_limit import SharedLimit
+
+    async def begin(self, key):
+        return uuid.uuid4()
+
+    async def nothing(self, key):
+        return None
+
+    monkeypatch.setattr(SharedLimit, "begin", begin)
+    monkeypatch.setattr(SharedLimit, "forgive", nothing)
+    monkeypatch.setattr(SharedLimit, "succeeded", nothing)
+
+
+@pytest.fixture(autouse=True)
 def _model_down():
     """Every route that asks for a model gets one that is unreachable, unless
     the test installs its own (tests/fake_models.py's `use`, or its own
