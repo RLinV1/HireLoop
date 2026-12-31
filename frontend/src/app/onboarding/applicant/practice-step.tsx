@@ -75,8 +75,8 @@ export function PracticeStep({ states }: { states: Record<string, PracticeState>
         <h2 className="text-title text-ink">You&apos;re Ready</h2>
         <p className="text-body text-ink-muted max-w-prose">
           Real batches work the same way. Queue jobs from the Jobs page and start Auto Apply:
-          HireLoop fills the facts on each form and, with Submit for Me on, submits a form once
-          nothing is left for you. You answer the written questions and press Submit on the rest.
+          HireLoop asks for your permission once, then fills each form and submits it once nothing
+          is left for you.
         </p>
       </div>
     );

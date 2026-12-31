@@ -34,6 +34,7 @@ export type NotificationList = { notifications: NotificationResponse[]; unread_c
  *  until it has a real destination of its own. */
 function hrefFor(notification: NotificationResponse): string {
   if (notification.type === "job_alert") return "/jobs?sort=match";
+  if (notification.type === "auto_apply") return "/auto-apply";
   const [job, ...rest] = notification.data;
   if (notification.type === "company_follow" && job?.company_key) {
     return rest.length ? `/companies/${job.company_key}` : `/jobs/${job.job_id}`;

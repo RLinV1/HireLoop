@@ -21,6 +21,7 @@ import { undoStage } from "./[jobId]/undo";
 import { setApplicationStage, type PickableStage } from "./actions";
 import { ApplicationTile } from "./application-tile";
 import { moveOf } from "./board-moves";
+import { splitTitle } from "./card-title";
 import { ClosedSavedControl } from "./closed-saved";
 import { useTrackerPick } from "./pick";
 import { applicationHref, sortApplications } from "./query";
@@ -92,6 +93,7 @@ function ApplicationCard({
 }) {
   const since = sinceOf(item);
   const closed = isClosedSaved(item);
+  const title = splitTitle(item.role);
 
   return (
     <Card
@@ -112,13 +114,26 @@ function ApplicationCard({
       <div className="flex items-start gap-2.5">
         <ApplicationTile application={item} size="sm" muted={closed} />
         <div className="min-w-0 flex-1">
-          <h3 className="text-label text-ink leading-4.5 wrap-break-word">
+          <h3
+            className={cn(
+              "text-label text-ink leading-4.5 wrap-break-word",
+              !title && "line-clamp-2",
+            )}
+          >
             <Link
               href={href}
+              title={item.role}
               draggable={false}
               className="after:rounded-card focus-visible:after:ring-brand-ring after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2"
             >
-              {item.role}
+              {title ? (
+                <>
+                  <span className="block truncate">{title[0]}</span>{" "}
+                  <span className="block truncate">{title[1]}</span>
+                </>
+              ) : (
+                item.role
+              )}
             </Link>
           </h3>
           <p className="text-note text-ink-meta truncate">{item.company}</p>

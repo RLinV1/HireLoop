@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 
 import { getAutofillAnswers } from "@/lib/autofill-answers-actions";
+import { getBank } from "@/lib/bank-actions";
 import { getProfilePage } from "@/lib/profile-page-actions";
 
 import { getNow, getTrackerUnscored } from "../applications/data";
@@ -133,6 +134,7 @@ export default function HomePage() {
   const applied = getAppliedApplications();
   const profile = getProfilePage();
   const answers = getAutofillAnswers();
+  const bank = getBank();
 
   return (
     <HomeFrame
@@ -153,7 +155,7 @@ export default function HomePage() {
       }
       profile={
         <Suspense fallback={<ProfileCardSkeleton />}>
-          <ProfileCard data={profile} answers={answers} />
+          <ProfileCard data={profile} answers={answers} bank={bank} />
         </Suspense>
       }
       activity={

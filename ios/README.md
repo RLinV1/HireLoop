@@ -12,9 +12,9 @@ extension does the applying. Four tabs at the bottom:
   Role, Workplace, Job Type, Experience, Salary, Start Date, Sponsors Visas)
   narrow the deck the way the Jobs
   page's filters do.
-- **Auto Apply**: **Submit for me**, the same
-  setting as the website's Settings > Auto Apply (on until you turn
-  it off), then your statistics: how many jobs you applied to (and in the
+- **Auto Apply**: the two switches of the website's Settings >
+  Auto Apply (**Auto Apply**, off until you agree to what it does, and **Submit
+  for Me**, on until you turn it off), then your statistics: how many jobs you applied to (and in the
   last 7 days), what is in the queue, how many heard back, your interview
   rate, a chart of applications per week and where every application stands.
 - **Documents**: the website's Resumes and Cover Letters pages.
@@ -28,8 +28,9 @@ website makes, like a resume PDF, open in the share sheet, where **Save to
 Files** keeps them.
 
 The app never fills an application itself. Queued jobs are filled by the
-HireLoop extension on your computer; with **Submit for me** on, it submits
-the forms it fills completely, and any other form waits for you there. Only jobs auto apply can fill are dealt, only ones with no
+HireLoop extension on your computer, once you allow Auto Apply; with **Submit for
+Me** on, it submits them, and a form with a CAPTCHA or a question it couldn't
+answer waits for you there. Only jobs auto apply can fill are dealt, only ones with no
 application yet, and only ones posted in the last two weeks.
 
 iOS 17 or newer. The app follows your iPhone's light or dark setting, and so

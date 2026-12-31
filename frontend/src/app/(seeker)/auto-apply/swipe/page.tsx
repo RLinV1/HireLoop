@@ -57,5 +57,5 @@ export default async function SwipePage() {
       </EmptyState>
     );
   }
-  return <SwipeDeck initial={matches} submitForMe={settings.submit_for_me} />;
+  return <SwipeDeck initial={matches} submitForMe={settings.enabled && settings.submit_for_me} />;
 }

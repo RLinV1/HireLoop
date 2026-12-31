@@ -1,4 +1,5 @@
-"""The two queries app/routers/notifications.py needs (KAN-298). No HTTP,
+"""The queries app/routers/notifications.py needs (KAN-298), and the unread
+notification of a job Auto Apply could not finish. No HTTP,
 no HTTPException: a route decides the status code."""
 
 import uuid
@@ -7,6 +8,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.notification import Notification
+
+AUTO_APPLY = "auto_apply"
 
 
 async def fetch_notifications(
@@ -41,3 +44,16 @@ async def mark_read(
     if ids is not None:
         where.append(Notification.id.in_(ids))
     await session.execute(update(Notification).where(*where).values(read_at=func.now()))
+
+
+def unread_auto_apply(applicant_id: uuid.UUID, job_id: uuid.UUID) -> list:
+    return [
+        Notification.applicant_id == applicant_id,
+        Notification.type == AUTO_APPLY,
+        Notification.read_at.is_(None),
+        Notification.data.contains([{"job_id": str(job_id)}]),
+    ]
+
+
+async def clear_auto_apply(session: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> None:
+    await session.execute(update(Notification).where(*unread_auto_apply(applicant_id, job_id)).values(read_at=func.now()))

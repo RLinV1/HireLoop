@@ -13,8 +13,9 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 async function panel(t, { framed = false, ownTab = null, windowId = 1 } = {}) {
   const html = src("popup/popup.html").replace(/<script[^>]*><\/script>/g, "");
   const dom = new JSDOM(framed ? "<iframe></iframe>" : html, { runScripts: "outside-only", pretendToBeVisual: true });
-  t.after(() => dom.window.close());
   const window = framed ? dom.window.document.querySelector("iframe").contentWindow : dom.window;
+  const closers = [window, dom.window].map((one) => one.close.bind(one));
+  t.after(() => { for (const close of closers) close(); });
   if (framed) {
     window.document.write(html);
     window.document.close();

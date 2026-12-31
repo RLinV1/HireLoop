@@ -1417,7 +1417,6 @@ greenhouse,localitymediallcdbafirstdue,First Due
 greenhouse,locusrobotics,Locus Robotics
 greenhouse,lodestarspace,Lodestar
 greenhouse,logicgate,LogicGate
-greenhouse,loop,Loop
 greenhouse,losangelesfootballclub,Los Angeles Football Club
 greenhouse,lucidbots,Lucid Bots
 greenhouse,lucidmotors,Lucid Motors
@@ -3017,7 +3016,8 @@ rippling,linea-energy,Linea Energy
 rippling,linenmaster,LinenMaster
 rippling,logicbroker-inc,"Logicbroker, Inc."
 rippling,longevity-holdings,Longevity Holdings
-rippling,loop-careers,Loop
+rippling,loop-careers,Loop Financial
+rippling,loop,Loop
 rippling,lynx-software-technologies,"Lynx Software Technologies, Inc."
 rippling,lyte,Lyte AI
 rippling,mei-employment,Middle East Institute
@@ -3435,7 +3435,7 @@ workday,acrisure.wd1/acrisure,Acrisure
 workday,acs.wd5/acscan,American Cancer Society Cancer Action Network
 workday,acs.wd5/acscareers,American Cancer Society
 workday,activision.wd1/external,Activision-Blizzard
-workday,activision.wd1/king_external_careers,King
+phenom,careers.king.com/us/en,King
 workday,acuityinternational.wd5/external,Acuity International
 workday,acushnetgolf.wd12/acu,Acushnet Holdings
 workday,acxiomllc.wd5/acxiomusa,Acxiom
@@ -3771,7 +3771,7 @@ workday,centrica.wd3/centrica,Centrica
 workday,centricsoftware.wd501/centric,Centric Software
 workday,cerence.wd5/cerence,Cerence
 workday,ceritypartners.wd12/ceritypartnerscareers,Cerity Partners
-workday,cff.wd1/explore-career-opportunities,Cystic Fibrosis Foundation
+workday,cff.wd504/explore-career-opportunities,Cystic Fibrosis Foundation
 workday,cfindustries.wd1/careers,CF Industries
 workday,cgg.wd103/viridiencareers,Viridien
 workday,chamberlain.wd1/chamberlain_group,Chamberlain Group
@@ -3811,14 +3811,14 @@ workday,clark.wd503/clarkexternal,Clark Construction Group
 workday,claytonhomes.wd1/vanderbilt,Vanderbilt Mortgage and Finance
 workday,clearesult.wd1/clearesult_external_careers,CLEAResult
 workday,clearwateranalytics.wd1/clearwater_analytics_careers,CWAN
-workday,cliftonlarsonallen.wd1/cla,CliftonLarsonAllen
+workday,cliftonlarsonallen.wd115/cla,CliftonLarsonAllen
 workday,clio.wd3/cliocareersite,Clio
 workday,clorox.wd1/clorox,Clorox
 workday,clorox.wd1/inviteclorox,Clorox
 workday,clr.wd5/clr_careers,Continental Resources
 workday,cmcmarkets.wd3/cmc_markets_careers,CMC Markets
 workday,cmegroup.wd1/cme_careers,CME Group
-workday,cmu.wd5/cmu,Carnegie Mellon University
+workday,cmu.wd115/cmu,Carnegie Mellon University
 workday,cna.wd1/cna_careers,CNA Insurance
 workday,cni.wd503/cni,Chickasaw Nation Industries
 workday,cnoinc.wd5/careers,CNO Financial Group
@@ -3832,14 +3832,14 @@ workday,colpipe.wd1/search,Colonial Pipeline Company
 workday,columbiabank.wd108/columbia,Columbia Bank
 workday,columbiasportswearcompany.wd5/columbia_career_site,Columbia Sportswear Company
 workday,columbiasportswearcompany.wd5/csc_careers,Columbia Sportswear Company
-workday,comcast.wd5/comcast_careers,Comcast
+workday,comcast.wd115/comcast_careers,Comcast
 workday,comfortsystemsusa.wd1/corpcareers,Comfort Systems USA
 workday,commercebank.wd1/commercejobs,Commerce Bank
 workday,compassion.wd5/compassioncareers,Compassion International
 workday,compassion.wd5/compassioncareersprivatelink,Compassion International
 workday,comscore.wd5/external,Comscore
 workday,conagrabrands.wd1/careers_us,Conagra Brands
-workday,condenast.wd115/condecareers,Condé Nast
+workday,condenast.wd115/condecareers,Conde Nast
 workday,conehealth.wd12/cone_health-careers,Cone Health
 workday,connect.wd1/ztsystemscareers,ZT Systems
 workday,conning.wd503/conningcareers,Conning
@@ -3905,7 +3905,6 @@ workday,dealertire.wd5/dealertirellc-careers,Dealer Tire
 workday,deckers.wd5/deckers,Deckers Brands
 workday,dedalus.wd3/external,Dedalus
 workday,deezee.wd108/deezee_careers,Dee Zee
-workday,dell.wd1/external,Dell Technologies
 workday,deluxe.wd5/usa_can,Deluxe
 workday,dentsuaegis.wd3/dan_global,Dentsu
 workday,denver.wd1/ccd-denver-denvergov-csc_jobs-civil_service_jobs-police_jobs-fire_jobs,Denver
@@ -3926,7 +3925,7 @@ workday,disney.wd5/disneycareerdc,The Walt Disney Company
 workday,dlapiper.wd1/dlapiper,DLA Piper
 workday,dmainc.wd5/dma,"DuCharme, McMillen & Associates"
 workday,dollartree.wd5/dollartreeus,Dollar Tree
-workday,donaldson.wd5/donaldsoncareers,Donaldson Company
+workday,donaldson.wd115/donaldsoncareers,Donaldson Company
 workday,doterra.wd1/doterracareers,doTERRA
 workday,dow.wd1/externalcareers,Dow Chemical Company
 workday,dowjones.wd1/dow_jones_career,Dow Jones
@@ -4058,7 +4057,7 @@ workday,fortrea.wd1/fortrea,Fortrea
 workday,fourseasons.wd3/search,Four Seasons
 workday,fox.wd1/domestic,FOX
 workday,foxfactory.wd1/fox,FOX
-workday,fragomen.wd1/fragomencareers,Fragomen
+workday,fragomen.wd115/fragomencareers,Fragomen
 workday,franklintempleton.wd5/invitation-only,Franklin Templeton
 workday,franklintempleton.wd5/primary-external-1,Franklin Templeton
 workday,freddiemac.wd5/external,Freddie Mac
@@ -4130,7 +4129,7 @@ workday,graco.wd501/graco_careers,Graco
 workday,granite.wd1/careers,Granite Construction
 workday,graybar.wd1/careers,Graybar
 workday,greatamerica.wd12/greatamericacareers,GreatAmerica Financial Services
-workday,greenheckgroup.wd5/external,Greenheck Group
+workday,greenheckgroup.wd504/external,Greenheck Group
 workday,gresearch.wd103/g-research,G-Research
 workday,greystar.wd1/international_career_site,Greystar Worldwide
 workday,group1001wd.wd5/careers,Group 1001
@@ -4220,7 +4219,7 @@ workday,icf.wd5/icfexternal_career_site,ICF International
 workday,icon.wd3/broadbean_external,Icon
 workday,idahopowercompany.wd1/external,Idaho Power
 workday,idexcorp.wd5/idex_careers,IDEX
-workday,idexx.wd1/idexx,IDEXX
+workday,idexx.wd115/idexx,IDEXX
 workday,iff.wd5/iff_careers,International Flavors & Fragrances
 workday,igsenergy.wd1/igs,IGS Energy
 workday,iheartmedia.wd5/external_ihm,iHeartMedia
@@ -4310,7 +4309,7 @@ workday,juliusbaer.wd3/external,Julius Baer
 workday,justfab.wd1/fabletics,Fabletics
 workday,justfab.wd1/savagex,Savage X Fenty
 workday,kainos.wd3/kainos,Kainos
-workday,kansashealthsystem.wd1/careers,The University of Kansas Hospital
+workday,kansashealthsystem.wd115/careers,The University of Kansas Hospital
 workday,kantar.wd3/kantar,Kantar
 workday,kauai.wd1/kauai_external_career_site,County of Kauai
 workday,kbr.wd5/frazer_nash_careers,Frazer-Nash Consultancy
@@ -4329,7 +4328,7 @@ workday,kla.wd1/annarbor,KLA
 workday,kla.wd1/search,KLA Corporation
 workday,kla.wd1/ur,KLA
 workday,knitwellgroup.wd1/us_corporate_jobs,KnitWell Group
-workday,kohls.wd1/kohlscareers,Kohl's
+workday,kohls.wd504/kohlscareers,Kohl's
 workday,kokosing.wd5/kokosing_external_career_site,Kokosing
 workday,koppers.wd5/koppers,Koppers
 workday,kslaw.wd1/careers,King & Spalding
@@ -4359,11 +4358,11 @@ workday,lifetime.wd1/lifetime,Life Time
 workday,lifeworks.wd3/external,TELUS
 workday,lighting.wd3/jobs-and-careers,Signify
 workday,likewize.wd1/external,Likewize
-workday,lilly.wd5/cmp,Lilly USA
-workday,lilly.wd5/lly,Lilly USA
+workday,lilly.wd115/cmp,Lilly USA
+workday,lilly.wd115/lly,Lilly USA
 workday,linklogistics.wd5/link,Link Logistics
 workday,litera.wd12/litera_careers,Litera
-workday,lithia.wd5/lithiacareers,Lithia Motors
+workday,lithia.wd504/lithiacareers,Lithia Motors
 workday,littelfuse.wd1/littelfuse-careers,Littelfuse
 workday,livanova.wd5/search,LivaNova
 workday,livenation.wd503/insomniacexternalsite,Insomniac
@@ -4548,7 +4547,6 @@ workday,ngc.wd1/northrop_grumman_restricted_site,Northrop Grumman
 workday,niagarawater.wd5/niagara,Niagara Bottling
 workday,nidec.wd1/nidec,Nidec
 workday,nike.wd1/nke,Nike
-workday,nio.wd3/nio_careers,Nio
 workday,nisource.wd1/nisource,NiSource
 workday,njm.wd1/njm,NJM Insurance Group
 workday,nordic.wd1/nordic,Nordic
@@ -4562,7 +4560,6 @@ workday,novartis.wd3/novartis_careers,Novartis
 workday,novoco.wd108/novogradac,Novogradac
 workday,nphosting.wd5/fdfcareers,FirstDay Foundation
 workday,nrel.wd5/nlr,National Laboratory of the Rockies
-workday,nrel.wd5/nrel,National Renewable Energy Laboratory
 workday,nrf.wd3/external,Norton Rose Fulbright
 workday,nshe.wd1/unlv-external,"University of Nevada, Las Vegas"
 workday,nshe.wd1/unr-external,"University of Nevada, Reno"
@@ -4572,7 +4569,7 @@ workday,ntst.wd1/careers,Netsmart
 workday,nvent.wd5/nvent,nVent
 workday,nvidia.wd5/nvidiaexternalcareersite,NVIDIA
 workday,nwis.wd12/nw,Nightwing Intelligence Solutions
-workday,nxp.wd3/careers,NXP Semiconductors
+workday,nxp.wd116/careers,NXP Semiconductors
 workday,nyp.wd1/nypcareers,NewYork-Presbyterian
 workday,o9solutions.wd5/o9solutionsexternal,o9 Solutions
 workday,oakgov.wd5/careers,"Oakland County, Michigan"
@@ -4588,7 +4585,7 @@ workday,olatheks.wd1/olatheks,City Of Olathe
 workday,oldrepublic.wd1/oldrepublictitle,Old Republic Title
 workday,olg.wd3/careers-students,OLG
 workday,omers.wd3/omers_external,OMERS
-workday,onedigital.wd5/onedigital,OneDigital
+workday,onedigital.wd504/onedigital,OneDigital
 workday,onehealthineers.wd3/shsjb,Varian
 workday,onelineage.wd1/external,Lineage Logistics
 workday,oneok.wd1/oneok,ONEOK
@@ -4618,7 +4615,7 @@ workday,osv-enterprise.wd1/enterprisebanktrust_jobs,Enterprise Bank & Trust
 workday,osv-rubicon.wd5/magnitecareers,Magnite
 workday,osv-tifec.wd5/fanthreesixty,FanThreeSixty
 workday,osv-tifec.wd5/sportingkc,Sporting Kansas City
-workday,otis.wd5/rec_ext_gateway,Otis
+workday,otis.wd504/rec_ext_gateway,Otis
 workday,otppb.wd3/ontarioteachers_careers,Ontario Teachers' Pension Plan
 workday,oumedicine.wd5/ouhealthcareers,OU Health
 workday,ourhrconnect.wd501/scblues,BlueCross BlueShield of South Carolina
@@ -4665,7 +4662,7 @@ workday,pjm.wd5/pjmcareers,PJM
 workday,pjtpartners.wd1/careers,PJT Partners
 workday,plantemoran.wd1/pmexternalcareers,Plante Moran
 workday,plastipak.wd1/plastipak,Plastipak
-workday,plexus.wd5/plexus_careers,Plexus
+eightfold,plexus/plexus.com,Plexus
 workday,plugpower.wd5/plug_power_inc,Plug Power
 workday,pluralsight.wd1/careers,Pluralsight
 workday,pmpediatrics.wd5/pmpeds,PM Pediatric Care
@@ -4688,7 +4685,7 @@ workday,primetherapeutics.wd1/primetherapeuticscareers,Prime Therapeutics
 workday,primient.wd1/external_careers,Primient
 workday,printpack.wd1/printpackcareers,Printpack
 workday,priorityoneinc.wd1/priority1,Priority1
-workday,procasemanagement.wd1/pcm,Professional Case Management
+workday,procasemanagement.wd115/pcm,Professional Case Management
 workday,procore.wd12/procore_external_careers,Procore Technologies
 workday,progyny.wd5/progyny,Progyny
 workday,prologis.wd5/prologis_external_careers,Prologis
@@ -4735,7 +4732,7 @@ workday,rbi.wd3/rbi_external_career_site,RBI
 workday,rbs.wd3/rbs,NatWest Group
 workday,realtyincome.wd108/realty_income_careers,Realty Income
 workday,recar.wd108/slatecareers,Slate Auto
-workday,redbulltechnology.wd3/rb_racing,Red Bull Advanced Technologies
+oracle,iagtme.fa.ocs/CX_2,Red Bull Technology Group
 workday,redfin.wd1/redfin_careers,Redfin
 workday,redhat.wd5/jobs,Red Hat
 workday,regalrexnord.wd1/careers,Regal Rexnord

@@ -689,10 +689,11 @@ async function status() {
 const TOKEN_TYPES = new Set(["claudeToken", "claudeNewToken", "claudeRevokeToken"]);
 
 const POPUP_ONLY = new Set([
+  "newVersion",
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "emailNotifications",
+  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "emailNotifications", "turnOnEmails",
   "accountChoice", "setAccountChoice",
 ]);
 
@@ -899,15 +900,22 @@ function createAccountNotPressed(sender, login) {
   });
 }
 
-async function accountsAreOurs(submits = false) {
+async function choicesFor(tabId, me) {
+  const choices = (me && me.auto_apply) || {};
+  if (typeof choices.enabled !== "boolean" || tabId === null) return choices;
+  const { queueTabs = {} } = await session.get("queueTabs");
+  return queueTabs[tabId] ? { ...choices, create_account_for_me: choices.enabled } : choices;
+}
+
+async function accountsAreOurs(tabId, submits = false) {
   let me;
   try {
     me = await api("/autofill/me");
   } catch {
-    return "HireLoop couldn't check your Create Accounts for Me setting";
+    return "HireLoop couldn't check your Create Accounts and Sign In for Me setting";
   }
-  const choices = (me && me.auto_apply) || {};
-  if (choices.create_account_for_me !== true) return "Create Accounts for Me is off";
+  const choices = await choicesFor(tabId, me);
+  if (choices.create_account_for_me !== true) return "Create Accounts and Sign In for Me is off";
   return submits && choices.submit_for_me !== true ? "Submit for me is off" : "";
 }
 
@@ -917,7 +925,7 @@ async function signInPress(sender, login) {
   const tab = queueTabs[sender.tab.id];
   if (tab && tab.refilled) return "HireLoop restarted while this tab was open";
   if (key.endsWith("\n")) return "it has no saved account for this page";
-  const off = await accountsAreOurs();
+  const off = await accountsAreOurs(sender.tab.id);
   if (off) return off;
   return locked("signInPressed", async () => {
     const { signInPressed = {} } = await session.get("signInPressed");
@@ -942,7 +950,7 @@ async function createAccountPress(sender, login) {
   const { queueTabs = {} } = await session.get("queueTabs");
   if (queueTabs[sender.tab.id] && queueTabs[sender.tab.id].refilled) return "HireLoop restarted while this tab was open";
   if (key.endsWith("\n")) return "it has no saved account for this page";
-  const off = await accountsAreOurs();
+  const off = await accountsAreOurs(sender.tab.id);
   if (off) return off;
   return locked("createPressed", async () => {
     const { createPressed = {} } = await local.get("createPressed");
@@ -998,6 +1006,13 @@ async function emailNotifications() {
     from: gmail.notices_from || null,
     on: Boolean(kinds.notify_submitted || kinds.notify_needs_input || kinds.notify_errors),
   };
+}
+
+async function turnOnEmails() {
+  await api(`/applicants/${await applicantId()}/profile`, {
+    method: "PATCH",
+    body: { notify_submitted: true, notify_needs_input: true, notify_errors: true },
+  });
 }
 
 async function startCodeWait(tabId, url, kept) {
@@ -1206,7 +1221,7 @@ async function codePress(sender) {
   const tab = queueTabs[sender.tab.id];
   if (!tab) return "it presses Verify for you only in Auto Apply's tabs";
   if (tab.refilled) return "HireLoop restarted while this tab was open";
-  const off = await accountsAreOurs(true);
+  const off = await accountsAreOurs(sender.tab.id, true);
   if (off) return off;
   const site = new URL(senderPage(sender)).hostname;
   return locked("codePressed", async () => {
@@ -1608,7 +1623,8 @@ const queue = jfhQueue.create({
     return reply && reply.ok ? reply.data === true : null;
   },
   submitMode: async () => {
-    const { submit_for_me: on, submit_without_review: all } = (await bundle({ fresh: true })).auto_apply || {};
+    const { enabled, submit_for_me: on, submit_without_review: all } = (await bundle({ fresh: true })).auto_apply || {};
+    if (enabled === false) return "denied";
     return on !== true ? "off" : all === true ? "all" : "complete";
   },
   confirmed: (url) => __jfh.submitted.confirmedUrl(url),
@@ -1629,6 +1645,19 @@ async function webApp() {
   const { webUrl } = await settings();
   const s = jfhServer.normalizeServer(webUrl || "");
   return webUrl && s.ok ? s : null;
+}
+
+async function newVersion() {
+  const { version: mine, update_url: fromStore } = chrome.runtime.getManifest();
+  const web = fromStore ? null : await webApp();
+  if (!web) return null;
+  try {
+    const { version } = await raw("/api/extension-version", { base: web.base });
+    if (!/^\d+\.\d+\.\d+$/.test(version) || version.localeCompare(mine, "en", { numeric: true }) <= 0) return null;
+    return { version, url: `${web.base}/extension-setup#download` };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -1822,6 +1851,8 @@ async function handle(message, sender) {
   switch (message.type) {
     case "status":
       return status();
+    case "newVersion":
+      return newVersion();
     case "stale":
       return stale();
     case "restart":
@@ -1902,8 +1933,11 @@ async function handle(message, sender) {
     case "queueSubmitStuck":
       if (!sender.tab || sender.tab.id == null) throw new ApiError("Not allowed from here.", 0);
       return queue.stuck(sender.tab.id);
-    case "bundle":
-      return bundle({ fresh: Boolean(message.fresh), tabId: tabOf(message, sender), pageUrl: pageOf(message, sender) });
+    case "bundle": {
+      const tabId = tabOf(message, sender);
+      const data = await bundle({ fresh: Boolean(message.fresh), tabId, pageUrl: pageOf(message, sender) });
+      return { ...data, auto_apply: await choicesFor(tabId, data) };
+    }
     case "fillChoices": {
       const names = ["overwriteSite", "tickAgreements", "neverWorkedHere", "workdaySkills"];
       const kept = await local.get(names);
@@ -1975,6 +2009,8 @@ async function handle(message, sender) {
       return setAccountChoice(message.on === true);
     case "emailNotifications":
       return emailNotifications();
+    case "turnOnEmails":
+      return turnOnEmails();
     case "codeCheckNow":
       return codeCheckNow(tabOf(message, sender));
     case "codeLinkOpen":

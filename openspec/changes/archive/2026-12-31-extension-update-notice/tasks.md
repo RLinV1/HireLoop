@@ -1,0 +1,3 @@
+- [x] Website route with the newest version
+- [x] Notice in the side panel
+- [x] Tests, README, release docs and session note

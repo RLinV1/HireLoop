@@ -27,3 +27,11 @@ test("a followed company's notice opens its job, or its page, and groups by comp
     ],
   );
 });
+
+test("a job Auto Apply couldn't finish opens the queue", () => {
+  const { items } = notificationItems({
+    notifications: [{ ...row("a", { job_id: "j1", company_key: "" }), type: "auto_apply" }],
+    unread_count: 1,
+  });
+  assert.equal(items[0].href, "/auto-apply");
+});

@@ -451,11 +451,13 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   bookmarks and older extension copies still open them. The
   self-identification card stays closed while reading (`concealed`).
 - **Auto Apply's settings are the student's own** (`lib/auto-apply-settings*.ts`,
-  Settings > Auto Apply and Experimental Features): Submit for Me and Tick
-  Terms Boxes are on until turned off; Submit Without Review and the Swipe
-  tab are off until ticked on.
-  The API takes the whole object, so a switch saves through
-  `saveAutoApplySetting`, which changes one value over what the API has now.
+  Settings > Auto Apply and Experimental Features): Auto Apply is off until
+  the student agrees to `auto-apply/permission.tsx`'s dialog, Submit for Me is on
+  until turned off, and the Swipe tab is off until ticked on. A switch saves
+  through `saveAutoApplySetting`, which sends that one value. Open queued jobs
+  only through `useOpenApplications`, which asks first. Inside Settings, itself a
+  dialog, wrap the switch in its own `AutoApplyPermission`, or a click in the
+  question closes Settings.
   A new experimental feature gets a row in Experimental Features, off by
   default, and its screen says how to turn it on when opened by address.
 - **The Privacy Policy and Terms (`(landing)/privacy`, `(landing)/terms`)

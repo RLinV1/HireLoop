@@ -1,8 +1,8 @@
 # android/
 
 The Android app. Four bottom tabs: Swipe, the main screen (right: queue
-for auto apply; left: skip), Auto Apply (the Submit for me
-setting, and the statistics), Documents and Profile (the website's
+for auto apply; left: skip), Auto Apply (the Auto Apply and Submit for Me
+switches, and the statistics), Documents and Profile (the website's
 own pages in an in-app view, with Sign out over Profile). It never fills or
 submits an application itself; the extension does. Its own code talks to one host, the HireLoop API its user
 typed; the in-app view shows one site, the HireLoop website. How to use it:
@@ -205,6 +205,9 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   Auto Apply, Documents, Profile, the same as on iOS. A new screen joins
   one of them before it gets a fifth tab. Auto Apply's switches
   (`AutoApplySwitch`) are the website's Settings > Auto Apply, word for word.
+- **Turning Auto Apply on asks first** (`AutoApplyPermission`): the same list the
+  website shows. Nothing is saved until the person agrees. Change its words with
+  `frontend/src/app/(seeker)/auto-apply/permission.tsx`.
 - **Times are the phone's.** A posting's time with an offset counts on the
   phone's calendar (`JobFormat.posted`, `Stats`), never by its UTC date.
 - **Every web app screen is the website's, not a copy.** The Documents and
@@ -260,6 +263,7 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 - The app's colors are the web app's, light and dark
   (`frontend/src/shared-ui/tokens.css`, `frontend/src/app/theme-dark.css`):
   `ui/Theme.kt`'s `LightBrand` and `DarkBrand`, read through `Brand`. The
+  light `Brand.Line` is `--color-border-surface`, a card's outer edge. The
   app follows the phone's dark mode, as the website's System choice follows
   the computer; `res/values-night/themes.xml` gives the window a dark theme,
   which the website tabs' web views pass to the website as

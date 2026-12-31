@@ -13,9 +13,13 @@ const LIVE = "https://api.example.com/mcp";
 const TOKEN = "hl_secret123";
 const EXPIRES = "2027-12-28T12:00:00Z";
 
+const opened = [];
+test.after(() => { for (const window of opened) window.close(); });
+
 async function panel({ url = LIVE, hasToken = false, clipboard, fail = {}, framed = false } = {}) {
   const html = src("popup/popup.html").replace(/<script[^>]*><\/script>/g, "");
   const top = new JSDOM(framed ? "<iframe></iframe>" : html, { runScripts: "outside-only" }).window;
+  opened.push(top);
   const window = framed ? top.document.querySelector("iframe").contentWindow : top;
   if (framed) {
     window.document.write(html);

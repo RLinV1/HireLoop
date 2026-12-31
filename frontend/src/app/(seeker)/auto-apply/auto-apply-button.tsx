@@ -7,12 +7,13 @@ import { useRef, useState, useTransition } from "react";
 import { CheckIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { openNextApplication, showRunTab, useBrowserJobs } from "@/lib/autofill-extension";
+import { showRunTab, useBrowserJobs } from "@/lib/autofill-extension";
 
 import { hasApplied } from "../applied";
 import { rememberStage } from "../jobs/shown-list";
 import { dequeueJob, queueJob, type ApplicationStage, type RunStage } from "./actions";
 import { openedNote } from "./opened-note";
+import { useOpenApplications } from "./permission";
 
 /** Taking a queued job out, by one name wherever it shows: the Queued
  *  toggle's hover, the combined Apply button's menu (../jobs/
@@ -84,6 +85,7 @@ export function useAutoApply({
   stage: ApplicationStage | null;
 }) {
   const toast = useToast();
+  const openNextApplication = useOpenApplications();
   // A stage after applied (interviewing, offer, rejected; KAN-413) reads
   // as Applied here: the button only says whether auto apply has it.
   const [stage, setStage] = useState<RunStage | null>(
@@ -145,7 +147,7 @@ export function useAutoApply({
   /** Opens the extension's tab in the background; only a failure is worth a line. */
   async function openInBrowser() {
     const result = await openNextApplication();
-    if (!result.opened && (result.reason === "signed_out" || result.reason === "error")) {
+    if (!result.opened && ["signed_out", "error", "not_allowed"].includes(result.reason)) {
       setError(openedNote(result));
     }
   }

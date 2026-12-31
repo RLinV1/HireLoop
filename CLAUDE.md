@@ -96,10 +96,13 @@ Python tooling.
   Automatically** (Settings, on by default, Raymond's call, 2026-12-26) Fill
   also drafts every empty one by itself, except a follow-up ("If yes, ..."); off, nothing is drafted until the
   press. A form holding an answer HireLoop AI wrote is never submitted for the
-  user (`holdsWritten`), unless they turned on **Submit Without Review**
-  (Settings > Auto Apply, off by default, Raymond's call, 2026-12-27). That
-  switch works only with Submit for me, in Auto Apply's own tabs, read fresh
-  each time: it sends answers HireLoop AI wrote (never one with a `[blank]`
+  user (`holdsWritten`), unless they allowed
+  **Auto Apply** (Settings > Auto Apply; off until they agree to what it does,
+  asked once; Raymond's call, 2026-12-30, which replaced Submit Without Review).
+  Without the permission the server gives the extension no job
+  (`pipeline.next_application`) and no submit (`auto_apply_settings.for_extension`).
+  With it and Submit for me, in Auto Apply's own tabs, read fresh
+  each time, it sends answers HireLoop AI wrote (never one with a `[blank]`
   left, a link, an email address, a phone number or 12 words in a row copied
   from the page: `holdsOdd`), presses a Workday step's Save and Continue once (`pressNext`) and
   Workday's Submit. A CAPTCHA, a code box, a password box, a field with no
@@ -109,9 +112,9 @@ Python tooling.
   for each site and saved account until that site lets it in, in any tab where
   the person pressed Fill or Auto Apply opened the job, under the same
   setting and guards as Create Account (Raymond's calls, 2026-12-27 and
-  2026-12-30; `pressSignIn`). The panel's Settings shows that one setting too,
-  as Create Accounts and Sign In for Me; the server keeps it. It presses Create Account only for Create
-  Accounts for Me (on by default, Raymond's call, 2026-12-25): a form it
+  2026-12-30; `pressSignIn`). That setting is the panel's **Create Accounts and Sign In for Me** (on by
+  default, kept by the server), for pages the person fills; Auto Apply's own tabs
+  always create accounts and sign in (`choicesFor`; Raymond's call, 2026-12-30). It presses Create Account only on a form it
   filled from the account saved on the server, every required box filled, no
   CAPTCHA or code box, one button, once for each saved account, not while the person is typing there, the setting read fresh. It presses Submit only
   for Auto Apply's Submit for me (Settings > Auto Apply, on by default): a
@@ -139,8 +142,7 @@ Python tooling.
   `gmail_codes.py`, checked again by `linkFor` in `background.js`): its sender, its
   host and a button. Only the person's press opens it, never HireLoop, and the
   server never fetches it. It presses Verify only in Auto
-  Apply's own tabs, once for each tab and site, with Submit for me and Create
-  Accounts for Me on, on a form that asks for nothing but the code
+  Apply's own tabs, once for each tab and site, with Submit for me on, on a form that asks for nothing but the code
   (`pressVerify`), never for the envelope. With the switch off
   the extension neither waits nor asks for a code; where the server does not
   offer the switch, the envelope is hidden (`gmail_codes` in `/autofill/me`).
@@ -151,7 +153,7 @@ Python tooling.
   `extension/README.md`.
 - `android/`: the Android app (Kotlin, Jetpack Compose). Four tabs: Swipe,
   the main screen (swipe right on a match to queue it for auto apply, left to
-  skip it), Auto Apply (the Submit for me setting and the statistics on the
+  skip it), Auto Apply (the Auto Apply and Submit for Me switches and the statistics on the
   applications), and Documents and Profile, the website's own pages in an
   in-app view, with Sign out over Profile. It never fills or
   submits an application itself: the extension fills the queue, and submits

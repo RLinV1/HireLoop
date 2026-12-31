@@ -627,7 +627,7 @@ await check("track: a fill puts the job at in_progress; the applicant's confirme
 });
 
 await check("Tick terms boxes: the privacy and data-processing boxes are ticked and shown for review, a certify box never", async () => {
-  await autoApply({ tick_terms: true });
+  await autoApply({ enabled: true, tick_terms: true });
   const react = await open("react-app.html");
   await react.waitForSelector("#first_name");
   await fill(react);

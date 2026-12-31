@@ -8,7 +8,7 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]);
-const onTheWebsite = ["submit for me", "submit without review", "create accounts for me"];
+const onTheWebsite = ["submit for me"];
 const inChrome = ["site access:"];
 
 test("the privacy policy names only buttons and settings that exist", () => {

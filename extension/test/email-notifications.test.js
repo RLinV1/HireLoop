@@ -22,10 +22,11 @@ async function panel(t, { state = OFF, webUrl = WEB } = {}) {
   const { window } = dom;
   const sent = [];
   const opened = [];
-  const live = { state, signedIn: true };
+  const live = { state, signedIn: true, turnOn: async () => { live.state = { ...live.state, on: true }; return { ok: true }; } };
   const answer = async (type) => {
     if (type === "signOut") live.signedIn = false;
     if (type === "status" || type === "signOut") return { ok: true, data: { apiUrl: "https://a.test", webUrl, connected: true, signedIn: live.signedIn } };
+    if (type === "turnOnEmails") return live.turnOn();
     if (type !== "emailNotifications") return { ok: true, data: false };
     const now = await live.state;
     return now ? { ok: true, data: now } : { ok: false, error: "HireLoop is down." };
@@ -38,8 +39,12 @@ async function panel(t, { state = OFF, webUrl = WEB } = {}) {
     storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {} } },
     permissions: { request: async () => true },
     tabs: { query: async () => [], create: async ({ url }) => { opened.push(url); } },
+    windows: { create: async ({ url, type }) => { opened.push(`${type} ${url}`); } },
   };
   window.eval("window.sidebar = () => () => {};");
+  const later = [];
+  const realTimeout = window.setTimeout.bind(window);
+  window.setTimeout = (run, ms, ...rest) => (ms === 5000 ? later.push(run) : realTimeout(run, ms, ...rest));
   for (const file of ["shared/server.js", "popup/connect-prompt.js", "popup/popup.js"]) window.eval(src(file));
   await tick();
   const $ = (id) => window.document.getElementById(id);
@@ -48,17 +53,44 @@ async function panel(t, { state = OFF, webUrl = WEB } = {}) {
     text: () => $("email-state").textContent,
     press: async (id) => { $(id).click(); await tick(); },
     focus: async () => { window.dispatchEvent(new window.Event("focus")); await tick(); },
+    wait: async () => { for (const run of later.splice(0)) run(); await tick(); },
     asks: () => sent.filter((type) => type === "emailNotifications").length,
   };
 }
 
-test("not connected: one plain line, and the button opens the website's Notifications", async (t) => {
+test("not connected: one plain line, and the button opens the connect page in a small window", async (t) => {
   const p = await panel(t);
   assert.equal(p.text(), "HireLoop can email you from your own Gmail when a job is submitted or needs you.");
   assert.equal(p.$("email-open").textContent, "Connect Gmail");
   assert.equal(p.$("email-open").hidden, false);
   await p.press("email-open");
+  assert.deepEqual(p.opened, [`popup ${WEB}/settings/notifications`]);
+});
+
+test("Manage still opens the website's Notifications in a tab", async (t) => {
+  const p = await panel(t, { state: ON });
+  await p.press("email-open");
   assert.deepEqual(p.opened, [`${WEB}/settings/notifications`]);
+});
+
+test("Turn On Emails turns them on in the panel and opens nothing", async (t) => {
+  for (const webUrl of [WEB, ""]) {
+    const p = await panel(t, { state: { ...SUPPORT, on: false }, webUrl });
+    assert.equal(p.text(), "Off. HireLoop can email you when a job is submitted or needs you.");
+    await p.press("email-open");
+    assert.match(p.text(), /^HireLoop emails you from support@hire\.example\./);
+    assert.equal(p.$("email-open").disabled, false);
+    assert.deepEqual(p.opened, []);
+  }
+});
+
+test("emails that could not be turned on stay off, and the panel says why", async (t) => {
+  const p = await panel(t, { state: { ...SUPPORT, on: false } });
+  p.live.turnOn = async () => ({ ok: false, error: "HireLoop is down." });
+  await p.press("email-open");
+  assert.equal(p.$("message").textContent, "HireLoop is down.");
+  assert.equal(p.$("email-open").textContent, "Turn On Emails");
+  assert.equal(p.$("email-open").disabled, false);
 });
 
 test("the card sits right after Connect Your AI and takes no password", async (t) => {
@@ -75,6 +107,7 @@ for (const [name, state, line, button] of [
   ["connected with a failed send", { ...ON, error: "Gmail refused the sign-in." }, "Connected as sam@gmail.com. Last send failed: Gmail refused the sign-in.", "Manage"],
   ["a server that sends the emails itself", SUPPORT, "HireLoop emails you from support@hire.example.", "Manage"],
   ["a server that sends them, not turned on", { ...SUPPORT, on: false }, "Off. HireLoop can email you when a job is submitted or needs you.", "Turn On Emails"],
+  ["a server that sends them, every email off, with Gmail kept for codes", { ...ON, ...SUPPORT, connected: true, canSend: false, on: false }, "Every email is off. Your connected Gmail is only for verification codes.", "Turn On Emails"],
   ["a server that sends them, with Gmail kept for codes", { ...ON, ...SUPPORT, connected: true, canSend: false }, "HireLoop emails you from support@hire.example.", "Manage"],
 ]) {
   test(`${name}: says so`, async (t) => {
@@ -115,11 +148,36 @@ test("coming back to the panel reads the state again", async (t) => {
   assert.equal(p.$("email-open").textContent, "Connect Gmail");
 });
 
+test("a switch turned on beside the open panel shows without a click", async (t) => {
+  const p = await panel(t, { state: { ...SUPPORT, on: false } });
+  assert.equal(p.$("email-open").textContent, "Turn On Emails");
+  p.live.state = SUPPORT;
+  await p.wait();
+  assert.equal(p.text(), "HireLoop emails you from support@hire.example.");
+  p.live.state = { ...SUPPORT, on: false };
+  await p.wait();
+  assert.equal(p.$("email-open").textContent, "Turn On Emails");
+});
+
+test("a slow answer is waited for, not asked again", async (t) => {
+  const p = await panel(t);
+  let land;
+  p.live.state = new Promise((resolve) => { land = resolve; });
+  await p.wait();
+  const asked = p.asks();
+  await p.wait();
+  assert.equal(p.asks(), asked);
+  land(ON);
+  await tick();
+  assert.equal(p.text(), "Connected as sam@gmail.com.");
+});
+
 test("nothing is read while Settings is closed or the person is signed out", async (t) => {
   const p = await panel(t);
   const before = p.asks();
   p.$("home").hidden = true;
   await p.focus();
+  await p.wait();
   assert.equal(p.asks(), before);
   p.$("home").hidden = false;
   await p.press("settings");
@@ -152,15 +210,17 @@ const GMAIL = {
 
 function background({ gmail = GMAIL, profile = {}, status = 200 } = {}) {
   const calls = [];
+  const saved = [];
   const send = worker(async (address, init = {}) => {
     const { pathname } = new URL(address);
     calls.push(`${init.method || "GET"} ${pathname}`);
+    if (init.method === "PATCH") saved.push(JSON.parse(init.body));
     if (pathname === "/autofill/me") return new Response(JSON.stringify(ME));
     if (pathname === ROUTE) return new Response(JSON.stringify(typeof gmail === "function" ? await gmail() : gmail), { status });
     if (pathname === `/applicants/${ME.applicant_id}/profile`) return new Response(JSON.stringify(profile));
     return new Response("{}", { status: 404 });
   });
-  return { send, calls, ask: () => send({ type: "emailNotifications" }, 1, PANEL, { tab: undefined }) };
+  return { send, calls, saved, ask: () => send({ type: "emailNotifications" }, 1, PANEL, { tab: undefined }) };
 }
 
 test("the background hands the panel only what the card shows", async () => {
@@ -191,10 +251,19 @@ test("an answer from before a sign-out never reaches the panel", async () => {
   assert.equal((await asked).ok, false);
 });
 
-test("a page cannot ask for it", async () => {
+test("turning the emails on saves the three switches and nothing else", async () => {
   const w = background();
-  const reply = await w.send({ type: "emailNotifications" });
-  assert.equal(reply.ok, false);
-  assert.match(reply.error, /Not allowed from a page/);
+  assert.equal((await w.send({ type: "turnOnEmails" }, 1, PANEL, { tab: undefined })).ok, true);
+  assert.deepEqual(w.saved, [{ notify_submitted: true, notify_needs_input: true, notify_errors: true }]);
+  assert.ok(w.calls.includes(`PATCH /applicants/${ME.applicant_id}/profile`));
+});
+
+test("a page cannot ask for it or turn it on", async () => {
+  const w = background();
+  for (const type of ["emailNotifications", "turnOnEmails"]) {
+    const reply = await w.send({ type });
+    assert.equal(reply.ok, false);
+    assert.match(reply.error, /Not allowed from a page/);
+  }
   assert.deepEqual(w.calls, []);
 });

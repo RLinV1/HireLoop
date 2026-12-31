@@ -6,8 +6,7 @@ Raymond wants a job to open the employer's page, not jobright.ai first, and more
 
 ## What Changes
 
-- 106 boards of 105 employers join `scraper/boards.csv`, all on hiring systems HireLoop already reads. Each was read live on 2026-12-31 with the scraper's own reader and listed a job with the title and city of a Jobright job.
-- One of them replaces Condé Nast's old Workday address, which no longer answers.
+- 105 boards of 104 employers join `scraper/boards.csv`, all on hiring systems HireLoop already reads. Each was read live on 2026-12-31 with the scraper's own reader and listed a job with the title and city of a Jobright job.
 - Six companies that Jobright names differently are paired with their board, each only at its own website (Southwest, Gerber Collision, North Carolina, Oklahoma, RSM and Patterson).
 
 The new boards cover at most about 405 recent Jobright jobs. The dates and the "one posting fits" rule can refuse some.

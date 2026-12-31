@@ -6,6 +6,7 @@ import SwiftUI
 /// Apply, then the statistics, which used to be a tab of their own. One scrolling column.
 struct AutoApplyView: View {
     @Bindable var model: AppModel
+    @State private var asking = false
 
     var body: some View {
         NavigationStack {
@@ -15,7 +16,7 @@ struct AutoApplyView: View {
                         if let settings = model.autoApply {
                             ForEach(AutoApplySwitch.allCases) { item in
                                 Choice(title: item.title, line: item.line, on: settings[item], id: item.id) { on in
-                                    model.setAutoApply(item, on: on)
+                                    if item == .enabled && on { asking = true } else { model.setAutoApply(item, on: on) }
                                 }
                                 .disabled(model.autoApplySaving)
                             }
@@ -45,12 +46,48 @@ struct AutoApplyView: View {
                 model.refreshAutoApply()
             }
             .navigationTitle("Auto Apply")
+            .sheet(isPresented: $asking) {
+                Permission {
+                    asking = false
+                    model.setAutoApply(.enabled, on: true)
+                } cancel: {
+                    asking = false
+                }
+            }
             .toolbar {
                 Button("Refresh") {
                     model.refreshStats()
                     model.refreshAutoApply()
                 }
                 .disabled(model.statsLoading)
+            }
+        }
+    }
+}
+
+private struct Permission: View {
+    let allow: () -> Void
+    let cancel: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(AutoApplyPermission.about)
+                    Text("You let HireLoop:").font(.headline)
+                    ForEach(AutoApplyPermission.allows, id: \.self) { Text("\u{2022} \($0)") }
+                    Text(AutoApplyPermission.after)
+                    Button("Turn On Auto Apply", action: allow)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("allow-auto-apply")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+            }
+            .navigationTitle(AutoApplyPermission.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Not Now", action: cancel) }
             }
         }
     }

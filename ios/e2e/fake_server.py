@@ -77,7 +77,7 @@ def reset() -> None:
     STATE.clear()
     # Settings > Auto Apply, as backend/app/schemas/auto_apply_settings.py defaults it.
     STATE["auto_apply"] = {
-        "submit_for_me": True, "tick_terms": True, "swipe_deck": False,
+        "enabled": False, "submit_for_me": True, "tick_terms": True, "swipe_deck": False,
         "create_account_for_me": True, "submit_without_review": False,
     }
     # PUTs of those settings that the stand-in took: one per switch change.

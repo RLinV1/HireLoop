@@ -90,7 +90,7 @@ final class AutoApplyPanelTests: XCTestCase {
 
     func testEachSwitchMovesItsOwnSettingAndNoOther() {
         let start = AutoApplySettings()
-        XCTAssertEqual(AutoApplySwitch.allCases.map { start[$0] }, [true, false, true])
+        XCTAssertEqual(AutoApplySwitch.allCases.map { start[$0] }, [false, true])
         for item in AutoApplySwitch.allCases {
             var moved = start
             moved[item].toggle()
@@ -103,9 +103,9 @@ final class AutoApplyPanelTests: XCTestCase {
         let panel = AutoApplyPanel()
         await panel.refresh(server)
         // Changed on the website since the tab opened.
-        server.kept.submitWithoutReview = true
-        await panel.set(server, .createAccounts, on: false)
-        XCTAssertEqual(server.kept, AutoApplySettings(submitWithoutReview: true, createAccountForMe: false))
+        server.kept.submitForMe = false
+        await panel.set(server, .enabled, on: true)
+        XCTAssertEqual(server.kept, AutoApplySettings(enabled: true, submitForMe: false))
         XCTAssertEqual(panel.state.settings, server.kept)
         XCTAssertFalse(panel.state.saving)
         XCTAssertNil(panel.state.error)
@@ -160,15 +160,15 @@ final class AutoApplyPanelTests: XCTestCase {
         await panel.refresh(server)
         let gate = Gate()
         server.holdSave(gate)
-        let save = Task { await panel.set(server, .createAccounts, on: false) }
+        let save = Task { await panel.set(server, .enabled, on: true) }
         await reached(server, 2)
         // The server still has the old value: this read must not show it.
         await panel.refresh(server)
-        XCTAssertEqual(panel.state.settings?.createAccountForMe, false)
+        XCTAssertEqual(panel.state.settings?.enabled, true)
         XCTAssertTrue(panel.state.saving)
         gate.open()
         await save.value
-        XCTAssertEqual(panel.state.settings?.createAccountForMe, false)
+        XCTAssertEqual(panel.state.settings?.enabled, true)
         XCTAssertFalse(panel.state.saving)
     }
 
@@ -178,13 +178,13 @@ final class AutoApplyPanelTests: XCTestCase {
         await panel.refresh(server)
         let gate = Gate()
         server.holdSave(gate)
-        let first = Task { await panel.set(server, .createAccounts, on: false) }
+        let first = Task { await panel.set(server, .enabled, on: true) }
         await reached(server, 2)
         await panel.set(server, .submitForMe, on: false)
         gate.open()
         await first.value
         XCTAssertEqual(server.calls, ["read", "save"])
-        XCTAssertEqual(server.kept, AutoApplySettings(createAccountForMe: false))
+        XCTAssertEqual(server.kept, AutoApplySettings(enabled: true))
         XCTAssertEqual(panel.state.settings, server.kept)
     }
 
@@ -194,7 +194,7 @@ final class AutoApplyPanelTests: XCTestCase {
         let panel = AutoApplyPanel()
         await panel.refresh(server)
         let one = Task { await panel.set(server, .submitForMe, on: false) }
-        let two = Task { await panel.set(server, .createAccounts, on: false) }
+        let two = Task { await panel.set(server, .enabled, on: true) }
         await one.value
         await two.value
         XCTAssertEqual(server.calls.filter { $0 == "save" }.count, 1)
@@ -208,13 +208,13 @@ final class AutoApplyPanelTests: XCTestCase {
         server.holdRead(gate)
         let old = Task { await panel.refresh(server) }
         await reached(server, 1)
-        server.kept.createAccountForMe = false
+        server.kept.enabled = true
         await panel.refresh(server)
-        XCTAssertEqual(panel.state.settings?.createAccountForMe, false)
+        XCTAssertEqual(panel.state.settings?.enabled, true)
         // The older read, with the old value, ends last.
         gate.open()
         await old.value
-        XCTAssertEqual(panel.state.settings?.createAccountForMe, false)
+        XCTAssertEqual(panel.state.settings?.enabled, true)
     }
 
     func testSigningOutDropsASaveStillOnItsWay() async {
@@ -223,7 +223,7 @@ final class AutoApplyPanelTests: XCTestCase {
         await panel.refresh(server)
         let gate = Gate()
         server.holdSave(gate)
-        let save = Task { await panel.set(server, .createAccounts, on: false) }
+        let save = Task { await panel.set(server, .enabled, on: true) }
         await reached(server, 2)
         panel.clear()
         gate.open()

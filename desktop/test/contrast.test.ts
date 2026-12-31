@@ -42,3 +42,8 @@ for (const [name, c] of Object.entries(themes)) {
     assert.deepEqual(short, []);
   });
 }
+
+test("light: an edge is the website's card edge, 1.7:1 on a panel", () => {
+  assert.equal(light.line, "#c4c4c4");
+  assert.ok(contrast(light.line, light.panel) >= 1.7);
+});

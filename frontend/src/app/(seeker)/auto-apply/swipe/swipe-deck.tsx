@@ -212,7 +212,7 @@ export function SwipeDeck({
 
   const top = cards[0];
   const line = submitForMe
-    ? "Right swipes join your queue, and HireLoop submits each form it fills completely."
+    ? "Right swipes join your queue, and HireLoop fills and submits them."
     : "Right swipes join your queue.";
   const stack = cards
     .slice(0, 3)

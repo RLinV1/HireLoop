@@ -16,6 +16,7 @@ from app.models.dto import application_stage
 from app.queries.jobs.filters import JobFilters
 from app.routers.jobs import EmptyBank
 from app.schemas.applications import Application
+from app.schemas.auto_apply_settings import AutoApplySettings
 from app.schemas.jobs import Highlight
 from app.services.bank import NotFound as ResumeNotFound
 from app.services.sent_resumes import Sent
@@ -50,6 +51,13 @@ def fake_recommended(scored, calls):
         calls.append(kwargs)
         return scored
     return fetch_recommended
+
+
+def notices_of(monkeypatch):
+    told = []
+    monkeypatch.setattr(pipeline.notices, "add", AsyncMock(side_effect=lambda *_: told.append("add")))
+    monkeypatch.setattr(pipeline, "clear_auto_apply", AsyncMock(side_effect=lambda *_: told.append("clear")))
+    return told
 
 
 def fake_stage(monkeypatch, stage):
@@ -168,11 +176,45 @@ def test_finish_application_moves_the_stage(monkeypatch, before, outcome, after)
     fake_stage(monkeypatch, before)
     set_stage = AsyncMock()
     monkeypatch.setattr(pipeline, "set_stage", set_stage)
+    bell = notices_of(monkeypatch)
     db = FakeDB()
 
     assert asyncio.run(pipeline.finish_application(db, APPLICANT, JOB, outcome)) == after
     set_stage.assert_awaited_once_with(db, APPLICANT, JOB, after)
     db.commit.assert_awaited_once()
+    assert bell == ["add" if after == application_stage.needs_you else "clear"]
+
+
+@pytest.mark.parametrize(
+    ("before", "state", "told"),
+    [
+        (application_stage.queued, "needs_you", ["add"]),
+        (application_stage.needs_you, "needs_you", []),
+        (application_stage.needs_you, "ready", []),
+    ],
+)
+def test_a_fill_that_stops_tells_the_applicant_once(monkeypatch, before, state, told):
+    fake_stage(monkeypatch, before)
+    monkeypatch.setattr(pipeline, "set_stage", AsyncMock())
+    bell = notices_of(monkeypatch)
+    asyncio.run(pipeline.record_fill(FakeDB(), APPLICANT, JOB, state))
+    assert bell == told
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_the_extension_gets_no_job_until_auto_apply_is_allowed(monkeypatch, enabled):
+    monkeypatch.setattr(pipeline.auto_apply_settings, "read", AsyncMock(return_value=AutoApplySettings(enabled=enabled)))
+    fetch = AsyncMock(return_value="the job")
+    monkeypatch.setattr(pipeline, "fetch_next_application", fetch)
+    assert asyncio.run(pipeline.next_application(None, APPLICANT)) == ("the job" if enabled else None)
+    assert fetch.await_count == int(enabled)
+
+
+@pytest.mark.parametrize(("enabled", "submit", "sent"), [(True, True, True), (True, False, False), (False, True, False)])
+def test_the_extension_may_submit_only_with_the_permission(monkeypatch, enabled, submit, sent):
+    saved = AutoApplySettings(enabled=enabled, submit_for_me=submit)
+    monkeypatch.setattr(pipeline.auto_apply_settings, "read", AsyncMock(return_value=saved))
+    assert asyncio.run(pipeline.auto_apply_settings.for_extension(None, APPLICANT)).submit_for_me is sent
 
 
 @pytest.mark.parametrize("stage", [application_stage.applied, application_stage.skipped])
@@ -381,11 +423,13 @@ def test_a_failed_commit_rolls_back_and_removes_no_file(monkeypatch, uploaded):
 # --- dequeue_job ---
 
 def test_dequeue_job_removes_a_queued_one_and_commits(monkeypatch):
+    bell = notices_of(monkeypatch)
     monkeypatch.setattr(pipeline, "remove_queued", AsyncMock(return_value=True))
     db = FakeDB()
 
     asyncio.run(pipeline.dequeue_job(db, APPLICANT, JOB))
     db.commit.assert_awaited_once()
+    assert bell == ["clear"]
 
 
 @pytest.mark.parametrize(
