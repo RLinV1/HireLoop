@@ -34,7 +34,7 @@ each one yourself.
 | Gmail notices in Mailpit (`gmail-mailpit.yml`) | when the Gmail, Auto Apply or config backend files change | sends Auto Apply's emails to a local Mailpit and reads them back |
 | Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
 | Auto-merge (`auto-merge.yml`) | when Raymond opens a pull request to `main`, or marks a draft ready | turns on squash auto-merge ("Auto-merge" below) |
-| Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch |
+| Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch. Runs under `bash` with pipefail, so a script piped into `tee` still fails its step, and keeps no git credentials on disk (the repository is public; only the publish step holds a token) |
 | Release (`release.yml`) | each push to `main`, and weekly | the release pull request and GitHub Release, with the extension zip and the unsigned desktop installers for Mac, Windows and Linux attached (`docs/releases.md`) |
 | Deploy, Deploy (Google Cloud) | a green CI run on `main`, only in `RLinV1/HireLoop` | the live site (`infra/aws/README.md`, `infra/gcp/README.md`) |
 

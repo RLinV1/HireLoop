@@ -61,8 +61,10 @@ jobs:
 
       - name: Write selfhost/.env
         run: sh selfhost/supabase/generate-keys.sh
+      # The api image is built by the migrate service (api has no build of its
+      # own), so a build error shows here and not in "Start the stack".
       - name: Build the api and web images
-        run: $COMPOSE build api web
+        run: $COMPOSE build migrate web
       - name: Start the stack
         # As the Android emulator tests start it: test accounts sign in at
         # once, no `jobs` service (the only postings are the seeded ones), no
