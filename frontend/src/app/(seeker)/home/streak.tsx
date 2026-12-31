@@ -18,6 +18,8 @@ import {
   computeStats,
   dayMs,
   monthLabels,
+  recentWeeks,
+  weeksThatFit,
   type AppliedDay,
   type Cell,
 } from "./streak-model";
@@ -134,14 +136,13 @@ export function Streak({
       })),
     [applied, local],
   );
+  const [fit, setFit] = useState(weeksThatFit(0));
+  const year = useMemo(() => buildGrid(days, dayMs(today)), [days, today]);
+  const stats = useMemo(() => computeStats(year.cells), [year]);
   const model = useMemo(() => {
-    const grid = buildGrid(days, dayMs(today));
-    return {
-      ...grid,
-      stats: computeStats(grid.cells),
-      months: monthLabels(grid.cells, grid.weeks),
-    };
-  }, [days, today]);
+    const shown = recentWeeks(year.cells, year.weeks, fit);
+    return { ...shown, max: year.max, months: monthLabels(shown.cells, shown.weeks) };
+  }, [year, fit]);
 
   // The flat heat map first: it reads at a glance, and the skyline is the
   // flourish a seeker opts into.
@@ -172,6 +173,18 @@ export function Streak({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const skyline = useRef<Skyline | null>(null);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const measure = () => {
+      if (stage.clientWidth) setFit(weeksThatFit(stage.clientWidth));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
 
   // What the drawing loop reads, refreshed after every render. Declared ahead
   // of the effects below, so it is current by the time they kick the loop.
@@ -220,7 +233,6 @@ export function Streak({
     if (tip && active >= 0) skyline.current?.tipWidth(tip.offsetWidth);
   }, [active, model]);
 
-  const { stats } = model;
   const is3d = view === "3d";
   // The numbers belong to the heat map; the skyline stands alone.
   const showRow = !is3d;
@@ -276,16 +288,14 @@ export function Streak({
           top. In 3D the stage grows over the numbers as they fade, so the
           section never changes height. */}
       <div className="relative mt-3 flex flex-1 flex-col">
-        <div aria-hidden="true" style={{ height: "var(--streak-h2, 68px)" }} />
+        <div aria-hidden="true" style={{ height: "var(--streak-h2, 116px)" }} />
 
-        {!drawn && (
-          <Skeleton aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-[68px]" />
-        )}
+        {!drawn && <Skeleton aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-29" />}
 
         <div
           aria-hidden={!showRow}
           inert={!showRow}
-          className="ease-glide grid flex-1 grid-cols-2 content-evenly gap-x-3 gap-y-2 pt-3 transition-opacity"
+          className="ease-glide mt-3 grid flex-1 grid-cols-2 gap-2 transition-opacity"
           style={{
             opacity: showRow ? 1 : 0,
             // Out at once, ahead of the rising bars; back only once the
@@ -295,7 +305,11 @@ export function Streak({
           }}
         >
           {blocks.map(({ label, value, unit, sub }) => (
-            <div key={label} title={sub}>
+            <div
+              key={label}
+              title={sub}
+              className="bg-surface flex flex-col justify-center rounded-md px-3 py-2"
+            >
               <p className="text-label text-ink font-semibold">
                 {value} {unit}
               </p>
@@ -310,14 +324,14 @@ export function Streak({
         <div
           ref={stageRef}
           className="outline-brand-ring absolute inset-x-0 top-0 overflow-hidden rounded-md outline-offset-4 has-[:focus-visible]:outline-2"
-          style={{ height: 68 }}
+          style={{ height: 116 }}
         >
           <canvas
             ref={canvasRef}
             tabIndex={0}
             role="application"
             aria-roledescription="chart"
-            aria-label={`${counted(stats.total)} between ${span(stats.first, stats.last, true)}, shown as a ${is3d ? "3D skyline" : "heat map"}. Use the arrow keys to read individual days, and Enter to list a day's applications.`}
+            aria-label={`${counted(stats.total)} between ${span(stats.first, stats.last, true)}. A ${is3d ? "3D skyline" : "heat map"} of the last ${model.weeks} weeks. Use the arrow keys to read individual days, and Enter to list a day's applications.`}
             className="absolute top-0 left-0 block max-w-none outline-none"
             style={{ touchAction: is3d ? "pan-y" : "auto" }}
           />
@@ -391,7 +405,7 @@ type StatBlock = { label: string; value: number; unit: string; sub: string };
 /**
  * Activity while the tracker loads (Home streams it in its own
  * <Suspense>, and its loading.tsx draws it too): the heading as a bar, the
- * view switch's pill, the heat map's room at about its default 68px (--streak-h2's
+ * view switch's pill, the heat map's room at about its default 116px (--streak-h2's
  * fallback, which the canvas resets to the map's own height on mount) and
  * the four numbers.
  * The section is the page's last, so a map a few
@@ -412,10 +426,10 @@ export function StreakSkeleton({ className }: { className?: string }) {
         <Skeleton className="h-9 w-20 rounded-full" />
       </div>
       <div aria-hidden="true" className="mt-3 flex flex-1 flex-col">
-        <Skeleton className="h-[68px] w-full" />
-        <div className="grid flex-1 grid-cols-2 content-evenly gap-x-3 gap-y-2 pt-3">
+        <Skeleton className="h-29 w-full" />
+        <div className="mt-3 grid flex-1 grid-cols-2 gap-2">
           {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-9" />
+            <Skeleton key={i} className="h-full min-h-13" />
           ))}
         </div>
       </div>

@@ -137,6 +137,7 @@ The site has a dark theme (2026-12-23). The student picks System, Light or Dark 
 - **Contrast holds in both.** In the dark palette a text role holds 4.5:1 on `--color-panel`, and a fill that carries white words (brand, danger, the Positive button's green) holds 4.5:1. A role used both as words and as a fill takes a lighter `--text-color-*` for its words (brand, positive, danger, advanced).
 - **Dark surfaces step apart, and dark words stand well clear.** Until 2026-12-27 a card was 1.08:1 on the page and a row 1.08:1 on its card, so every page read as one flat sheet although its words passed 4.5:1 (Raymond could not see it well). Now page, card, row, hover and selected are each at least 1.15:1 from the one behind, a hairline holds 1.6:1 and a card's edge 2:1 on the card. On a card, `ink` holds 15:1, `ink-muted` 12:1, `ink-meta` 9:1 and coloured words 7:1. `lib/theme-contrast.test.ts` holds these floors. The apps, the extension and `landing.css` keep their own copies of this palette: change them together.
 - **A canvas reads its colours from the tokens,** so it repaints when the class changes (Home's streak skyline watches `<html>`).
+- **Home's activity grid fits its weeks to the card** (`weeksThatFit`), about 14px each. A whole year in the side column made each day 5px wide.
 
 ## Type sizes and weights
 
