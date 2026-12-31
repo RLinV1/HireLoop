@@ -27,6 +27,21 @@ The desktop app SHALL show the HireLoop website filling its whole window, with n
 - **WHEN** the website's address doesn't load
 - **THEN** the app says so and asks for the website's address
 
+### Requirement: The desktop app finds text on the page
+Edit > Find SHALL open a bar above the website that searches the page shown, says which match is marked and how many there are, and goes to the next and the previous one. Escape or Done SHALL close it and give the website the whole window again.
+
+#### Scenario: Text on the page
+- **WHEN** a person presses Cmd+F or Ctrl+F and types a word on the page
+- **THEN** a match is marked and the bar shows its number and the count
+
+#### Scenario: Text not on the page
+- **WHEN** the page doesn't hold the typed text
+- **THEN** the bar says there are no matches
+
+#### Scenario: Done
+- **WHEN** the person presses Escape
+- **THEN** the bar closes and the website fills the window
+
 ### Requirement: The desktop app talks only to the server its user typed
 
 The desktop app SHALL accept an `https://` address anywhere and an `http://` address only for this computer or a private network, SHALL check that the address answers as a HireLoop website before opening it, SHALL follow no redirect in that check, and SHALL hold no sign-in token of its own: the website's cookies are kept encrypted with the system's own store where it has one. Leaving a website SHALL end its session there before its cookies are cleared.

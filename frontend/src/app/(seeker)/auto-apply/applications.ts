@@ -91,15 +91,19 @@ export function getRunApplications() {
  *  feed's cards). Empty when it can't be read: the buttons then start as
  *  Auto Apply and unsaved, and a click still answers the real stage. */
 export async function getApplicationStages(): Promise<Record<string, ApplicationStage>> {
+  return (await readApplicationStages()) ?? {};
+}
+
+export async function readApplicationStages(): Promise<Record<string, ApplicationStage> | null> {
   await connection();
   try {
     const { id, token } = await getApplicantSession();
     const res = await apiGet(`/applicants/${id}/applications/stages`, token);
-    if (!res.ok) return {};
+    if (!res.ok) return null;
     const rows = (await res.json()) as { job_id: string; stage: ApplicationStage }[];
     return Object.fromEntries(rows.map((row) => [row.job_id, row.stage]));
   } catch {
-    return {};
+    return null;
   }
 }
 

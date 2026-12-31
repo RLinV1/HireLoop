@@ -23,7 +23,7 @@ import { Freshness } from "../core/freshness.ts";
 import { InvalidAddress, addressCandidates, parseServerAddress } from "../core/server-address.ts";
 import { LINK_SCHEME, WebSignIn } from "../core/web-sign-in.ts";
 import { reachable } from "../core/window-bounds.ts";
-import { Channels, type AppState, type WebStatus } from "../shared/ipc.ts";
+import { Channels, type AppState, type FindQuery, type WebStatus } from "../shared/ipc.ts";
 import { APP_ORIGIN, APP_SCHEME, installGuards, isAppPage, lockToAppPages } from "./security.ts";
 import { canKeep, checkKeeping } from "./keeps-secrets.ts";
 import { SettingsFile, writeAtomic } from "./settings.ts";
@@ -284,6 +284,7 @@ function createWindow() {
     },
     onMoved,
     (address) => void shell.openExternal(webSignIn.start(address)),
+    (found) => win?.webContents.send(Channels.found, found),
   );
   // Started at login: the window waits until the tray icon opens it.
   // With no server saved there is no tray icon (createTray waits for one), so
@@ -413,6 +414,12 @@ function handle<A, T>(channel: string, fn: (args: A) => Promise<T> | T) {
 }
 
 function registerIpc() {
+  handle<FindQuery, void>(Channels.find, (q) => {
+    if (typeof q.text !== "string" || q.text.length > 1000) throw new Error("Refused");
+    website?.find({ text: q.text, next: q.next === true, forward: q.forward !== false });
+  });
+  handle(Channels.closeFind, () => website?.closeFind());
+
   handle(Channels.state, (): AppState => {
     const address = settings.get().webAddress;
     if (address && website?.current.phase === "none") website.open(address);
@@ -500,6 +507,13 @@ function setAppearance(appearance: Appearance) {
   buildMenu();
 }
 
+/** Edit > Find: the bar in the app's own page, above the website. */
+function openFind() {
+  if (!win || !website?.openFind()) return;
+  win.webContents.focus();
+  win.webContents.send(Channels.findBar, true);
+}
+
 function buildMenu() {
   const mac = process.platform === "darwin";
   const appearance = settings.get().appearance;
@@ -513,7 +527,22 @@ function buildMenu() {
         mac ? { role: "close" } : { role: "quit" },
       ],
     },
-    { role: "editMenu" },
+    {
+      label: "Edit",
+      submenu: [
+        { role: "undo" },
+        { role: "redo" },
+        { type: "separator" },
+        { role: "cut" },
+        { role: "copy" },
+        { role: "paste" },
+        { role: "pasteAndMatchStyle" },
+        { role: "delete" },
+        { role: "selectAll" },
+        { type: "separator" },
+        { label: "Find…", accelerator: "CmdOrCtrl+F", click: openFind },
+      ],
+    },
     {
       label: "Go",
       submenu: [

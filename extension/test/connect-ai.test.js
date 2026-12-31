@@ -13,8 +13,14 @@ const LIVE = "https://api.example.com/mcp";
 const TOKEN = "hl_secret123";
 const EXPIRES = "2027-12-28T12:00:00Z";
 
-async function panel({ url = LIVE, hasToken = false, clipboard, fail = {} } = {}) {
-  const { window } = new JSDOM(src("popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { runScripts: "outside-only" });
+async function panel({ url = LIVE, hasToken = false, clipboard, fail = {}, framed = false } = {}) {
+  const html = src("popup/popup.html").replace(/<script[^>]*><\/script>/g, "");
+  const top = new JSDOM(framed ? "<iframe></iframe>" : html, { runScripts: "outside-only" }).window;
+  const window = framed ? top.document.querySelector("iframe").contentWindow : top;
+  if (framed) {
+    window.document.write(html);
+    window.document.close();
+  }
   const sent = [];
   const copied = [];
   let signedIn = true;
@@ -35,7 +41,7 @@ async function panel({ url = LIVE, hasToken = false, clipboard, fail = {} } = {}
     },
     storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {} } },
     permissions: { request: async () => true },
-    tabs: { query: async () => [] },
+    tabs: { query: async () => [], getCurrent: async () => ({ id: 7 }) },
   };
   Object.defineProperty(window.navigator, "clipboard", { value: { writeText: clipboard || (async (text) => { copied.push(text); }) } });
   window.eval("window.sidebar = () => () => {};");
@@ -139,4 +145,18 @@ test("a server error shows and nothing is copied", async () => {
   await press("claude-copy");
   assert.equal($("message").textContent, "HireLoop is down.");
   assert.equal(copied.length, 0);
+});
+
+test("on top of a website the token is neither shown nor asked for, and the panel says where to go", async () => {
+  const { $, sent } = await panel({ framed: true, hasToken: true });
+  assert.equal($("connect-ai-here").hidden, true);
+  assert.equal($("connect-ai-elsewhere").hidden, false);
+  assert.match($("connect-ai-elsewhere").textContent, /side panel.*Settings > AI Models/);
+  assert.ok(!sent.some((type) => type.startsWith("claude")));
+});
+
+test("in the side panel the section is there as before", async () => {
+  const { $ } = await panel();
+  assert.equal($("connect-ai-here").hidden, false);
+  assert.equal($("connect-ai-elsewhere").hidden, true);
 });

@@ -181,6 +181,6 @@ enum class AutoApplySwitch(val key: String, val title: String, val line: String)
     CREATE_ACCOUNTS(
         "create_account_for_me",
         "Create Accounts for Me",
-        "Press Create Account on job sites, and Sign In in Auto Apply's tabs, with the account saved in your Password Manager. CAPTCHAs are left to you. Emailed codes are filled and verified only with Fill Verification Codes From Gmail on.",
+        "Press Create Account and Sign In on job sites with the account saved in your Password Manager. CAPTCHAs are left to you. Emailed codes are filled and verified only with Fill Verification Codes From Gmail on.",
     ),
 }

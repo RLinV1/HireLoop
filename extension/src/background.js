@@ -44,7 +44,8 @@ const CODE_SETTING_MS = 5000;
 const CODE_LOOK_FOR_MS = 2 * 60 * 1000;
 const CODE_LOOK_EVERY_MS = 5000;
 const CODE_LOOK_OPEN_MS = 1000;
-const CODE_STATES = new Set(["waiting", "filled", "verified", "none"]);
+const CODE_RETRY_MS = 10 * 1000;
+const CODE_STATES = new Set(["waiting", "retrying", "filled", "verified", "none"]);
 const CODE_KEYS = ["codePending", "codeStatus", "codePressed"];
 const BUNDLE_TTL_MS = 2 * 60 * 1000;
 const REFRESH_MARGIN_S = 60;
@@ -188,7 +189,7 @@ async function raw(path, { method = "GET", body, token, accept = "json", base: c
       cache: "no-store",
     });
   } catch {
-    throw new ApiError("Couldn't reach your server. Is it running?", 0);
+    throw Object.assign(new ApiError("Couldn't reach your server. Is it running?", 0), { offline: true });
   }
   if (accept === "bytes" && res.ok) return res;
   let data = null;
@@ -250,11 +251,12 @@ async function clearSession() {
   // Auto Apply's queue tabs were the signed-out person's: their marks come
   // off, and the next person's queue starts empty.
   const { queueTabs = {} } = await session.get("queueTabs");
-  for (const id of Object.keys(queueTabs)) badge(Number(id), "", "HireLoop");
+  const { fieldsLeft = {} } = await session.get("fieldsLeft");
+  for (const id of new Set([...Object.keys(queueTabs), ...Object.keys(fieldsLeft)])) badge(Number(id), "", "HireLoop");
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
-    "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", "codeSignUps", ...CODE_KEYS,
+    "fieldsLeft", "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", "codeSignUps", ...CODE_KEYS,
     // Workday tabs a fill follows from step to step: signed out, a reload
     // there would only show a Sign in error.
     "followed",
@@ -445,7 +447,18 @@ function ownPage(sender) {
 
 /** Where a message's page is: the content script's own page from Chrome, else the side panel's active tab. */
 function pageOf(message, sender) {
-  return withoutCode(sender.tab && !ownPage(sender) ? sender.url : message.pageUrl);
+  return withoutCode(jobPage(sender.tab && !ownPage(sender) ? sender.url : message.pageUrl));
+}
+
+function jobPage(address) {
+  try {
+    const at = new URL(address);
+    if (!/\.(myworkdayjobs|myworkdaysite|myworkday)\.com$/.test(at.hostname) || !/\/login\/?$/.test(at.pathname)) return address;
+    const back = new URL(at.searchParams.get("redirect") || "", at);
+    return back.origin === at.origin && /\/job\//.test(back.pathname) ? back.href : address;
+  } catch {
+    return address;
+  }
 }
 
 const CODE_PARAM = /(^|_)otp(_?code)?(_|$)|pass_?code|(verif|confirm|activat|security|access|one_?time|auth|email)\w*code|(^|_)v_?code$/;
@@ -625,6 +638,10 @@ async function restorePagePanel(tabId) {
   await showPagePanel(tabId, Boolean(open));
 }
 
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "next-field" && tab?.id != null) chrome.tabs.sendMessage(tab.id, { type: "nextNeed" }).catch(() => {});
+});
+
 async function clickedOnPage(tab) {
   if (!(await panelOnPage())) return;
   await showPagePanel(tab.id, "toggle").catch(() => chrome.tabs.create({ url: PANEL_PATH }));
@@ -669,11 +686,14 @@ async function status() {
   };
 }
 
+const TOKEN_TYPES = new Set(["claudeToken", "claudeNewToken", "claudeRevokeToken"]);
+
 const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
   "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "emailNotifications",
+  "accountChoice", "setAccountChoice",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -895,8 +915,7 @@ async function signInPress(sender, login) {
   const key = pressKey(sender, login);
   const { queueTabs = {} } = await session.get("queueTabs");
   const tab = queueTabs[sender.tab.id];
-  if (!tab) return "it signs in for you only in Auto Apply's tabs";
-  if (tab.refilled) return "HireLoop restarted while this tab was open";
+  if (tab && tab.refilled) return "HireLoop restarted while this tab was open";
   if (key.endsWith("\n")) return "it has no saved account for this page";
   const off = await accountsAreOurs();
   if (off) return off;
@@ -947,6 +966,22 @@ async function gmailCodes() {
   const asked = sessionsEnded;
   const { gmail_codes: said } = await api("/autofill/me");
   return asked === sessionsEnded && ["on", "off"].includes(said) ? said : null;
+}
+
+async function accountChoice() {
+  const asked = sessionsEnded;
+  const { auto_apply: choices } = await api("/autofill/me");
+  const on = choices && choices.create_account_for_me;
+  return asked === sessionsEnded && typeof on === "boolean" ? on : null;
+}
+
+async function setAccountChoice(on) {
+  const saved = await api(`/applicants/${await applicantId()}/auto-apply/settings`, {
+    method: "PUT",
+    body: { create_account_for_me: on },
+  });
+  await session.remove(["bundle", "bundleAt"]);
+  return saved.create_account_for_me === true;
 }
 
 async function emailNotifications() {
@@ -1040,6 +1075,7 @@ async function codeLook(sender) {
   if (!since) throw new ApiError("HireLoop isn't waiting for a code on this page.", 0);
   try {
     const found = await api(`/applicants/${await applicantId()}/gmail/code`, { method: "POST", body: { url: senderPage(sender), since } });
+    await changeCodePending(sender, (entry) => (entry.failedLooks ? { ...entry, failedLooks: 0 } : null));
     if (found) delete found.link;
     if (!found || found.for_page !== true || !found.code) return found;
     if (await sharedSystem(tabId, new URL(senderPage(sender)).hostname) || !(await stillOpen(sender))) return NO_CODE;
@@ -1048,7 +1084,16 @@ async function codeLook(sender) {
     return given ? found : NO_CODE;
   } catch (err) {
     if (err && err.status === 409) return { off: true };
-    throw err;
+    if (!err || !(err.offline || err.status >= 500)) throw err;
+    let again = 0;
+    await changeCodePending(sender, (entry) => {
+      if (entry.since !== since || entry.closed) return null;
+      const failedLooks = (entry.failedLooks || 0) + 1;
+      again = failedLooks > 1 ? 2 * CODE_RETRY_MS : CODE_RETRY_MS;
+      return { ...entry, failedLooks, lookedAt: Date.now() + again - CODE_LOOK_EVERY_MS };
+    });
+    if (!again) throw err;
+    return { retry: true, wait: again };
   } finally {
     openLooks.delete(tabId);
   }
@@ -1234,7 +1279,7 @@ async function trackPage(tabId, frameId) {
   if (!page || !form) throw new ApiError("Can't read this page. Click the HireLoop toolbar icon on the job's tab, then try again.", 0);
   const added = await api("/jobs/added-by-link", {
     method: "POST",
-    body: { ...__jfh.submitted.trackedJob(page.job, withoutCode(form.url)), description: page.text, track_only: true },
+    body: { ...__jfh.submitted.trackedJob(page.job, withoutCode(jobPage(form.url))), description: page.text, track_only: true },
   });
   return added.stage;
 }
@@ -1282,7 +1327,114 @@ function badge(tabId, text, title) {
   chrome.action.setTitle({ tabId, title }).catch(() => {});
 }
 
+async function showFieldsLeft(sender, results) {
+  const tabId = sender.tab.id;
+  if (!Array.isArray(results) || !results.length) return;
+  const left = results.filter((r) => r && ["needs", "question"].includes(r.status)).length;
+  await locked("fieldsLeft", async () => {
+    const { fieldsLeft = {}, queueTabs = {} } = await session.get(["fieldsLeft", "queueTabs"]);
+    if (queueTabs[tabId]) return;
+    const frames = { ...fieldsLeft[tabId], [sender.frameId || 0]: left };
+    await session.set({ fieldsLeft: { ...fieldsLeft, [tabId]: frames } });
+    const total = Object.values(frames).reduce((a, b) => a + b, 0);
+    if (total) badge(tabId, String(total), `HireLoop: ${total === 1 ? "1 field needs" : `${total} fields need`} you`);
+    else badge(tabId, "✓", "HireLoop: no field needs you. Check the form before you submit.");
+  });
+}
+
+async function forgetFieldsLeft(tabId) {
+  const { fieldsLeft = {}, queueTabs = {} } = await session.get(["fieldsLeft", "queueTabs"]);
+  if (!(tabId in fieldsLeft)) return;
+  await setForTab("fieldsLeft", tabId, null);
+  if (!queueTabs[tabId]) badge(tabId, "", "HireLoop");
+}
+
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status === "loading") restored.then(() => forgetFieldsLeft(tabId)).catch(() => {});
+});
+
 const sentAnything = (note) => Boolean(note && ((note.answers && note.answers.length) || note.resume || note.letter));
+
+function drawSubmitted({ job, closes, link, appearance }) {
+  const ID = "jfh-submitted-host";
+  document.getElementById(ID)?.remove();
+  const host = document.createElement("div");
+  host.id = ID;
+  const shadow = host.attachShadow({ mode: "closed" });
+  const add = (parent, tag, text, attrs = {}) => {
+    const el = document.createElement(tag);
+    if (text) el.textContent = text;
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+    parent.append(el);
+    return el;
+  };
+  const draw = (parent, viewBox, d, width) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", viewBox);
+    const line = document.createElementNS(svg.namespaceURI, "path");
+    for (const [name, value] of Object.entries({ d, fill: "none", stroke: "currentColor", "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" })) line.setAttribute(name, value);
+    svg.append(line);
+    parent.append(svg);
+  };
+  add(shadow, "style", `
+    dialog { --panel: #fff; --well: #f6f7f9; --ink: #0e1320; --muted: #4a5163; --line: #e7e9ee; --edge: #d5d9e1; --brand: #4b3df5; --brand-dark: #3a2de0; --link: #4b3df5; --mint: #14c08a;
+      box-sizing: border-box; width: min(380px, calc(100vw - 32px)); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--well); color: var(--ink); color-scheme: light; text-align: center; overflow-wrap: anywhere;
+      font: 13px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 12px 32px -12px rgb(14 19 32 / .35); }
+    dialog.dark { color-scheme: dark; --panel: #191c26; --well: #090a0f; --ink: #f8f9fc; --muted: #c0c7d4; --line: #3a4152; --edge: #868da0; --brand: #6256f2; --brand-dark: #5347e0; --link: #b0a9ff; }
+    dialog::backdrop { background: rgb(14 19 32 / .5); }
+    header { display: flex; align-items: center; gap: 9px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+    .tile { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: #4b3df5; color: #fff; }
+    .tile svg { width: 18px; height: 18px; }
+    .body { padding: 24px 16px 16px; }
+    .mark { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 12px; border-radius: 50%; background: var(--mint); color: #0e1320; }
+    .mark svg { width: 24px; height: 24px; }
+    h2 { margin: 0 0 6px; font-size: 17px; line-height: 1.4; font-weight: 700; letter-spacing: -.025em; }
+    p { margin: 0; color: var(--muted); text-wrap: balance; }
+    p.job { margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .actions > * { box-sizing: border-box; flex: 1 1 140px; min-height: 40px; margin: 0; padding: 9px 12px; border: 1px solid var(--edge); border-radius: 8px;
+      background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .actions > a:hover { background: var(--well); }
+    .actions > button { border-color: var(--brand); background: var(--brand); color: #fff; }
+    .actions > button:hover { background: var(--brand-dark); }
+    .actions > :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  `);
+  const dark = appearance === "dark" || (appearance !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const box = add(shadow, "dialog", "", { class: dark ? "dark" : "light", "aria-labelledby": "title", "aria-describedby": "said", closedby: "any" });
+  const top = add(box, "header");
+  draw(add(top, "span", "", { class: "tile", "aria-hidden": "true" }), "0 0 100 100", "M17 68C36 58 55 37 52 21C49.5 9 37 14 36.5 34L35 83C36 62 46 49 56 49C67 49 65 61 64 70C63.3 80 73 83 84 72", "8.5");
+  add(top, "span", "HireLoop");
+  const body = add(box, "div", "", { class: "body" });
+  draw(add(body, "div", "", { class: "mark", "aria-hidden": "true" }), "0 0 24 24", "m5 12.5 4.5 4.5L19 7.5", "2.5");
+  add(body, "h2", "Application Submitted", { id: "title" });
+  if (job) add(body, "p", job, { class: "job" });
+  add(body, "p", `HireLoop recorded it in your Tracker.${closes ? " This tab closes by itself." : ""}`, { id: "said" });
+  const actions = add(body, "div", "", { class: "actions" });
+  if (link) add(actions, "a", "View in Tracker", { href: link, target: "_blank", rel: "noopener noreferrer" });
+  const done = add(actions, "button", "Done", { type: "button", autofocus: "" });
+  done.addEventListener("click", () => box.close());
+  box.addEventListener("close", () => host.remove());
+  document.documentElement.append(host);
+  box.showModal();
+}
+
+async function saySubmitted(tabId, jobId, job, closes) {
+  try {
+    const web = await webApp();
+    const { title, company } = job || {};
+    const { appearance = "system" } = await local.get("appearance");
+    const said = {
+      job: [title, company].filter(Boolean).map((words) => String(words).slice(0, 200)).join(" at "),
+      closes,
+      link: web && REQUEST_ID.test(String(jobId || "")) ? `${web.base}/applications/${jobId}` : null,
+      appearance,
+    };
+    await chrome.scripting.executeScript({ target: { tabId }, func: drawSubmitted, args: [said] });
+  } catch {
+    return;
+  }
+}
 
 /** One submit, tracked once: the first sign that it went in wins. */
 async function confirmSubmit(tabId, fallback) {
@@ -1297,7 +1449,9 @@ async function confirmSubmit(tabId, fallback) {
     const done = await queue.submitted(tabId);
     const jobId = await queue.appliedJob(tabId);
     const saved = !(jobId && sentAnything(noted)) || (await sendAnswers(tabId, jobId, kept, { resume: noted.resume, letter: noted.letter }));
-    if (jobId && noted.job && saved) queue.closeApplied(tabId, from).catch(() => {});
+    const closes = Boolean(jobId && noted.job && saved);
+    if (jobId) saySubmitted(tabId, jobId, noted.job || fallback, closes);
+    if (closes) queue.closeApplied(tabId, from).catch(() => {});
     return done;
   }
   const asked = sessionsEnded;
@@ -1307,12 +1461,16 @@ async function confirmSubmit(tabId, fallback) {
   await dropDraft(tabId);
   if (!job) return false;
   await setPending(tabId, null);
+  const from = tabId == null ? null : ((await chrome.tabs.get(tabId).catch(() => null)) || {}).url;
   // The page and this worker can both see one confirmation: count it once.
   if (!(await markTracked(job.url))) return false;
   try {
     const jobId = await trackApplied(job);
     badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
-    if (sentAnything(pending)) await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter });
+    const saved = !sentAnything(pending) || (await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter }));
+    const closes = Boolean(pending && saved && (await queue.inGroup(tabId)));
+    saySubmitted(tabId, jobId, job, closes);
+    if (closes) queue.closeGrouped(tabId, from).catch(() => {});
     await notifySubmitted(job);
     return true;
   } catch (err) {
@@ -1371,7 +1529,7 @@ async function checkTab(tabId) {
 }
 
 function workdayApplication(url) {
-  const at = /^(https:\/\/[^/?#]+\.(?:myworkdayjobs|myworkdaysite|myworkday)\.com\/[^?#]*?)\/apply(?:[/?#]|$)/.exec(String(url || ""));
+  const at = /^(https:\/\/[^/?#]+\.(?:myworkdayjobs|myworkdaysite|myworkday)\.com\/[^?#]*?)\/apply(?:[/?#]|$)/.exec(String(jobPage(url) || ""));
   return at && at[1];
 }
 
@@ -1421,7 +1579,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   queue.removed(tabId).catch(() => {});
   noteBusy(tabId, false).catch(() => {});
   setPagePanel(tabId, null).catch(() => {});
-  for (const key of CODE_KEYS) setForTab(key, tabId, null).catch(() => {});
+  for (const key of [...CODE_KEYS, "fieldsLeft"]) setForTab(key, tabId, null).catch(() => {});
   setFollowed(tabId, null).catch(() => {});
 });
 
@@ -1658,6 +1816,7 @@ async function handle(message, sender) {
   if (!fromPage && sender.tab && sender.frameId && !(await holdsPagePanel(sender.tab.id))) {
     throw new ApiError("Not allowed from this page.", 0);
   }
+  if (sender.tab && sender.frameId && TOKEN_TYPES.has(message.type)) throw new ApiError("Open HireLoop in Chrome's side panel for this.", 0);
   if (fromPage && POPUP_ONLY.has(message.type)) throw new ApiError("Not allowed from a page.", 0);
   if (fromPage && !frameAllowed(sender)) throw new ApiError("Not allowed from a frame on this page.", 0);
   switch (message.type) {
@@ -1810,6 +1969,10 @@ async function handle(message, sender) {
       return ((await session.get("codeStatus")).codeStatus || {})[tabOf(message, sender)] || null;
     case "gmailCodes":
       return gmailCodes();
+    case "accountChoice":
+      return accountChoice();
+    case "setAccountChoice":
+      return setAccountChoice(message.on === true);
     case "emailNotifications":
       return emailNotifications();
     case "codeCheckNow":
@@ -1913,6 +2076,7 @@ async function handle(message, sender) {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || !message || typeof message.type !== "string") return false;
   if (message.type === "fillBusy" && sender.tab) noteBusy(sender.tab.id, message.busy).catch(() => {});
+  if (message.type === "reviewReady" && sender.tab) restored.then(() => showFieldsLeft(sender, message.results)).catch(() => {});
   if (message.type === "reviewReady" || message.type === "fillBusy") return false; // Addressed to the side panel.
   working += 1;
   restored.then(() => handle(message, sender)).then(
@@ -1926,13 +2090,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 // Open directly in the user gesture. Clicking the icon on a new tab grants
 // activeTab there even when the window's side panel is already open.
-chrome.action.onClicked.addListener((tab) => {
+function openPanel(tab) {
   chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => clickedOnPage(tab)).catch(() => {});
+}
+
+chrome.action.onClicked.addListener((tab) => {
+  openPanel(tab);
   chrome.runtime.sendMessage({ type: "iconClicked" }).catch(() => {});
 });
 
 chrome.commands.onCommand.addListener((command, tab) => {
-  if (command !== "fill-form" || tab?.id == null) return;
+  if (tab?.id == null) return;
+  if (command === "toggle-panel") {
+    openPanel(tab);
+    chrome.runtime.sendMessage({ type: "togglePanel", windowId: tab.windowId }).catch(() => {});
+    return;
+  }
+  if (command !== "fill-form") return;
   chrome.sidePanel.open({ windowId: tab.windowId }).catch(async (err) => {
     if (!(await panelOnPage())) throw err;
     await showPagePanel(tab.id, true);

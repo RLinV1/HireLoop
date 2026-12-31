@@ -99,6 +99,7 @@ function worker(fetchImpl, { local = {}, chromeExtra = {}, setTimeout: later = (
       commands: { onCommand: { addListener() {} } },
       permissions: { contains: async () => true },
       scripting: { ...(chromeExtra.scripting || {}) },
+      tabGroups: chromeExtra.tabGroups,
       tabs: { get: async (id) => ({ id }), onUpdated: { addListener() {} }, onRemoved: { addListener() {} }, ...(chromeExtra.tabs || {}) },
       action: {
         onClicked: { addListener() {} }, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {}, ...(chromeExtra.action || {}),

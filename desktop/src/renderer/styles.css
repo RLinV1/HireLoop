@@ -55,6 +55,36 @@ a {
   outline-offset: 2px;
 }
 
+.find {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.find input {
+  flex: 0 1 320px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+}
+.find button {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+#find-count {
+  min-width: 80px;
+  color: var(--muted);
+}
+
 .loading,
 .connect {
   min-height: 100%;

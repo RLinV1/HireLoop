@@ -70,14 +70,14 @@ The web app's What's New panel (the confetti icon in the top bar) lists each
 release's key changes for users. The changelog's commit titles are for
 developers, so the text comes from pull request descriptions:
 
-- A `feat` pull request has a line `What's New: <one short sentence>`, at most
-  100 characters, in words any job seeker understands. A change users won't
-  notice says `What's New: none`. The Versions check fails a feature without
-  the line. A `fix` worth telling users about may have one too.
+- A `feat` or `fix` pull request has a line `What's New: <title>. <detail>`, at
+  most 240 characters, in words any job seeker understands: a short title, then
+  what it does for them. A fix says what no longer goes wrong. A change users won't
+  notice says `What's New: none`. The Versions check fails without the line.
 - On every run, the Release workflow's `.github/scripts/whats-new.mjs` reads
   the pending release's pull requests and writes their lines into
   `frontend/src/lib/whats-new.json` on the release branch, features first and
-  at most five. A line can be reworded in its pull request until the release
+  at most five, with fixes in their own Bug Fixes list, at most five too. A line can be reworded in its pull request until the release
   goes out; the next run picks it up.
 - A feature merged without a line shows its title. A release with nothing to
   name says "Fixes and small improvements."

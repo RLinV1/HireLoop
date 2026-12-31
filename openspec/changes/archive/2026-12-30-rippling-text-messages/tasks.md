@@ -1,0 +1,3 @@
+- [x] Reproduce with the markup of a live Rippling form
+- [x] Read drawn radio buttons and their words
+- [x] Tests, docs and session note

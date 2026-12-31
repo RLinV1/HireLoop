@@ -23,7 +23,7 @@ function setup({ frames = [{ frameId: 0, result: PAGE }], stage = "saved", refus
       return call.files ? [] : frames;
     } } },
   });
-  return { seen, scripts, press: (frameId) => send({ type: "trackPage", tabId: 4, frameId }, 1, PANEL.url, PANEL) };
+  return { seen, scripts, press: (frameId) => send({ type: "trackPage", tabId: 4, frameId }, 1, PANEL.url, PANEL), lookup: (pageUrl) => send({ type: "resumes", tabId: 4, pageUrl }, 1, PANEL.url, PANEL) };
 }
 
 test("Add to Tracker saves the open job with its description and runs only the page reader", async () => {
@@ -47,6 +47,31 @@ test("a form in a frame keeps its own link and takes the page's words", async ()
   assert.equal(t.seen[0].body.url, form.url);
   assert.equal(t.seen[0].body.title, "Backend Intern");
   assert.equal(t.seen[0].body.description, PAGE.text);
+});
+
+const WORKDAY = "https://initech.wd5.myworkdayjobs.com";
+const APPLY = "/en-US/careers/job/Remote/Data-Engineer_R123/apply";
+
+test("Workday's sign-in page is looked up and saved as the job it leads back to", async () => {
+  const login = `${WORKDAY}/en-US/careers/login?redirect=${encodeURIComponent(APPLY)}`;
+  const t = setup({ frames: [{ frameId: 0, result: { ...PAGE, url: login } }] });
+  await t.press();
+  assert.equal(t.seen[0].body.url, WORKDAY + APPLY.replace("/apply", ""));
+  await t.lookup(login);
+  assert.equal(new URL(t.seen[1].url).searchParams.get("page_url"), WORKDAY + APPLY);
+});
+
+test("a sign-in page that leads to another site, or is not Workday's, keeps its own address", async () => {
+  for (const url of [
+    `${WORKDAY}/careers/login?redirect=${encodeURIComponent("https://evil.example/job/1")}`,
+    `${WORKDAY}/careers/login?redirect=${encodeURIComponent("//evil.example/job/1")}`,
+    `${WORKDAY}/careers/login`,
+    `https://careers.initech.example/login?redirect=${encodeURIComponent(APPLY)}`,
+  ]) {
+    const t = setup();
+    await t.lookup(url);
+    assert.equal(new URL(t.seen[0].url).searchParams.get("page_url"), url);
+  }
 });
 
 test("a page Chrome won't let HireLoop read sends nothing and says what to do", async () => {

@@ -142,11 +142,12 @@ A merge to main SHALL only add its changes to the one pending release pull reque
 
 ### Requirement: Each release has plain notes for users
 
-A `feat` pull request SHALL carry a `What's New:` line of at most 100
+A `feat` or `fix` pull request SHALL carry a `What's New:` line of at most 240
 characters in its description, or `What's New: none`, and SHALL fail the
 Versions check without one. Before a release, the Release workflow SHALL write
-that release's lines, at most five with features first, into the web app. The
-web app SHALL read them from its own build and make no outside request.
+that release's lines into the web app: at most five changes, and at most five
+bug fixes apart. The web app SHALL read them from its own build and make no
+outside request.
 
 #### Scenario: Feature without a line
 

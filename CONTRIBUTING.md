@@ -50,7 +50,7 @@ To run the whole app, use the Docker Compose stack in the
   (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`). The title decides
   the next version, so get it right (`docs/releases.md`).
 - A `feat` pull request tells users about it in one plain line of its
-  description, `What's New: <sentence>`, or `What's New: none`
+  description, `What's New: <title>. <detail>`, or `What's New: none`
   (`docs/releases.md`).
 - Update the nearest `CLAUDE.md`, or the doc it points to, in the same change,
   and add a dated note to `docs/sessions/`.

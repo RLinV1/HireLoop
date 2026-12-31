@@ -3,128 +3,262 @@
     "version": "0.19.0",
     "date": "2026-12-29",
     "changes": [
-      "More jobs from two new job lists.",
-      "Oracle, BambooHR and Workday applications fill more accurately.",
-      "Auto Apply says why it didn't submit a job."
+      "More jobs from two new job lists. The Jobs page now includes the coawp and CareerKernel lists, and a job is marked entry level only when the posting says so.",
+      "Auto Apply tells you why it didn't submit. If a job is still waiting, such as for a CAPTCHA only you can solve, you see the reason."
+    ],
+    "fixes": [
+      "Oracle, BambooHR and Workday forms fill correctly. Oracle no longer wipes your country and city.",
+      "Turning on a submit setting works right away. Before, jobs already open kept the old setting."
     ]
   },
   {
     "version": "0.18.0",
     "date": "2026-12-28",
     "changes": [
-      "Add any job to your Tracker by its link.",
-      "Follow companies to hear about new jobs, or hide the ones you don't want.",
-      "Prepare for interviews with the job posting and your own experiences.",
-      "The extension can create accounts and answer written questions for you.",
-      "Sign in with GitHub or LinkedIn."
+      "Add any job to your Tracker by its link. Paste the link of a job you found anywhere, and HireLoop saves it with its description.",
+      "Follow or hide companies. Follow one to hear when it posts a new job that fits you, or hide one so its jobs stop showing up.",
+      "Prepare for interviews. An application in Interviewing gets likely questions from the job posting, matched with your own experiences.",
+      "Let the extension do more. It can create accounts on job sites for you and draft your written answers when you press Fill.",
+      "Sign in with GitHub or LinkedIn. Use an account you already have instead of a new password."
+    ],
+    "fixes": [
+      "Resumes are read better. Your GPA, full major, Dean's List and more of your skills are picked up.",
+      "A job you skipped can go back in the Auto Apply queue."
     ]
   },
   {
     "version": "0.17.0",
     "date": "2026-12-25",
     "changes": [
-      "New apps for iPhone, iPad, Mac and Windows.",
-      "Dark mode.",
-      "Auto Apply can submit simple applications for you.",
-      "Browse companies and see who you know there."
+      "New apps for iPhone, iPad, Mac and Windows. Swipe through jobs on your phone, or keep HireLoop open in its own window on your computer.",
+      "Dark mode. HireLoop can follow your device's light or dark setting, or you can pick one yourself.",
+      "Auto Apply can submit for you. When a simple one-page application is completely filled in, it can press Submit too.",
+      "Browse companies and see who you know. Import your LinkedIn connections, and each job and company shows the people you know there."
+    ],
+    "fixes": [
+      "Jobs that companies took down now close. Before, some stayed on the Jobs page.",
+      "The Internship filter shows all internships. Many were missing from it before.",
+      "Reloading the page during setup no longer loses your answers."
     ]
   },
   {
     "version": "0.16.0",
     "date": "2026-12-22",
     "changes": [
-      "New Android app, with swiping on jobs.",
-      "See your Tracker as a board, with a column for each stage.",
-      "Draft an answer with one button on application forms.",
-      "The Jobs page shows only the last two weeks."
+      "New Android app, with swiping on jobs. Swipe right to line up a job for Auto Apply, or left to skip it.",
+      "See your Tracker as a board. Each stage has its own column, and you drag a job to the next one.",
+      "Draft an answer with one button. Each empty written question on an application gets a button that writes a first draft for you to edit.",
+      "Pick up an application where you left off. Your answers are saved as you type, and the job shows as In Progress on your Tracker.",
+      "Only recent jobs. The Jobs page now shows postings from the last two weeks, so you see fewer old ones."
+    ],
+    "fixes": [
+      "A submit that failed is no longer marked as Applied.",
+      "Workday forms get all your saved jobs, schools and skills, each one only once.",
+      "Your resume is attached only where the form asks for a resume."
     ]
   },
   {
     "version": "0.15.0",
     "date": "2026-12-15",
     "changes": [
-      "See why a job fits you, with a match score on each card.",
-      "The extension runs your Auto Apply queue.",
-      "Find people to contact about a job."
+      "See why a job fits you. Each job card has a match score, and the job's page explains what matches.",
+      "The extension runs your Auto Apply queue. It opens the jobs you lined up and fills in each application.",
+      "Find people to contact about a job. HireLoop suggests who to reach out to at the company."
+    ],
+    "fixes": [
+      "Company logos no longer disappear for a week after one slow page load.",
+      "Cover letters written by the AI on your own computer come out full length, with a proper greeting and sign-off.",
+      "Location boxes pick the city, not a university named after it."
     ]
   },
   {
     "version": "0.14.0",
     "date": "2026-12-12",
     "changes": [
-      "A new look.",
-      "Job postings refresh on a schedule.",
-      "Workday and Greenhouse forms fill more accurately."
+      "A new look. HireLoop has a fresh indigo color across the website.",
+      "Newer jobs from the start. The starter list of jobs that comes with HireLoop now refreshes every 6 hours."
+    ],
+    "fixes": [
+      "Workday and Greenhouse forms fill in your school's end date and pick from lists correctly."
+    ]
+  },
+  {
+    "version": "0.13.0",
+    "date": "2026-12-12",
+    "changes": [
+      "A sharper demo video. It now shows the extension working beside a real application page."
     ]
   },
   {
     "version": "0.12.2",
     "date": "2026-12-12",
     "changes": [
-      "The Jobs page opens faster."
+      "The Jobs page opens faster. The first jobs you see are drawn first, so the page shows up almost twice as fast."
+    ]
+  },
+  {
+    "version": "0.12.1",
+    "date": "2026-12-12",
+    "changes": [
+      "Turn on the built-in AI with a button. If no AI model can be picked, Settings now tells you why."
+    ],
+    "fixes": [
+      "The AI model list in Settings no longer sits empty with no reason given."
     ]
   },
   {
     "version": "0.12.0",
     "date": "2026-12-12",
     "changes": [
-      "Add, edit and search your saved passwords."
+      "Manage your saved passwords. Add, edit and search the sign-ins HireLoop keeps for job sites, with a strong password made for you."
+    ]
+  },
+  {
+    "version": "0.11.0",
+    "date": "2026-12-12",
+    "changes": [
+      "A shorter profile page. Your answer sections start closed and show how many questions you've answered. Open the one you need."
+    ]
+  },
+  {
+    "version": "0.10.1",
+    "date": "2026-12-12",
+    "changes": [
+      "An easier resume check during setup. Each job, school and project we found starts closed, so you can look over the list quickly."
     ]
   },
   {
     "version": "0.10.0",
     "date": "2026-12-12",
     "changes": [
-      "The extension opens in Chrome's side panel."
+      "The extension opens beside the page. It now sits in Chrome's side panel, so it no longer covers the application you're filling in."
+    ]
+  },
+  {
+    "version": "0.9.0",
+    "date": "2026-12-12",
+    "changes": [
+      "See HireLoop work. A new page has a demo video and lists the job sites the extension can fill."
+    ]
+  },
+  {
+    "version": "0.8.1",
+    "date": "2026-12-12",
+    "changes": [
+      "Logos on more jobs. More job cards show the company's logo."
+    ],
+    "fixes": [
+      "Jobs added before logos existed, and jobs from public lists, no longer show only the company's initials."
     ]
   },
   {
     "version": "0.8.0",
     "date": "2026-12-12",
     "changes": [
-      "Edit your application answers on your profile."
+      "Edit your application answers on your profile. Your address, links, availability and other common answers are all on My Profile."
     ]
   },
   {
     "version": "0.7.0",
     "date": "2026-12-12",
     "changes": [
-      "Jobs you submit are marked as applied for you."
+      "Applied jobs track themselves. When you submit an application, the extension marks it as Applied on your Tracker."
+    ]
+  },
+  {
+    "version": "0.6.1",
+    "date": "2026-12-12",
+    "changes": [
+      "Ashby applications fill better. Ashby is a system many companies use for their application forms."
+    ],
+    "fixes": [
+      "Your graduation date goes in the graduation date box. Before, your degree could end up there."
     ]
   },
   {
     "version": "0.6.0",
     "date": "2026-12-12",
     "changes": [
-      "Choose which resume the extension uses."
+      "Choose which resume the extension uses. It fills the form from your starred resume or another one you pick."
     ]
   },
   {
     "version": "0.5.0",
     "date": "2026-12-12",
     "changes": [
-      "See your resume and its ATS score in the extension."
+      "See your resume's score as you apply. The extension shows which resume the form gets and how well it matches the job."
     ]
   },
   {
     "version": "0.4.0",
     "date": "2026-12-12",
     "changes": [
-      "Company logos on job postings."
+      "Company logos on job postings. Spot the companies you know at a glance."
+    ]
+  },
+  {
+    "version": "0.3.0",
+    "date": "2026-12-12",
+    "changes": [
+      "Save your answer to \"How did you hear about us?\" The extension fills it in when an application asks."
+    ]
+  },
+  {
+    "version": "0.2.4",
+    "date": "2026-12-12",
+    "changes": [
+      "Easier setup on your own computer. This one is for people who run their own copy of HireLoop."
+    ],
+    "fixes": [
+      "A fresh download of HireLoop no longer fails to build."
+    ]
+  },
+  {
+    "version": "0.2.3",
+    "date": "2026-12-12",
+    "changes": [
+      "Required questions are easier to spot. The extension reads Workday's required marks better."
+    ],
+    "fixes": [
+      "Some required Workday questions were listed as optional. They now show as needing an answer."
+    ]
+  },
+  {
+    "version": "0.2.2",
+    "date": "2026-12-12",
+    "changes": [
+      "Updates install again. This one is for people who run their own copy of HireLoop."
+    ],
+    "fixes": [
+      "Updating no longer stops with a database error."
+    ]
+  },
+  {
+    "version": "0.2.1",
+    "date": "2026-12-12",
+    "changes": [
+      "A cleaner review before you submit. The extension lists only the questions that matter."
+    ],
+    "fixes": [
+      "Blank boxes with no name no longer show up as \"Unlabelled field\"."
     ]
   },
   {
     "version": "0.2.0",
     "date": "2026-12-11",
     "changes": [
-      "More software jobs, from Simplify's and Jobright's public lists."
+      "More software jobs. The Jobs page now includes jobs from Simplify's and Jobright's public lists.",
+      "See how your resume was read. HireLoop says whether AI or its built-in rules read it, and you can choose the AI model."
+    ],
+    "fixes": [
+      "Questions about gender, race and similar topics are answered only in the boxes meant for them."
     ]
   },
   {
     "version": "0.1.0",
     "date": "2026-12-11",
     "changes": [
-      "The first HireLoop: jobs, resumes, a tracker and the Chrome extension."
+      "The first HireLoop. Find jobs, build and tailor your resume, track your applications, and fill in forms with the Chrome extension."
     ]
   }
 ]

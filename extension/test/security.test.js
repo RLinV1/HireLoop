@@ -568,6 +568,24 @@ test("the shortcut opens the panel on the page and fills", async () => {
   assert.deepEqual(placed(w), [7]);
 });
 
+test("the open or close shortcut opens the panel on the page and never fills", async () => {
+  const w = onPage();
+  w.listeners.command("toggle-panel", { id: 7, windowId: 1 });
+  await until(() => assert.deepEqual(placed(w), [7]));
+  await settle();
+  assert.ok(!w.injected.some((x) => x.files?.includes("src/content/main.js")));
+});
+
+test("the open or close shortcut tells an open side panel to close", async () => {
+  const w = worker();
+  const told = [];
+  w.chrome.runtime.sendMessage = async (message) => { told.push({ ...message }); };
+  w.listeners.command("toggle-panel", { id: 7, windowId: 4 });
+  await settle();
+  assert.deepEqual(told, [{ type: "togglePanel", windowId: 4 }]);
+  assert.deepEqual(placed(w), []);
+});
+
 test("a loaded page gets the panel back where it was open, and a hiring site it may read gets the icon", async () => {
   const tabs = [{ id: 1, url: "https://careers.acme.example/2" }, { id: 2, url: "https://boards.greenhouse.io/acme/jobs/1" }, { id: 3, url: "https://news.example/" }, { id: 4 }];
   const session = { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, pagePanels: { 1: true } };
@@ -602,6 +620,22 @@ test("a Workday application that loads its page again between steps is filled ag
   tab.url = "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/NY/Other_R2/apply/applyManually";
   await load();
   assert.equal(fills(), 2, "another job is not filled");
+});
+
+test("a Workday sign-in page counts as the job it leads back to, so the fill goes on after it", async () => {
+  const path = "/en-US/careers/job/NY/Intern_R1/apply/autofillWithResume";
+  const login = `https://acme.wd1.myworkdayjobs.com/en-US/careers/login?redirect=${encodeURIComponent(path)}`;
+  const tab = { id: 5, url: login };
+  const w = worker({ tabs: [tab], timers: false });
+  const fills = () => w.injected.filter((i) => i.files?.includes("src/content/main.js")).length;
+  const load = async () => { w.listeners.updated(5, { status: "complete" }); await new Promise((r) => setTimeout(r, 150)); };
+  await send(w, { type: "followTab", on: true }, { ...page(login, 5), frameId: 0, documentId: "one" });
+  tab.url = `https://acme.wd1.myworkdayjobs.com${path}`;
+  await load();
+  await until(() => assert.equal(fills(), 1));
+  tab.url = "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/NY/Other_R2/apply";
+  await load();
+  assert.equal(fills(), 1, "another job is not filled");
 });
 
 test("a sign-out stops filling the Workday tabs a fill was following", async () => {
@@ -666,6 +700,21 @@ test("a page that frames the panel by itself gets nothing; the panel HireLoop pu
   await until(async () => assert.equal((await send(w, { type: "status" }, framed)).ok, true));
 });
 
+test("the panel on a website gets no Claude token; HireLoop in its own tab does", async () => {
+  const w = onPage();
+  const tab = { id: 7, url: "https://careers.acme.example/" };
+  w.listeners.clicked({ id: 7, windowId: 1 });
+  await until(async () => assert.equal((await send(w, { type: "status" }, { ...POPUP, tab, frameId: 4 })).ok, true));
+  const before = w.fetches.length;
+  for (const type of ["claudeToken", "claudeNewToken", "claudeRevokeToken"]) {
+    const refused = await send(w, { type }, { ...POPUP, tab, frameId: 4 });
+    assert.equal(refused.ok, false, type);
+    assert.match(refused.error, /side panel/, type);
+  }
+  assert.equal(w.fetches.length, before);
+  assert.equal((await send(w, { type: "claudeToken" }, { ...POPUP, tab: { id: 8 }, frameId: 0 })).ok, true);
+});
+
 test("a page's script can't mark its tab as holding the panel", async () => {
   const w = onPage();
   await send(w, { type: "pagePanelState", open: true }, page("https://careers.acme.example/"));
@@ -709,9 +758,8 @@ test("a press that never happened is allowed again, for that site and account on
 const signIn = (w, tabId = 3, url = "https://acme.wd5.myworkdayjobs.com/login", login = "sam@example.com") => send(w, { type: "signInPress", login }, page(url, tabId));
 const QUEUED = { queueTabs: { 3: { jobId: "11111111-1111-4111-8111-111111111111", url: "https://acme.wd5.myworkdayjobs.com/job/1", state: "filling" }, 4: { refilled: true } } };
 
-test("Sign In is allowed once, only in Auto Apply's own tabs", async () => {
+test("Sign In is allowed once in any tab, never in a tab refilled after a restart", async () => {
   const w = worker({ answers: ME, session: { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, ...QUEUED } });
-  assert.match((await signIn(w, 1)).data, /only in Auto Apply/);
   assert.match((await signIn(w, 4)).data, /restarted/);
   assert.equal((await signIn(w)).data, "");
   assert.match((await signIn(w)).data, /already pressed/);
@@ -720,6 +768,36 @@ test("Sign In is allowed once, only in Auto Apply's own tabs", async () => {
   assert.match((await signIn(w)).data, /already pressed/, "still on the account page");
   await send(w, { type: "queueFill", counts: { total: 4, needs: 1, questions: 0, account: false }, page: "" }, page("https://acme.wd5.myworkdayjobs.com/apply", 3));
   assert.equal((await signIn(w)).data, "", "it let the applicant in, so a later sign-in may be pressed");
+});
+
+test("Sign In is allowed once in a tab the person opened, and again once the site let them in", async () => {
+  const w = worker({ answers: ME });
+  assert.equal((await signIn(w, 1)).data, "");
+  assert.match((await signIn(w, 1)).data, /already pressed/);
+  await send(w, { type: "queueFill", counts: { total: 4, needs: 1, questions: 0, account: false }, page: "" }, page("https://acme.wd5.myworkdayjobs.com/apply", 1));
+  assert.equal((await signIn(w, 1)).data, "");
+});
+
+const SETTINGS_PATH = "/applicants/11111111-1111-4111-8111-111111111111/auto-apply/settings";
+const OWNER = { applicant_id: "11111111-1111-4111-8111-111111111111" };
+
+test("the panel reads Create Accounts for Me from the server", async () => {
+  for (const [auto_apply, said] of [[{ create_account_for_me: true }, true], [{ create_account_for_me: false }, false], [undefined, null]]) {
+    const w = worker({ answers: { "/autofill/me": { ...OWNER, auto_apply } } });
+    assert.equal((await send(w, { type: "accountChoice" }, POPUP)).data, said);
+  }
+});
+
+test("the panel saves Create Accounts for Me alone, and no page can", async () => {
+  const w = worker({ answers: { "/autofill/me": { ...OWNER, ...ME["/autofill/me"] }, [SETTINGS_PATH]: { create_account_for_me: false } } });
+  for (const type of ["accountChoice", "setAccountChoice"]) {
+    assert.match((await send(w, { type, on: true }, page("https://acme.example/apply"))).error, /Not allowed/);
+  }
+  assert.equal(w.fetches.filter((c) => c.url.endsWith(SETTINGS_PATH)).length, 0);
+  assert.equal((await send(w, { type: "setAccountChoice", on: false }, POPUP)).data, false);
+  const [call] = w.fetches.filter((c) => c.url.endsWith(SETTINGS_PATH));
+  assert.equal(call.init.method, "PUT");
+  assert.deepEqual(call.body, { create_account_for_me: false });
 });
 
 test("Sign In is not pressed with Create Accounts for Me off", async () => {
@@ -950,4 +1028,55 @@ test("a page can't start the website sign-in, and it needs the website's permiss
   const refused = await startedSignIn({ permitted: false });
   assert.equal(refused.answer.ok, false);
   assert.deepEqual(refused.w.created, []);
+});
+
+function badges(options) {
+  const w = worker({ timers: false, ...options });
+  const shown = {};
+  w.chrome.action.setBadgeText = async ({ tabId, text }) => { shown[tabId] = text; };
+  w.chrome.action.setTitle = async ({ tabId, title }) => { shown[`${tabId} title`] = title; };
+  const filled = async (statuses, tab = 3, frameId = 0) => {
+    await send(w, { type: "reviewReady", results: statuses.map((status) => ({ status })) }, { ...page("https://jobs.acme.example/apply", tab), frameId });
+    await settle();
+  };
+  return { w, shown, filled };
+}
+
+test("the toolbar badge counts the fields that still need the person, then shows a check mark", async () => {
+  const { shown, filled } = badges();
+  await filled(["filled", "needs", "question", "kept", "unmatched"]);
+  assert.equal(shown[3], "2");
+  assert.equal(shown["3 title"], "HireLoop: 2 fields need you");
+  await filled(["filled", "kept", "question", "kept", "unmatched"]);
+  assert.equal(shown["3 title"], "HireLoop: 1 field needs you");
+  await filled(["filled", "kept", "review"]);
+  assert.equal(shown[3], "✓");
+});
+
+test("an embedded form's fields count with its page's, and an empty review says nothing", async () => {
+  const { shown, filled } = badges();
+  await filled([]);
+  assert.equal(shown[3], undefined);
+  await filled(["needs"], 3, 0);
+  await filled(["needs", "needs"], 3, 5);
+  assert.equal(shown[3], "3");
+  await filled(["filled"], 3, 5);
+  assert.equal(shown[3], "1");
+});
+
+test("a new page or a sign-out takes the count off, and Auto Apply's tabs keep their own mark", async () => {
+  const session = { accessToken: "a", expiresAt: Date.now() / 1000 + 3600, queueTabs: { 4: { jobId: "x", state: "ready" } } };
+  const { w, shown, filled } = badges({ session });
+  await filled(["needs"], 4);
+  assert.equal(shown[4], undefined);
+  await filled(["needs"], 3);
+  w.listeners.updated(3, { status: "loading" });
+  w.listeners.updated(4, { status: "loading" });
+  await settle();
+  assert.equal(shown[3], "");
+  assert.equal(shown[4], undefined);
+  await filled(["needs"], 3);
+  await send(w, { type: "signOut" }, POPUP);
+  assert.equal(shown[3], "");
+  assert.equal((await w.chrome.storage.session.get("fieldsLeft")).fieldsLeft, undefined);
 });

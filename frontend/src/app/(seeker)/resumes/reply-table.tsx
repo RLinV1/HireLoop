@@ -39,7 +39,7 @@ export async function ReplyTable() {
               <th scope="row" className="py-2 pr-2 text-left font-medium wrap-anywhere">
                 {row.kind === "none" ? (
                   <Link
-                    href="/applications?resume=none"
+                    href="/applications?view=list&resume=none"
                     className="text-brand hover:text-brand-hover underline underline-offset-2"
                   >
                     {resumeLabel(row)}

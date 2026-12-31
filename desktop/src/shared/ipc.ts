@@ -23,12 +23,34 @@ export interface HireLoopBridge {
   connect(address: string): Promise<string | null>;
   onStatus(fn: (s: WebStatus) => void): void;
   ready(): void;
+  /** Opens (true) or closes (false) the find bar over the website. */
+  onFindBar(fn: (open: boolean) => void): void;
+  /** Looks for text on the website's page; `next` goes on from the last match. */
+  find(query: FindQuery): Promise<void>;
+  onFound(fn: (found: Found) => void): void;
+  closeFind(): Promise<void>;
+}
+
+export interface FindQuery {
+  text: string;
+  next: boolean;
+  forward: boolean;
+}
+
+export interface Found {
+  /** Which match is marked, from 1; 0 with none. */
+  at: number;
+  of: number;
 }
 
 export const Channels = {
   state: "hireloop:state",
   connect: "hireloop:connect",
   ready: "hireloop:ready",
+  find: "hireloop:find",
+  closeFind: "hireloop:close-find",
   // main -> window
   status: "hireloop:status",
+  findBar: "hireloop:find-bar",
+  found: "hireloop:found",
 } as const;

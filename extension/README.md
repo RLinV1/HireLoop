@@ -45,8 +45,8 @@ You stay in charge of every application.
   are yours. "HireLoop AI" is the model your server uses: your own API key,
   Local AI, or your own Claude.
 - It **never presses** Next, except on Workday for **Submit Without Review**
-  (below). It presses Create Account, and Sign In in Auto
-  Apply's tabs, only for **Create Accounts for Me** (below), and Submit only for Auto Apply's
+  (below). It presses Create Account and
+  Sign In only for **Create Accounts for Me** (below), and Submit only for Auto Apply's
   **Submit for me** (below). It never touches
   CAPTCHAs. It fills an emailed code, and presses Verify in Auto Apply's tabs, only with
   **Fill Verification Codes From Gmail** on (below). With **Tick Agreement Boxes for Me** (Settings, on by default) it ticks required
@@ -191,13 +191,20 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    runs it is greyed and reads **Filling…**, and after it, **Fill again**.
    If a fill takes more than 5 seconds, **Cancel** appears beside it. It stops
    the fill: what was filled stays, the rest is listed under **Needs you**,
-   and **Fill again** finishes it. There is no End review button: closing the panel keeps the review, and
+   and **Fill again** finishes it. **Clear What HireLoop Filled**, under the filled
+   fields, blanks what a fill set and you haven't changed, and unticks the boxes it
+   ticked. Some sites' lists, choices and uploads can't be blanked: the panel names
+   those. There is no End review button: closing the panel keeps the review, and
    opening it again shows what was filled. The review ends when you leave the page
    or sign out. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
-   `chrome://extensions/shortcuts`).
+   `chrome://extensions/shortcuts`). **Open or close HireLoop** there has no
+   keys until you pick some.
    Pick the panel's **Appearance** in its Settings: System (the default, the
    same as this computer), Light or Dark.
+   **Next** under **Needs you**, or **Alt+Shift+N** on the page, goes to the next
+   field that still needs an answer, in page order (change the key at
+   `chrome://extensions/shortcuts`).
    Answers that apply to one site only are in HireLoop, on My Profile >
    Application Answers > **By Site**. Workday has two, both on until you pick
    No: answer No to "Have you worked here before?" and fill in your skills. An
@@ -205,10 +212,13 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    kept in this panel. Each answer to a question has an **Edit** link in the
    panel that opens the place in HireLoop where you change it. A field marked
    red turns green as soon as you answer it.
+   With the panel closed, the toolbar icon shows how many fields and written
+   questions still need you, or `✓` when none do, until the tab opens another page.
    To have it on top of the page instead, open **Settings** and pick **On top
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on
-   that edge; press the icon to open it again. The × on the icon, or beside the
+   that edge, and so does Escape inside the panel, which puts the cursor back
+   where it was on the page; press the icon to open it again. The × on the icon, or beside the
    arrow, closes HireLoop on that tab until you press the toolbar icon. When
    the extension is reloaded or updated, its old panel leaves the page by itself;
    a press in one that is still there only says to reload the page. The
@@ -481,11 +491,21 @@ chose while a fill was running, is left as you set it.
 
 Filling a tab yourself (**Fill**) never moves it to another page.
 
+Workday's sign-in page (`/login?redirect=...`) counts as the job page it leads
+back to on the same site (`jobPage` in `src/background.js`), so a listed job is
+known there and a fill you started goes on after you sign in.
+
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
-extension doesn't add its own for a queue job). The tab closes by itself four
+extension doesn't add its own for a queue job). The tab closes by itself two
 seconds later, and its window with it when it is the only tab there, unless
-your server didn't record the submit or you went to another site in it. A
+your server didn't record the submit or you went to another site in it. Any
+other tab in the **HireLoop** tab group closes the same way after its submit,
+such as one a job's Apply link opened there. A tab outside the group stays. Once
+your server has it, an **Application Submitted** pop-up names the job and links
+to it in your Tracker, on a form you filled yourself too (`saySubmitted` in
+`src/background.js`). It follows
+the panel's Appearance setting. Done, Esc or a press outside it closes it. A
 queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
@@ -561,12 +581,12 @@ press **Fill** on such a page:
   you typed when you press the site's Create Account button. It saves nothing
   before that press, or while the two password boxes differ.
 - **Sign In form** (one password box): it fills the saved email and
-  password for this site, if there is one. In a tab Auto Apply opened it then
-  presses **Sign In** (below).
+  password for this site, if there is one, then presses **Sign In** (below).
 - **Change password form** (current + new): left alone.
 
-**Create Accounts for Me** (Settings > Auto Apply on the web app, on by
-default, one choice for every site and browser) presses the Create Account
+**Create Accounts for Me** (Settings > Auto Apply on the web app, or **Create
+Accounts and Sign In for Me** in the panel's Settings; on by default, one
+choice for every site and browser) presses the Create Account
 button for you, once, when all of these hold: you pressed Fill or Auto Apply
 opened the tab; the email and password boxes hold the account your server has
 saved; every required box is filled, and the terms box is ticked; the page has
@@ -580,11 +600,10 @@ an error, the panel repeats it. The panel says when it pressed, or why not.
 
 HireLoop ticks the terms box; untick it if you don't agree.
 
-**Sign In** is pressed for you only in a tab Auto Apply opened, under the same
-setting and the same guards, when the site has one saved account and shows no
+**Sign In** is pressed for you when you pressed Fill or Auto Apply opened the
+tab, under the same setting and the same guards, when the site has one saved account and shows no
 error. It is one press for each site and account: a password the site refused
-is never pressed again until a form past the sign-in opens. Everywhere else you
-press Sign In yourself. You always do any CAPTCHA or emailed link yourself, and any emailed
+is never pressed again until a form past the sign-in opens. You always do any CAPTCHA or emailed link yourself, and any emailed
 code HireLoop does not fill (below). Your saved accounts are in the
 web app's **Password Manager** (**Passwords** in the sidebar, `/passwords`):
 **Show**, **Copy**, **Edit** (after you change it on the site) or **Remove**
@@ -633,7 +652,8 @@ Your server reads Gmail for a code at two times only:
 
 - **After HireLoop fills a Create Account form.** In that tab, on the same host
   name, for 15 minutes, HireLoop watches for one empty code box. While it shows,
-  the extension asks your server every 5 seconds, for at most 2 minutes. It
+  the extension asks your server every 5 seconds, for at most 2 minutes (after
+  a server error or a lost connection, after 10 seconds, then every 20). It
   fills one code for each sign-up, and a reload does not start the 2 minutes
   again. It stops when you type in the box.
   When two tabs sign up on one hiring system within 15 minutes, it
@@ -783,6 +803,9 @@ storage. The code box finder is `src/content/code.js`, the wait is
   agreement. A question that also asks about something else (calls, email, a
   privacy policy, a background check) never gets the saved answer, and marketing
   or job alert texts are never agreed to.
+- A radio button the page hides is still read when a visible `role="radio"`
+  element holds it (Rippling): its answer is that element's words (`drawnRadio`
+  in `src/content/scan.js`).
 - When you decline to say, "Not Specified" counts as declining. A list with no
   way to decline is left for you, never answered with a guess.
 - Custom dropdowns are best effort. If a list does not open or no option
@@ -864,6 +887,10 @@ storage. The code box finder is `src/content/code.js`, the wait is
   setting first. With **On top of the page** Chrome's side panel is turned off,
   the open fails, and only then is the setting read (`clickedOnPage`). Don't
   move the read before the open: the side panel then never opens.
+- Chrome tells the worker nothing about whether the side panel is open before
+  Chrome 141, so the open or close shortcut opens it and also sends `togglePanel`: a
+  panel already open in that window closes itself, and one that is only now
+  opening isn't listening yet.
 - `chrome.runtime.getURL` gives `popup.html`'s changing address, in the service
   worker too. Chrome blocks that address as a tab (`ERR_BLOCKED_BY_CLIENT`), so
   open the tab with the plain path, as `clickedOnPage` does. To check that a message comes from the panel, compare with

@@ -17,6 +17,7 @@ from sqlalchemy import (
     delete,
     exists,
     func,
+    insert,
     or_,
     select,
     update,
@@ -34,8 +35,10 @@ from app.models.dto import (
     application_event_status,
     application_stage,
 )
+from app.models.jobs import Job_Post
 from app.models.resume import Resume
 from app.models.sent_resume import Sent_Resume
+from app.services.postings import ADDED
 
 # How far along each stage is. An event moves its application only forward
 # (`advance`): a late "thanks for applying" must not undo an interview.
@@ -355,6 +358,28 @@ async def mark_read(
     if len(set(marked.all())) != len(ids):
         await db.rollback()
         return False
+    await db.commit()
+    return True
+
+
+async def delete_application(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> bool:
+    removed = (await db.execute(
+        delete(Job_Application)
+        .where(
+            Job_Application.applicant_id == applicant_id,
+            Job_Application.job_id == job_id,
+            Job_Application.stage != application_stage.skipped,
+        )
+        .returning(Job_Application.job_id, Job_Application.applied_at)
+    )).first()
+    if removed is None:
+        return False
+    if removed.applied_at is not None and not await db.scalar(
+        select(Job_Post.id).where(Job_Post.id == job_id, ADDED)
+    ):
+        await db.execute(insert(Job_Application).values(
+            applicant_id=applicant_id, job_id=job_id, stage=application_stage.skipped, applied_at=None,
+        ))
     await db.commit()
     return True
 

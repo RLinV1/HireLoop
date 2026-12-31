@@ -27,11 +27,9 @@ import { useToast } from "@/components/ui/toast";
 
 import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL } from "../stage-colors";
 import type { Application } from "../tracker";
-import { unsaveJob } from "../jobs/actions";
 import { undoStage } from "./[jobId]/undo";
-import { setApplicationStage, type PickableStage } from "./actions";
+import { deleteApplication, setApplicationStage, type PickableStage } from "./actions";
 import { StatusIcon } from "./icons";
-import { canRemove } from "./tracker-stage";
 
 /** The stages a pick can move to: the stage menu's (`StageMenu`). */
 const PICKABLE: PickableStage[] = ["in_progress", "applied", "interviewing", "offer", "rejected"];
@@ -51,8 +49,8 @@ const Context = createContext<TrackerPick | null>(null);
 
 /**
  * The Tracker's picked rows (2026-11-11, as Documents' resumes and Up
- * Next): shared by the table, whose rows hold the select boxes
- * (./list.tsx), and the filter row, which the bar lies over
+ * Next): shared by the table and the board, whose rows and cards hold the
+ * select boxes (./list.tsx, ./board.tsx), and the filter row, which the bar lies over
  * (./filter-bar.tsx). They are siblings on the page, so the pick lives
  * here, around both.
  */
@@ -75,10 +73,9 @@ export function useTrackerPick() {
  * (components/selection-bar.tsx): the count, **Status** (a menu of Applied,
  * Interviewing, Offer and Rejected, as each row's stage menu; an in
  * progress job among the picks asks first, since it cannot go back; the
- * toast's Undo moves each back to its own stage), then **Remove** as a trash
- * glyph while every pick is a saved or in progress job, as a closed
- * posting's Remove does (an application stays: the API refuses to unsave
- * one). Escape or Select All
+ * toast's Undo moves each back to its own stage), then **Delete** as a trash
+ * glyph, at any stage (Raymond, 2026-12-30). It asks first, since an
+ * application's events and answers go with it. Escape or Select All
  * clears the pick.
  */
 export function TrackerSelectionBar() {
@@ -86,11 +83,11 @@ export function TrackerSelectionBar() {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
-  const [removing, setRemoving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const rows = shown.filter((row) => picked.has(row.id));
   if (rows.length === 0) return null;
   const clear = () => setPicked([]);
-  const allRemovable = rows.every((row) => canRemove(row.storedStage));
+  const sent = rows.some((row) => row.stage !== "in_progress");
   const jobs = rows.length === 1 ? "job" : "jobs";
 
   function move(next: PickableStage) {
@@ -128,17 +125,19 @@ export function TrackerSelectionBar() {
   }
 
   function remove() {
-    setRemoving(false);
+    setDeleting(false);
     start(async () => {
-      const results = await Promise.all(rows.map((row) => unsaveJob(row.id)));
+      const results = await Promise.all(
+        rows.map((row) => deleteApplication(row.id).catch(() => ({ error: "offline" }))),
+      );
       const failed = results.filter((result) => result.error).length;
       clear();
       router.refresh();
       toast.show({
         message:
           failed === 0
-            ? `Removed ${rows.length} ${jobs}.`
-            : `Removed ${rows.length - failed}. ${failed} couldn't be removed.`,
+            ? `Deleted ${rows.length} ${jobs}.`
+            : `Deleted ${rows.length - failed}. ${failed} couldn't be deleted.`,
       });
     });
   }
@@ -161,35 +160,33 @@ export function TrackerSelectionBar() {
             );
           })}
         </SelectionMenu>
-        {allRemovable && (
-          <SelectionAction
-            danger
-            iconOnly
-            label="Remove"
-            icon={<TrashIcon />}
-            disabled={pending}
-            onClick={() => setRemoving(true)}
-          />
-        )}
+        <SelectionAction
+          danger
+          iconOnly
+          label="Delete"
+          icon={<TrashIcon />}
+          disabled={pending}
+          onClick={() => setDeleting(true)}
+        />
       </SelectionBar>
 
       {/* As a closed posting's Remove All asks (./closed-saved.tsx). */}
-      <Dialog open={removing} onOpenChange={setRemoving}>
+      <Dialog open={deleting} onOpenChange={setDeleting}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              Remove {rows.length} {jobs}?
+              Delete {rows.length} {jobs}?
             </DialogTitle>
             <DialogDescription>
-              {rows.length === 1 ? "It leaves" : "They leave"} the Tracker. You can save{" "}
-              {rows.length === 1 ? "it" : "them"} again from the Jobs page while the posting is
-              open.
+              {rows.length === 1 ? "It leaves" : "They leave"} the Tracker
+              {sent && ", with the dates, events and answers saved for each application"}. You
+              can&apos;t undo this.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <ConfirmButtons
-              act={`Remove ${rows.length}`}
-              onKeep={() => setRemoving(false)}
+              act={`Delete ${rows.length}`}
+              onKeep={() => setDeleting(false)}
               onAct={remove}
             />
           </DialogFooter>

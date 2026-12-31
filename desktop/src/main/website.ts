@@ -14,27 +14,33 @@
 import { BrowserWindow, Menu, WebContentsView, session, shell, type Session as ElectronSession } from "electron";
 import { isMailLink, isWebAddress, sameSite } from "../core/web-address.ts";
 import { isProviderSignIn } from "../core/web-sign-in.ts";
-import type { WebStatus } from "../shared/ipc.ts";
+import type { FindQuery, Found, WebStatus } from "../shared/ipc.ts";
 import { canKeep } from "./keeps-secrets.ts";
 
+export const FIND_BAR_HEIGHT = 48;
+
 export class Website {
+  private finding = false;
   private view: WebContentsView | null = null;
   private status: WebStatus = { phase: "none", address: null };
   private readonly win: BrowserWindow;
   private readonly report: (s: WebStatus) => void;
   private readonly moved: (url: string) => void;
   private readonly signInOutside: (address: string) => void;
+  private readonly found: (f: Found) => void;
 
   constructor(
     win: BrowserWindow,
     report: (s: WebStatus) => void,
     moved: (url: string) => void,
     signInOutside: (address: string) => void,
+    found: (f: Found) => void,
   ) {
     this.win = win;
     this.report = report;
     this.moved = moved;
     this.signInOutside = signInOutside;
+    this.found = found;
     win.on("resize", () => this.layout());
   }
 
@@ -99,6 +105,32 @@ export class Website {
     if (wc) wc.setZoomLevel(step === 0 ? 0 : wc.getZoomLevel() + step * 0.5);
   }
 
+  /** Makes room for the find bar above the website. False with no website on screen. */
+  openFind(): boolean {
+    if (!this.view || this.status.phase !== "shown") return false;
+    this.finding = true;
+    this.layout();
+    return true;
+  }
+
+  find({ text, next, forward }: FindQuery) {
+    const wc = this.view?.webContents;
+    if (!wc || !this.finding) return;
+    if (text) wc.findInPage(text, { forward, findNext: !next });
+    else {
+      wc.stopFindInPage("clearSelection");
+      this.found({ at: 0, of: 0 });
+    }
+  }
+
+  closeFind() {
+    if (!this.finding) return;
+    this.finding = false;
+    this.layout();
+    this.view?.webContents.stopFindInPage("keepSelection");
+    this.view?.webContents.focus();
+  }
+
   private createView(address: string) {
     const view = new WebContentsView({
       webPreferences: {
@@ -157,6 +189,9 @@ export class Website {
       this.attach();
       if (this.status.phase !== "shown") this.set({ phase: "shown", address });
     });
+    wc.on("found-in-page", (_e, r) => {
+      if (this.finding && r.finalUpdate) this.found({ at: r.activeMatchOrdinal, of: r.matches });
+    });
     wc.on("did-navigate", (_e, url) => this.moved(url));
     wc.on("did-navigate-in-page", (_e, url, isMainFrame) => {
       if (isMainFrame) this.moved(url);
@@ -203,6 +238,7 @@ export class Website {
   }
 
   private destroyView() {
+    this.finding = false;
     if (!this.view) return;
     this.detach();
     const wc = this.view.webContents;
@@ -213,7 +249,8 @@ export class Website {
   private layout() {
     if (!this.view) return;
     const [width, height] = this.win.getContentSize();
-    this.view.setBounds({ x: 0, y: 0, width, height });
+    const top = this.finding ? FIND_BAR_HEIGHT : 0;
+    this.view.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) });
   }
 
   private set(s: WebStatus) {

@@ -331,6 +331,10 @@
     return !el.disabled && !el.readOnly && el.getAttribute("aria-disabled") !== "true" && el.getAttribute("aria-readonly") !== "true";
   }
 
+  function drawnRadio(input) {
+    return input.type === "radio" && input.parentElement ? input.parentElement.closest("[role='radio']") : null;
+  }
+
   function optionLabel(input) {
     if (input.labels && input.labels.length) {
       const labels = Array.from(input.labels);
@@ -339,6 +343,9 @@
     }
     const aria = input.getAttribute("aria-label") || byIds(input, "aria-labelledby");
     if (aria) return cleanLabel(aria);
+    const drawn = drawnRadio(input);
+    const said = drawn && cleanLabel(drawn.getAttribute("aria-label") || byIds(drawn, "aria-labelledby") || textOf(drawn));
+    if (said) return said;
     const next = input.nextSibling;
     if (next && (next.nodeType === 3 || next.nodeType === 1)) {
       const t = cleanLabel(next.textContent || "");
@@ -658,7 +665,7 @@
       const g = item.placeholderFor;
       if (g.done) continue;
       g.done = true;
-      const shown = g.els.filter((e) => visible(e) || (e.labels && Array.from(e.labels).some(visible)));
+      const shown = g.els.filter((e) => visible(e) || (e.labels && Array.from(e.labels).some(visible)) || (drawnRadio(e) && visible(drawnRadio(e))));
       if (!shown.length) continue;
       if (g.type === "checkbox" && g.els.length === 1) {
         const el = g.els[0];

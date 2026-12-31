@@ -247,8 +247,10 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
     globalThis.__jfh.panel.render(document, {
       ...message,
       onShow: (index) => call("show", index).catch(report),
+      onNext: () => call("next").catch(report),
       onPassword: (index) => call("password", index).catch(report),
       onRefill: () => call("refill").catch(report),
+      onClear: () => call("clear").catch(report),
       onTrack: track(tabId, frameId),
       onListed: listed,
       onBusy: (set) => { r.setBusy = set; set(filling.get(key) || null); },

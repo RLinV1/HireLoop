@@ -1,0 +1,4 @@
+- [x] Read and save the setting from the panel, never from a page
+- [x] Press Sign In once in any filled tab
+- [x] Follow Workday before the press
+- [x] Tests, docs, legal text and session note
