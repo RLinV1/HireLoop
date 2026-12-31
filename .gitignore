@@ -103,3 +103,4 @@ autofiller_extension/.store-build/
 backend/.reading_cache/
 backend/reading_set_private/
 openspec/changes/archive/.openspec-archive.lock
+*.jks

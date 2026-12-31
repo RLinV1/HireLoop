@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val appVersion = Regex("\"(\\d+)\\.(\\d+)\\.(\\d+)\"")
+    .find(rootProject.file("../.release-please-manifest.json").readText())!!
+    .destructured.toList().map(String::toInt)
+val keystore: String? = System.getenv("HIRELOOP_KEYSTORE")
+
 android {
     namespace = "io.github.rlinv1.hireloop.android"
     compileSdk = 35
@@ -12,8 +17,8 @@ android {
         applicationId = "io.github.rlinv1.hireloop"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = appVersion[0] * 1_000_000 + appVersion[1] * 1_000 + appVersion[2]
+        versionName = appVersion.joinToString(".")
         // The emulator tests (android/CLAUDE.md, "Emulator tests"). They read the
         // test server's address and throwaway accounts from runner arguments.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -23,9 +28,21 @@ android {
         animationsDisabled = true
     }
 
+    signingConfigs {
+        if (keystore != null) create("release") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("HIRELOOP_KEYSTORE_PASSWORD")
+            keyAlias = "hireloop"
+            keyPassword = System.getenv("HIRELOOP_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
