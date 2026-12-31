@@ -2831,7 +2831,7 @@ A fill SHALL wait about three seconds more for the first list button on a page t
 - **THEN** the saved answer is picked
 
 ### Requirement: Settings shows and opens email notifications
-The side panel's Settings SHALL show whether HireLoop's notification emails are connected, from which address, and any reason they cannot be sent. Its button SHALL open Settings > Notifications on the user's HireLoop website, where the connection finishes. The extension SHALL NOT ask for an app password or start Google's sign-in.
+The side panel's Settings SHALL show whether HireLoop's notification emails are connected, from which address, and any reason they cannot be sent. Turn On Emails SHALL turn on all three kinds in the panel. Connect Gmail SHALL open Settings > Notifications on the user's HireLoop website in a small window, where the connection finishes, and Manage SHALL open it in a tab. The extension SHALL NOT ask for an app password or start Google's sign-in.
 
 #### Scenario: Coming back to Settings
 - **WHEN** the user opens Settings or comes back to the panel
@@ -2857,6 +2857,10 @@ The side panel's Settings SHALL show whether HireLoop's notification emails are 
 - **WHEN** the server sends notification emails from its own address
 - **THEN** the card says whether they are on and does not ask for Gmail
 
+#### Scenario: Turning the emails on
+- **WHEN** the server sends the emails, every email is off and the user presses Turn On Emails
+- **THEN** all three kinds are turned on without leaving the panel, and a refused save shows its reason and leaves them off
+
 #### Scenario: Gmail connected only for codes
 - **WHEN** the server sends the emails, every email is off and a Gmail is connected
 - **THEN** the card says every email is off and that the Gmail is only for verification codes
@@ -2867,7 +2871,7 @@ The side panel's Settings SHALL show whether HireLoop's notification emails are 
 
 #### Scenario: No website address
 - **WHEN** the server names no http or https website
-- **THEN** the card shows no button and names Settings > Notifications in HireLoop
+- **THEN** the card shows no Connect Gmail or Manage button and names Settings > Notifications in HireLoop
 
 #### Scenario: Sign out while it is read
 - **WHEN** the user signs out before the answer arrives

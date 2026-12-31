@@ -1,3 +1,4 @@
 - [x] Read the state again while Settings is open
 - [x] Say what the connected Gmail is for
+- [x] Turn the emails on in the panel; open Connect Gmail in a small window
 - [x] Tests, README and session note

@@ -8,6 +8,7 @@ Raymond connected Gmail and turned on Fill Verification Codes From Gmail, and th
 
 - While Settings is open, the panel reads the state every 5 seconds, after the last answer arrived.
 - When the server sends the emails, every email is off and a Gmail is connected, the card says the Gmail is only for verification codes.
+- Turn On Emails turns on all three kinds in the panel, and Connect Gmail opens the connect page in a small window. Raymond did not want to be sent to the website.
 
 ## Impact
 
