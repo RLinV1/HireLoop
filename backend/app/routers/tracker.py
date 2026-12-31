@@ -24,8 +24,11 @@ PUT    /applicants/{id}/applications/{job_id}/stage  {"stage": "interviewing"}
 DELETE /applicants/{id}/applications/{job_id}/record
        The Tracker's Delete: takes the application off the Tracker at any
        stage, with its events, sent answers and drafted answers (they
-       cascade): 204. The sent resume stays in Documents. 404 with no
-       application, or one that is only skipped.
+       cascade): 204. The sent resume stays in Documents. A job already
+       applied to is left as skipped, so no match or batch offers it again
+       and the student never applies twice; one they added themselves is
+       forgotten, since only listed jobs are offered. 404 with no application, or one
+       that is only skipped.
 PUT    /applicants/{id}/applications/{job_id}/apply-by  {"apply_by": "2026-11-10"}
        A saved job's Apply by (KAN-429), the student's own day to apply by,
        or null to clear it: 204. 404 with no application.
