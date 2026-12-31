@@ -82,6 +82,9 @@ the two links name, for the apply link and the form link:
   and Google ids, and those on a company's own careers site (SuccessFactors,
   TalentBrew, DirectApply, Phenom, iCIMS), count only with the host. An id keeps its letter
   case: Jobvite and JazzHR tell jobs apart by it.
+  SmartRecruiters' application page (`/oneclick-ui/...`) names no such id, so
+  the extension reads the posting's number from the page and sends the
+  posting's own address instead (`postingOf` in `background.js`).
 - **No job id in the path** (`same_page`: BrassRing, IBM): the same host and
   path, and the same job in the query. Tracking and language parts of a query
   are ignored; `?icims=1`, which HireLoop's scraper adds, is one.

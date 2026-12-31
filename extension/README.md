@@ -866,6 +866,18 @@ storage. The code box finder is `src/content/code.js`, the wait is
   marked to check. Skills are searched one by one (at most 30), each waiting up to about 6 seconds for its own results; the same name, also with bracketed notes such as "Python (Programming Language)", is picked first, then the same product's other spelling (`closeSkill`: "Apache Cassandra" for Cassandra, "React.js" for React), then the shortest name that starts or ends with the skill (`nearestSkill`), marked to check. A pick has 4 seconds to show in its box (`PICK_MS`): with 0.8 seconds a slow Workday had its school searched again and marked red. Skills already in the box stay, the missing ones are added, and the review names any not added. Workday hides its required star from screen readers; the
   helper still reads it, so a required field it can't answer is flagged
   "needs you" (checked live on eBay's Workday, 2026-12-12).
+- SmartRecruiters' own form (`jobs.smartrecruiters.com/oneclick-ui/...`,
+  `src/content/smartrecruiters.js`) is built from nested shadow roots. Title,
+  Company, Institution and City are lists that search as you type: typed words
+  count only once an option is picked. A date counts only after Enter, typed as
+  `2024-03-01`: "03/2024" is read as January. Each saved job and school is
+  added as its own entry and kept with that entry's Save, which sends nothing.
+  An entry missing a needed part is filled, left open and marked "needs you".
+  Entries already there are not added twice, and nothing is added beside one
+  HireLoop can't match. The site's own "autofill from resume" box is left
+  alone. The page hides its posting's number in a script: `postingOf` in
+  `background.js` reads it, so the panel and the tracker know the job. Checked
+  on a real posting with made-up data, nothing sent (2026-12-31).
 - Oracle: Escape on a **closed** list clears the picked answer, so
   `closeList` sends it only to an open one. Before that, Country and City
   were picked, wiped and still shown as filled (Raymond, 2026-12-28). Its address
@@ -880,7 +892,7 @@ storage. The code box finder is `src/content/code.js`, the wait is
   checked with this fix yet.
 - Tested on real postings with a made-up applicant, nothing submitted
   (2026-12-28): Greenhouse, Lever, Ashby, Workable, Jobvite, JazzHR,
-  BambooHR and Recruitee. Rippling and SmartRecruiters showed the test
+  BambooHR and Recruitee. Rippling and SmartRecruiters showed that test
   browser a bot check, iCIMS could not be reached, and Taleo had no posting
   to try. The home page's list (`extensionSystems`, `frontend/src/app/(landing)/data.ts`)
   says the same: update both together.
