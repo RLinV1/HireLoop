@@ -2397,6 +2397,21 @@ When Workday loads the page again between steps of the application the extension
 - **WHEN** the applicant filled a Workday step and the next step comes with a new page load
 - **THEN** that step fills by itself
 
+### Requirement: Workday's sign-in page counts as its job
+On a Workday `/login` page whose `redirect` names a job page on the same site, the extension SHALL look up, save and follow that job page's address. A redirect to another site SHALL be ignored.
+
+#### Scenario: A listed job
+- **WHEN** the panel is open on Workday's sign-in page for a job HireLoop lists
+- **THEN** Add to Tracker is not shown
+
+#### Scenario: Signing in after a fill
+- **WHEN** the person presses Fill on that sign-in page and then signs in to the application
+- **THEN** the application is filled without a second press
+
+#### Scenario: A redirect to another site
+- **WHEN** the sign-in address leads to another site
+- **THEN** the page's own address is used
+
 ### Requirement: A list that needs a real press is opened
 When a closed list button ignores a plain click, the extension SHALL press it as a mouse would, and SHALL treat the hidden select behind it as the same question.
 

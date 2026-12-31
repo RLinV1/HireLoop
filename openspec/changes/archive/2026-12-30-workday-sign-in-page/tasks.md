@@ -1,0 +1,3 @@
+- [x] Read the job from Workday's sign-in address
+- [x] Go on filling after the sign-in when a fill was started there
+- [x] Tests, docs and session note

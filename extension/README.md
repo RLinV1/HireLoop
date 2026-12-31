@@ -477,6 +477,10 @@ chose while a fill was running, is left as you set it.
 
 Filling a tab yourself (**Fill**) never moves it to another page.
 
+Workday's sign-in page (`/login?redirect=...`) counts as the job page it leads
+back to on the same site (`jobPage` in `src/background.js`), so a listed job is
+known there and a fill you started goes on after you sign in.
+
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
 extension doesn't add its own for a queue job). The tab closes by itself four

@@ -445,7 +445,18 @@ function ownPage(sender) {
 
 /** Where a message's page is: the content script's own page from Chrome, else the side panel's active tab. */
 function pageOf(message, sender) {
-  return withoutCode(sender.tab && !ownPage(sender) ? sender.url : message.pageUrl);
+  return withoutCode(jobPage(sender.tab && !ownPage(sender) ? sender.url : message.pageUrl));
+}
+
+function jobPage(address) {
+  try {
+    const at = new URL(address);
+    if (!/\.(myworkdayjobs|myworkdaysite|myworkday)\.com$/.test(at.hostname) || !/\/login\/?$/.test(at.pathname)) return address;
+    const back = new URL(at.searchParams.get("redirect") || "", at);
+    return back.origin === at.origin && /\/job\//.test(back.pathname) ? back.href : address;
+  } catch {
+    return address;
+  }
 }
 
 const CODE_PARAM = /(^|_)otp(_?code)?(_|$)|pass_?code|(verif|confirm|activat|security|access|one_?time|auth|email)\w*code|(^|_)v_?code$/;
@@ -1234,7 +1245,7 @@ async function trackPage(tabId, frameId) {
   if (!page || !form) throw new ApiError("Can't read this page. Click the HireLoop toolbar icon on the job's tab, then try again.", 0);
   const added = await api("/jobs/added-by-link", {
     method: "POST",
-    body: { ...__jfh.submitted.trackedJob(page.job, withoutCode(form.url)), description: page.text, track_only: true },
+    body: { ...__jfh.submitted.trackedJob(page.job, withoutCode(jobPage(form.url))), description: page.text, track_only: true },
   });
   return added.stage;
 }
@@ -1371,7 +1382,7 @@ async function checkTab(tabId) {
 }
 
 function workdayApplication(url) {
-  const at = /^(https:\/\/[^/?#]+\.(?:myworkdayjobs|myworkdaysite|myworkday)\.com\/[^?#]*?)\/apply(?:[/?#]|$)/.exec(String(url || ""));
+  const at = /^(https:\/\/[^/?#]+\.(?:myworkdayjobs|myworkdaysite|myworkday)\.com\/[^?#]*?)\/apply(?:[/?#]|$)/.exec(String(jobPage(url) || ""));
   return at && at[1];
 }
 
