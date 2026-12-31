@@ -626,6 +626,21 @@ When a queue tab's page is its hiring system's own notice that the posting is cl
 - **WHEN** a Greenhouse job page itself has `error=true` in its address
 - **THEN** the extension does not report the job as closed
 
+### Requirement: One student's closed report never closes a job for everyone
+When the extension tells the server that a queued job is closed, the server SHALL skip only that student's application. It SHALL close the shared job posting only once two different students have reported it closed. A second report from the same student SHALL NOT count again.
+
+#### Scenario: One report
+- **WHEN** one student's batch tab reports a job closed
+- **THEN** that student's application is skipped, and the job stays on the Jobs page and in other students' queues
+
+#### Scenario: Two students
+- **WHEN** a second student's batch tab also reports the job closed
+- **THEN** the job posting is closed
+
+#### Scenario: The same student again
+- **WHEN** the same student reports the job closed twice
+- **THEN** it counts as one report and the posting stays open
+
 ### Requirement: A state or submit the server did not take is not forgotten
 
 The extension SHALL send a queue tab's fill state again with its next report when the server did not take it, also when the server could not name the applicant. When the server does not take a submit, the tab SHALL keep its state and its badge SHALL tell the applicant to mark the job on the Auto Apply page.
@@ -1297,11 +1312,11 @@ The extension SHALL match each filled Workday panel to a saved entry (work by co
 
 ### Requirement: A panel that matches no saved entry is left alone
 
-When a filled Workday panel matches no saved entry, the extension SHALL change nothing in it, add no panel to that section, and report one "needs" result naming how many saved entries were not found.
+When a filled Workday panel matches no saved entry and is not replaced (Workday's misread jobs become saved jobs), the extension SHALL change nothing in it, add no panel to that section, and report one "needs" result naming how many saved entries were not found.
 
 #### Scenario: A job the applicant typed
 
-- **WHEN** a filled Work Experience panel names a company that is not saved
+- **WHEN** the applicant typed in a Work Experience panel whose company is not saved
 - **THEN** the section is left as it is, and one result asks the applicant to check for missing entries
 
 ### Requirement: The general fill never writes inside a Workday panel
@@ -2939,20 +2954,19 @@ The extension SHALL hide the Autofill with HireLoop AI button and its note while
 - **WHEN** a written question's box scrolls under a page's fixed footer
 - **THEN** the button is hidden, and it shows again once the box is clear of the footer
 
-### Requirement: One student's closed report never closes a job for everyone
-When the extension tells the server that a queued job is closed, the server SHALL skip only that student's application. It SHALL close the shared job posting only once two different students have reported it closed. A second report from the same student SHALL NOT count again.
+### Requirement: Workday's misread jobs become saved jobs
 
-#### Scenario: One report
-- **WHEN** one student's batch tab reports a job closed
-- **THEN** that student's application is skipped, and the job stays on the Jobs page and in other students' queues
+With Replace What the Site Filled In on, the extension SHALL turn each Work Experience panel that matches no saved job into the next saved job that has no panel. It SHALL clear the title, company, location and description Workday put there first, set "I currently work here" from the saved job, mark each box to check and name the job Workday had there. It SHALL leave alone a panel the applicant typed in, and a panel left over when every saved job has one.
 
-#### Scenario: Two students
-- **WHEN** a second student's batch tab also reports the job closed
-- **THEN** the job posting is closed
+#### Scenario: The employer is in the title and the company is another job's
 
-#### Scenario: The same student again
-- **WHEN** the same student reports the job closed twice
-- **THEN** it counts as one report and the posting stays open
+- **WHEN** Workday filled "IntelHawk - Software Developer" at "Clearwater Analytics" and the saved job without a panel is Software Developer at IntelHawk
+- **THEN** the panel holds the saved title, company, dates and bullets, and no location when none is saved
+
+#### Scenario: Replacing is off
+
+- **WHEN** the applicant turned off Replace What the Site Filled In
+- **THEN** the panel keeps everything Workday put there
 
 ### Requirement: SmartRecruiters' experience and education entries are added and saved
 On SmartRecruiters' own application form the extension SHALL add each saved job and school as an entry, pick its list answers, and press that entry's own Save, which sends nothing. It SHALL NOT add an entry twice, nor add any beside an entry it can't match. An entry it can't complete SHALL stay open and be marked as needing the user.

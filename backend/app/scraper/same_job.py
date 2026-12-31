@@ -29,6 +29,16 @@ from typing import NamedTuple
 from app.services.location_resolver import LocationResolver
 
 _LEGAL = re.compile(r"^the (?=.)|\b(?:inc|llc|ltd|corp|corporation|co|company|group|plc)\b")
+_WHOLE = {
+    "boyd group": "boyd group",
+    "the boyd group": "boyd group",
+    "brunswick group": "brunswick group",
+    "andersen corporation": "andersen corporation",
+    "andersen corp": "andersen corporation",
+    "brain co": "brain co",
+    "brain corp": "brain corp",
+    "brain corporation": "brain corp",
+}
 _NAMES = {
     "palantir technologies": "palantir",
     "caci international": "caci",
@@ -66,7 +76,18 @@ _NAMES_AT = {
     ("think academy u s", "thethinkacademy.com"): "think academy international education",
     ("rocket lab", "rocketlabcorp.com"): "rocket lab usa",
     ("parallel", "moveparallel.com"): "parallel systems",
-    ("boyd services", "boydgroup.com"): "boyd",
+    ("boyd services", "boydgroup.com"): "boyd group",
+    ("boyd", "boydgroup.com"): "boyd group",
+    ("gerber collision glass", "gerbercollision.com"): "boyd group",
+    ("brunswick", "brunswickgroup.com"): "brunswick group",
+    ("andersen", "andersenwindows.com"): "andersen corporation",
+    ("brain", "brain.co"): "brain co",
+    ("brain", "braincorp.com"): "brain corp",
+    ("ontic", "ontic.co"): "ontic technologies",
+    ("ontic", "ontic.ai"): "ontic technologies",
+    ("roadrunner", "roadrunnerwm.com"): "roadrunner recycling",
+    ("roadrunner", "rrts.com"): "roadrunner freight",
+    ("figure", "figure.com"): "figure lending",
     ("lpl financial", "lpl.com"): "lpl financial holdings",
     ("la z boy incorporated", "la-z-boy.com"): "la z boy",
     ("navy federal credit union", "navyfederal.org"): "navy federal",
@@ -95,7 +116,6 @@ _NAMES_AT = {
     ("teledyne technologies incorporated", "teledyne.com"): "teledyne",
     ("varda space industries", "varda.com"): "varda space",
     ("southwest airline career page", "southwest.com"): "southwest airlines",
-    ("gerber collision glass", "gerbercollision.com"): "boyd",
     ("n c department of information technology", "it.nc.gov"): "state of north carolina",
     ("state of oklahoma", "oklahoma.gov"): "oklahoma state government",
     ("rsm us llp", "rsmus.com"): "rsm",
@@ -124,8 +144,9 @@ def norm(text: str | None) -> str:
 
 
 def company_key(company: str | None, domain: str | None = None) -> str:
-    key = " ".join(_LEGAL.sub("", norm(company)).split())
-    return (_NAMES_AT.get((key, domain)) or _NAMES.get(key, key)).replace(" ", "")
+    name = norm(company)
+    key = " ".join(_LEGAL.sub("", name).split())
+    return (_NAMES_AT.get((key, domain)) or _WHOLE.get(name) or _NAMES.get(key, key)).replace(" ", "")
 
 
 class Posting(NamedTuple):

@@ -455,6 +455,10 @@ the right company. A wrong name (a careers page, an agency, a parent company)
 would reach job cards with no one looking. So **review every proposed row before
 you keep it**, by hand. Postings themselves are always read from the employer.
 
+HireLoop is for full-time jobs and internships (Raymond's call, 2026-12-31).
+Never add a board of gig work, such as freelance AI training or paid studies.
+An AI company's board of its own staff jobs is fine.
+
 - **A board on a provider's second host is still its board.** Greenhouse's EU
   boards (`job-boards.eu.greenhouse.io`) and Lever's (`jobs.eu.lever.co`, a token
   `eu/{slug}`). A pattern that misses says nothing, so check the links no
@@ -468,10 +472,11 @@ you keep it**, by hand. Postings themselves are always read from the employer.
   that starts a new repo goes unread.
 - **To retire a board, delete its row and add `"ats/token": {"decision":
   "rejected"}` to `discovery-review.json`** in the same change. Deleting the row
-  alone is not enough: discovery would propose it again. Dead boards need no
-  retiring; they rest by themselves. One that moved does: replace its row, once the
-  new board is proved the company's (`docs/workday.md`, "A board that is gone has
-  usually moved").
+  alone is not enough: discovery would propose it again. Dead boards rest by
+  themselves, but retire one whose company has another board: an unread board
+  holds back the employer links of that company's Jobright jobs. For one that
+  moved, replace its row once the new board is proved the company's
+  (`docs/workday.md`, "A board that is gone has usually moved").
 - `discovery-review.md` is generated from that ledger; never hand-edit it.
 
 How to run discovery by hand, and its rules: `docs/discovery.md`.

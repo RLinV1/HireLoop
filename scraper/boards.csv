@@ -166,7 +166,7 @@ ashby,ctgt,CTGT
 ashby,cursor,Cursor
 ashby,cuspai,CuspAI
 ashby,cylake-inc,Cylake
-ashby,cyvl,AI Intern to the CEO
+ashby,cyvl,Cyvl
 ashby,d-matrix,d-Matrix
 ashby,dailypay,DailyPay
 ashby,dandy,Dandy
@@ -203,7 +203,7 @@ ashby,ellipsislabs,Ellipsis Labs
 ashby,eloquentai,Eloquent AI
 ashby,elveo,Elveo
 ashby,ema,Ema
-ashby,embedding-vc,Creatify
+ashby,embedding-vc,Embedding VC
 ashby,emerald-ai,Emerald AI
 ashby,encord,Encord
 ashby,endeavorai,endeavorai.com
@@ -221,7 +221,6 @@ ashby,evenup,EvenUp
 ashby,exa,Exa Labs
 ashby,exegy,Exegy
 ashby,extropic,Extropic
-ashby,f7d8749a-72d6-407c-bf98-292ea630c73a,Shield AI
 ashby,fab2,Fab2
 ashby,fable,Fable
 ashby,faculty,Faculty AI
@@ -336,7 +335,6 @@ ashby,hyphenate,Hyphenate
 ashby,iacollaborative,IA Collaborative
 ashby,iambic-therapeutics,Iambic Therapeutics
 ashby,ibotta,ibotta
-ashby,icon,Icon
 ashby,idler,Idler
 ashby,illumio,Illumio
 ashby,imprint,Imprint
@@ -454,7 +452,6 @@ ashby,morrishealthtech,Morris Health Technologies Inc.
 ashby,morse-micro,Morse Micro
 ashby,moss,Moss
 ashby,motorway,Motorway
-ashby,mtesting.ai,Mistral AI
 ashby,mubi,MUBI
 ashby,mudflap,Mudflap
 ashby,n1,N1
@@ -500,7 +497,7 @@ ashby,olix,OLIX
 ashby,oneapp,ONE Finance
 ashby,onebrief,One Brief
 ashby,onerobot,One Robot
-ashby,ontic,Ontic
+ashby,ontic,Ontic Technologies
 ashby,openai,OpenAI
 ashby,openart,OpenArt AI
 ashby,opengov,OpenGov
@@ -686,7 +683,6 @@ ashby,tavily,Tavily
 ashby,teamworks,Teamworks
 ashby,teleskope,Teleskope
 ashby,telus-digital,TELUS Digital
-ashby,tempo,Tempo
 ashby,tempo-io,Tempo
 ashby,tensorwave,TensorWave
 ashby,terminal,Terminal
@@ -742,7 +738,6 @@ ashby,vanta,Vanta
 ashby,vantage,Vantage
 ashby,varick-agents,Varick Agents
 ashby,veeda-ai,Veeda AI
-ashby,veeda-labs,Veeda AI
 ashby,vega,Vega Investment Technologies
 ashby,vendelux,Vendelux
 ashby,veritus,Veritus
@@ -868,7 +863,6 @@ greenhouse,aegworldwide,AEG
 greenhouse,aevexaerospace,Aevex Aerospace
 greenhouse,affirm,Affirm
 greenhouse,affirmedrxpbc,AffirmedRx
-greenhouse,agency,Invisible Technologies
 greenhouse,agoda,Agoda
 greenhouse,agwestfarmcredit,AgWest Farm Credit
 greenhouse,aircapture,AirCapture
@@ -1166,7 +1160,6 @@ greenhouse,efficientcomputer,Efficient Computer
 greenhouse,eikontherapeutics,Eikon Therapeutics
 greenhouse,elevationscreditunion,Elevations Credit Union
 greenhouse,elwoodtechnologies,Elwood Technologies
-greenhouse,embed,FanDuel
 greenhouse,emergentlabsinc,Emergent Labs
 greenhouse,emergingtalent,Maven Securities
 greenhouse,energyhub,EnergyHub
@@ -1206,7 +1199,7 @@ greenhouse,fgsglobal,FGS Global
 greenhouse,fidelityguarantylifeinternships,F&G
 greenhouse,fideres,Fideres
 greenhouse,figma,Figma
-greenhouse,figure,Figure
+greenhouse,figure,Figure Lending
 greenhouse,figureai,Figure
 greenhouse,financialtechnologypartners,Financial Technology Partners
 greenhouse,financialtimes33,Financial Times
@@ -1432,7 +1425,7 @@ greenhouse,maintainx,MaintainX
 greenhouse,mammothbrands,Mammoth Brands
 greenhouse,mangroup,Man Group
 greenhouse,mantari,Mantari
-greenhouse,map,VML
+greenhouse,map,MAP
 greenhouse,mara,MARA
 greenhouse,marinomanagementllc,Dalio Family Office
 greenhouse,markforged,Markforged
@@ -1471,7 +1464,7 @@ greenhouse,monsterenergy,Monster Energy
 greenhouse,monzo,Monzo
 greenhouse,morganmorganjobsapplynow,"Morgan & Morgan, P.A."
 greenhouse,morsecorp,MORSE Corp
-greenhouse,morsecorpcoop,Meridian Partners
+greenhouse,morsecorpcoop,MORSE Corp
 greenhouse,moxxidigital,Moxxi Digital
 greenhouse,mozilla,Mozilla
 greenhouse,mqreferrals,Marqeta
@@ -1605,7 +1598,6 @@ greenhouse,procogia,ProCogia
 greenhouse,proconex,Proconex
 greenhouse,profluent,Profluent
 greenhouse,prolaio,Prolaio
-greenhouse,prolificacademicltd,Prolific
 greenhouse,prophet,Prophet
 greenhouse,psiquantum,PsiQuantum
 greenhouse,purestorage,Pure Storage
@@ -2591,7 +2583,6 @@ lever,rosaiclabs,RosaicLabs
 lever,rover,Rover
 lever,runlaminar,Laminar
 lever,rws,RWS
-lever,salesdemo-jr,Parkdepot
 lever,salvohealth,Salvo Health
 lever,sambatv,Samba TV
 lever,sanctuary,Sanctuary AI
@@ -3408,7 +3399,7 @@ workable,zippd,Zippd
 workday,2020companies.wd1/external_careers,2020 Companies
 workday,23andme.wd5/23,23andMe
 workday,3m.wd1/search,3M
-workday,aaaie.wd1/csaacareers,AAA Club Alliance
+workday,aaaie.wd1/csaacareers,CSAA Insurance Group
 workday,aaaie.wd1/csaacareers2,CSAA Insurance Group
 workday,aaamidatlantic.wd5/aaamidatlantic,AAA Club Alliance
 workday,aah.wd5/external,Advocate Health Care
@@ -3473,7 +3464,7 @@ workday,alcon.wd5/careers_alcon,Alcon
 workday,alegeus.wd1/alegeus_external_careers,Alegeus
 workday,alfa.wd3/alfa,Alfa Financial Software
 workday,alfalaval.wd3/alfa_laval_jobs,ALFA LAVAL
-workday,aliaxis.wd3/aliaxis,Alliaxis
+workday,aliaxis.wd3/aliaxis,Aliaxis
 workday,alkami.wd12/alkami,Alkami Technology
 workday,alkegen.wd5/alkegen,Alkegen
 workday,allegion.wd5/careers,Allegion
@@ -3804,13 +3795,13 @@ workday,citi.wd5/2,Citi
 workday,citi.wd5/citi_early_careers_events_site,Citi
 workday,citjpl.wd5/jobs,NASA Jet Propulsion Laboratory
 workday,cityofvancouver.wd5/cov,City of Vancouver
-workday,clarioclinical.wd1/clarioclinical_careers,Clairo
+workday,clarioclinical.wd1/clarioclinical_careers,Clario
 workday,clarios.wd5/clarioscareers,Clarios
 workday,clarivate.wd3/clarivate_careers,Clarivate
 workday,clark.wd503/clarkexternal,Clark Construction Group
 workday,claytonhomes.wd1/vanderbilt,Vanderbilt Mortgage and Finance
 workday,clearesult.wd1/clearesult_external_careers,CLEAResult
-workday,clearwateranalytics.wd1/clearwater_analytics_careers,CWAN
+workday,clearwateranalytics.wd1/clearwater_analytics_careers,Clearwater Analytics
 workday,cliftonlarsonallen.wd115/cla,CliftonLarsonAllen
 workday,clio.wd3/cliocareersite,Clio
 workday,clorox.wd1/clorox,Clorox
@@ -4056,7 +4047,7 @@ workday,forrester.wd501/careers,Forrester
 workday,fortrea.wd1/fortrea,Fortrea
 workday,fourseasons.wd3/search,Four Seasons
 workday,fox.wd1/domestic,FOX
-workday,foxfactory.wd1/fox,FOX
+workday,foxfactory.wd1/fox,Fox Factory
 workday,fragomen.wd115/fragomencareers,Fragomen
 workday,franklintempleton.wd5/invitation-only,Franklin Templeton
 workday,franklintempleton.wd5/primary-external-1,Franklin Templeton
@@ -4783,7 +4774,7 @@ workday,rollsroyce.wd3/professional,Rolls-Royce
 workday,rosendin.wd1/careers,Rosendin
 workday,roswellpark.wd5/externalcareers,Roswell Park Comprehensive Cancer Center
 workday,rrhs.wd5/rrh,Rochester Regional Health
-workday,rrts.wd1/careers,Road Runner
+workday,rrts.wd1/careers,Roadrunner Freight
 workday,rsm.wd1/rsmcareers,RSM
 workday,rxo.wd501/rxojobs,RXO
 workday,ryan.wd1/ryancareers,Ryan
@@ -4919,7 +4910,6 @@ workday,swa.wd1/external,Southwest Airlines
 workday,swbc.wd1/swbccareers,SWBC
 workday,swib.wd12/ext,State of Wisconsin Investment Board
 workday,swift.wd3/join-swift,Swift
-workday,symbotic.wd1/symbotic,Symbotic
 workday,symbotic.wd504/symbotic,Symbotic
 workday,synchronyfinancial.wd5/careers,Synchrony Financial
 workday,synchronyfinancial.wd5/university,Synchrony Financial
@@ -5121,8 +5111,6 @@ workday,vsp.wd1/vspvisioncareers,VSP Vision
 workday,vst.wd5/vistra_careers,Vistra
 workday,vumc.wd1/vumccareers,Vanderbilt Health
 workday,walkerdunlop.wd1/wd,Walker & Dunlop
-workday,walmart.wd5/non-workdayinternal,Walmart
-workday,walmart.wd5/walmartexternal,Walmart
 workday,walmart.wd504/non-workdayinternal,Walmart
 workday,walmart.wd504/walmartexternal,Walmart
 workday,warnerbros.wd5/global,Warner Bros.

@@ -301,8 +301,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    each saved entry that has none. Text you typed and lists you opened stay,
    and so does everything when **Replace What the Site Filled In** is off or
    when you go back to a step HireLoop already filled. If Workday loads the whole
-   page again, HireLoop no longer knows what you typed before. A panel that matches
-   nothing is left alone and nothing is added; the panel asks you to check
+   page again, HireLoop no longer knows what you typed before. A job panel that
+   matches nothing is cleared and becomes the next saved job that has no panel.
+   If you typed in it, replacing is off, or it is a school or website, it is
+   left alone and nothing is added; the panel asks you to check
    for missing entries. A required date that only says "Date", "Today's Date",
    "Signature Date" or "Current Date" (the signing date on Self Identify)
    gets today's date to check; a birth, start, available or graduation
