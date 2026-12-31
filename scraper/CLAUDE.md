@@ -477,7 +477,8 @@ boards not in this catalog. That is the one exception to "postings are read
 from the employer": those postings carry the list's facts, with the description
 read from the posting's own page where its hiring system allows it (never Jobright's),
 and a board's copy always wins (`backend/app/scraper/lists.py`). Jobright's
-links are jobright.ai pages behind a bot check: never request one. The backend
+links are jobright.ai pages that show the employer's link only when signed in
+(checked 2026-12-31): never request one. The backend
 swaps in the employer's link when the company's own board lists the job. The
 first 8 hex digits of a Jobright job id are the time it was first added; it
 lists old jobs again as new, so the earlier of that and the listed day is the

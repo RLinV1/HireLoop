@@ -103,7 +103,7 @@ ORDER = ("simplify", "speedyapply", "coawp", "careerkernel", "jobright")
 EARLY = frozenset({"student", "new_grad"})
 _FACTS = (
     *_FEED_COLUMNS, *_KEPT_COLUMNS, "location_label", "first_listed_at", "relisted_at", "keywords", "keywords_hash",
-    "embedding",
+    "embedding", "status", "closes_at", "closed_reason",
 )
 _PART_TIME = re.compile(r"\bpart[- ]?time\b", re.IGNORECASE)
 WINDOW_SLACK_DAYS = 3
@@ -114,7 +114,7 @@ _NUMBER = re.compile(r"(?<![0-9a-z])(?:[a-z]{0,3}[-_]?)?(\d{5,}[0-9a-z]*)", re.I
 _PER_SITE = ("myworkdayjobs.com", "oraclecloud.com", "icims.com", "ultipro.com", "bamboohr.com", "csod.com",
              "avature.net", "jibeapply.com", "taleo.net")
 _CASED = ("applytojob.com", "jobvite.com")
-_WORKDAY = r"_((?:[a-z]{0,3}\d\d_)?[^/_?#]+?)(?:(?<!\D\d\d)(?<!\D20\d\d)-\d)?(?:/apply(?:/[^?#]*)?)?/?(?:[?#]|$)"
+_WORKDAY = r"_((?:[a-z]{0,3}(?:\d\d|\d{5,})_)?[^/_?#]+?)(?:(?<=\d)(?<!\D\d\d)(?<!\D20\d\d)-\d)?(?:/apply(?:/[^?#]*)?)?/?(?:[?#]|$)"
 _NAMED = {
     system: re.compile(pattern, re.IGNORECASE)
     for system, pattern in {

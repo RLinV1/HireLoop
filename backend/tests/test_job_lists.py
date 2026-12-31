@@ -119,6 +119,8 @@ def test_one_posting_behind_two_links_has_one_key(one, other) -> None:
     (f"{ADP}&jobId=9201855906070_1", f"{ADP}&jobId=9201855906070_2"),
     (f"{FEDEX}/XMLNAME-10189--Driver-Apprentice-City_RC7114", f"{FEDEX}/XMLNAME-10189--Driver-Apprentice-City_RC7135"),
     (f"{KLA}/x/job/y/Designer_R-20261216-0011", f"{KLA}/x/job/y/Designer_R-20261216-0015"),
+    (f"{KLA}/x/job/y/Analyst_R-5", f"{KLA}/x/job/y/Analyst_R-6"),
+    (f"{KLA}/x/job/y/Analyst_JR_12345_1", f"{KLA}/x/job/y/Analyst_JR_12346_1"),
     (f"{KLA}/x/job/y/Analyst_JR26-75", f"{KLA}/x/job/y/Analyst_JR26-76"),
     ("https://acme.taleo.net/careersection/ex/jobdetail.ftl?job=260007TY",
      "https://acme.taleo.net/careersection/ex/jobdetail.ftl?job=260007U0"),
@@ -606,6 +608,22 @@ async def test_a_saved_jobright_job_takes_simplifys_link(database, stored_apart)
         assert await _open() == [LOOP]
         assert (await _ids())[LOOP] == mine
         assert (await _rows())[LOOP][0] == "simplify"
+
+
+async def test_a_closed_saved_job_does_not_close_the_boards(database) -> None:
+    jobright, simplify = _loop()
+    async with get_engine().begin() as conn:
+        board = to_listing(simplify).model_copy(update={"source": None})
+        await import_feed(conn, [to_listing(jobright), board], close_missing=False)
+        await conn.execute(text("UPDATE job_postings SET status = 'closed', closes_at = '2026-12-14',"
+                                " closed_reason = 'gone_from_board' WHERE apply_url = :url"),
+                           {"url": jobright.apply_url})
+    await _save(jobright.apply_url)
+    mine = (await _ids())[jobright.apply_url]
+    await refresh_lists(get_engine(), read=_reader(jobright))
+    assert await _open() == [LOOP]
+    assert (await _ids())[LOOP] == mine
+    assert (await _rows())[LOOP][:3] == (None, "published", None)
 
 
 async def test_two_saved_copies_both_stay(database) -> None:

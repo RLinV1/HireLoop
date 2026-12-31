@@ -12,7 +12,7 @@ wins over the same posting from a list.
   with the employer's own apply link. Every category is kept.
 - **Jobright** has one list per field and level (`JOBRIGHT`).
   It publishes only a Markdown table in each README. Its links go to
-  jobright.ai's own page for the job, which is behind a bot check, so the
+  jobright.ai's own page for the job, which names it only when signed in, so the
   employer's link is not known here; `backend/app/scraper/lists.py` finds some on
   the company's own board. Jobright lists old jobs again as new, so a job is
   dated by its id when that is earlier (`_first_added`).
