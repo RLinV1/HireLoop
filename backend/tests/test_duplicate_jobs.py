@@ -206,8 +206,8 @@ async def test_what_cannot_be_merged_changes_nothing(database, sign_in) -> None:
     await _run("UPDATE job_postings SET status = 'closed' WHERE apply_url = :url", url=OTHER)
     assert (await _merge(OTHER, COPY, KEPT)).status_code == 409
     sign_in(admin, admin=False)
-    assert (await _merge(KEPT, COPY)).status_code == 404
-    assert (await _call("GET", "/admin/duplicates")).status_code == 404
+    assert (await _merge(KEPT, COPY)).status_code == 403
+    assert (await _call("GET", "/admin/duplicates")).status_code == 403
     assert await _tracked(admin) == [(KEPT, "in_progress", None)]
     assert await _open() == sorted([KEPT, COPY])
 
