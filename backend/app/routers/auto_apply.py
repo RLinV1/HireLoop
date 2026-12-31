@@ -417,9 +417,12 @@ async def finish_application(
     about a submit or a failure when they connected Gmail (services/gmail.py,
     after the response, so Gmail never slows or fails this write)."""
     assert_applicant_owns(account, applicant_id)
+    # A failure the applicant was already told about (needs_you before and
+    # after) sends no second email.
+    before = await fetch_stage(db, applicant_id, job_id) if body.outcome == "failed" else None
     stage = await pipeline.finish_application(db, applicant_id, job_id, body.outcome, body.state)
     kind = _NOTICE_OF_OUTCOME.get(body.outcome)
-    if kind:
+    if kind and before != stage:
         tasks.add_task(gmail.notify_job, applicant_id, kind, job_id)
     return ApplicationStage(job_id=job_id, stage=stage)
 

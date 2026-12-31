@@ -451,10 +451,14 @@ async def _notify_from_server(session: AsyncSession, applicant_id: uuid.UUID, no
     return True
 
 
-async def notify(applicant_id: uuid.UUID, notice: Notice) -> bool:
+async def notify(applicant_id: uuid.UUID, notice: Notice, counted: bool = False) -> bool:
     """Emails the applicant when they connected Gmail and left this kind on.
     Opens its own session, so it runs after the request's response (a
-    BackgroundTask) or anywhere else. True when an email went out."""
+    BackgroundTask) or anywhere else. True when an email went out.
+    From the applicant's own Gmail it takes one of today's GMAIL_NOTICE
+    (nothing sent at the cap), unless the caller already took it
+    (`counted`, POST .../gmail/notify): an extension stuck in a loop on
+    finish or fill must never send thousands of emails from their Gmail."""
     from app.db import get_sessionmaker
 
     try:
@@ -467,6 +471,12 @@ async def notify(applicant_id: uuid.UUID, notice: Notice) -> bool:
             flag = _FLAG.get(notice.kind)
             if flag and not getattr(row, flag):
                 return False
+            if not counted:
+                try:
+                    await take_daily(session, applicant_id, Capped.GMAIL_NOTICE)
+                except OverDailyCap:
+                    return False
+                await session.commit()
             return await send_and_record(session, row, notice) is None
     except Exception as exc:
         logger.warning("gmail notify for %s failed: %s", applicant_id, type(exc).__name__)

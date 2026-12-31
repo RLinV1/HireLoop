@@ -336,6 +336,21 @@ async def test_notify_stops_at_the_daily_cap(database, key, smtp, monkeypatch):
     assert sent == [True, True, False]
 
 
+async def test_finish_and_fill_emails_take_from_the_same_cap(database, key, smtp, monkeypatch):
+    """Fault (2026-12-31 audit): only /notify took the daily cap, so a loop on
+    finish failed or fill sent without end from the applicant's own Gmail.
+    gmail.notify takes it on that path; /notify, which took it already, does not twice."""
+    monkeypatch.setattr(get_settings(), "gmail_notice_daily_cap", 2)
+    applicant_id = await _seed(database)
+    async with _client(applicant_id) as c:
+        await c.put(f"/applicants/{applicant_id}/gmail/app-password", json={"address": "sam@gmail.com", "app_password": PASSWORD})
+        assert (await c.post(f"/applicants/{applicant_id}/gmail/notify", json={"kind": "error"})).json()["sent"] is True
+    sent = [await gmail.notify(applicant_id, gmail.build_notice("error")) for _ in range(2)]
+    assert sent == [True, False]
+    async with database() as s:
+        assert await s.scalar(text("SELECT sum(count) FROM daily_counts WHERE kind = 'gmail_notice'")) == 2
+
+
 async def test_a_failed_send_is_recorded_not_raised(database, key, monkeypatch, smtp):
     applicant_id = await _seed(database)
     async with _client(applicant_id) as c:
@@ -474,9 +489,12 @@ async def test_finish_and_fill_schedule_the_right_notices(database, monkeypatch)
         sent.append(args)
 
     async def finish(db, a, j, outcome, state=None):
-        return "applied" if outcome == "submitted" else "skipped"
+        return {"submitted": "applied", "failed": "needs_you"}.get(outcome, "skipped")
 
-    stages = iter(["queued", "needs_you"])
+    # Read before each failure and each fill: a first failure from queued,
+    # one the applicant was already told about (needs_you before and after),
+    # then two fills.
+    stages = iter(["queued", "needs_you", "queued", "needs_you"])
 
     async def stage(db, a, j):
         return next(stages)
@@ -490,7 +508,7 @@ async def test_finish_and_fill_schedule_the_right_notices(database, monkeypatch)
     monkeypatch.setattr(auto_apply_router, "fetch_stage", stage)
     base = f"/applicants/{applicant_id}/applications/{job_id}"
     async with _client(applicant_id) as c:
-        for outcome in ("submitted", "failed", "skipped", "closed"):
+        for outcome in ("submitted", "failed", "skipped", "closed", "failed"):
             assert (await c.post(f"{base}/finish", json={"outcome": outcome})).status_code == 200
         await c.put(f"{base}/fill", json={"state": "needs_you"})  # queued -> needs_you: email
         await c.put(f"{base}/fill", json={"state": "needs_you"})  # already needs_you: none
