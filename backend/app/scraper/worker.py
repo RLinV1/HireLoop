@@ -339,6 +339,7 @@ async def _reader(
             await results.put(_Read(
                 schedule=schedule,
                 status="missing",
+                error=result.reason,
                 boards_s=boards_s,
                 started_at=started_at,
                 finished_at=finished_at,

@@ -84,8 +84,14 @@ export type ScrapeHealth = {
     claimed: number;
     oldest_pending_at: string | null;
   };
-  /** Enabled boards per hiring system, and how many were ever read. */
-  systems: { ats: string; boards: number; read: number; last_read_at: string | null }[];
+  /** Enabled boards per hiring system, how many are read, and the others by the reason in their newest answer (null before the first). */
+  systems: {
+    ats: string;
+    boards: number;
+    read: number;
+    last_read_at: string | null;
+    unread: { reason: string | null; boards: number }[];
+  }[];
   /** Open jobs only a public list (Simplify, Jobright) gave. */
   lists: { source: string; jobs: number }[];
   days: {

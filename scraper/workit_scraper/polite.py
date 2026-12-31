@@ -21,7 +21,7 @@ from urllib.parse import quote, urlsplit
 from urllib.robotparser import RobotFileParser
 
 from workit_scraper import web
-from workit_scraper.providers import PROVIDERS
+from workit_scraper.providers import PROVIDERS, BoardNotFound, Refused, fetch
 
 #: Minimum gap between requests to one origin when its robots.txt names no Crawl-delay.
 DEFAULT_DELAY_S = 0.1
@@ -233,26 +233,36 @@ def _seconds(value: str) -> float | None:
 Get = Callable[..., bytes]
 
 
-def _read_robots(origin: str, get: Get | None = None) -> RobotFileParser | None:
-    """The origin's rules, or None when it must be treated as disallowing us.
+def _read_robots(origin: str, get: Get | None = None) -> RobotFileParser:
+    """The origin's rules. Raises when it must be treated as disallowing us.
 
     RFC 9309 section 2.3.1: a 4xx means there are no rules. A 5xx, or a robots.txt we
     could not reach at all, means assume complete disallow -- an outage is not
-    permission. Fetched through `web.get` rather than RobotFileParser.read(), because
-    some hosts 403 the default urllib agent and a 403 here would read as "no rules".
+    permission. Nor is a 429: a provider with `refusal_waits` (Workday) is asked
+    again, then raises `Refused`. Read as no rules, a refused robots.txt let us read
+    careers sites whose rules forbid it (Thales, 2026-12-28).
+    Fetched through `web.get` rather than RobotFileParser.read(), because some
+    hosts 403 the default urllib agent and a 403 here would read as "no rules".
     A caller that must reach a host only by a checked address (the API's logo
     reader) passes its own `get`.
     """
     parser = _Rules()
+    url = f"{origin}/robots.txt"
+    provider = fetch._provider(_pace_key(origin))
+
+    def read() -> bytes:
+        return (get or web.get)(url, timeout=15)
+
     try:
-        body = (get or web.get)(f"{origin}/robots.txt", timeout=15)
+        body = fetch._fetched(url, read) if provider and provider.refusal_waits else read()
+    except BoardNotFound:
+        parser.parse([])
+        return parser
     except urllib.error.HTTPError as error:
-        if 400 <= error.code < 500:
+        if 400 <= error.code < 500 and error.code != 429:
             parser.parse([])
             return parser
-        return None
-    except (OSError, ValueError):  # DNS, refused, timeout, body too large: unreachable
-        return None
+        raise
     text = body[:MAX_ROBOTS_BYTES].decode("utf-8", "replace")
     parser.parse((text.lower() if _folds(origin) else text).splitlines())
     return parser
@@ -271,20 +281,36 @@ class Robots:
 
     def __init__(self, urls: Iterable[str] = (), get: Get | None = None) -> None:
         self._get = get
+        self._unread: dict[str, Exception] = {}
         origins = {web.origin(url) for url in urls}
-        self._parsers = {origin: _read_robots(origin, get) for origin in origins}
+        self._parsers = {origin: self._read(origin) for origin in origins}
         self._locks = {_pace_key(origin): threading.Lock() for origin in origins}
         # One per origin read late, so two workers asking at once read it once.
         # `dict.setdefault` is atomic, which is all the guarding these need.
         self._reading: dict[str, threading.Lock] = {}
+
+    def _read(self, origin: str) -> RobotFileParser | None:
+        try:
+            parser = _read_robots(origin, self._get)
+        except (OSError, ValueError, Refused) as error:
+            self._unread[origin] = error
+            return None
+        self._unread.pop(origin, None)
+        return parser
 
     def _rules(self, origin: str) -> RobotFileParser | None:
         if origin not in self._parsers:
             with self._reading.setdefault(origin, threading.Lock()):
                 if origin not in self._parsers:
                     self._wait(origin, None)
-                    self._parsers[origin] = _read_robots(origin, self._get)
+                    parser = self._read(origin)
+                    if isinstance(self._unread.get(origin), Refused):
+                        return None
+                    self._parsers[origin] = parser
         return self._parsers[origin]
+
+    def unread(self, url: str) -> Exception | None:
+        return self._unread.get(web.origin(url))
 
     def allows(self, url: str) -> bool:
         """Whether robots.txt lets us read `url` this run. No when the file says

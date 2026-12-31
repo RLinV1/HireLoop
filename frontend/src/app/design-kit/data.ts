@@ -610,7 +610,7 @@ export const SHADOWS: { token: string; cls: string; role: string }[] = [
   {
     token: "--shadow-tile",
     cls: "shadow-tile",
-    role: "Seeker Dashboard tiles on white, no outline",
+    role: "Home tiles: the card edge and a soft shadow",
   },
   {
     token: "--shadow-lift",

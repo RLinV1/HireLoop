@@ -1122,10 +1122,12 @@ test("on a shared hiring host the link stays with the same company", async () =>
     [lever, "https://jobs.eu.lever.co/acme/apply", false],
     ["https://boards.greenhouse.io/embed/job_app?for=acme", "https://boards.greenhouse.io/embed/job_app?for=evil", false],
     ["https://ats.rippling.com/en-GB/acme/jobs/1", "https://ats.rippling.com/en-GB/evil/jobs/1/apply", false],
+    ["https://jobs.smartrecruiters.com/Acme/3743990017675501", "https://jobs.smartrecruiters.com/oneclick-ui/company/Acme/publication/98e7027b", true],
+    ["https://jobs.smartrecruiters.com/Acme/3743990017675501", "https://jobs.smartrecruiters.com/oneclick-ui/company/Evil/publication/98e7027b", false],
     ["https://jobs.dayforcehcm.com/en-US/acme/x/jobs/1", "https://jobs.dayforcehcm.com/en-US/evil/x/apply", false],
   ]) {
     const w = await onPosting();
-    w.deps.hiringHost = (host) => /(bamboohr\.com|eightfold\.ai|lever\.co|greenhouse\.io)$/.test(host);
+    w.deps.hiringHost = (host) => /(bamboohr\.com|eightfold\.ai|lever\.co|greenhouse\.io|smartrecruiters\.com)$/.test(host);
     const all = await w.deps.store.get("queueTabs");
     const site = new URL(from).hostname.split(".").slice(-2).join(".");
     Object.assign(all[w.tab], { url: from, sites: [site], postings: { [site]: null } });

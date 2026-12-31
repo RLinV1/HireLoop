@@ -475,6 +475,9 @@ catalog of boards is `../scraper/boards.csv`.
   removed posting open for good, and touching those of the last read closed
   open ones. A board read once supports what it listed (`prior_read_at IS
   NULL`), so a posting that moves there stays open.
+- **"No such board" is logged as the error of a `done` task.** A second one counts
+  as a complete read, so `last_read_at` alone cannot say a board is read: Scrape
+  Health (`queries/scrape_health.py`, `NOT_READ`) looks at the newest answer too.
 - **A board left for later** (its lane's `budget_s` is spent, or Workday keeps
   refusing) is counted as `boards_deferred` and writes nothing, and a refused
   description is not stamped, so neither counts against it.
@@ -501,6 +504,12 @@ GitHub lists name, after each round's board cycle, with
 wins (same link, posting number, or company, title and place by
 `app/scraper/same_job.py`: a new noise word there needs a pair of real titles in
 `tests/test_same_job.py`, since a wrong match puts a wrong apply link on a job).
+A saved Jobright job takes the link of the one other copy that fits and keeps its id
+(`_take_links`).
+Two copies people already work with become one application (`join_copies`): move an application only through
+`services/same_application.py`, since `application_events`, `sent_applications` and `written_answers` hang on
+(applicant, job) with no cascade on update. A new table that hangs on an application or names a job for a
+person joins that file, or its rows are deleted with the emptied copy.
 A Jobright job its company's board lists moves to the employer's link and
 becomes the board's: `run_cycle(seen=...)` hands `refresh_lists` what the boards
 listed this round, since no table keeps a dropped title, and only for a company
@@ -572,7 +581,7 @@ new postings from the local Ollama only (`JOBS_OLLAMA_URL`,
 with no Ollama the keyword step is skipped. Every read honours robots.txt (`../scraper/CLAUDE.md`). A robots.txt
 that cannot be fetched counts as "disallowed" (RFC 9309), so with no HTTPS
 access (a TLS-intercepting proxy whose CA the image lacks) every board logs
-`unread: robots.txt` and the round ends with `boards_ok` 0; the loop then logs
+`unread: unreachable` and the round ends with `boards_ok` 0; the loop then logs
 a warning naming `EXTRA_CA_FILE`. `selfhost/api.Dockerfile` adds that CA to the
 image's trust store at build, so the running `jobs` and `api` containers trust it.
 

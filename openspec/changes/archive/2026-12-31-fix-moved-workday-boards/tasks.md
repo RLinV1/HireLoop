@@ -1,0 +1,5 @@
+- [x] Ask Workday for the tenant's own name when its host has a hyphen, test first
+- [x] Find each gone board's current address and check it is the company's
+- [x] Check each new board's robots.txt and read its list
+- [x] Update `boards.csv` and `discovery-review.json`
+- [x] Docs, session note and scraper tests

@@ -30,7 +30,7 @@ data class BrandColors(
     val ink: Color,
     /** --color-ink-meta: secondary words. */
     val muted: Color,
-    /** --color-border: card edges. */
+    /** Card edges (light: --color-border-surface). */
     val line: Color,
     /** The page behind the cards (light: --color-well; dark: --color-canvas). */
     val well: Color,
@@ -50,7 +50,7 @@ val LightBrand = BrandColors(
     tint = Color(0xFFEFEDFF),
     ink = Color(0xFF0E1320),
     muted = Color(0xFF4A5163),
-    line = Color(0xFFE7E9EE),
+    line = Color(0xFFC4C4C4),
     well = Color(0xFFF6F7F9),
     panel = Color(0xFFFFFFFF),
     mint = Color(0xFF107A52),
