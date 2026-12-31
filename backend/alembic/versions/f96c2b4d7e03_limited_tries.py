@@ -5,7 +5,7 @@ limit, so a restart keeps them and every API process shares them. The key is a
 hash: no email or address is stored.
 
 Revision ID: f96c2b4d7e03
-Revises: a41f7c9e2d58
+Revises: e85b1a3c6d92
 Create Date: 2026-12-30 23:00:00.000000
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'f96c2b4d7e03'
-down_revision: str | Sequence[str] | None = 'a41f7c9e2d58'
+down_revision: str | Sequence[str] | None = 'e85b1a3c6d92'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
