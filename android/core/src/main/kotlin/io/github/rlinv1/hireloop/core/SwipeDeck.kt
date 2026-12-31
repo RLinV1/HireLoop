@@ -139,6 +139,9 @@ class SwipeDeck(
         val deck = saved?.read() ?: return
         lastChange = deck.undo?.let { it.card to it.direction }
         _state.update { it.copy(undo = lastChange) }
+        // As if it had been shown, as the iPhone app does: once Undo takes it
+        // back, a refill must not deal it a second time.
+        deck.undo?.let { undo -> lock.withLock { seen.add(undo.card.id) } }
         val swipes = deck.unsent
         if (swipes.isEmpty()) return
         lock.withLock { swipes.forEach { seen.add(it.card.id) } }
