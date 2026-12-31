@@ -9,7 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rlinv1.hireloop.core.Account
 import io.github.rlinv1.hireloop.core.AutoApplyPanel
-import io.github.rlinv1.hireloop.core.AutoApplySettings
+import io.github.rlinv1.hireloop.core.AutoApplySwitch
 import io.github.rlinv1.hireloop.core.AutoApplyState
 import io.github.rlinv1.hireloop.core.AppContract
 import io.github.rlinv1.hireloop.core.Choice
@@ -85,7 +85,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val stats: StateFlow<StatsState> = _stats.asStateFlow()
 
     private val autoApplyPanel = AutoApplyPanel()
-    /** The Auto Apply tab's two switches (the website's Settings > Auto Apply). */
+    /** The Auto Apply tab's switches (the website's Settings > Auto Apply). */
     val autoApply: StateFlow<AutoApplyState> = autoApplyPanel.state
 
     var deck: SwipeDeck? = null
@@ -450,10 +450,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Saves one switch (`AutoApplyPanel.set`): it flips at once and goes back
      * if the save fails; a second tap while one is on its way does nothing.
      */
-    fun setAutoApply(change: (AutoApplySettings) -> AutoApplySettings) {
+    fun setAutoApply(switch: AutoApplySwitch, on: Boolean) {
         val client = api ?: return
         val account = (screen.value as? Screen.SignedIn)?.account ?: return
-        viewModelScope.launch { autoApplyPanel.set(client.autoApplySource(account.id), change) }
+        viewModelScope.launch { autoApplyPanel.set(client.autoApplySource(account.id), switch, on) }
     }
 
     fun signOut() {

@@ -186,21 +186,20 @@ final class HireLoopAPITests: XCTestCase {
         XCTAssertFalse(Unreachable().olderServer)
     }
 
-    func testAutoApplySettingsAreReadAndSavedWhole() async throws {
+    func testAutoApplySettingsAreReadAndSavedOneSwitchAtATime() async throws {
         let t = FakeTransport()
-        t.on("GET", "/applicants/me1/auto-apply/settings", #"{"submit_for_me":true,"tick_terms":true,"swipe_deck":false}"#)
+        t.on("GET", "/applicants/me1/auto-apply/settings", #"{"submit_for_me":true,"submit_without_review":true,"swipe_deck":false}"#)
         t.on("PUT", "/applicants/me1/auto-apply/settings") { req in
             let sent = String(data: req.httpBody ?? Data(), encoding: .utf8)
-            XCTAssertEqual(sent, #"{"submit_for_me":false,"swipe_deck":false,"tick_terms":true}"#)
+            XCTAssertEqual(sent, #"{"submit_for_me":false}"#)
             XCTAssertEqual(req.value(forHTTPHeaderField: "Content-Type"), "application/json")
-            return (200, sent ?? "")
+            return (200, #"{"submit_for_me":false,"submit_without_review":true,"swipe_deck":false}"#)
         }
         let client = try api(t, MemorySessionStore(Session(accessToken: "a1", refreshToken: "r1")))
-        var settings = try await client.autoApplySettings(applicantId: "me1")
-        XCTAssertEqual(settings, AutoApplySettings())
-        settings.submitForMe = false
-        let saved = try await client.saveAutoApplySettings(applicantId: "me1", settings)
-        XCTAssertEqual(saved, AutoApplySettings(submitForMe: false))
+        let settings = try await client.autoApplySettings(applicantId: "me1")
+        XCTAssertEqual(settings, AutoApplySettings(submitWithoutReview: true))
+        let saved = try await client.saveAutoApplySwitch(applicantId: "me1", .submitForMe, on: false)
+        XCTAssertEqual(saved, AutoApplySettings(submitForMe: false, submitWithoutReview: true))
         XCTAssertEqual(t.sent, ["GET /applicants/me1/auto-apply/settings", "PUT /applicants/me1/auto-apply/settings"])
     }
 
@@ -209,7 +208,7 @@ final class HireLoopAPITests: XCTestCase {
         // An older server sends only some keys; a newer one adds keys the app doesn't know.
         XCTAssertEqual(try decode("{}"), AutoApplySettings())
         XCTAssertEqual(try decode(#"{"submit_for_me":false}"#), AutoApplySettings(submitForMe: false))
-        XCTAssertEqual(try decode(#"{"swipe_deck":true,"create_account_for_me":false}"#), AutoApplySettings(swipeDeck: true))
+        XCTAssertEqual(try decode(#"{"swipe_deck":true,"create_account_for_me":false}"#), AutoApplySettings(createAccountForMe: false))
         XCTAssertThrowsError(try decode(#"{"submit_for_me":"yes"}"#), "a wrong type still fails")
     }
 

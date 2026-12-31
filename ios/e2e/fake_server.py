@@ -76,7 +76,10 @@ def reset() -> None:
     """Fresh data. Call with LOCK held."""
     STATE.clear()
     # Settings > Auto Apply, as backend/app/schemas/auto_apply_settings.py defaults it.
-    STATE["auto_apply"] = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False}
+    STATE["auto_apply"] = {
+        "submit_for_me": True, "tick_terms": True, "swipe_deck": False,
+        "create_account_for_me": True, "submit_without_review": False,
+    }
     # PUTs of those settings that the stand-in took: one per switch change.
     STATE["auto_apply_saves"] = 0
     STATE["jobs"] = [
@@ -259,10 +262,10 @@ class Api(BaseHTTPRequestHandler):
                 return self.reply(200, STATE["auto_apply"])
             if method == "PUT" and rest == ["auto-apply", "settings"]:
                 b = self.body()
-                keys = {"submit_for_me", "tick_terms", "swipe_deck"}
+                keys = set(STATE["auto_apply"])
                 if set(b) - keys or not all(isinstance(b.get(k, True), bool) for k in keys):
                     return self.reply(422, {"detail": "Invalid settings."})
-                STATE["auto_apply"] = {"submit_for_me": True, "tick_terms": True, "swipe_deck": False, **b}
+                STATE["auto_apply"] = {**STATE["auto_apply"], **b}
                 STATE["auto_apply_saves"] += 1
                 return self.reply(200, STATE["auto_apply"])
             if method == "GET" and rest == ["auto-apply", "matches"]:

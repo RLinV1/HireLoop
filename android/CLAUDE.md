@@ -180,9 +180,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   and the company's letter are hidden; a "Why It Fits" line reads
   "Meets: ..." or "Doesn't meet: ...".
 - **Auto Apply's switches** (`core/AutoApplyPanel.kt`): one save at a
-  time (a second tap while one is on its way does nothing), each a read of
-  the server's settings and a save of the whole object with the one
-  change; a read that overlapped a save is dropped, so it can't flip a
+  time (a second tap while one is on its way does nothing), sending only
+  the switch that changed, since the server keeps the rest; a read that overlapped a save is dropped, so it can't flip a
   switch back, and so is a read that a newer read overtook (as iOS's);
   sign-out drops whatever is on its way.
 - **A rotation keeps the activity.** `MainActivity` handles size and
@@ -196,9 +195,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 - **Four tabs, kept simple** (Raymond, 2026-12-23: "the bottom tabs should
   be how we go to different views", "simplicity is the best"): Swipe,
   Auto Apply, Documents, Profile, the same as on iOS. A new screen joins
-  one of them before it gets a fifth tab. Auto Apply's two switches save
-  through `AppViewModel.setAutoApply`, which reads the server's settings
-  first because its PUT takes the whole object.
+  one of them before it gets a fifth tab. Auto Apply's switches
+  (`AutoApplySwitch`) are the website's Settings > Auto Apply, word for word.
 - **Times are the phone's.** A posting's time with an offset counts on the
   phone's calendar (`JobFormat.posted`, `Stats`), never by its UTC date.
 - **Every web app screen is the website's, not a copy.** The Documents and

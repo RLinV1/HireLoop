@@ -135,18 +135,16 @@ public actor HireLoopAPI {
         _ = try await send(request("DELETE", "/applicants", applicantId, "applications", jobId, "pass"))
     }
 
-    /// Auto Apply's settings (Submit for me, Tick terms boxes, the website's Swipe tab).
+    /// Auto Apply's settings (the website's Settings > Auto Apply).
     public func autoApplySettings(applicantId: String) async throws -> AutoApplySettings {
         try decode(try await send(request("GET", "/applicants", applicantId, "auto-apply", "settings")))
     }
 
-    /// Saves the whole object; answers what the server kept.
-    public func saveAutoApplySettings(applicantId: String, _ settings: AutoApplySettings) async throws -> AutoApplySettings {
+    /// Saves one switch; the server keeps the rest. Answers what the server has now.
+    public func saveAutoApplySwitch(applicantId: String, _ item: AutoApplySwitch, on: Bool) async throws -> AutoApplySettings {
         var req = request("PUT", "/applicants", applicantId, "auto-apply", "settings")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        req.httpBody = try encoder.encode(settings)
+        req.httpBody = try JSONEncoder().encode([item.rawValue: on])
         return try decode(try await send(req))
     }
 

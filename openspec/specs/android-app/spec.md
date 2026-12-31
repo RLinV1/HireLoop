@@ -264,13 +264,12 @@ The signed-in app SHALL open on Swipe and SHALL have four bottom tabs, in this o
 - **THEN** the swipe deck shows with no tab pressed, and the four tabs are under it
 
 ### Requirement: The Auto Apply tab holds its settings and the statistics
-
-The Auto Apply tab SHALL show Submit for me as the server keeps it, save a change at once over the server's current settings, and show the statistics under it.
+The Auto Apply tab SHALL show the switches of the website's Settings > Auto Apply (Submit for Me, Submit Without Review and Create Accounts for Me), with the website's words and as the server keeps them, and show the statistics under them. A change SHALL save at once and SHALL send only the switch that changed, so the server keeps every other setting.
 
 #### Scenario: Turning Submit for me off
 
-- **WHEN** the applicant turns off Submit for me on the Auto Apply tab
-- **THEN** the server keeps it off, and the website's Swipe choice stays as it was
+- **WHEN** the applicant turns off Submit for Me on the Auto Apply tab
+- **THEN** the server keeps it off, and every other setting stays as it was, one changed on the website a moment ago included
 
 #### Scenario: A server older than the settings
 
