@@ -2142,6 +2142,21 @@ The job text Add to Tracker saves SHALL leave out the page's menus, footers, for
 - **WHEN** the user presses Add to Tracker on a job page with a menu, a footer and an application form
 - **THEN** the saved description holds the job's text and none of those
 
+### Requirement: The toolbar icon shows what still needs the person
+After a fill outside Auto Apply, the toolbar icon SHALL show how many fields and written questions of that tab still need the person, and a check mark when none do. It SHALL follow their answers, and SHALL be cleared when the tab opens another page and at sign-out. Auto Apply's tabs SHALL keep their own marks.
+
+#### Scenario: Two fields left
+- **WHEN** a fill leaves two fields and the person answers one
+- **THEN** the icon shows 2 and then 1
+
+#### Scenario: The form is done
+- **WHEN** nothing needs the person any more
+- **THEN** the icon shows a check mark
+
+#### Scenario: Another page
+- **WHEN** the tab opens another page
+- **THEN** the icon shows nothing
+
 ### Requirement: Add to Tracker never sends the address of an ordinary page
 To decide whether to offer Add to Tracker, the panel SHALL NOT send the server the address of a page that doesn't look like a job.
 

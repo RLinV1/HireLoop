@@ -251,11 +251,12 @@ async function clearSession() {
   // Auto Apply's queue tabs were the signed-out person's: their marks come
   // off, and the next person's queue starts empty.
   const { queueTabs = {} } = await session.get("queueTabs");
-  for (const id of Object.keys(queueTabs)) badge(Number(id), "", "HireLoop");
+  const { fieldsLeft = {} } = await session.get("fieldsLeft");
+  for (const id of new Set([...Object.keys(queueTabs), ...Object.keys(fieldsLeft)])) badge(Number(id), "", "HireLoop");
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
-    "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", "codeSignUps", ...CODE_KEYS,
+    "fieldsLeft", "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", "codeSignUps", ...CODE_KEYS,
     // Workday tabs a fill follows from step to step: signed out, a reload
     // there would only show a Sign in error.
     "followed",
@@ -1304,6 +1305,32 @@ function badge(tabId, text, title) {
   chrome.action.setTitle({ tabId, title }).catch(() => {});
 }
 
+async function showFieldsLeft(sender, results) {
+  const tabId = sender.tab.id;
+  if (!Array.isArray(results) || !results.length) return;
+  const left = results.filter((r) => r && ["needs", "question"].includes(r.status)).length;
+  await locked("fieldsLeft", async () => {
+    const { fieldsLeft = {}, queueTabs = {} } = await session.get(["fieldsLeft", "queueTabs"]);
+    if (queueTabs[tabId]) return;
+    const frames = { ...fieldsLeft[tabId], [sender.frameId || 0]: left };
+    await session.set({ fieldsLeft: { ...fieldsLeft, [tabId]: frames } });
+    const total = Object.values(frames).reduce((a, b) => a + b, 0);
+    if (total) badge(tabId, String(total), `HireLoop: ${total === 1 ? "1 field needs" : `${total} fields need`} you`);
+    else badge(tabId, "✓", "HireLoop: no field needs you. Check the form before you submit.");
+  });
+}
+
+async function forgetFieldsLeft(tabId) {
+  const { fieldsLeft = {}, queueTabs = {} } = await session.get(["fieldsLeft", "queueTabs"]);
+  if (!(tabId in fieldsLeft)) return;
+  await setForTab("fieldsLeft", tabId, null);
+  if (!queueTabs[tabId]) badge(tabId, "", "HireLoop");
+}
+
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status === "loading") restored.then(() => forgetFieldsLeft(tabId)).catch(() => {});
+});
+
 const sentAnything = (note) => Boolean(note && ((note.answers && note.answers.length) || note.resume || note.letter));
 
 function drawSubmitted({ job, closes, link, appearance }) {
@@ -1530,7 +1557,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   queue.removed(tabId).catch(() => {});
   noteBusy(tabId, false).catch(() => {});
   setPagePanel(tabId, null).catch(() => {});
-  for (const key of CODE_KEYS) setForTab(key, tabId, null).catch(() => {});
+  for (const key of [...CODE_KEYS, "fieldsLeft"]) setForTab(key, tabId, null).catch(() => {});
   setFollowed(tabId, null).catch(() => {});
 });
 
@@ -2022,6 +2049,7 @@ async function handle(message, sender) {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || !message || typeof message.type !== "string") return false;
   if (message.type === "fillBusy" && sender.tab) noteBusy(sender.tab.id, message.busy).catch(() => {});
+  if (message.type === "reviewReady" && sender.tab) restored.then(() => showFieldsLeft(sender, message.results)).catch(() => {});
   if (message.type === "reviewReady" || message.type === "fillBusy") return false; // Addressed to the side panel.
   working += 1;
   restored.then(() => handle(message, sender)).then(

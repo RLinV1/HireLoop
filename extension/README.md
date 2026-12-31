@@ -202,6 +202,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    Beside a Workday page, Settings also has **Answer No to Have You Worked Here
    Before?** and **Fill In My Skills**, both on by default. A field marked red
    turns green as soon as you answer it.
+   With the panel closed, the toolbar icon shows how many fields and written
+   questions still need you, or `✓` when none do, until the tab opens another page.
    To have it on top of the page instead, open **Settings** and pick **On top
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on
