@@ -791,8 +791,11 @@ async def test_a_board_the_catalog_dropped_is_not_read_again(database, tmp_path)
         await schedules.sync_catalog_diff(conn, path)
         path.write_text("ats,token,company\nashby,acme,Acme\n", encoding="utf-8")
         rows, new, _ = await schedules.sync_catalog_diff(conn, path)
-        stored = await conn.scalar(text("SELECT count(*) FROM scraper_schedules"))
-    assert ([row.token for row in rows], new, stored) == (["acme"], 0, 2)
+        enabled = dict((await conn.execute(text("SELECT token, enabled FROM scraper_schedules"))).tuples().all())
+        assert ([row.token for row in rows], new, enabled) == (["acme"], 0, {"acme": True, "demo": False})
+        path.write_text("ats,token,company\nlever,demo,Demo\nashby,acme,Acme\n", encoding="utf-8")
+        rows, new, _ = await schedules.sync_catalog_diff(conn, path)
+    assert ({row.token for row in rows if row.enabled}, new) == ({"acme", "demo"}, 0)
 
 
 async def test_a_renamed_board_imports_its_jobs_again_under_the_new_name(database, tmp_path):

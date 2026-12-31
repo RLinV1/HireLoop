@@ -482,7 +482,7 @@ catalog of boards is `../scraper/boards.csv`.
   bind parameters per statement, and a board is 8. One insert of the whole
   catalog failed once the catalog passed 4,095 boards.
   **The catalog decides what is read**: `sync_catalog_diff` returns only boards
-  `boards.csv` names (a dropped one keeps its row), and a renamed board loses its
+  `boards.csv` names (a dropped one keeps its row, with `enabled` off until the catalog names it again), and a renamed board loses its
   fingerprint, so its stored jobs take the new name at its next read.
 - **`import_jobs.py` reads `feed.json`** (the scraper's output, or the
   committed `data/feed.json` snapshot; `SCRAPER_FEED` overrides) as data and

@@ -115,7 +115,13 @@ async def sync_catalog_diff(
         return existing, 0, db_now
 
     listed = {(board["ats"], board["token"]) for board in csv_boards}
-    existing = [row for row in existing if (row.ats, row.token) in listed]
+    switched = [row.id for row in existing if row.enabled != ((row.ats, row.token) in listed)]
+    if switched:
+        await conn.execute(
+            update(_schedules).where(_schedules.c.id.in_(switched)).values(enabled=~_schedules.c.enabled)
+        )
+        existing = (await conn.execute(select(*_schedules.c, func.now().label("db_now")))).all()
+    existing = [row for row in existing if row.enabled]
     by_key = {(r.ats, r.token): r for r in existing}
     to_insert = []
     to_update = []
