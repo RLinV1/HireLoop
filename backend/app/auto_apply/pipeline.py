@@ -110,8 +110,9 @@ OUTCOME_STAGE = {
     "submitted": application_stage.applied,
     "skipped": application_stage.skipped,
     "failed": application_stage.needs_you,
-    # The job system says the job is closed: it leaves the queue (skipped)
-    # and its posting is marked closed (close_posting).
+    # The job system says the job is closed: it leaves the queue (skipped),
+    # and its posting is marked closed once two students have said so
+    # (close_posting).
     "closed": application_stage.skipped,
 }
 # Batch apply (KAN-370): how a tab's fill left the form, on the stage. A
@@ -412,7 +413,7 @@ async def finish_application(
     new = OUTCOME_STAGE[outcome]
     await set_stage(db, applicant_id, job_id, new)
     if outcome == "closed":
-        await close_posting(db, job_id)
+        await close_posting(db, job_id, applicant_id)
     if new != application_stage.needs_you:
         await clear_auto_apply(db, applicant_id, job_id)
     elif stage != new:
