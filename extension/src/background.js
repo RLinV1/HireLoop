@@ -2016,7 +2016,7 @@ async function handle(message, sender) {
       return { ...data, auto_apply: await choicesFor(tabId, data) };
     }
     case "fillChoices": {
-      const names = ["overwriteSite", "tickAgreements", "neverWorkedHere", "workdaySkills"];
+      const names = ["overwriteSite", "tickAgreements", "workdaySkills"];
       const kept = await local.get(names);
       return Object.fromEntries(names.map((name) => [name, kept[name] !== false]));
     }

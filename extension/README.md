@@ -212,10 +212,11 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    field that still needs an answer, in page order (change the key at
    `chrome://extensions/shortcuts`).
    Answers that apply to one site only are in HireLoop, on My Profile >
-   Application Answers > **By Site**. Workday has two, both on until you pick
-   No: answer No to "Have you worked here before?" and fill in your skills. An
-   answer saved there wins over the switch an older version of the extension
-   kept in this panel. Each answer to a question has an **Edit** link in the
+   Application Answers > **By Site**. Workday has two. "Have you worked here
+   before?" is left for you, under **Needs you**, until you pick **Answer No**
+   there, and always when the company is in your experience. Your skills are
+   filled in until you pick No; a skills switch turned off in an older version
+   of this panel still counts until you save an answer. Each answer to a question has an **Edit** link in the
    panel that opens the place in HireLoop where you change it. A field marked
    red turns green as soon as you answer it.
    With the panel closed, the toolbar icon shows how many fields and written
@@ -855,8 +856,8 @@ storage. The code box finder is `src/content/code.js`, the wait is
   computer to check a real one (below). On Workday, "How did you hear about
   us" gets your saved answer when Workday's search has it (on Adobe's
   Workday, Enter lists LinkedIn twice; the first is picked, 2026-12-12);
-  "previously worked here" is left for you, and so are
-  felony, relatives, earlier employment, confidentiality and salary range
+  "previously worked here" is left for you unless you picked **Answer No**
+  (above), and so are felony, relatives, earlier employment, confidentiality and salary range
   questions. "18 or older" is Yes when you saved no answer, to check, and
   "16 or older" (14 and 15 too) is always Yes.
   Sponsorship asked as "I do not need any sponsorship" is answered from your
