@@ -147,6 +147,7 @@ from app.schemas.applications import (
 )
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.services.daily_caps import Capped, take_daily
+from app.services.form_copies import join_form_copy
 
 router = APIRouter(prefix="/jobs", tags=["applications"])
 
@@ -258,6 +259,7 @@ async def post_added_by_link(
             job_id = await add_job(db, body.url, body.company, body.title)
             if job_id is None:
                 raise HTTPException(status.HTTP_409_CONFLICT, "That link is a company's own job posting on HireLoop.")
+    job_id = await join_form_copy(db, job_id, applicant_id)
     if body.track_only:
         stage = await track(db, applicant_id, job_id, body.company, body.title, body.started, body.description)
     else:

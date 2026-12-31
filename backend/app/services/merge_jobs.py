@@ -54,7 +54,7 @@ async def _locked(db: AsyncSession, *ids: uuid.UUID) -> dict[uuid.UUID, Job_Post
         .execution_options(populate_existing=True))}
 
 
-async def merge_jobs(db: AsyncSession, keep: uuid.UUID, drop: uuid.UUID, admin: uuid.UUID) -> int:
+async def merge_jobs(db: AsyncSession, keep: uuid.UUID, drop: uuid.UUID, admin: uuid.UUID | None) -> int:
     if keep == drop:
         raise CantMerge("Pick two different jobs.")
     jobs = await _locked(db, keep, drop)
@@ -87,7 +87,7 @@ async def merge_jobs(db: AsyncSession, keep: uuid.UUID, drop: uuid.UUID, admin: 
     return moved
 
 
-async def _being_filled(db: AsyncSession, job_id: uuid.UUID, admin: uuid.UUID) -> bool:
+async def _being_filled(db: AsyncSession, job_id: uuid.UUID, admin: uuid.UUID | None) -> bool:
     hour_ago = func.now() - timedelta(hours=1)
     sent = Sent_Application
     return await db.scalar(select(exists().where(
