@@ -502,20 +502,80 @@ async def test_no_copy_a_user_saved_closes_for_another(database) -> None:
 
 
 @pytest.mark.parametrize("saved", [True, False])
-async def test_a_saved_job_stays_open_beside_the_boards_copy(database, saved) -> None:
+async def test_a_saved_job_takes_the_boards_link(database, saved) -> None:
     job = replace(_jobright(JR + "aaa"), locations=("Austin, TX, United States",))
     await refresh_lists(get_engine(), read=_reader(job))
+    mine = (await _ids())[job.apply_url]
     if saved:
         await _save(job.apply_url)
     board = f"{GH}700001"
     await _board(board, "Software Engineer", "Globex", "new_grad")
     for read in (_reader(job), _reader(_jobright(JR + "bbb", "Data Analyst"))):
         await refresh_lists(get_engine(), read=read)
-        assert (job.apply_url in await _open()) is saved
+        assert await _open() == [board]
+        assert ((await _ids())[board] == mine) is saved
     async with get_engine().begin() as conn:
         await conn.execute(text("UPDATE job_postings SET status = 'closed' WHERE apply_url = :url"), {"url": board})
     await refresh_lists(get_engine(), read=_reader(_jobright(JR + "bbb", "Data Analyst")))
     assert job.apply_url not in await _open()
+
+
+LOOP = "https://ats.rippling.com/loop/jobs/533fb89e-0bd4-46d9-aaed-63c0391a9ee2"
+
+
+def _loop() -> tuple[Listed, Listed]:
+    jobright = replace(_jobright(JR + "aaa", "2027 New Grad / AI Software Engineer (NY)", "Loop"),
+                       locations=("New York, NY, United States",), company_domain="loop.com", level="new_grad")
+    simplify = replace(_simplify(LOOP, "AI Software Engineer New Grad", "Loop"), student=False,
+                       locations=("NYC",), level="new_grad", start_term=None)
+    return jobright, simplify
+
+
+async def test_jobrights_copy_with_its_city_in_the_title_is_simplifys_job(database) -> None:
+    await refresh_lists(get_engine(), read=_reader(*_loop()))
+    assert await _open() == [LOOP]
+
+
+@pytest.mark.parametrize("stored_apart", [False, True])
+async def test_a_saved_jobright_job_takes_simplifys_link(database, stored_apart) -> None:
+    jobright, simplify = _loop()
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [to_listing(job) for job in _loop()[:1 + stored_apart]], close_missing=False)
+    await _save(jobright.apply_url)
+    mine = (await _ids())[jobright.apply_url]
+    for _ in range(2):
+        await refresh_lists(get_engine(), read=_reader(jobright, simplify))
+        assert await _open() == [LOOP]
+        assert (await _ids())[LOOP] == mine
+        assert (await _rows())[LOOP][0] == "simplify"
+
+
+async def test_two_saved_copies_both_stay(database) -> None:
+    jobright, simplify = _loop()
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [to_listing(jobright), to_listing(simplify)], close_missing=False)
+    await _save(jobright.apply_url)
+    await _save(LOOP)
+    await refresh_lists(get_engine(), read=_reader(jobright, simplify))
+    assert await _open() == sorted([LOOP, jobright.apply_url])
+
+
+async def test_a_saved_jobright_job_two_postings_fit_keeps_its_link(database) -> None:
+    jobright, simplify = _loop()
+    await refresh_lists(get_engine(), read=_reader(jobright))
+    await _save(jobright.apply_url)
+    other = replace(simplify, apply_url=LOOP[:-4] + "0000")
+    await refresh_lists(get_engine(), read=_reader(jobright, simplify, other))
+    assert await _open() == sorted([LOOP, other.apply_url, jobright.apply_url])
+
+
+async def test_a_name_pair_for_boards_does_not_part_the_lists(database) -> None:
+    await refresh_lists(get_engine(), read=_reader(
+        replace(_jobright(JR + "aaa", "Data Intern", "JLL"), locations=("Austin, TX, United States",),
+                company_domain="jll.com", student=True),
+        _simplify("https://jll.wd1.myworkdayjobs.com/x/job/Austin/Data-Intern_R12345", "Data Intern", "JLL"),
+    ))
+    assert len(await _open()) == 1
 
 
 async def test_the_saved_copy_is_the_one_that_gets_the_employers_link(database) -> None:

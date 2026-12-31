@@ -1,0 +1,8 @@
+# Tasks
+
+- [x] Measure which Jobright jobs another list also has
+- [x] Read titles without their own place, length and spelling differences
+- [x] Compare by plain company name between lists, and pair seven names
+- [x] Give a saved Jobright job the other copy's link
+- [x] Add Loop's board
+- [x] Tests and docs

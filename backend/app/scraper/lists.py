@@ -35,8 +35,11 @@ Rules, each against a silent failure:
   a listing first added before the close is left out.
 - **Jobright's own copies in one place are one job**, dated by the first
   listing.
-- **A job a user works with never closes for another copy** (`USED_BY`), a
-  board's too: it closes once neither its list nor a board has the job.
+- **A Jobright job a user works with takes the other copy's link** (`_take_links`)
+  when one posting on another list or a board is that job. The row keeps its id,
+  so the user's application and documents stay with it, and the unused copy
+  closes. Where a user works with both copies, or two postings fit, both stay:
+  a job a user works with (`USED_BY`) never closes for another copy.
 - **Only the last two weeks are added** (`without_old`): the lists hold about
   56,000 rows and the Jobs page shows two weeks. A job already stored stays
   until its list drops it, so a saved job never closes for its age.
@@ -66,13 +69,14 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import replace
 
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from workit_scraper import lists
 from workit_scraper.shortlist import _REPOST_DAYS
 
 from app.models import dto
-from app.models.jobs import Job_Post
+from app.models.job_roles import Job_Role_Tag
+from app.models.jobs import Job_Location, Job_Post
 from app.schemas.jobs import JobListing
 from app.scraper.constants import RECENT_DAYS
 from app.scraper.same_job import (
@@ -81,10 +85,15 @@ from app.scraper.same_job import (
     Posting,
     Title,
     company_key,
-    read_title,
 )
 from app.scraper.worker import _build_resolvers
-from app.scripts.import_jobs import USED_BY, import_feed, parse_posted_at
+from app.scripts.import_jobs import (
+    _FEED_COLUMNS,
+    _KEPT_COLUMNS,
+    USED_BY,
+    import_feed,
+    parse_posted_at,
+)
 from app.services.location_resolver import LocationResolver
 
 logger = logging.getLogger(__name__)
@@ -92,6 +101,10 @@ logger = logging.getLogger(__name__)
 _jobs = Job_Post.__table__
 ORDER = ("simplify", "speedyapply", "coawp", "careerkernel", "jobright")
 EARLY = frozenset({"student", "new_grad"})
+_FACTS = (
+    *_FEED_COLUMNS, *_KEPT_COLUMNS, "location_label", "first_listed_at", "relisted_at", "keywords", "keywords_hash",
+    "embedding",
+)
 _PART_TIME = re.compile(r"\bpart[- ]?time\b", re.IGNORECASE)
 WINDOW_SLACK_DAYS = 3
 CLOSE_FLOOR = 50
@@ -190,8 +203,8 @@ def _place(job: lists.Listed) -> str | None:
     return "; ".join(job.locations) or None
 
 
-def _stored_title(row) -> Title:
-    return read_title(row.title, row.experience_level == dto.experience_level.student)
+def _stored(row, places: Places) -> tuple[Title, str | None]:
+    return places.read(row.title, row.location_raw, row.experience_level == dto.experience_level.student)
 
 
 def _only_one(fits: list[Posting]) -> Posting | None:
@@ -222,7 +235,7 @@ class _Employers:
         self._now = dt.datetime.now(dt.UTC)
         for company, boards_read in seen.items():
             for posting in boards_read.postings:
-                self._on_boards.add(company, read_title(posting.title), posting.location, posting.apply_url, posting)
+                self._on_boards.add(company, *places.read(posting.title, posting.location), posting.apply_url, posting)
 
     def posting(self, company: str, title: Title, location: str | None, url: str,
                 listed_at: str | None) -> Posting | None:
@@ -236,22 +249,45 @@ class _Employers:
 
 async def _used(conn: AsyncConnection) -> set[str]:
     return set((await conn.scalars(select(_jobs.c.apply_url).where(
-        _jobs.c.source.is_not(None),
         or_(*(_jobs.c.id.in_(select(column)) for column in USED_BY)),
     ))).all())
 
 
-def _same_place(copies: list[lists.Listed], places: Places) -> list[list[lists.Listed]]:
+async def _take_links(conn: AsyncConnection, takes: dict[str, str]) -> dict[str, str]:
+    made = {}
+    for listed, link in takes.items():
+        mine = await conn.scalar(select(_jobs.c.id).where(_jobs.c.apply_url == listed))
+        other = (await conn.execute(select(_jobs).where(_jobs.c.apply_url == link))).one_or_none()
+        if mine is None or (other and (other.added_by_student or other.company_id)):
+            continue
+        facts = {"apply_url": link}
+        if other:
+            await conn.execute(update(_jobs).where(_jobs.c.id == other.id).values(apply_url=f"{listed}#moving"))
+            facts |= {column: getattr(other, column) for column in _FACTS}
+            for table in (Job_Location.__table__, Job_Role_Tag.__table__):
+                await conn.execute(delete(table).where(table.c.job_id == mine))
+                await conn.execute(update(table).where(table.c.job_id == other.id).values(job_id=mine))
+        await conn.execute(update(_jobs).where(_jobs.c.id == mine).values(**facts, updated_at=func.now()))
+        if other:
+            await conn.execute(update(_jobs).where(_jobs.c.id == other.id).values(
+                apply_url=listed, source="jobright", form_url=None))
+        made[listed] = link
+    return made
+
+
+def _same_place(
+    copies: list[tuple[lists.Listed, str | None]], places: Places
+) -> list[list[lists.Listed]]:
     """Jobright's jobs of one company and title, a group for each place."""
-    groups: list[list[lists.Listed]] = []
-    for job in sorted(copies, key=lambda job: job.apply_url):
+    groups: list[list[tuple[lists.Listed, str | None]]] = []
+    for job, place in sorted(copies, key=lambda copy: copy[0].apply_url):
         for group in groups:
-            if all(places.agree(_place(job), _place(other)) for other in group):
-                group.append(job)
+            if all(places.agree(place, other) for _, other in group):
+                group.append((job, place))
                 break
         else:
-            groups.append([job])
-    return groups
+            groups.append([(job, place)])
+    return [[job for job, _ in group] for group in groups]
 
 
 def _one_job(copies: list[lists.Listed], open_urls: set[str], used: set[str]) -> list[lists.Listed]:
@@ -299,10 +335,11 @@ async def link_employers(
     used = await _used(conn)
     urls = set((await conn.scalars(select(_jobs.c.apply_url).where(_jobs.c.apply_url.is_not(None)))).all())
     keys = {posting_key(url) for url in urls} - {None}
-    employers = _Employers(Places(resolver), seen)
+    places = Places(resolver)
+    employers = _Employers(places, seen)
     linked = 0
     for row, company in sorted(waiting, key=lambda pair: pair[0].apply_url not in used):
-        posting = employers.posting(company, _stored_title(row), row.location_raw, row.apply_url,
+        posting = employers.posting(company, *_stored(row, places), row.apply_url,
                                     row.posted_at and row.posted_at.isoformat())
         if posting is None or posting.apply_url in urls or posting_key(posting.apply_url) in keys:
             continue
@@ -341,11 +378,11 @@ async def refresh_lists(
         open_jobs, gone = _Jobs(places), _Jobs(places)
         closed_urls = {row.apply_url for row in boards if row.status == dto.job_post_status.closed}
         for row in boards:
-            title, company = _stored_title(row), company_key(row.company_name, row.company_domain)
+            (title, location), company = _stored(row, places), company_key(row.company_name, row.company_domain)
             if row.status == dto.job_post_status.published:
-                open_jobs.add(company, title, row.location_raw, row.apply_url)
+                open_jobs.add(company, title, location, row.apply_url, (row.apply_url, location))
             elif row.closed_reason == "gone_from_board":
-                gone.add(company, title, row.location_raw, row.apply_url, row.closes_at)
+                gone.add(company, title, location, row.apply_url, row.closes_at)
         on_direct = _Jobs(places)
         employers = _Employers(places, seen or {})
         used = await _used(conn)
@@ -359,21 +396,29 @@ async def refresh_lists(
         direct_keys: set[tuple[str, str]] = set()
         direct: dict[str, JobListing] = {}
         replaced: set[str] = set()
-        copies: dict[tuple[str, Title], dict[str, lists.Listed]] = defaultdict(dict)
+        copies: dict[tuple[str, Title], dict[str, tuple[lists.Listed, str | None]]] = defaultdict(dict)
+        takes: dict[str, str] = {}
         for job in sorted(found.jobs, key=lambda j: (ORDER.index(j.source), j.apply_url not in used)):
             url, company = job.apply_url, company_key(job.company, job.company_domain)
             if url in kept or url in replaced:
                 continue
-            title, location = read_title(job.title, job.student), _place(job)
+            title, location = places.read(job.title, _place(job), job.student)
             early = _level(job) in EARLY
-            listed_twice = job.source != "simplify" and (
-                posting_key(url) in direct_keys or on_direct.like(company, title, location, url, any_level=early)
-            )
-            if listed_twice or has(url) or open_jobs.like(company, title, location, url, any_level=early):
+            on_lists = [] if job.source == "simplify" else [
+                fit for name in {company, company_key(job.company)}
+                for fit in on_direct.like(name, title, location, url, any_level=early)
+            ]
+            fits = {*on_lists, *open_jobs.like(company, title, location, url, any_level=early)}
+            listed_twice = job.source != "simplify" and posting_key(url) in direct_keys
+            if listed_twice or has(url) or fits:
                 replaced.add(url)
+                if job.source == "jobright" and url in used and len(fits) == 1:
+                    [(link, place)] = fits
+                    if link not in used and link not in takes.values() and places.surely_agree(location, place):
+                        takes[url] = link
             elif job.source != "jobright":
                 kept[url] = job
-                on_direct.add(company, title, location, url, early=early)
+                on_direct.add(company, title, location, url, (url, location), early=early)
                 direct_keys.add(posting_key(url) or (url, ""))
             elif posting := employers.posting(company, title, location, url, job.posted_at):
                 replaced.add(url)
@@ -391,7 +436,7 @@ async def refresh_lists(
                      for closed in gone.like(company, title, location, url, any_level=False)):
                 replaced.add(url)
             else:
-                copies[company, title][url] = job
+                copies[company, title][url] = (job, location)
         summary["direct"] = len(direct)
         summary["duplicates"] = len(replaced) - len(direct)
 
@@ -404,6 +449,8 @@ async def refresh_lists(
                 replaced |= {job.apply_url for job in group} - keep.keys()
         kept = without_old(kept, {row.apply_url for row in rows}, window_opens())
         summary["kept"] = len(kept)
+        moved = await _take_links(conn, {url: link for url, link in takes.items() if link in kept or link in urls})
+        used = (used - moved.keys()) | set(moved.values())
 
         links = [listing.apply_url for listing in direct.values()]
         held = set((await conn.scalars(select(_jobs.c.apply_url).where(_jobs.c.apply_url.in_(links)))).all())
@@ -428,7 +475,7 @@ async def refresh_lists(
                 row.apply_url for row in mine
                 if row.apply_url in replaced or has(row.apply_url)
                 or open_jobs.like(company_key(row.company_name, row.company_domain),
-                                  _stored_title(row), row.location_raw, row.apply_url,
+                                  *_stored(row, places), row.apply_url,
                                   any_level=row.experience_level in EARLY)
             ]
             gone_urls = [row.apply_url for row in mine

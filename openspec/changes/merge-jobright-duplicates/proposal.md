@@ -1,0 +1,26 @@
+# Merge Jobright's copies of jobs another list has
+
+## Why
+
+Raymond had one Loop job twice in the Tracker: "AI Software Engineer New Grad" from Simplify, with the employer's link, and "2027 New Grad / AI Software Engineer (NY)" from Jobright, which opens jobright.ai first. Four causes:
+
+- A title ending in the posting's city, a length ("4 Months"), "I" for "1" or "Engineering" for "Engineer" in an internship made two jobs.
+- A company paired to its board by website (JLL, Rocket Lab) no longer matched its own plain name on the other lists.
+- Once any user saved or applied to a Jobright job, it stayed open beside the employer's copy, for everyone.
+- Loop's own job board was not in the catalog.
+
+Jobright's public page does not name the employer's link (checked 2026-12-31: it needs a sign-in), so HireLoop still finds it on the other lists and the employers' boards.
+
+## What Changes
+
+- Those title differences no longer make two jobs.
+- A Jobright job is also compared by its plain company name with the other lists' jobs, and seven more company names are paired.
+- A Jobright job a user works with takes the link of the one copy that fits, and keeps its id, application and documents. The unused copy closes.
+- Loop's Rippling board joins the catalog. It lists the three New Grad jobs Jobright named.
+
+Measured on the lists of 2026-12-31 (13,498 Jobright jobs from two weeks): 209 match another list's job, up from 160, and none of the 160 is lost.
+
+## Impact
+
+- `backend/app/scraper/same_job.py`, `lists.py`, `backend/app/services/location_resolver.py`, `scraper/boards.csv`. No migration, no new request.
+- Two copies the same user already saved or applied to both stay: joining two applications is the user's choice.
