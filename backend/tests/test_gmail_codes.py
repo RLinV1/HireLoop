@@ -604,10 +604,11 @@ async def test_an_app_password_never_reads_codes(database, key, inbox, monkeypat
     assert not inbox.seen
 
 
-async def test_checks_are_capped(oauth, inbox):  # noqa: F811
+async def test_checks_are_capped(oauth, inbox, database, monkeypatch):  # noqa: F811
     me = uuid.uuid4()
+    monkeypatch.setattr(routes.code_checks, "limit", 2)
     async with _fake(me, _row(me)) as client:
-        for _ in range(120):
+        for _ in range(2):
             assert (await _ask(client, me)).status_code == 200
         answer = await _ask(client, me)
     assert answer.status_code == 429

@@ -273,6 +273,7 @@ class Settings(BaseSettings):
     fill_event_daily_cap: int = 2000
     # Jobs a student added from a form HireLoop doesn't list (KAN-515): one per form they ask their Claude to write for.
     added_job_daily_cap: int = 50
+    imported_job_daily_cap: int = 500
     # Notice emails the extension asks for (routers/gmail.py): about one per application, so a
     # stolen extension token can't make the applicant's own Gmail send without end.
     gmail_notice_daily_cap: int = 100

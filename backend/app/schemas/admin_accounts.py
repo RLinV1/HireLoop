@@ -59,6 +59,27 @@ class AdminStats(BaseModel):
     systems: list[AdminSystem]
 
 
+AdminActionKind = Literal[
+    "made_admin", "revoked_admin", "deleted_account", "approved_request", "declined_request"
+]
+
+
+class AdminAction(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    admin_email: str
+    action: AdminActionKind
+    account_email: str
+    created_at: datetime.datetime
+
+
+class AdminActions(BaseModel):
+    actions: list[AdminAction]
+    total: int
+    page_size: int
+
+
 class AdminFlag(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -660,11 +660,12 @@
   let submitFor = false;
   let handsOff = false;
   let recount = null;
-  const unread = (results) => (handsOff ? ns.questionButton.holdsGaps(results) : ns.questionButton.holdsWritten(results));
+  const odd = (results) => ns.questionButton.holdsOdd(results, pageText);
+  const unread = (results) => (handsOff ? ns.questionButton.holdsGaps(results) || odd(results) : ns.questionButton.holdsWritten(results));
 
   function whyWaits(results) {
     if (ns.submit.blocked(document, handsOff) === "bot_check") return "submit_captcha";
-    if (unread(results)) return "submit_answers";
+    if (unread(results)) return handsOff && odd(results) ? "submit_odd" : "submit_answers";
     return results.some((r) => r.preset) ? "submit_prefilled" : null;
   }
 

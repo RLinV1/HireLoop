@@ -38,10 +38,10 @@ POST   /site-accounts/sign-in         SignInPage -> [SiteAccountSecret]: the
                                       form; stamps last_filled_at.
 
 Reveal limits and audit: every answer that holds a password counts against a
-per-student, in-process cap (429 with Retry-After) and writes a row to
+per-student cap (services/shared_limit.py) (429 with Retry-After) and writes a row to
 site_account_reveals (who, which account, which route, web or extension).
 GET .../password (the web app's Show) gets 30 per 10 minutes. The extension's
-for-page and sign-in fills share a separate, higher budget (REVEAL_LIMITS).
+for-page and sign-in fills share a separate, higher budget (REVEALS).
 GET /site-accounts lists each account's last_revealed_at.
 
 Applicant accounts only (403). Every answer that holds a password is sent
@@ -50,11 +50,8 @@ an address that isn't https (http only for this computer).
 """
 
 import logging
-import math
 import re
-import time
 import uuid
-from collections import defaultdict, deque
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, select
@@ -80,6 +77,7 @@ from app.schemas.site_accounts import (
     TypedSignIn,
 )
 from app.services import site_secrets
+from app.services.shared_limit import SharedLimit
 
 logger = logging.getLogger(__name__)
 
@@ -90,28 +88,17 @@ BARE_HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9
 
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 
-# Reveal cap, per student and budget: (requests, seconds). In-process, so it
-# resets on restart and is per worker; it slows a stolen token, it is not a
+# Reveal cap, per student and budget: it slows a stolen token, it is not a
 # lock. The web "Show" is human-paced; a fill is one request per form page.
-REVEAL_WINDOW = 600
-REVEAL_LIMITS = {"web": 30, "fill": 150}
-_reveal_hits: dict[tuple[uuid.UUID, str], deque[float]] = defaultdict(deque)
+REVEALS = {
+    "web": SharedLimit("reveal-web", 30, 600, "password reveals"),
+    "fill": SharedLimit("reveal-fill", 150, 600, "password reveals"),
+}
 
 
-def _spend_reveal(applicant_id: uuid.UUID, budget: str) -> None:
+async def _spend_reveal(applicant_id: uuid.UUID, budget: str) -> None:
     """Counts one reveal against the student's budget, or raises 429."""
-    now = time.monotonic()
-    hits = _reveal_hits[(applicant_id, budget)]
-    while hits and now - hits[0] >= REVEAL_WINDOW:
-        hits.popleft()
-    if len(hits) >= REVEAL_LIMITS[budget]:
-        wait = max(1, math.ceil(REVEAL_WINDOW - (now - hits[0])))
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Too many password reveals. Try again in a few minutes.",
-            headers={"Retry-After": str(wait)},
-        )
-    hits.append(now)
+    await REVEALS[budget].begin(str(applicant_id))
 
 
 def _client_kind(request: Request) -> str:
@@ -250,7 +237,7 @@ async def reveal(
     applicant_id = _applicant(account)
     key = _key()
     row = await _own(session, applicant_id, account_id)
-    _spend_reveal(applicant_id, "web")
+    await _spend_reveal(applicant_id, "web")
     password = _secret(key, row).password
     _audit(session, request, applicant_id, [row], "password")
     await session.commit()
@@ -318,7 +305,7 @@ async def for_page(
     applicant_id = _applicant(account)
     key = _key()
     site = _site(body.url)
-    _spend_reveal(applicant_id, "fill")
+    await _spend_reveal(applicant_id, "fill")
     response.headers.update(NO_STORE)
 
     existing = list(
@@ -425,7 +412,7 @@ async def sign_in(
     applicant_id = _applicant(account)
     key = _key()
     site = _site(body.url)
-    _spend_reveal(applicant_id, "fill")
+    await _spend_reveal(applicant_id, "fill")
     response.headers.update(NO_STORE)
     rows = list(
         await session.scalars(

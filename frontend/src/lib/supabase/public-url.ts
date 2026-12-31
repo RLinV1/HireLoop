@@ -1,3 +1,5 @@
+import { publicSetting } from "../public-settings.ts";
+
 /**
  * A Supabase URL the browser is sent to (an OAuth provider's start, built by
  * signInWithOAuth on NEXT_PUBLIC_SUPABASE_URL), at the address a browser can
@@ -8,7 +10,7 @@
  */
 export function supabaseUrlForBrowser(
   url: string,
-  internal = process.env.NEXT_PUBLIC_SUPABASE_URL,
+  internal = publicSetting("NEXT_PUBLIC_SUPABASE_URL"),
   pub = process.env.SUPABASE_PUBLIC_URL,
 ): string {
   const from = internal?.replace(/\/+$/, "");
@@ -29,7 +31,7 @@ export function supabaseUrlForBrowser(
  */
 export function supabaseUrlForServer(
   url: string,
-  internal = process.env.NEXT_PUBLIC_SUPABASE_URL,
+  internal = publicSetting("NEXT_PUBLIC_SUPABASE_URL"),
   pub = process.env.SUPABASE_PUBLIC_URL,
 ): string {
   return supabaseUrlForBrowser(url, pub, internal);

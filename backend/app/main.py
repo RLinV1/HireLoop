@@ -78,7 +78,7 @@ from app.routers.uninstall_answers import router as uninstall_answers_router
 from app.routers.waitlist import router as waitlist_router
 from app.routers.writing_samples import router as writing_samples_router
 from app.schemas.extension_config import version_key
-from app.services import daily_caps, gmail_reading, local_models
+from app.services import daily_caps, gmail_reading, local_models, shared_limit
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +102,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await _load_local_model()
     # The connector's MCP server (KAN-377) answers only while this runs.
     with serving(get_settings().metrics_port):
-        async with connector.running(), gmail_reading.running():
+        async with connector.running(), gmail_reading.running(), shared_limit.running():
             yield
 
 

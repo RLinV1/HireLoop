@@ -333,18 +333,19 @@ what the account may do. It never hashes a password or signs a token. Read
 - **The website, the extension and the phone apps sign in through the API** (`routers/autofill.py`):
   `/autofill/session` proxies a password sign-in to Auth and `/autofill/session/logout`
   revokes the refresh token.
-- **Brakes on guessing use `app/services/rate_limit.py`** (`FailedAttempts`):
-  a sliding window per key, a 429 with `Retry-After` from `.check()`, and
-  `.reset()` for tests. In use: `/autofill/session` (5 failures per email per
-  15 minutes, 30 per client address; the web server names the browser in
-  `x-workit-client-ip`) and `PUT /applicants/{id}/gmail/app-password`
-  (5 Gmail refusals per applicant per 10 minutes; each try logs in to Gmail
-  from the server's address). Count only real failures, never a 503. Call
-  `.check()` then `.begin()` with no `await` between, and `.forgive()` the try
-  when it was not refused (it worked, or never reached the other side): a
-  `.failed()` after the `await` lets tries sent at once all pass. The state
-  is **per process** and resets on restart: fine for the single-API
-  self-hosted stack, wrong if the API ever runs as several workers. Keep the
+- **Brakes on guessing use `app/services/shared_limit.py`** (`SharedLimit`): a
+  sliding window per key in the `limited_tries` table, so a restart keeps the
+  count and every API process shares it. The key is stored as a hash, and a
+  timer clears expired rows. In use: `/autofill/session` (5 failures per email
+  per 15 minutes, 30 per client address; the web server names the browser in
+  `x-workit-client-ip`), `PUT /applicants/{id}/gmail/app-password` (5 Gmail
+  refusals per applicant per 10 minutes; each try logs in to Gmail from the
+  server's address), Gmail code checks and password reveals. Count only real
+  failures, never a 503: `begin()` counts the try or answers 429 before it is
+  made, and `forgive()` takes it back when it was not refused (it worked, or
+  never reached the other side). Counting after the answer lets tries sent at
+  once all pass. `rate_limit.py` (`FailedAttempts`) is per process and resets
+  on restart: only for public forms, never for a password or a code. Keep the
   per-address cap wide: callers behind one NAT share an address, and so does
   everyone behind a proxy that `FORWARDED_ALLOW_IPS` leaves out. Auth's own
   limits are set in `selfhost/docker-compose.yml`.

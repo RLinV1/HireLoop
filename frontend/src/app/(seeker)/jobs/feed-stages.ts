@@ -2,8 +2,9 @@
  * Which jobs the Jobs page shows, by their application's stage (KAN-217).
  * A saved job, an in progress one and an applied one (or any stage after
  * applied) live on the Tracker, so the feed, /search and the rail beside a job leave
- * them out, as `GET /jobs` does (`JobFilters.tracked_by`). A job auto apply
- * holds (queued, needs you, skipped) stays.
+ * them out, as `GET /jobs` does (`JobFilters.tracked_by`). A job marked Not
+ * Interested (skipped) is gone too. A job auto apply holds (queued, needs
+ * you) stays.
  *
  * The server's list is right as of its render. What the seeker changes after
  * it (a Save, its Undo, Did You Apply?, Auto Apply) is a `StageChange` the
@@ -23,9 +24,9 @@ import { hasApplied } from "../applied.ts";
 export type StageChange = { stage: ApplicationStage | null; at: number };
 
 /** Whether a job with this stage is off the Jobs page: saved, in progress,
- *  or applied and after. */
+ *  skipped, or applied and after. */
 export function leavesFeed(stage: ApplicationStage | null | undefined): boolean {
-  return stage === "saved" || stage === "in_progress" || hasApplied(stage);
+  return stage === "saved" || stage === "in_progress" || stage === "skipped" || hasApplied(stage);
 }
 
 /** The stages a list drawn at `drawnAt` should show: what it was drawn with,

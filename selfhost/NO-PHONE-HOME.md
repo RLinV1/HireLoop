@@ -15,8 +15,8 @@ script.
 | Links in emails and the allowed link host for notices | `http://localhost:3000`                          | `WEB_URL` (backend)                              |
 | The From address of alert emails                      | Empty, so no email is sent                       | `SES_FROM_EMAIL` (backend)                       |
 | The page-fetch User-Agent                             | `HireLoop-BriefCheck/1.0`, no project host in it | none                                             |
-| The share-card base address                           | `http://localhost:3000`                          | `NEXT_PUBLIC_SITE_URL` (build time)              |
-| The "Add to Chrome" link                              | `/extension-setup` on your own site              | `NEXT_PUBLIC_EXTENSION_INSTALL_URL` (build time) |
+| The share-card base address                           | `http://localhost:3000`                          | `SITE_URL`                                       |
+| The "Add to Chrome" link                              | `/extension-setup` on your own site              | `EXTENSION_INSTALL_URL`                          |
 
 ## Third parties the app can still contact
 

@@ -226,7 +226,7 @@ async def test_a_refused_login_stores_nothing(database, key, smtp):
 
 async def test_repeated_refused_logins_answer_429(database, key, smtp, monkeypatch):
     from app.routers import gmail as routes
-    monkeypatch.setattr(routes, "failed_app_passwords", routes.FailedAttempts(limit=2, window_seconds=600))
+    monkeypatch.setattr(routes.failed_app_passwords, "limit", 2)
     applicant_id = await _seed(database)
     url = f"/applicants/{applicant_id}/gmail/app-password"
     wrong = {"address": "sam@gmail.com", "app_password": "wrongwrongwrongw"}
@@ -240,7 +240,7 @@ async def test_repeated_refused_logins_answer_429(database, key, smtp, monkeypat
 
 async def test_app_passwords_tried_at_once_cannot_all_pass_the_brake(database, key, monkeypatch):
     from app.routers import gmail as routes
-    monkeypatch.setattr(routes, "failed_app_passwords", routes.FailedAttempts(limit=2, window_seconds=600))
+    monkeypatch.setattr(routes.failed_app_passwords, "limit", 2)
     tried = 0
     held = asyncio.Event()
 
@@ -256,7 +256,7 @@ async def test_app_passwords_tried_at_once_cannot_all_pass_the_brake(database, k
     wrong = {"address": "sam@gmail.com", "app_password": "wrongwrongwrongw"}
     async with _client(applicant_id) as c:
         tries = [asyncio.create_task(c.put(url, json=wrong)) for _ in range(5)]
-        await asyncio.sleep(0.2)
+        await asyncio.sleep(1)
         held.set()
         codes = sorted(r.status_code for r in await asyncio.gather(*tries))
     assert codes == [400, 400, 429, 429, 429]
@@ -265,13 +265,14 @@ async def test_app_passwords_tried_at_once_cannot_all_pass_the_brake(database, k
 
 async def test_an_app_password_with_no_key_counts_no_refusal(database, smtp, monkeypatch):
     from app.routers import gmail as routes
-    monkeypatch.setattr(routes, "failed_app_passwords", routes.FailedAttempts(limit=1, window_seconds=600))
+    monkeypatch.setattr(routes.failed_app_passwords, "limit", 1)
     monkeypatch.setattr(get_settings(), "gmail_encryption_key", "")
     applicant_id = await _seed(database)
     url = f"/applicants/{applicant_id}/gmail/app-password"
     async with _client(applicant_id) as c:
         assert (await c.put(url, json={"address": "sam@gmail.com", "app_password": PASSWORD})).status_code == 503
-    assert not routes.failed_app_passwords.blocked(str(applicant_id))
+    async with database() as s:
+        assert await s.scalar(text("SELECT count(*) FROM limited_tries")) == 0
 
 
 async def test_no_key_answers_503(database, smtp, monkeypatch):

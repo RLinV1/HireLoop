@@ -11,9 +11,11 @@ from app.deps import get_admin, get_owner, is_owner, listed
 from app.models.profiles import Applicant_Profile
 from app.models.waitlist import Waitlist_Entry
 from app.queries import admin_accounts as accounts
-from app.queries import feedback, waitlist
+from app.queries import admin_actions, feedback, waitlist
 from app.routers.auth import erase_account
 from app.schemas.admin_accounts import (
+    AdminAction,
+    AdminActions,
     AdminCounts,
     AdminFlag,
     AdminStats,
@@ -54,6 +56,20 @@ async def admin_stats(
 ) -> AdminStats:
     by_day, systems = await accounts.read_stats(db, days)
     return AdminStats(**await accounts.count_now(db), days=by_day, systems=systems)
+
+
+@router.get("/actions", response_model=AdminActions)
+async def list_admin_actions(
+    page: int = Query(1, ge=1, le=10_000),
+    _owner: AuthenticatedAccount = Depends(get_owner),
+    db: AsyncSession = Depends(get_session),
+) -> AdminActions:
+    rows, total = await admin_actions.list_actions(db, page)
+    return AdminActions(
+        actions=[AdminAction.model_validate(row) for row in rows],
+        total=total,
+        page_size=admin_actions.PAGE_SIZE,
+    )
 
 
 @router.get("/users", response_model=AdminUsers)
@@ -109,6 +125,8 @@ async def set_admin(
     db: AsyncSession = Depends(get_session),
 ) -> None:
     target = await _target(db, account_id)
+    if target.is_admin != body.is_admin:
+        await admin_actions.record(db, owner, "made_admin" if body.is_admin else "revoked_admin", target.email)
     target.is_admin = body.is_admin
     await db.commit()
     logger.info("Admin %s set is_admin=%s on %s", owner.id, body.is_admin, account_id)
@@ -125,10 +143,13 @@ async def delete_user(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Delete your own account in Settings.")
     if target.is_admin and not is_owner(admin):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the main admin can delete another admin.")
+    email = target.email
     async with get_sessionmaker()() as now:
-        await waitlist.drop_request(now, target.email)
+        await waitlist.drop_request(now, email)
         await now.commit()
     await erase_account(account_id)
+    await admin_actions.record(db, admin, "deleted_account", email)
+    await db.commit()
     logger.info("Admin %s deleted account %s", admin.id, account_id)
 
 
@@ -181,6 +202,7 @@ async def decline_request(
     if row is not None and row.status == "unconfirmed":
         removed = WaitlistEntry.model_validate(row).model_copy(update={"status": "declined"})
         await db.delete(row)
+        await admin_actions.record(db, admin, "declined_request", removed.email)
         await db.commit()
         return removed
     entry = WaitlistEntry.model_validate(await _decide(db, entry_id, "declined", admin))
@@ -203,4 +225,6 @@ async def _decide(
         entry.decided_at = datetime.datetime.now(datetime.UTC)
         entry.decided_by = admin.id
         entry.emailed_at = None
+        action = "approved_request" if decision == "approved" else "declined_request"
+        await admin_actions.record(db, admin, action, entry.email)
     return entry

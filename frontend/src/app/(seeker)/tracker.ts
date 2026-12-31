@@ -133,6 +133,7 @@ export type Application = {
   /** The student's own day to apply by, a bare date (KAN-429); null while
    *  none is set. */
   applyBy?: string | null;
+  notes?: string;
   /** When its job posting stops taking applications, an instant, where the
    *  posting says (a company's own job; a scraped one rarely does). */
   closesAt?: string | null;

@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TextLink } from "@/components/ui/text-link";
 import { Logo } from "@/components/logo";
+import { publicSetting } from "@/lib/public-settings";
 import { latestExtension } from "@/lib/update-check";
 
 import { ExtensionStatus } from "./extension-status";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
   description: "How to add the HireLoop extension to Chrome and fill your first application.",
 };
 
-const STORE_URL = process.env.NEXT_PUBLIC_EXTENSION_INSTALL_URL;
+const STORE_URL = publicSetting("NEXT_PUBLIC_EXTENSION_INSTALL_URL");
 
 type Step = { title: string; body: ReactNode };
 
