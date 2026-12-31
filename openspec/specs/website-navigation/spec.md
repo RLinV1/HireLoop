@@ -45,20 +45,6 @@ Home SHALL show the applicant's photo, name, email, phone, location and a link, 
 - **WHEN** the profile fails to load
 - **THEN** the card says so and the rest of Home still shows
 
-### Requirement: Home fits one screen on a computer
-
-On a page area at least 1280 pixels wide and 800 pixels tall, Home SHALL show its numbers, top matches, profile and activity without scrolling. On a taller one it SHALL show more top matches, up to eight, where they fit.
-
-#### Scenario: A computer window
-
-- **WHEN** an applicant with five matches opens Home in a 1280 by 800 page area
-- **THEN** every part of Home is visible without scrolling
-
-#### Scenario: A tall window
-
-- **WHEN** an applicant with eight matches opens Home in a window 1000 pixels tall
-- **THEN** all eight show and the page still does not scroll
-
 ### Requirement: Tabs that head a page look like separate tabs
 
 A row of tabs that heads a page SHALL show a divider between tabs, a line under the row, and a bar under the open tab, with nothing covering them.
@@ -141,3 +127,23 @@ plain English, the first as its headline.
 
 - **WHEN** the user opens the slide-out menu on a phone and presses What's New
 - **THEN** the menu closes and the same window opens with the list under the picked release
+
+### Requirement: Home puts matches beside the profile and activity below
+
+On a computer, Home SHALL show its numbers, then top matches beside a profile card of the same height, then activity across the full width. It SHALL show five top matches, and up to eight where the window is tall enough to show them and activity without scrolling.
+
+#### Scenario: A computer window
+- **WHEN** an applicant with five matches opens Home in a page area 1280 pixels wide
+- **THEN** all five matches show beside the profile, the two cards end at the same height, and activity is under both
+
+### Requirement: Home's activity shows a readable year
+
+Home's activity SHALL show its chart above a row of four numbers. The chart SHALL show as many recent weeks, ending today, as fit with each day at least about 12 pixels wide, up to a year. Its numbers SHALL cover the whole year.
+
+#### Scenario: A computer
+- **WHEN** Home opens in a page area 1280 pixels wide
+- **THEN** the chart shows the whole year across the card, with the four numbers under it
+
+#### Scenario: A phone
+- **WHEN** Home opens on a phone 390 pixels wide
+- **THEN** the chart shows about the last 26 weeks, and Past Year still counts every application of the year

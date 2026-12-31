@@ -2,9 +2,8 @@ import Charts
 import HireLoopCore
 import SwiftUI
 
-/// The Auto Apply tab: the two choices of the website's Settings > Auto
-/// Apply (both on until the user turns them off), then the statistics,
-/// which used to be a tab of their own. One scrolling column.
+/// The Auto Apply tab: the switches of the website's Settings > Auto
+/// Apply, then the statistics, which used to be a tab of their own. One scrolling column.
 struct AutoApplyView: View {
     @Bindable var model: AppModel
 
@@ -14,13 +13,12 @@ struct AutoApplyView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 12) {
                         if let settings = model.autoApply {
-                            Choice(
-                                title: "Submit for me",
-                                line: "Submit a queued job's form once every field it needs is filled. Forms with a CAPTCHA or an account to make wait for you.",
-                                on: settings.submitForMe,
-                                id: "submit-for-me"
-                            ) { on in model.setAutoApply { $0.submitForMe = on } }
-                            .disabled(model.autoApplySaving)
+                            ForEach(AutoApplySwitch.allCases) { item in
+                                Choice(title: item.title, line: item.line, on: settings[item], id: item.id) { on in
+                                    model.setAutoApply(item, on: on)
+                                }
+                                .disabled(model.autoApplySaving)
+                            }
                         } else if model.autoApplyError == nil {
                             Text("Loading your settings…").foregroundStyle(Brand.muted)
                         }

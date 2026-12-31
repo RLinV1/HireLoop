@@ -1,0 +1,6 @@
+- **Measured on the live site, 2026-12-30:** 8,657 of 17,032 jobs open jobright.ai. About 1,850 Jobright jobs already open another link.
+- **Added:** 48 boards. They list 234 of the 254 Jobright jobs at those companies by title and city; the date and one-match rules can still refuse some. Eight name pairs.
+- **Not possible:** Lowe's, AAA, Domino's, State Farm and others forbid automated reading in robots.txt. Kroger's and Walgreens' boards are too large for the reader. These keep the Jobright link.
+- **Not found:** The Altitude Group, Jackson Hewitt, Public Storage and most small companies: their careers pages name no hiring system HireLoop reads.
+- **Not proved by a read:** the Albertsons, Dollar Tree and Intermountain pairs; their boards were too slow to finish. They are paired by website.
+- **Left:** companies below the 300 biggest have one to three jobs each. Readers for Paycom, UKG, ADP and Dayforce would reach more.

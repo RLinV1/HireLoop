@@ -26,6 +26,11 @@ API key saved in Settings > AI Models is used first. The live site
 | `save_interview_prep` | write | Likely questions for one of them, each with the handles of your experiences that answer it. HireLoop shows your own words, never Claude's. |
 | `save_people_to_contact` | write | People Claude's own web search found at a company, each with the page that names them. They show under Possible Connections (`connections.md`). |
 
+Every write tool replaces what it saved before for the same form, job, run or
+company, so each one says it is destructive (`destructiveHint`). Claude may ask you
+before a save because of it. `backend/tests/test_connector_hints.py` pins every
+tool's hints: a new tool goes in one of its lists.
+
 The prompt **Answer my HireLoop questions** (`answer_my_hireloop_questions`)
 tells Claude how to work through them: facts only from your profile, the
 form's length limits, the job page treated as data, and questions it can't

@@ -139,6 +139,7 @@ class AutofillAnswers(BaseModel):
     involuntary_discharge: YesNo | None = None
     outside_work: YesNo | None = None
     criminal_record: YesNo | None = None
+    text_messages: YesNo | None = None
     # age, pay (dollars an hour), the EEO extras, interests and an X link
     age_18_or_over: YesNo | None = None
     expected_hourly_pay: HourlyPay | None = None

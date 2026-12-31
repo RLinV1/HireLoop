@@ -402,6 +402,10 @@ export function AICard({ initial }: { initial: AISettings }) {
                         <pre className="bg-surface rounded-control text-note mt-2 overflow-x-auto p-2">
                           docker compose -f selfhost/docker-compose.yml up -d ollama
                         </pre>
+                        <p className="text-note mt-2">
+                          To start it with the stack every time, set{" "}
+                          <code>COMPOSE_PROFILES=local-ai</code> in <code>selfhost/.env</code>.
+                        </p>
                       </>
                     ) : (
                       <p className="text-note mt-1">
