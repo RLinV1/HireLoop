@@ -199,6 +199,14 @@ async function worked(label, never = true, edit = () => {}) {
   return [document.getElementById("y").checked, document.getElementById("n").checked, r.status];
 }
 
+test("a saved answer for one site wins over the choice an older panel kept", () => {
+  const { doesForSite } = require("../src/content/profile.js");
+  const does = (saved, kept) => doesForSite({ answers: { workday_fill_skills: saved } }, "workday_fill_skills", kept);
+  assert.deepEqual([does(null, true), does(null, undefined), does(null, false)], [true, true, false]);
+  assert.deepEqual([does("yes", false), does("no", true)], [true, false]);
+  assert.equal(doesForSite({}, "workday_fill_skills", true), true);
+});
+
 test("worked here before is No only when the setting says so and no saved job is there", async () => {
   assert.deepEqual(await worked(WORKED), [false, true, "review"]);
   assert.deepEqual(await worked("Have you previously worked for Initech?"), [false, true, "review"]);

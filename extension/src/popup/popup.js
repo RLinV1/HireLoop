@@ -104,10 +104,13 @@ function draw(status) {
       web = null;
     }
     const ai = $("ai-link");
+    const answers = $("answers-link");
     const autoApply = $("auto-apply-link");
     if (web && (web.protocol === "https:" || web.protocol === "http:")) {
       link.href = new URL("/profile", web).href;
       link.hidden = false;
+      answers.href = new URL("/profile#section-answers-by-site", web).href;
+      answers.hidden = false;
       // Settings > AI Models: the local model and the Claude setup.
       ai.href = new URL("/settings/ai", web).href;
       ai.hidden = false;
@@ -117,6 +120,7 @@ function draw(status) {
     } else {
       link.hidden = true;
       ai.hidden = true;
+      answers.hidden = true;
       autoApply.hidden = true;
       emailUrl = "";
     }
@@ -407,19 +411,14 @@ $("open-link").addEventListener("click", (event) => {
 
 $("copy-code").addEventListener("click", () => copy($("code-value").textContent, () => getSelection().selectAllChildren($("code-value"))));
 
-const WORKDAY = /(^|\.)(myworkdayjobs|myworkdaysite|myworkday)\.com$/;
-function drawWorkday(address) {
-  $("workday-settings").hidden = !address || !WORKDAY.test(new URL(address).hostname);
-}
-
 const framed = window.top !== window;
-const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage(tabId) { say(""); resetCode(tabId); }, page: drawWorkday });
+const showReviews = sidebar({ framed, say, send, fill: fillTab, allow: requestAccess, resetPage(tabId) { say(""); resetCode(tabId); } });
 window.addEventListener("focus", refreshEmail);
 document.addEventListener("visibilitychange", refreshEmail);
 $("settings").addEventListener("click", refreshEmail);
 
 const CHOICES = {
-  "answer-on-fill": "answerOnFill", "overwrite-site": "overwriteSite", "tick-agreements": "tickAgreements", "never-worked-here": "neverWorkedHere", "workday-skills": "workdaySkills",
+  "answer-on-fill": "answerOnFill", "overwrite-site": "overwriteSite", "tick-agreements": "tickAgreements",
 };
 chrome.storage.local.get([...Object.values(CHOICES), "appearance"]).then((kept) => {
   for (const [id, name] of Object.entries(CHOICES)) $(id).checked = kept[name] !== false;

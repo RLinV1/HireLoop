@@ -198,9 +198,13 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    `chrome://extensions/shortcuts`).
    Pick the panel's **Appearance** in its Settings: System (the default, the
    same as this computer), Light or Dark.
-   Beside a Workday page, Settings also has **Answer No to Have You Worked Here
-   Before?** and **Fill In My Skills**, both on by default. A field marked red
-   turns green as soon as you answer it.
+   Answers that apply to one site only are in HireLoop, on My Profile >
+   Application Answers > **By Site**. Workday has two, both on until you pick
+   No: answer No to "Have you worked here before?" and fill in your skills. An
+   answer saved there wins over the switch an older version of the extension
+   kept in this panel. Each answer to a question has an **Edit** link in the
+   panel that opens the place in HireLoop where you change it. A field marked
+   red turns green as soon as you answer it.
    To have it on top of the page instead, open **Settings** and pick **On top
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on

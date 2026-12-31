@@ -843,7 +843,7 @@
       if (d.filled && d.required) return heldAnswer(d);
       if (!d.filled && facts.never_worked_here && m.via !== "other-person" && LIST_ANSWERS.has(d.kind) && asksWorkedHere(d.label, facts.past_employers)) {
         const r = await fillOne(d, { ...m, key: "worked_here" }, { ...facts, worked_here: "no" }, ctx);
-        if (r.status === "filled") return { ...r, status: "review", reason: "Answered No, as set in Settings: change it if you have worked here" };
+        if (r.status === "filled") return { ...r, key: "worked_here", status: "review", reason: "Answered No, as set in HireLoop: change it if you have worked here" };
       }
       return d.required ? { status: "needs", reason: BLANK_REASONS[m.via] || "Required, and not in your saved data" } : { status: "unmatched" };
     }

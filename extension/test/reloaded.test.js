@@ -36,7 +36,7 @@ test("a panel left on a page after a reload says so and throws nothing", async (
   await tick();
   gone = true;
   delete window.chrome.runtime.id;
-  for (const id of ["tick-agreements", "workday-skills", "place-page", "sign-out", "claude-copy"]) window.document.getElementById(id).click();
+  for (const id of ["tick-agreements", "overwrite-site", "place-page", "sign-out", "claude-copy"]) window.document.getElementById(id).click();
   assert.deepEqual(JSON.parse(JSON.stringify(await window.opts.send({ type: "status" }))), { ok: false, error: "HireLoop was updated. Reload this page to use it again." });
   await tick();
   process.off("unhandledRejection", onReject);
