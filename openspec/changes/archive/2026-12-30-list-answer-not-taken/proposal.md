@@ -1,0 +1,300 @@
+## Why
+
+On a Workday form, "Are you at least 18 years old?" was listed as filled with Yes while the page still said Select One. The check for answers a page drops covered text boxes and search lists, but not list buttons, which Workday uses.
+
+## What Changes
+
+- -
+-  
+- A
+- f
+- t
+- e
+- r
+-  
+- a
+-  
+- f
+- i
+- l
+- l
+- ,
+-  
+- a
+-  
+- l
+- i
+- s
+- t
+-  
+- b
+- u
+- t
+- t
+- o
+- n
+-  
+- t
+- h
+- a
+- t
+-  
+- s
+- t
+- i
+- l
+- l
+-  
+- s
+- h
+- o
+- w
+- s
+-  
+- i
+- t
+- s
+-  
+- p
+- l
+- a
+- c
+- e
+- h
+- o
+- l
+- d
+- e
+- r
+-  
+- g
+- e
+- t
+- s
+-  
+- t
+- h
+- e
+-  
+- a
+- n
+- s
+- w
+- e
+- r
+-  
+- o
+- n
+- c
+- e
+-  
+- m
+- o
+- r
+- e
+- .
+- 
+
+- -
+-  
+- I
+- f
+-  
+- i
+- t
+-  
+- s
+- t
+- i
+- l
+- l
+-  
+- d
+- o
+- e
+- s
+-  
+- n
+- o
+- t
+-  
+- t
+- a
+- k
+- e
+- ,
+-  
+- t
+- h
+- e
+-  
+- q
+- u
+- e
+- s
+- t
+- i
+- o
+- n
+-  
+- i
+- s
+-  
+- l
+- i
+- s
+- t
+- e
+- d
+-  
+- a
+- s
+-  
+- n
+- e
+- e
+- d
+- i
+- n
+- g
+-  
+- t
+- h
+- e
+-  
+- p
+- e
+- r
+- s
+- o
+- n
+-  
+- a
+- n
+- d
+-  
+- i
+- t
+- s
+-  
+- l
+- i
+- s
+- t
+-  
+- i
+- s
+-  
+- c
+- l
+- o
+- s
+- e
+- d
+- .
+-  
+- A
+- u
+- t
+- o
+-  
+- A
+- p
+- p
+- l
+- y
+-  
+- t
+- h
+- e
+- n
+-  
+- d
+- o
+- e
+- s
+-  
+- n
+- o
+- t
+-  
+- s
+- u
+- b
+- m
+- i
+- t
+-  
+- t
+- h
+- e
+-  
+- f
+- o
+- r
+- m
+- .
+- 
+
+- -
+-  
+- A
+-  
+- b
+- u
+- t
+- t
+- o
+- n
+-  
+- t
+- h
+- a
+- t
+-  
+- s
+- h
+- o
+- w
+- s
+-  
+- i
+- t
+- s
+-  
+- a
+- n
+- s
+- w
+- e
+- r
+-  
+- l
+- a
+- t
+- e
+-  
+- i
+- s
+-  
+- n
+- o
+- t
+-  
+- p
+- i
+- c
+- k
+- e
+- d
+-  
+- t
+- w
+- i
+- c
+- e
+- .
+
+## Impact
+
+Extension only: `fill.js`. Port sync: Android, iOS, Windows and Mac have no form filling, so nothing to change.
