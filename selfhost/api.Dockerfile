@@ -5,7 +5,7 @@
 # secret `extra_ca` (EXTRA_CA_FILE in selfhost/.env does it for compose);
 # each step that downloads trusts it. It is also added to the image's trust
 # store, so the running api and jobs containers work behind the same proxy.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # Sourced by every RUN that downloads: trusts /run/secrets/extra_ca if given.
 ENV CA_HOOK='if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca PIP_CERT=/run/secrets/extra_ca; fi'
