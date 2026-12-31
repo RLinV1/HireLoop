@@ -13,7 +13,8 @@ import type { JobType, WorkStyle } from "./data";
  * ?posted_within= (days), ?min_pay= and ?max_pay= with ?pay_per= (hour or
  * year, a range either end of which may be open), ?start_term= (seasons,
  * "summer-2027", repeated), ?visa= (sponsors) and
- * ?auto_apply=true (only job postings auto apply can fill).
+ * ?auto_apply=true (only job postings auto apply can fill) and
+ * ?ai_training=true (AI training gigs too, which are hidden without it).
  *
  * READING DROPS WHAT THE API WOULD REFUSE. A value outside the options, a
  * malformed place or a 61st one is left out here rather than sent on, so a
@@ -55,6 +56,7 @@ export type FeedFilters = {
    *  system auto apply fills (Greenhouse for now; the API decides, from
    *  `backend/app/auto_apply/hosts.py`). False shows every job posting. */
   autoApply: boolean;
+  aiTraining: boolean;
 };
 
 export const NO_FILTERS: FeedFilters = {
@@ -72,6 +74,7 @@ export const NO_FILTERS: FeedFilters = {
   startTerms: [],
   visa: null,
   autoApply: false,
+  aiTraining: false,
 };
 
 /* Each facet's options, in the words ./format prints on the cards, so a
@@ -181,6 +184,7 @@ export const FILTER_KEYS = [
   "start_term",
   "visa",
   "auto_apply",
+  "ai_training",
 ] as const;
 
 /** The API's ceiling on ?location= (routers/jobs.py) and its code shape. */
@@ -313,6 +317,7 @@ export function readFilters(params: Params): FeedFilters {
     visa: pick(params.visa, VISA_OPTIONS)[0] ?? null,
     // Only "true" turns it on: the one value the filter writes.
     autoApply: first(params.auto_apply) === "true",
+    aiTraining: first(params.ai_training) === "true",
   };
 }
 
@@ -337,6 +342,7 @@ export function filterEntries(filters: FeedFilters): [string, string][] {
     ...filters.startTerms.map((t): [string, string] => ["start_term", t]),
     ...(filters.visa != null ? [["visa", filters.visa] as [string, string]] : []),
     ...(filters.autoApply ? [["auto_apply", "true"] as [string, string]] : []),
+    ...(filters.aiTraining ? [["ai_training", "true"] as [string, string]] : []),
   ];
 }
 
@@ -487,6 +493,7 @@ export function facetsOn(filters: FeedFilters): number {
     f.startTerms.length,
     f.visa != null,
     f.autoApply,
+    f.aiTraining,
   ].filter(Boolean).length;
 }
 
