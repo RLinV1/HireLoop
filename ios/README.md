@@ -9,7 +9,8 @@ extension does the applying. Four tabs at the bottom:
   queue. Swipe left (or press the cross) to skip it, so it never comes back.
   **Undo** takes back the last swipe. The **Date Posted** chips (Past 24
   Hours, Past 3 Days, Past Week, Past 2 Weeks) and **Filters** (Location,
-  Role, Workplace, Job Type, Experience, Salary, Start Date, Sponsors Visas)
+  Role, Workplace, Job Type, Experience, Salary, Start Date, Sponsors Visas,
+  Show AI Training Gigs)
   narrow the deck the way the Jobs
   page's filters do.
 - **Auto Apply**: the two switches of the website's Settings >
