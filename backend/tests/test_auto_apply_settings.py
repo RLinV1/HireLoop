@@ -176,7 +176,7 @@ async def test_a_job_that_ends_another_way_leaves_the_bell(student, database, en
     await client.post(f"{me}/applications", json={"job_id": job})
     await client.put(f"{me}/applications/{job}/fill", json={"state": "needs_you"})
     if ends == "applied":
-        res = await client.post(f"/applications/{job}/applied")
+        res = await client.post(f"/jobs/{job}/applied")
     elif ends == "tracker":
         res = await client.put(f"{me}/applications/{job}/stage", json={"stage": "applied"})
     elif ends == "removed":
