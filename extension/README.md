@@ -503,6 +503,12 @@ page:
 A box you typed in, or a list, radio button, checkbox or Yes/No button you
 chose while a fill was running, is left as you set it.
 
+A radio or checkbox question counts as required when its question, or the
+element around it, carries a star (one hidden from screen readers too) or
+`aria-required` (`requiredGroup` in `src/content/scan.js`). Without that,
+Workday's required Yes/No questions were listed under **Optional fields left
+blank**. The search stops at another question's box, so its star never counts.
+
 Filling a tab yourself (**Fill**) never moves it to another page.
 
 Workday's sign-in page (`/login?redirect=...`) counts as the job page it leads
