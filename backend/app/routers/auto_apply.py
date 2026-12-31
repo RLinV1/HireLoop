@@ -192,6 +192,7 @@ from app.schemas.applications import (
     QueueCounts,
     QueueRequest,
     SavedAnswer,
+    StageRow,
     WrittenAnswer,
     WrittenQuestions,
 )
@@ -264,6 +265,16 @@ async def list_applications(
     return await pipeline.list_applications(
         db, applicant_id, stage, score_for=account if scored else None
     )
+
+
+@router.get("/applications/stages", response_model=list[StageRow])
+async def list_stages(
+    applicant_id: uuid.UUID,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    db: AsyncSession = Depends(get_session),
+) -> list[StageRow]:
+    assert_applicant_owns(account, applicant_id)
+    return await pipeline.fetch_stages(db, applicant_id)
 
 
 @router.get("/applications/counts", response_model=QueueCounts)

@@ -1,0 +1,3 @@
+- [x] Keep the order and read it when the address names none
+- [x] Default Sort in All Filters
+- [x] Tests, docs and session note

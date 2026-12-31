@@ -18,6 +18,7 @@ import datetime
 import logging
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 
 from sqlalchemy import select, text
@@ -644,6 +645,7 @@ async def _writer(
     role_resolver: RoleResolver,
     lease_id: uuid.UUID,
     holder: str,
+    stored: Callable[[list[_Read]], Awaitable[None]] | None = None,
 ) -> None:
     """Collect reader results, batch them and write each batch (D7).
 
@@ -665,6 +667,8 @@ async def _writer(
             lease_id=lease_id,
             holder=holder,
         )
+        if ok and stored is not None:
+            await stored(batch)
         batch = []
         batch_start = time.monotonic()
         return ok
@@ -717,6 +721,13 @@ async def _build_resolvers(
     role_resolver = RoleResolver(job_roles)
 
     return resolver, role_resolver
+
+
+def _all_listed(boards: list, listed: dict[uuid.UUID, list[Posting] | None]) -> BoardPostings:
+    return BoardPostings(
+        [posting for board in boards for posting in listed[board.id]],
+        windowed=any(board.ats == "workday" for board in boards),
+    )
 
 
 async def _read_boards(
@@ -834,6 +845,7 @@ async def run_cycle(
         "descriptions_failed": 0,
         "jobs_closed": 0,
         "jobs_abroad": 0,
+        "jobs_linked": 0,
         "dry_run": dry_run,
     }
 
@@ -889,6 +901,29 @@ async def run_cycle(
 
         listed: dict = {board.id: None for boards in boards_of.values() for board in boards}
 
+        waiting, written = dict(boards_of), set()
+
+        async def link(batch: list[_Read]) -> None:
+            written.update(r.schedule.id for r in batch if r.status == "done")
+            ready = {key: _all_listed(boards, listed) for key, boards in waiting.items()
+                     if all(board.id in written for board in boards)}
+            if not ready:
+                return
+            for key in ready:
+                del waiting[key]
+            from app.scraper.lists import link_employers
+
+            try:
+                linked = await link_employers(write_conn, ready, resolver)
+                await write_conn.commit()
+                summary["jobs_linked"] += linked
+            except Exception:
+                logger.exception("Linking Jobright jobs to %d companies' boards failed", len(ready))
+                try:
+                    await write_conn.rollback()
+                except Exception:
+                    logger.exception("Rollback also failed")
+
         async with engine.connect() as write_conn:
             writer_task = asyncio.create_task(
                 _writer(
@@ -899,6 +934,7 @@ async def run_cycle(
                     role_resolver=role_resolver,
                     lease_id=lease_id,
                     holder=holder,
+                    stored=link,
                 )
             )
 
@@ -919,10 +955,7 @@ async def run_cycle(
 
         for key, boards in boards_of.items():
             if all(listed[board.id] is not None for board in boards):
-                seen[key] = BoardPostings(
-                    [posting for board in boards for posting in listed[board.id]],
-                    windowed=any(board.ats == "workday" for board in boards),
-                )
+                seen[key] = _all_listed(boards, listed)
 
         # 6. Description enrichment (phase 2).
         #    Renew the lease first: phase 1 may have taken long enough for

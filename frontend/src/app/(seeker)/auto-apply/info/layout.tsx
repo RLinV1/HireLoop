@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { OutsideApp } from "@/components/workit-app";
-
 import { AnswerBank } from "./answer-bank";
 import { AppAnswers } from "./app-answers";
 import { InfoNav } from "./info-nav";
@@ -44,9 +42,6 @@ export const metadata: Metadata = {
  * Writing Samples (./writing-samples.tsx) read their own data.
  *
  * On a phone the menu is a row above the part.
- *
- * In HireLoop Auto Apply's window (D36) the two Chrome extension cards go
- * (`OutsideApp`): Written Answers, the extension's essays.
  */
 export default function ApplicationInfoLayout({ children }: { children: ReactNode }) {
   return (
@@ -60,9 +55,7 @@ export default function ApplicationInfoLayout({ children }: { children: ReactNod
           <InfoPart name="answer-bank">
             <AnswerBank />
             <AppAnswers />
-            <OutsideApp>
-              <WrittenAnswersLink />
-            </OutsideApp>
+            <WrittenAnswersLink />
           </InfoPart>
           <InfoPart name="files">
             <Transcript />

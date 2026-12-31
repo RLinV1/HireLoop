@@ -388,6 +388,38 @@ test("a website that is down says so and keeps its address", async () => {
   server = await startStandIn();
 });
 
+test("the website opens again by itself once the server is back", async () => {
+  const first = await launch();
+  await connect(first.app, first.page);
+  await first.app.close();
+  const port = Number(new URL(server.url).port);
+  await server.close();
+  const { app, page } = await launch();
+  await expect(page.locator("#try-again")).toBeVisible();
+  const tray = await watchTray(app);
+  await focusWindow(app);
+  await expect.poll(async () => (await tray.menu()).join()).toContain("Couldn't reach your server");
+  server = await startStandIn(port);
+  await focusWindow(app);
+  await website(app);
+  await expect(page.locator(".connect")).toHaveCount(0);
+  await app.close();
+});
+
+test("closing the window keeps the app in the tray, and opening it again brings the website back", async () => {
+  const { app, page } = await launch();
+  await signIn(await connect(app, page));
+  const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+  await expect.poll(windows).toBe(0);
+  await app.evaluate(({ app }) => {
+    app.emit("second-instance", {}, [], "", null);
+  });
+  await expect.poll(windows).toBe(1);
+  await expect((await website(app)).locator("#page")).toHaveText("/home");
+  await app.close();
+});
+
 test("a window closed maximized opens maximized", async () => {
   let { app } = await launch();
   const maximized = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isMaximized());

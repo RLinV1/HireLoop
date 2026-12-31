@@ -85,6 +85,12 @@ data class Application(
     val open: Boolean = true,
 )
 
+@Serializable
+data class StageRow(
+    val stage: String,
+    @SerialName("applied_at") val appliedAt: String? = null,
+)
+
 /** Where one job's application stands after a write. */
 @Serializable
 data class ApplicationStage(
@@ -140,13 +146,41 @@ data class Facets(
 
 /**
  * GET/PUT /applicants/{id}/auto-apply/settings: how Auto Apply finishes a
- * queued job (the website's Settings > Auto Apply). Both on until the
- * applicant turns them off; [swipeDeck] is the website's experimental Swipe
- * tab, which the app leaves as it is (its own Swipe is always on).
+ * queued job (the website's Settings > Auto Apply), with the server's defaults.
  */
 @Serializable
 data class AutoApplySettings(
     @SerialName("submit_for_me") val submitForMe: Boolean = true,
-    @SerialName("tick_terms") val tickTerms: Boolean = true,
-    @SerialName("swipe_deck") val swipeDeck: Boolean = false,
-)
+    @SerialName("submit_without_review") val submitWithoutReview: Boolean = false,
+    @SerialName("create_account_for_me") val createAccountForMe: Boolean = true,
+) {
+    fun isOn(switch: AutoApplySwitch): Boolean = when (switch) {
+        AutoApplySwitch.SUBMIT_FOR_ME -> submitForMe
+        AutoApplySwitch.SUBMIT_WITHOUT_REVIEW -> submitWithoutReview
+        AutoApplySwitch.CREATE_ACCOUNTS -> createAccountForMe
+    }
+
+    fun with(switch: AutoApplySwitch, on: Boolean): AutoApplySettings = when (switch) {
+        AutoApplySwitch.SUBMIT_FOR_ME -> copy(submitForMe = on)
+        AutoApplySwitch.SUBMIT_WITHOUT_REVIEW -> copy(submitWithoutReview = on)
+        AutoApplySwitch.CREATE_ACCOUNTS -> copy(createAccountForMe = on)
+    }
+}
+
+enum class AutoApplySwitch(val key: String, val title: String, val line: String) {
+    SUBMIT_FOR_ME(
+        "submit_for_me",
+        "Submit for Me",
+        "Press Submit on a queued job's form once every field it needs is filled. Forms with a CAPTCHA, an account to make, an answer HireLoop AI wrote or more than one step wait for you.",
+    ),
+    SUBMIT_WITHOUT_REVIEW(
+        "submit_without_review",
+        "Submit Without Review",
+        "Send queued jobs without you reading them first, while Submit for Me is on. That includes answers HireLoop AI wrote. You can't take an application back once it is sent. CAPTCHAs, a code the application asks for and questions HireLoop has no answer for still wait for you.",
+    ),
+    CREATE_ACCOUNTS(
+        "create_account_for_me",
+        "Create Accounts for Me",
+        "Press Create Account on job sites, and Sign In in Auto Apply's tabs, with the account saved in your Password Manager. CAPTCHAs are left to you. Emailed codes are filled and verified only with Fill Verification Codes From Gmail on.",
+    ),
+}

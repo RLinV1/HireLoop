@@ -135,22 +135,28 @@ public actor HireLoopAPI {
         _ = try await send(request("DELETE", "/applicants", applicantId, "applications", jobId, "pass"))
     }
 
-    /// Auto Apply's settings (Submit for me, Tick terms boxes, the website's Swipe tab).
+    /// Auto Apply's settings (the website's Settings > Auto Apply).
     public func autoApplySettings(applicantId: String) async throws -> AutoApplySettings {
         try decode(try await send(request("GET", "/applicants", applicantId, "auto-apply", "settings")))
     }
 
-    /// Saves the whole object; answers what the server kept.
-    public func saveAutoApplySettings(applicantId: String, _ settings: AutoApplySettings) async throws -> AutoApplySettings {
+    /// Saves one switch; the server keeps the rest. Answers what the server has now.
+    public func saveAutoApplySwitch(applicantId: String, _ item: AutoApplySwitch, on: Bool) async throws -> AutoApplySettings {
         var req = request("PUT", "/applicants", applicantId, "auto-apply", "settings")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        req.httpBody = try encoder.encode(settings)
+        req.httpBody = try JSONEncoder().encode([item.rawValue: on])
         return try decode(try await send(req))
     }
 
-    /// Every application, any stage: what the statistics count.
+    public func stages(applicantId: String) async throws -> [StageRow] {
+        do {
+            return try decode(try await send(request("GET", "/applicants", applicantId, "applications", "stages")))
+        } catch let e as ApiError where e.status == 422 || e.olderServer {
+            return try decode(try await send(request("GET", "/applicants", applicantId, "applications")))
+        }
+    }
+
+    /// Every application, any stage, with its job posting.
     public func applications(applicantId: String) async throws -> [Application] {
         try decode(try await send(request("GET", "/applicants", applicantId, "applications")))
     }
@@ -183,12 +189,15 @@ public actor HireLoopAPI {
     /// never to the employer's own logo address, which is another site. Nil
     /// with no logo, a domain the server wouldn't take, an answer that isn't
     /// a PNG, JPEG, GIF, WebP or ICO image (`Logo.isRaster`), or one over
-    /// `Logo.maxBytes`: the card shows the company's letter then.
-    public func logo(domain: String?) async -> Data? {
+    /// `Logo.maxBytes`: the card shows the company's letter then. Throws when
+    /// the server can't be reached or is failing, which says nothing about the logo.
+    public func logo(domain: String?) async throws -> Data? {
         guard let name = domain?.lowercased(), Logo.isDomain(name) else { return nil }
         var req = request("GET", "/company-logos", name)
         req.setValue("image/*", forHTTPHeaderField: "Accept")
-        guard let answer = try? await transport.send(req), answer.status == 200,
+        let answer = try await transport.send(req)
+        if answer.status >= 500 || answer.status == 429 { throw ApiError(status: answer.status, message: "No logo right now.") }
+        guard answer.status == 200,
               !answer.body.isEmpty, answer.body.count <= Logo.maxBytes, Logo.isRaster(answer.body) else { return nil }
         return answer.body
     }

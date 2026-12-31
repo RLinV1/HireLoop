@@ -127,7 +127,7 @@ request  Browser --sb-* cookie--> Next (src/proxy.ts refreshes the session)
   return 403 for the company type. The business side is not built. Every
   working account is an applicant.
 - **Bot check is optional.** If `TURNSTILE_SECRET_KEY` is set, password signup,
-  sign-in and the waitlist verify a Cloudflare Turnstile token server-side. Each
+  sign-in, Forgot Password and the waitlist verify a Cloudflare Turnstile token server-side. Each
   form names itself as the widget's `action`, and the token must carry that
   action and the hostname of `SITE_URL`, so a token from another form or site is
   refused. Cloudflare's test keys carry neither, so they fail here. If it is empty,

@@ -60,7 +60,7 @@ def register(server: MCPServer) -> None:
             f"samples, in place of any saved before. Refuses a card when the student has no samples, or "
             f"one that is empty or over {CARD_MAX} characters."
         ),
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False),
     )
     async def save_style_card(card: str) -> CardSaved:
         if not card.strip():

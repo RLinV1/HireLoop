@@ -20,10 +20,11 @@ export function quoteExec(arg: string): string | null {
   return `"${quoted.replace(/\\/g, "\\\\")}"`;
 }
 
-/** The autostart entry that starts `executable` at login; null if it can't be written safely. */
-export function autostartEntry(executable: string): string | null {
-  const exec = quoteExec(executable);
-  if (!exec) return null;
+/** The autostart entry that starts `executable` with `args` at login; null if it can't be written safely. */
+export function autostartEntry(executable: string, args: string[] = []): string | null {
+  const words = [executable, ...args].map(quoteExec);
+  if (words.includes(null)) return null;
+  const exec = words.join(" ");
   return [
     "[Desktop Entry]",
     "Type=Application",
