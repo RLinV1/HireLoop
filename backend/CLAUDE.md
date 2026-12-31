@@ -212,6 +212,11 @@ Layers, from the outside in. Keep them apart.
   `CLOSED_REPORTS` (2) different students have said so
   (`auto_apply/queries.py`, `close_posting`). Before this, any student with
   the job queued could hide it from every Jobs page.
+- **A posting with `merged_into` was deleted as a duplicate by an admin.** Nothing may
+  reopen, re-import or list it: a new writer of `job_postings` filters it out, and a lookup by
+  link goes through `kept_job_by_link` (`queries/applications.py`). A new table that hangs on an
+  application or names a job for a person joins `services/merge_jobs.py` as well as
+  `same_application.py`, or Restore leaves its rows on the kept job.
 - **Identity fields load through `services/identity.py`.** A resume header
   prints them as display; they never become model input there.
 - **No identity data reaches a model.** Prompts get placeholders. Tests

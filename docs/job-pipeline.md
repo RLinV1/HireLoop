@@ -163,6 +163,14 @@ Jobright's links are never opened.
   events, one set of sent answers. It cannot be undone, so it asks more than a link does: a place
   read on both sides, dates within 30 days, one posting that fits. An application in progress or
   queued waits, since the extension holds its job id, unless the other copy was already sent.
+- **An admin merges what the rules miss** (`services/merge_jobs.py`), from a person's report
+  (Report as Duplicate in a job's menu), in Admin > Duplicates, or on two rows picked in the
+  Tracker. The deleted copy keeps its row, closed, with `merged_into` naming the kept job: imports
+  and lists skip such a row, so a scrape never reopens it, and its link leads to the kept job
+  (`kept_job_by_link`, which follows a chain of merges). Unlike `join_copies` it can be undone for
+  90 days (`job_merges`, `job_merge_people`): Restore gives each person their own two applications
+  again and keeps anything they changed since. A merge waits while someone else is filling the
+  copy (an application started, or answers saved, in the last hour).
 - "Engineer" and "Engineer, New Grad" are one job only when both are known to be early
   career. A job with no level, or an experienced one, needs the same title.
 - CareerKernel drops every job after 14 days, open or not, so a job it stops naming closes

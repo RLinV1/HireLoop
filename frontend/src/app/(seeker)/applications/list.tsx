@@ -450,9 +450,7 @@ export function ApplicationsList({ applications }: { applications: Application[]
   // bar over the filter row reads.
   const { picked, setPicked, setShown } = useTrackerPick();
   useEffect(() => {
-    setShown(
-      applications.map(({ id, role, stage, storedStage }) => ({ id, role, stage, storedStage })),
-    );
+    setShown(applications);
   }, [applications, setShown]);
   const shownPicked = rows.filter((row) => picked.has(row.id)).length;
   function pick(id: string, on: boolean) {

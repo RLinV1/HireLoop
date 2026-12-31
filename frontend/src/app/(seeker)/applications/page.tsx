@@ -8,6 +8,7 @@ import { BookmarkIcon, SearchIcon } from "@/components/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { cn } from "@/lib/cn";
+import { getCurrentAccount } from "@/lib/session";
 
 import { SEEKER_GUTTER } from "../gutter";
 import { isClosedSaved } from "../tracker";
@@ -64,7 +65,11 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
   // The side panel's old links (Home's Next Up, a bookmark) open
   // the application's own page instead (KAN-256).
   if (query.app) redirect(applicationHref(query.app));
-  const [{ applications, error }, updates] = await Promise.all([getTracker(), getUpdatesOnce()]);
+  const [{ applications, error }, updates, account] = await Promise.all([
+    getTracker(),
+    getUpdatesOnce(),
+    getCurrentAccount(),
+  ]);
   const all = applications ?? [];
   const emails = emailUpdates(updates ?? [], all);
 
@@ -85,7 +90,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
 
       {/* The table's picked rows, shared with the bar over the filter row
           (./pick.tsx). */}
-      <TrackerPickProvider>
+      <TrackerPickProvider admin={account?.is_admin === true || account?.is_owner === true}>
         <FilterBar
           shown={shown}
           apps={all.map(({ role, company, stage, track, workModel, source }) => ({

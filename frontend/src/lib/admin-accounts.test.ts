@@ -44,6 +44,7 @@ test("a bad address falls back to the first tab and page", () => {
     page: 1,
     status: "waiting",
     show: "new",
+    dupes: "open",
   });
 });
 
@@ -54,6 +55,7 @@ test("an address reads back as it was written", () => {
     page: 1,
     status: "declined",
     show: "new",
+    dupes: "deleted",
   } as const;
   const params = Object.fromEntries(new URL(adminHref(query), "http://x").searchParams);
   assert.deepEqual(readAdminQuery(params), query);

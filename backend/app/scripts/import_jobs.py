@@ -437,7 +437,7 @@ async def _upsert(conn: AsyncConnection, rows: list[dict], report: Report) -> No
                 "updated_at": func.now(),
             },
             # Never touch a company's job, and leave an unchanged one alone.
-            where=and_(_jobs.c.company_id.is_(None), changed),
+            where=and_(_jobs.c.company_id.is_(None), _jobs.c.merged_into.is_(None), changed),
         ).returning(_jobs.c.id, literal_column("xmax = 0").label("inserted"))
         for row in await conn.execute(stmt):
             report.touched.append(row.id)
@@ -460,7 +460,7 @@ async def _take_over_added(conn: AsyncConnection, urls: list[str], report: Repor
     posting on the feed's own link needs nothing here
     '''
     added = (await conn.execute(
-        select(_jobs.c.id, _jobs.c.apply_url).where(ADDED).order_by(_jobs.c.id)
+        select(_jobs.c.id, _jobs.c.apply_url).where(ADDED, _jobs.c.merged_into.is_(None)).order_by(_jobs.c.id)
     )).all()
     feed = set(urls)
     added = [row for row in added if row.apply_url not in feed]
