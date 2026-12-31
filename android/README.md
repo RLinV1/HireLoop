@@ -34,7 +34,8 @@ Jobs page, only ones posted in the last two weeks. The **Date Posted** chips
 over the deck (Past 24 Hours, Past 3 Days, Past Week, Past 2 Weeks) narrow
 it the way the Jobs page's filter does. **Filters** picks Location, Role,
 Workplace (On-Site, Hybrid, Remote), Job Type, Experience, a minimum
-Salary (by the hour or the year), Start Date and Sponsors Visas, as on the
+Salary (by the hour or the year), Start Date, Sponsors Visas and Show AI
+Training Gigs (hidden unless it is on), as on the
 Jobs page, and the app remembers them.
 
 Each card shows the company's logo when your HireLoop server has its

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { signOutHere } from "@/lib/sign-out-here";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -19,6 +20,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  */
 export async function signOut(): Promise<void> {
   const supabase = await createSupabaseServerClient();
-  await supabase.auth.signOut();
+  // When Supabase can't be reached the global sign-out fails and keeps the
+  // cookies, and /login then sent the still signed-in user back home: Sign
+  // Out seemed to do nothing. A local sign-out always forgets them here.
+  const { error } = await supabase.auth.signOut().catch((caught: unknown) => ({ error: caught }));
+  if (error) await signOutHere(supabase, "sign-out");
   redirect("/login");
 }

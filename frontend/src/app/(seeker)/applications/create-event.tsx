@@ -225,6 +225,8 @@ function CreateEventForm({
     const endAt = allDay ? null : endsAtTime(startTime, endTime);
     const endsAt = endAt ? new Date(`${day}T${endAt}`).toISOString() : null;
     start(async () => {
+      // A dropped connection rejects the action; caught, the form and what
+      // was typed stay, in place of the error page.
       const result = await addApplicationEvent(target, {
         kind,
         title: String(form.get("title") ?? "").trim() || label,
@@ -233,7 +235,7 @@ function CreateEventForm({
         onDay: at ? null : day,
         note: String(form.get("note") ?? ""),
         meetingUrl: String(form.get("link") ?? "").trim(),
-      });
+      }).catch(() => ({ error: "Could not reach the server." }));
       if (result.error) {
         setError(result.error);
         return;

@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 
 import type { ApplicationStage } from "../auto-apply/actions";
 import { swipePass, swipeUnpass } from "../auto-apply/swipe/actions";
+import { saveJob } from "./actions";
 import { readStageChanges, rememberStage, subscribeStageChanges } from "./shown-list";
 
 const OFFLINE = { error: "Could not reach the server." };
@@ -34,23 +35,34 @@ export function NotInterestedButton({
   const passed = now === "skipped";
   if (now !== null && now !== "saved" && !passed) return null;
 
-  function takeBack() {
+  // `saved`: the job was on the Tracker before the press, so Undo puts it
+  // back there. Bringing back a skipped row deletes it, which would also
+  // take a saved job off the Tracker for good.
+  function takeBack(saved = false) {
     start(async () => {
       const { error } = await swipeUnpass(jobId).catch(() => OFFLINE);
       if (error) return void toast.show({ message: `Couldn't bring ${title} back. ${error}` });
-      rememberStage(jobId, null);
+      if (saved) {
+        const back = await saveJob(jobId).catch(() => ({ stage: null, ...OFFLINE }));
+        if (back.error)
+          return void toast.show({ message: `Couldn't save ${title} again. ${back.error}` });
+      }
+      rememberStage(jobId, saved ? "saved" : null);
       router.refresh();
     });
   }
 
   function pass() {
+    const saved = now === "saved";
     start(async () => {
       const { error } = await swipePass(jobId).catch(() => OFFLINE);
       if (error) return void toast.show({ message: `Couldn't hide ${title}. ${error}` });
       rememberStage(jobId, "skipped");
       toast.show({
-        message: `You won't see ${title} on the Jobs page again.`,
-        action: { label: "Undo", onClick: takeBack },
+        message: saved
+          ? `You won't see ${title} on the Jobs page again, and it's off your Tracker.`
+          : `You won't see ${title} on the Jobs page again.`,
+        action: { label: "Undo", onClick: () => takeBack(saved) },
       });
     });
   }
@@ -62,7 +74,7 @@ export function NotInterestedButton({
       variant="glyph"
       data-shortcut="dismiss"
       disabled={pending}
-      onClick={passed ? takeBack : pass}
+      onClick={passed ? () => takeBack() : pass}
     >
       <ProhibitIcon aria-hidden weight={passed ? "fill" : undefined} className="size-4" />
     </IconButton>

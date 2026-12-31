@@ -51,6 +51,7 @@ test("every tile's preview has employers of its own", () => {
     startTerms: [],
     visa: null,
     autoApply: false,
+    aiTraining: false,
   } satisfies Omit<FeedFilters, "roles">;
   const same = (value: string) => value;
   const labels = { role: same, place: same, jobType: same, workplace: same };
