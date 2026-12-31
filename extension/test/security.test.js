@@ -604,6 +604,22 @@ test("a Workday application that loads its page again between steps is filled ag
   assert.equal(fills(), 2, "another job is not filled");
 });
 
+test("a Workday sign-in page counts as the job it leads back to, so the fill goes on after it", async () => {
+  const path = "/en-US/careers/job/NY/Intern_R1/apply/autofillWithResume";
+  const login = `https://acme.wd1.myworkdayjobs.com/en-US/careers/login?redirect=${encodeURIComponent(path)}`;
+  const tab = { id: 5, url: login };
+  const w = worker({ tabs: [tab], timers: false });
+  const fills = () => w.injected.filter((i) => i.files?.includes("src/content/main.js")).length;
+  const load = async () => { w.listeners.updated(5, { status: "complete" }); await new Promise((r) => setTimeout(r, 150)); };
+  await send(w, { type: "followTab", on: true }, { ...page(login, 5), frameId: 0, documentId: "one" });
+  tab.url = `https://acme.wd1.myworkdayjobs.com${path}`;
+  await load();
+  await until(() => assert.equal(fills(), 1));
+  tab.url = "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/NY/Other_R2/apply";
+  await load();
+  assert.equal(fills(), 1, "another job is not filled");
+});
+
 test("a sign-out stops filling the Workday tabs a fill was following", async () => {
   const job = "https://acme.wd1.myworkdayjobs.com/en-US/careers/job/NY/Intern_R1";
   const tab = { id: 5, url: `${job}/apply/applyManually` };
