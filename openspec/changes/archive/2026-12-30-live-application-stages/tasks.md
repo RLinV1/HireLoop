@@ -1,0 +1,4 @@
+- [x] Read the stages without holding up the page's own actions
+- [x] Update the lists, the count and the pages the server draws
+- [x] Never undo a change the person just made, or act on a failed read
+- [x] Tests, docs and session note

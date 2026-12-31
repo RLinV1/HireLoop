@@ -22,6 +22,7 @@ import { Greeting } from "./greeting";
 import { ProfileCacheProvider } from "./profile-cache";
 import { getQueueCount } from "./auto-apply/applications";
 import { QueueBadge } from "./queue-badge";
+import { LiveStages } from "./jobs/live-stages-watch";
 import { ScrollMemory } from "./scroll-memory";
 import { SeekerNotificationsBell } from "./seeker-notifications-bell";
 import { SeekerSidebar } from "./seeker-sidebar";
@@ -323,6 +324,7 @@ export default async function AppLayout({
           {/* Puts a page back where it was scrolled on a return to it; the
               <main> above scrolls, not the window, so the browser can't. */}
           <ScrollMemory />
+          <LiveStages />
           <ScoutPanel />
         </div>
         <AppModeProvider mode={mode}>{modal}</AppModeProvider>
