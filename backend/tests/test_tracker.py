@@ -448,18 +448,51 @@ async def test_an_event_for_a_job_with_no_application_is_404(student, database):
     assert res.status_code == 404
 
 
-async def test_events_list_soonest_first_and_a_day_before_that_days_times(student, database):
+async def test_events_come_a_page_at_a_time(student, database):
     client, me = student
     job = await _applied(client, database)
-    url = f"/applicants/{me}/applications/{job}/events"
-    await client.post(url, json={**INTERVIEW, "title": "Final", "at": "2026-11-10T15:00:00Z"})
-    await client.post(url, json={**INTERVIEW, "title": "Phone Screen", "at": "2026-11-03T15:00:00Z"})
-    await client.post(url, json={"kind": "assessment", "title": "CodeSignal", "on_day": "2026-11-03"})
+    url = f"/applicants/{me}/events"
+    for n in range(5):
+        await client.post(f"/applicants/{me}/applications/{job}/events", json={**INTERVIEW, "title": f"Round {n}"})
 
-    res = await client.get(f"/applicants/{me}/events")
-    assert res.status_code == 200
-    assert [e["title"] for e in res.json()] == ["CodeSignal", "Phone Screen", "Final"]
-    assert {e["job_id"] for e in res.json()} == {job}
+    async def page(**params):
+        return (await client.get(url, params=params)).json()
+
+    first = await page(limit=2)
+    second = await page(limit=2, before=first[-1]["id"])
+    third = await page(limit=2, before=second[-1]["id"])
+    assert [e["title"] for e in [*first, *second, *third]] == [f"Round {n}" for n in (4, 3, 2, 1, 0)]
+    assert await page(limit=2, before=third[-1]["id"]) == []
+    assert (await client.get(url, params={"before": str(uuid.uuid4())})).status_code == 404
+    for limit in (0, 101):
+        assert (await client.get(url, params={"limit": limit})).status_code == 422
+
+
+async def test_events_added_at_one_instant_are_neither_skipped_nor_repeated(student, database):
+    client, me = student
+    job = await _applied(client, database)
+    made = {await _propose(database, me, job, title=f"Email {n}") for n in range(5)}
+    async with database() as session:
+        await session.execute(text("UPDATE application_events SET created_at = now()"))
+        await session.commit()
+    seen, before = [], None
+    while page := (await client.get(
+        f"/applicants/{me}/emails", params={"limit": 2, **({"before": before} if before else {})})).json():
+        seen += [e["id"] for e in page]
+        before = page[-1]["id"]
+    assert len(seen) == 5 and set(seen) == made
+
+
+async def test_emails_are_counted_apart_from_the_page(student, database):
+    client, me = student
+    job, other = await _applied(client, database), await _applied(client, database)
+    first = await _propose(database, me, job)
+    await _propose(database, me, other)
+    await client.post(f"/applicants/{me}/applications/{job}/events", json=INTERVIEW)
+    await client.put(f"/applicants/{me}/emails/read", json={"ids": [first], "read": True})
+    url = f"/applicants/{me}/emails"
+    assert (await client.get(f"{url}/count")).json() == {"total": 2, "unread": 1}
+    assert [e["id"] for e in (await client.get(url, params={"job_id": job})).json()] == [first]
 
 
 async def test_deleting_an_event_keeps_the_stage(student, database):
