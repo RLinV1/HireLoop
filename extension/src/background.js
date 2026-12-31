@@ -1284,7 +1284,7 @@ function badge(tabId, text, title) {
 
 const sentAnything = (note) => Boolean(note && ((note.answers && note.answers.length) || note.resume || note.letter));
 
-function drawSubmitted({ job, closes, link }) {
+function drawSubmitted({ job, closes, link, appearance }) {
   const ID = "jfh-submitted-host";
   document.getElementById(ID)?.remove();
   const host = document.createElement("div");
@@ -1297,34 +1297,49 @@ function drawSubmitted({ job, closes, link }) {
     parent.append(el);
     return el;
   };
+  const draw = (parent, viewBox, d, width) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", viewBox);
+    const line = document.createElementNS(svg.namespaceURI, "path");
+    for (const [name, value] of Object.entries({ d, fill: "none", stroke: "currentColor", "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" })) line.setAttribute(name, value);
+    svg.append(line);
+    parent.append(svg);
+  };
   add(shadow, "style", `
-    dialog { box-sizing: border-box; width: min(400px, calc(100vw - 32px)); margin: auto; padding: 32px 24px 24px; border: 0;
-      border-radius: 16px; background: #fff; color: #0e1320; color-scheme: light; text-align: center; overflow-wrap: anywhere;
-      font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 24px 64px -16px rgb(14 19 32 / .45); }
+    dialog { --panel: #fff; --well: #f6f7f9; --ink: #0e1320; --muted: #4a5163; --line: #e7e9ee; --edge: #d5d9e1; --brand: #4b3df5; --brand-dark: #3a2de0; --link: #4b3df5; --mint: #14c08a;
+      box-sizing: border-box; width: min(380px, calc(100vw - 32px)); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--well); color: var(--ink); color-scheme: light; text-align: center; overflow-wrap: anywhere;
+      font: 13px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 12px 32px -12px rgb(14 19 32 / .35); }
+    dialog.dark { color-scheme: dark; --panel: #191c26; --well: #090a0f; --ink: #f8f9fc; --muted: #c0c7d4; --line: #3a4152; --edge: #868da0; --brand: #6256f2; --brand-dark: #5347e0; --link: #b0a9ff; }
     dialog::backdrop { background: rgb(14 19 32 / .5); }
-    .mark { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 50%; background: #15803d; color: #fff; font-size: 28px; line-height: 1; }
-    h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.3; font-weight: 700; }
-    p { margin: 0 0 4px; color: #4a5163; }
-    p.job { color: #0e1320; font-weight: 600; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
-    .actions > * { box-sizing: border-box; flex: 1 1 140px; min-height: 44px; margin: 0; padding: 10px 16px; border: 1px solid #d5d9e1; border-radius: 10px;
-      background: #fff; color: #0e1320; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
-    .actions > button { border-color: #4b3df5; background: #4b3df5; color: #fff; }
-    .actions > :focus-visible { outline: 2px solid #4b3df5; outline-offset: 2px; }
-    @media (prefers-color-scheme: dark) {
-      dialog { background: #191c26; color: #f8f9fc; color-scheme: dark; }
-      p { color: #c0c7d4; }
-      p.job { color: #f8f9fc; }
-      .actions > a { border-color: #868da0; background: #191c26; color: #f8f9fc; }
-      .actions > :focus-visible { outline-color: #b0a9ff; }
-    }
+    header { display: flex; align-items: center; gap: 9px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+    .tile { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: #4b3df5; color: #fff; }
+    .tile svg { width: 18px; height: 18px; }
+    .body { padding: 24px 16px 16px; }
+    .mark { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 12px; border-radius: 50%; background: var(--mint); color: #0e1320; }
+    .mark svg { width: 24px; height: 24px; }
+    h2 { margin: 0 0 6px; font-size: 17px; line-height: 1.4; font-weight: 700; letter-spacing: -.025em; }
+    p { margin: 0; color: var(--muted); text-wrap: balance; }
+    p.job { margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .actions > * { box-sizing: border-box; flex: 1 1 140px; min-height: 40px; margin: 0; padding: 9px 12px; border: 1px solid var(--edge); border-radius: 8px;
+      background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .actions > a:hover { background: var(--well); }
+    .actions > button { border-color: var(--brand); background: var(--brand); color: #fff; }
+    .actions > button:hover { background: var(--brand-dark); }
+    .actions > :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
   `);
-  const box = add(shadow, "dialog", "", { "aria-labelledby": "title", "aria-describedby": "said", closedby: "any" });
-  add(box, "div", "✓", { class: "mark", "aria-hidden": "true" });
-  add(box, "h2", "Application Submitted", { id: "title" });
-  if (job) add(box, "p", job, { class: "job" });
-  add(box, "p", `HireLoop recorded it in your Tracker.${closes ? " This tab closes by itself." : ""}`, { id: "said" });
-  const actions = add(box, "div", "", { class: "actions" });
+  const dark = appearance === "dark" || (appearance !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const box = add(shadow, "dialog", "", { class: dark ? "dark" : "light", "aria-labelledby": "title", "aria-describedby": "said", closedby: "any" });
+  const top = add(box, "header");
+  draw(add(top, "span", "", { class: "tile", "aria-hidden": "true" }), "0 0 100 100", "M17 68C36 58 55 37 52 21C49.5 9 37 14 36.5 34L35 83C36 62 46 49 56 49C67 49 65 61 64 70C63.3 80 73 83 84 72", "8.5");
+  add(top, "span", "HireLoop");
+  const body = add(box, "div", "", { class: "body" });
+  draw(add(body, "div", "", { class: "mark", "aria-hidden": "true" }), "0 0 24 24", "m5 12.5 4.5 4.5L19 7.5", "2.5");
+  add(body, "h2", "Application Submitted", { id: "title" });
+  if (job) add(body, "p", job, { class: "job" });
+  add(body, "p", `HireLoop recorded it in your Tracker.${closes ? " This tab closes by itself." : ""}`, { id: "said" });
+  const actions = add(body, "div", "", { class: "actions" });
   if (link) add(actions, "a", "View in Tracker", { href: link, target: "_blank", rel: "noopener noreferrer" });
   const done = add(actions, "button", "Done", { type: "button", autofocus: "" });
   done.addEventListener("click", () => box.close());
@@ -1337,10 +1352,12 @@ async function saySubmitted(tabId, jobId, job, closes) {
   try {
     const web = await webApp();
     const { title, company } = job || {};
+    const { appearance = "system" } = await local.get("appearance");
     const said = {
       job: [title, company].filter(Boolean).map((words) => String(words).slice(0, 200)).join(" at "),
       closes,
       link: web && REQUEST_ID.test(String(jobId || "")) ? `${web.base}/applications/${jobId}` : null,
+      appearance,
     };
     await chrome.scripting.executeScript({ target: { tabId }, func: drawSubmitted, args: [said] });
   } catch {

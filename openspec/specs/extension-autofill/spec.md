@@ -2695,7 +2695,7 @@ The side panel's Settings SHALL show whether HireLoop's notification emails are 
 - **THEN** the answer is dropped
 
 ### Requirement: The page says the application was submitted
-Once the server has recorded a submit, the extension SHALL open an Application Submitted pop-up on that tab's page. It SHALL name the job, say HireLoop recorded it, and link to the job in the Tracker when the server names its website. It SHALL stay until the person closes it or the tab closes. It SHALL NOT open when the server did not record the submit.
+Once the server has recorded a submit, the extension SHALL open an Application Submitted pop-up on that tab's page. It SHALL name the job, say HireLoop recorded it, and link to the job in the Tracker when the server names its website. It SHALL follow the panel's Appearance setting. It SHALL stay until the person closes it or the tab closes. It SHALL NOT open when the server did not record the submit.
 
 #### Scenario: An Auto Apply tab
 - **WHEN** a queue tab's submit is recorded and the tab is about to close

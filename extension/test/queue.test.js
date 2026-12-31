@@ -856,8 +856,9 @@ test("a submit on another posting in a queue tab never marks the queued job as s
 test("a recorded submit opens Application Submitted on the page, and nothing when the server did not record it", async () => {
   const url = "https://job-boards.greenhouse.io/acme/jobs/111";
   const queued = { jobId: job(1), url, state: "ready", sites: ["greenhouse.io"], landed: true, frames: {} };
-  const submit = async ({ inQueue, refuse, group = -1, refuseAnswers, webUrl = "https://hire.example", title = "Role" }) => {
+  const submit = async ({ inQueue, refuse, group = -1, refuseAnswers, appearance, webUrl = "https://hire.example", title = "Role" }) => {
     const { window } = new JSDOM("<!doctype html><body><p>Thank you for applying</p></body>", { runScripts: "outside-only" });
+    window.matchMedia = () => ({ matches: true });
     const closed = [];
     const waits = [];
     window.eval(`
@@ -875,7 +876,7 @@ test("a recorded submit opens Application Submitted on the page, and nothing whe
       window.eval(`(${func})(...${JSON.stringify(args)})`);
       return [];
     } }, tabs: { get: async (id) => ({ id, url, groupId: group }), remove: async (id) => { closed.push(id); } }, tabGroups: { get: async () => ({ title: "HireLoop" }) } },
-    local: { webUrl }, setTimeout: (fn, ms) => { waits.push(ms); return setTimeout(fn, 0); } });
+    local: { webUrl, ...(appearance && { appearance }) }, setTimeout: (fn, ms) => { waits.push(ms); return setTimeout(fn, 0); } });
     if (inQueue) send.store.session.queueTabs = { 5: structuredClone(queued) };
     const tab = { tab: { id: 5, windowId: 7, url } };
     await send({ type: "submitAttempt", job: { company: "Acme", title }, answers: [{ question: "Why us?", answer: "The work." }] }, 5, url, tab);
@@ -908,6 +909,8 @@ test("a recorded submit opens Application Submitted on the page, and nothing whe
   assert.equal(own.window.shadowMode, "closed", "the page can't read it, and its words never count as a confirmation");
   own.box.querySelector("button").click();
   assert.equal(own.window.document.documentElement.querySelectorAll("#jfh-submitted-host").length, 0, "Done takes it away");
+  assert.equal(own.box.className, "dark", "follows the computer until a look is picked");
+  assert.equal((await submit({ inQueue: false, appearance: "light" })).box.className, "light");
   const hostile = await submit({ inQueue: false, title: "<img src=x onerror=alert(1)>" });
   assert.equal(hostile.box.querySelector("img"), null);
   assert.equal((await submit({ inQueue: false, webUrl: "javascript:alert(1)" })).link, null);
