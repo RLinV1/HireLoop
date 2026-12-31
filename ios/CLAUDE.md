@@ -71,8 +71,8 @@ when the screens change.
 ## Rules
 
 - **The API is the source of truth**, with the Android app's routes: the
-  matches, queue, pass and their `DELETE`s, the applications list for
-  statistics, and the extension's sign-in (`/autofill/session`, refresh,
+  matches, queue, pass and their `DELETE`s, the applications' stages for
+  statistics (the full list on a server older than that route), and the extension's sign-in (`/autofill/session`, refresh,
   logout) after `/autofill/config` says the address is HireLoop.
 - **Sign In on the Website** opens `/app-sign-in` in an
   `ASWebAuthenticationSession` and trades the code that comes back
@@ -139,6 +139,9 @@ when the screens change.
   lands before the switches redraw as disabled); a read that overlapped a
   save, or that a newer read overtook, is dropped; `clear()` at sign-out
   drops a save or read still on its way.
+- **Reduce Motion:** a swiped card is removed with no throw (`SwipeableCard`).
+  Android needs no code for it: Compose reads the phone's animation setting,
+  and with animations removed the throw takes no time.
 - **VoiceOver and large text**: match lines read "Matches: …" or
   "Missing: …" (`JobFormat.highlightLabel`), the toast's sentence is
   announced, the card's title and facts scroll with its highlights, and
@@ -185,7 +188,8 @@ when the screens change.
   pattern before it goes in the path (`Logo.isDomain`), and only a PNG,
   JPEG, GIF, WebP or ICO by its first bytes, up to 512 KB (`Logo.isRaster`).
   `LogoCache` keeps them per client (made in `makeClient`, dropped at
-  sign-out), and `CompanyTile` decodes at most 144 px a side with ImageIO,
+  sign-out) and asks again after a minute for one whose load failed (no
+  connection, a 5xx), and `CompanyTile` decodes at most 144 px a side with ImageIO,
   refusing more than 4096 x 4096 pixels. The logo sits on white on purpose
   (logos are drawn for a light page), the one exception to `Brand.panel`.
 - The version is `MARKETING_VERSION` in `project.yml`, apart from the

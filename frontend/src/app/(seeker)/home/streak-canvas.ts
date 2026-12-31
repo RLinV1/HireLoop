@@ -36,18 +36,10 @@ import {
 
 /** The tallest the stage grows, in each view. The drawing scales to fit the
  *  stage both ways, so past these it stops growing with the width and centres
- *  instead. Activity shares a row with Waiting on Home, and an
- *  uncapped skyline made that row over 500px tall.
- *
- *  THE SKYLINE TAKES THE ROOM THE HEAT MAP AND ITS NUMBERS SHARE (KAN-342),
- *  not a height of its own: the stage's parent is that room, sized by a
- *  spacer of the heat map's height (--streak-h2, set here) and the numbers
- *  under it, and the 3D stage grows over the numbers as they fade. So the
- *  section is one height in both views. With a 3D height of its own, the
- *  stage grew on this file's curve while the numbers folded away on CSS's,
- *  and the section swelled and shrank through every switch; in 3D it also
- *  ran past the fold. MAX_H3 is the fallback with no room to read. */
-const MAX_H2 = 170;
+ *  instead. In 3D the
+ *  skyline fills its room, which streak.tsx makes taller for it; MAX_H3 is
+ *  the fallback with no room to read. */
+const MAX_H2 = 210;
 const MAX_H3 = 260;
 
 export type StreakModel = {
@@ -81,8 +73,8 @@ export type Skyline = {
   destroy: () => void;
 };
 
-/** How long the morph between the two views takes. streak.tsx fades the
- *  numbers out at its start and back in at its end. */
+/** How long the morph between the two views takes. streak.tsx keeps the
+ *  skyline's room until it ends. */
 export const MORPH_MS = 1300;
 
 /** Empty, then levels 1–4. */

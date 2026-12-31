@@ -261,6 +261,9 @@ final class HireLoopUITests: XCTestCase {
         }
         XCTAssertEqual(saved["submit_for_me"], false, "Submit for me saved off")
         XCTAssertEqual(saved["tick_terms"], true, "terms boxes stay on")
+        XCTAssertEqual(saved["submit_without_review"], false, "the other switches stay as they were")
+        XCTAssertTrue(app.switches["switch-submit-without-review"].exists)
+        XCTAssertTrue(app.switches["switch-create-account-for-me"].exists)
         XCTAssertEqual(saved["swipe_deck"], false, "the website's Swipe choice kept")
         XCTAssertEqual(state["auto_apply_saves"] as? Int, 1, "one tap, one save")
         expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: submit)

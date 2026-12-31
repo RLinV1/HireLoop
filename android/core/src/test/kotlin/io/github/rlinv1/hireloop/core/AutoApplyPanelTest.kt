@@ -27,25 +27,35 @@ private class FakeSettings(var kept: AutoApplySettings = AutoApplySettings()) : 
         return seen
     }
 
-    override suspend fun save(settings: AutoApplySettings): AutoApplySettings {
+    override suspend fun save(switch: AutoApplySwitch, on: Boolean): AutoApplySettings {
         calls += "save"
         holdSave?.let { holdSave = null; it.await() }
         fail?.let { throw it }
-        kept = settings
-        return settings
+        kept = kept.with(switch, on)
+        return kept
     }
 }
 
 class AutoApplyPanelTest {
+    @Test
+    fun eachSwitchMovesItsOwnSettingAndNoOther() {
+        val start = AutoApplySettings()
+        assertEquals(listOf(true, false, true), AutoApplySwitch.entries.map(start::isOn))
+        for (switch in AutoApplySwitch.entries) {
+            val moved = start.with(switch, !start.isOn(switch))
+            assertEquals(listOf(switch), AutoApplySwitch.entries.filter { moved.isOn(it) != start.isOn(it) })
+        }
+    }
+
     @Test
     fun aSwitchSavesOverWhatTheServerHasNow() = runTest {
         val server = FakeSettings()
         val panel = AutoApplyPanel()
         panel.refresh(server)
         // Changed on the website since the tab opened.
-        server.kept = server.kept.copy(swipeDeck = true)
-        panel.set(server) { it.copy(tickTerms = false) }
-        assertEquals(AutoApplySettings(tickTerms = false, swipeDeck = true), server.kept)
+        server.kept = server.kept.copy(submitWithoutReview = true)
+        panel.set(server, AutoApplySwitch.CREATE_ACCOUNTS, false)
+        assertEquals(AutoApplySettings(createAccountForMe = false, submitWithoutReview = true), server.kept)
         assertEquals(server.kept, panel.state.value.settings)
         assertFalse(panel.state.value.saving)
     }
@@ -56,7 +66,7 @@ class AutoApplyPanelTest {
         val panel = AutoApplyPanel()
         panel.refresh(server)
         server.fail = Unreachable(IOException("timeout"))
-        panel.set(server) { it.copy(submitForMe = false) }
+        panel.set(server, AutoApplySwitch.SUBMIT_FOR_ME, false)
         assertTrue(panel.state.value.settings!!.submitForMe)
         assertEquals(Unreachable.MESSAGE, panel.state.value.error)
         assertFalse(panel.state.value.saving)
@@ -73,7 +83,7 @@ class AutoApplyPanelTest {
         val read = launch { panel.refresh(server) }
         runCurrent()
         // ...and the switch is turned off before it comes back.
-        panel.set(server) { it.copy(submitForMe = false) }
+        panel.set(server, AutoApplySwitch.SUBMIT_FOR_ME, false)
         assertFalse(server.kept.submitForMe)
         gate.complete(Unit)
         read.join()
@@ -87,16 +97,16 @@ class AutoApplyPanelTest {
         panel.refresh(server)
         val slow = CompletableDeferred<Unit>()
         server.holdSave = slow
-        val save = launch { panel.set(server) { it.copy(tickTerms = false) } }
+        val save = launch { panel.set(server, AutoApplySwitch.CREATE_ACCOUNTS, false) }
         runCurrent()
         assertTrue(panel.state.value.saving)
         // The server still has the old value: this read must not show it.
         panel.refresh(server)
-        assertFalse(panel.state.value.settings!!.tickTerms)
+        assertFalse(panel.state.value.settings!!.createAccountForMe)
         assertTrue(panel.state.value.saving)
         slow.complete(Unit)
         save.join()
-        assertFalse(panel.state.value.settings!!.tickTerms)
+        assertFalse(panel.state.value.settings!!.createAccountForMe)
         assertFalse(panel.state.value.saving)
     }
 
@@ -107,13 +117,13 @@ class AutoApplyPanelTest {
         panel.refresh(server)
         val slow = CompletableDeferred<Unit>()
         server.holdSave = slow
-        val first = launch { panel.set(server) { it.copy(tickTerms = false) } }
+        val first = launch { panel.set(server, AutoApplySwitch.CREATE_ACCOUNTS, false) }
         runCurrent()
-        panel.set(server) { it.copy(submitForMe = false) }
+        panel.set(server, AutoApplySwitch.SUBMIT_FOR_ME, false)
         slow.complete(Unit)
         first.join()
-        assertEquals(listOf("read", "read", "save"), server.calls)
-        assertEquals(AutoApplySettings(tickTerms = false), server.kept)
+        assertEquals(listOf("read", "save"), server.calls)
+        assertEquals(AutoApplySettings(createAccountForMe = false), server.kept)
     }
 
     @Test
@@ -123,7 +133,7 @@ class AutoApplyPanelTest {
         panel.refresh(server)
         val slow = CompletableDeferred<Unit>()
         server.holdSave = slow
-        val save = launch { panel.set(server) { it.copy(tickTerms = false) } }
+        val save = launch { panel.set(server, AutoApplySwitch.CREATE_ACCOUNTS, false) }
         runCurrent()
         panel.clear()
         slow.complete(Unit)
@@ -141,13 +151,13 @@ class AutoApplyPanelTest {
         val old = launch { panel.refresh(server) }
         runCurrent()
         // Changed on the website; a second read (the tab opened again) sees it.
-        server.kept = server.kept.copy(tickTerms = false)
+        server.kept = server.kept.copy(createAccountForMe = false)
         panel.refresh(server)
-        assertFalse(panel.state.value.settings!!.tickTerms)
+        assertFalse(panel.state.value.settings!!.createAccountForMe)
         // The older read, with the old value, ends last: it is dropped.
         gate.complete(Unit)
         old.join()
-        assertFalse(panel.state.value.settings!!.tickTerms)
+        assertFalse(panel.state.value.settings!!.createAccountForMe)
     }
 
     @Test
@@ -184,7 +194,7 @@ class AutoApplyPanelTest {
     fun nothingToSaveBeforeTheFirstRead() = runTest {
         val server = FakeSettings()
         val panel = AutoApplyPanel()
-        panel.set(server) { it.copy(submitForMe = false) }
+        panel.set(server, AutoApplySwitch.SUBMIT_FOR_ME, false)
         assertEquals(emptyList(), server.calls)
         assertNull(panel.state.value.settings)
     }

@@ -7,9 +7,7 @@ import { useRef, useState, useTransition } from "react";
 import { CheckIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { sendToApp, useAppMode } from "@/components/workit-app";
 import { openNextApplication, showRunTab, useBrowserJobs } from "@/lib/autofill-extension";
-import { appMessages } from "@/lib/workit-app";
 
 import { hasApplied } from "../applied";
 import { rememberStage } from "../jobs/shown-list";
@@ -68,16 +66,6 @@ const STAGE_LABEL: Record<RunStage, string> = {
  * opening runs after the click settles, so the button never waits on a
  * page load; only a failure shows (no extension stays silent: most
  * visitors have none).
- *
- * IN WORKIT AUTO APPLY'S WINDOW (D36) THE APP TAKES THE EXTENSION'S PART
- * (lib/workit-app.ts): every change to the queue (a queueing, a removal,
- * either Undo) tells the app the queue changed (`queue-changed`), and the
- * extension is never asked. The message only tells: whether a newly queued
- * job starts filling is the app's own rule, since no message from the
- * website may start a fill (the user's call, 2026-12-02). The API's queue is
- * the same either way. There is no Working in Browser there: the app shows
- * its own progress. With no app to take the message (a faked user agent),
- * the extension is asked as ever.
  */
 /** What a job's Auto Apply knows and does, shared by AutoApplyButton and the
  *  Jobs page's combined Apply button (../jobs/apply-split-button.tsx), so
@@ -114,12 +102,6 @@ export function useAutoApply({
   // never shows beside the removal it would contradict.
   const shown = useRef<number | null>(null);
   const inBrowser = useBrowserJobs().has(jobId);
-  const app = useAppMode();
-
-  /** Tells the app the queue changed, in its window; nothing elsewhere. */
-  function queueChanged() {
-    if (app) sendToApp(appMessages.queueChanged());
-  }
 
   /** The queueing toast's Undo. A failure (a fill that began meanwhile)
    *  says so in a toast and leaves the button Queued. */
@@ -131,7 +113,6 @@ export function useAutoApply({
     }
     setStage(null);
     rememberStage(jobId, null);
-    queueChanged();
   }
 
   /** The removal toast's Undo: the job joins the queue again, at its end. A
@@ -144,7 +125,6 @@ export function useAutoApply({
     }
     setStage(hasApplied(result.stage) ? "applied" : result.stage);
     rememberStage(jobId, result.stage);
-    queueChanged();
   }
 
   /** "<title> from <company> <said>" in a toast with Undo, the job's
@@ -162,11 +142,8 @@ export function useAutoApply({
     });
   }
 
-  /** In the app's window the app hears the queue changed and starts the job
-   *  by its own rule; elsewhere the extension's tab opens in the
-   *  background, and only a failure is worth a line. */
+  /** Opens the extension's tab in the background; only a failure is worth a line. */
   async function openInBrowser() {
-    if (app && sendToApp(appMessages.queueChanged()).sent) return;
     const result = await openNextApplication();
     if (!result.opened && (result.reason === "signed_out" || result.reason === "error")) {
       setError(openedNote(result));
@@ -187,7 +164,6 @@ export function useAutoApply({
           if (result.error) return;
           setStage(null);
           rememberStage(jobId, null);
-          queueChanged();
           say("is removed from the queue.", requeue);
           return;
         }
@@ -213,8 +189,8 @@ export function useAutoApply({
   return {
     stage,
     queued,
-    /** Queued and open in the extension's tab right now (never in the app). */
-    inBrowser: !app && queued && inBrowser,
+    /** Queued and open in the extension's tab right now. */
+    inBrowser: queued && inBrowser,
     done: stage != null && stage !== "queued" ? STAGE_LABEL[stage] : null,
     pending,
     error,

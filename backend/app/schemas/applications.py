@@ -175,6 +175,12 @@ class BatchQueued(BaseModel):
     queued: list[str]
 
 
+class StageRow(BaseModel):
+    job_id: uuid.UUID
+    stage: application_stage
+    applied_at: datetime.datetime | None
+
+
 class QueueCounts(BaseModel):
     queued: int
     needs_you: int

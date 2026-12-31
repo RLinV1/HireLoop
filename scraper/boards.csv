@@ -32,6 +32,7 @@ ashby,alljoined,Alljoined
 ashby,alloyenterprises,Alloy Enterprises
 ashby,alphalifesci,AlphaLife Sciences
 ashby,alta-ares,Alta Ares
+ashby,altis,Altis
 ashby,ambral,Ambral
 ashby,ambrook,Ambrook
 ashby,ami,AMI
@@ -518,6 +519,7 @@ ashby,output,Output Biosciences
 ashby,overviewenergy,Overview Energy
 ashby,packz,Packz
 ashby,pangramlabs,Pangram Labs
+ashby,panther-life-sciences,Panther Life Sciences
 ashby,par,PAR Tech
 ashby,paradigm,Paradigm
 ashby,parallel,Parallel Web Systems
@@ -604,6 +606,7 @@ ashby,revenuecat,RevenueCat
 ashby,reviserobotics,Revise Robotics
 ashby,rho,Rho
 ashby,rhoda-ai,Rhoda AI
+ashby,ria-money-transfer,Ria Money Transfer
 ashby,ridealso,ALSO
 ashby,rilla,Rilla
 ashby,riveron,Riveron
@@ -1845,6 +1848,7 @@ greenhouse,waymo,Waymo
 greenhouse,weedmaps77,Weedmaps
 greenhouse,weissassetmanagement,Weiss Asset Management
 greenhouse,welbehealth,WelbeHealth
+greenhouse,westernveterinarypartnersllc,Western Veterinary Partners
 greenhouse,wfclainc,Angel City
 greenhouse,wheely,Wheely
 greenhouse,whitewatermidstream,WhiteWater Midstream
@@ -2589,6 +2593,7 @@ lever,solopulseco,SoloPulse
 lever,sonarsource,Sonar
 lever,sophos,Sophos
 lever,spawglass,SpawGlass
+lever,spineandsportsmed,SportsMed Physical Therapy
 lever,spotify,Spotify
 lever,sprymethods,Spry Methods
 lever,sprypointservices,SpryPoint
@@ -2689,6 +2694,7 @@ oracle,edqv.fa.us2/CX,GCI
 oracle,edxn.fa.us2/CX_5001,Boston Properties
 oracle,edyy.fa.us2/CX_2002,Sinclair
 oracle,eedu.fa.em3/CX_1003,WTW
+oracle,eehb.fa.us2/CX_2005,Rockland Trust
 oracle,eeho.fa.us2/CX_45001,Oracle
 oracle,eeik.fa.us2/CX_1,University of Wyoming
 oracle,eeug.fa.us6/CX,Diebold Nixdorf
@@ -2736,6 +2742,7 @@ oracle,elar.fa.us2/CX_1,Inova
 oracle,elcn.fa.us2/CX,EXP
 oracle,elrj.fa.us2/CX_9001,Omnicell
 oracle,elvp.fa.us2/CX_1001,City of Greeley
+oracle,elxb.fa.us2/CX_1,DC Water
 oracle,elxw.fa.em3/CX_1001,The University of Edinburgh
 oracle,elyq.fa.em3/CX,Newham
 oracle,emcm.fa.us2/WMCareers,Waste Management
@@ -2756,6 +2763,7 @@ oracle,ertd.fa.us2/CX_1001,DeKalb County
 oracle,ertr.fa.us2/CX_3001,INTEGRIS Health
 oracle,etgi.fa.us8/CX_4005,Virginia Department of Transportation
 oracle,etyy.fa.ap2/CX_1,Kulicke & Soffa
+oracle,evac.fa.us2/CX_1,Providence
 oracle,ewij.fa.us8/CX_2,Nevada National Security
 oracle,ewvl.fa.us8/CX_1,Savannah River National Laboratory
 oracle,fa-elzs-saasfaprod1.fa.ocs/CX,Manhattan District Attorney's Office
@@ -2772,6 +2780,7 @@ oracle,fa-eqto-saasfaprod1.fa.ocs/CX_1,City Of Chattanooga
 oracle,fa-erqb-saasfaprod1.fa.ocs/CX_1,ADT
 oracle,fa-errt-saasfaprod1.fa.ocs/CX_2001,SCOR
 oracle,fa-ertb-saasfaprod1.fa.ocs/CX_2,Photon
+oracle,fa-esbv-saasfaprod1.fa.ocs/CX_1,First Solar
 oracle,fa-esgu-saasfaprod1.fa.ocs/CX_1,Montenson
 oracle,fa-espx-saasfaprod1.fa.ocs/CX_1,Cummins
 oracle,fa-essf-saasfaprod1.fa.ocs/CX_1,Berkshire Hathaway Energy
@@ -2787,6 +2796,7 @@ oracle,fa-etyr-saasfaprod1.fa.ocs/CX_2,City of Oklahoma City
 oracle,fa-eups-saasfaprod1.fa.ocs/ULSolutionsCareers,UL Solutions
 oracle,fa-euwp-saasfaprod1.fa.ocs/CX_1,Mayo Clinic
 oracle,fa-euxc-saasfaprod1.fa.ocs/CX_1,Citco
+oracle,fa-euyk-saasfaprod1.fa.ocs/CX_1,Penske Truck Leasing
 oracle,fa-evcg-saasfaprod1.fa.ocs/CX_1,BGIS
 oracle,fa-evdq-saasfaprod1.fa.ocs/CX_2001,Computershare
 oracle,fa-evfm-saasfaprod1.fa.ocs/CX_1029,Zachry Group
@@ -2837,6 +2847,7 @@ oracle,hdks.fa.ca2/CX_1,Definity Financial
 oracle,hdnn.fa.us6/CX,Arconic
 oracle,hdow.fa.us6/CX_1001,Newmark Group
 oracle,hdow.fa.us6/CX_1003,Cantor Fitzgerald
+oracle,hdox.fa.us6/CX_1,Quest Diagnostics
 oracle,hdpc.fa.us2/LateralHiring,Goldman Sachs
 oracle,hdpn.fa.us6/CX_1,Mauser Packaging Solutions
 oracle,hdsn.fa.us6/CX_1,American Tower
@@ -2846,11 +2857,15 @@ oracle,iaxmqy.fa.ocs/Wingstop,Wingstop Restaurants
 oracle,iaziqy.fa.ocs/CX_1,Uber
 oracle,iazuqy.fa.ocs/CX_1,UCSF
 oracle,ibnjjb.fa.ocs/CX_1,Lifepoint Health
+oracle,ibpcjb.fa.ocs/CX_1004,Ascension
 oracle,ibqbjb.fa.ocs/Honeywell,Honeywell
 oracle,ibwujb.fa.ocs/CX_1001,Ralliant
 oracle,icbpjb.fa.ocs/LazardProfessionalCareers,Lazard
 oracle,jpmc.fa/CX_1001,JP Morgan Chase
 oracle,tulane-ibqejb.fa.ocs/CX_1,Tulane University
+phenom,careers.steris.com/us/en,STERIS
+phenom,careers.sweetwater.com/us/en,Sweetwater
+phenom,careers.tranetechnologies.com/global/en,Trane Technologies
 phenom,jobs.baesystems.com/global/en,BAE Systems
 recruitee,1x,1X
 recruitee,hardrockdigital,Hard Rock Digital
@@ -3024,6 +3039,7 @@ rippling,zuckerman-investment-group,Zuckerman Investment Group
 successfactors,apply.edisoncareers.com,Edison International
 successfactors,aramarkcareers.com,Aramark
 successfactors,assaabloy.jobs2web.com,ASSA ABLOY
+successfactors,bnsf.jobs2web.com,BNSF Railway
 successfactors,career.sonepar.com,Sonepar
 successfactors,careers-americas.hyundai.com,Hyundai Motor Company
 successfactors,careers-us.stulz.com,Stulz
@@ -3059,6 +3075,7 @@ successfactors,careers.qorvo.com,Qorvo
 successfactors,careers.qualitestgroup.com,Qualitest
 successfactors,careers.quality-ai.com,Qualitest
 successfactors,careers.safran-dsi.com,Safran
+successfactors,careers.spx.com,SPX Technologies
 successfactors,careers.thehersheycompany.com,Hershey
 successfactors,careers.wecenergygroup.com,WEC Energy Group
 successfactors,careers.westinghousenuclear.com,Westinghouse Electric Company
@@ -3066,6 +3083,7 @@ successfactors,corningjobs.corning.com,Corning
 successfactors,internaljobs.centurylink.com,CenturyLink
 successfactors,jobdetails.nestle.com,Nestle
 successfactors,jobs.advanced-energy.com,Advanced Energy
+successfactors,jobs.ametek.com,AMETEK
 successfactors,jobs.arjo.com,Arjo
 successfactors,jobs.arkema.com,Arkema Global
 successfactors,jobs.armstrong.com,Armstrong World Industries
@@ -3093,6 +3111,7 @@ successfactors,jobs.nucor.com,Nucor
 successfactors,jobs.paccar.com,Paccar
 successfactors,jobs.pseg.com,Public Service Enterprise Group
 successfactors,jobs.royalcaribbeangroup.com,Royal Caribbean Group
+successfactors,jobs.sephora.com,SEPHORA
 successfactors,jobs.supermicro.com,Super Micro Computer
 successfactors,jobs.teradyne.com,Teradyne
 successfactors,jobs.ulalaunch.com,United Launch Alliance
@@ -3100,11 +3119,14 @@ successfactors,jobs.xpo.com,XPO
 successfactors,mann-hummel-careers.com,MANN+HUMMEL
 successfactors,mhicareers.com,Primetals Technologies
 successfactors,mycareer.heraeus.com,Heraeus Group
+successfactors,recruiting.southernglazers.com,Southern Glazer's Wine & Spirits
 successfactors,seagatecareers.com,Seagate Technology
 successfactors,www.careerprofile.epiroc.com,Epiroc
 successfactors,www.careers.zurich.com,Zurich Insurance
 successfactors,www.optimumcareers.com,Altice USA
+talentbrew,careers.maximhealthcare.com,Maxim Healthcare
 talentbrew,jobs.intuit.com,Intuit
+talentbrew,jobs.unifirst.com,UniFirst
 tiktok,joinbytedance,ByteDance
 tiktok,lifeattiktok,TikTok
 workable,accellor,Accellor
@@ -3594,6 +3616,7 @@ workday,boystown.wd1/boystowncareers,Boys Town
 workday,bpinternational.wd3/bpcareers,BP
 workday,bpinternational.wd3/bpearlycareers,BP
 workday,bpinternational.wd3/bpprivateexternalcareerssite,BP
+workday,bracco.wd103/braccocareers,Bracco
 workday,brambles.wd5/brambles_careers,CHEP
 workday,brandeis.wd5/jobs,Brandeis University
 workday,braunintertec.wd5/brauninterteccareers,Braun Intertec
@@ -3670,6 +3693,7 @@ workday,cdk.wd1/cdk,CDK Global
 workday,cdpq.wd10/cdpq,CDPQ
 workday,cdw.wd5/careers,CDW Corporation
 workday,cecentertainment.wd5/cec_careers,Chuck E. Cheese
+workday,cefcu.wd5/cefcu,CEFCU
 workday,cengage.wd5/cengagenorthamericacareers,Cengage Group
 workday,cenhud.wd5/cenhud,Central Hudson
 workday,cenovus.wd3/careers,Cenovus Energy
@@ -3681,6 +3705,7 @@ workday,centricsoftware.wd501/centric,Centric Software
 workday,cerence.wd5/cerence,Cerence
 workday,ceritypartners.wd12/ceritypartnerscareers,Cerity Partners
 workday,cff.wd1/explore-career-opportunities,Cystic Fibrosis Foundation
+workday,cfindustries.wd1/careers,CF Industries
 workday,cgg.wd103/viridiencareers,Viridien
 workday,chamberlain.wd1/chamberlain_group,Chamberlain Group
 workday,championx.wd1/championx_external,ChampionX
@@ -3715,6 +3740,8 @@ workday,cityofvancouver.wd5/cov,City of Vancouver
 workday,clarioclinical.wd1/clarioclinical_careers,Clairo
 workday,clarios.wd5/clarioscareers,Clarios
 workday,clarivate.wd3/clarivate_careers,Clarivate
+workday,clark.wd503/clarkexternal,Clark Construction Group
+workday,claytonhomes.wd1/vanderbilt,Vanderbilt Mortgage and Finance
 workday,clearesult.wd1/clearesult_external_careers,CLEAResult
 workday,clearwateranalytics.wd1/clearwater_analytics_careers,CWAN
 workday,cliftonlarsonallen.wd1/cla,CliftonLarsonAllen
@@ -3735,6 +3762,7 @@ workday,collectorsuniverse.wd1/collectors,Collectors
 workday,colliers.wd3/colliers-external-career-site,Colliers
 workday,collin.wd1/externalstaffcareersite,Collin College
 workday,colpipe.wd1/search,Colonial Pipeline Company
+workday,columbiabank.wd108/columbia,Columbia Bank
 workday,columbiasportswearcompany.wd5/columbia_career_site,Columbia Sportswear Company
 workday,columbiasportswearcompany.wd5/csc_careers,Columbia Sportswear Company
 workday,comcast.wd5/comcast_careers,Comcast
@@ -3999,6 +4027,7 @@ workday,gevernova.wd5/vernova_externalsite,GE Vernova
 workday,gflenv.wd3/careers,GFL
 workday,gfs.wd5/usjobs-gen-gfs,Gordon Food Service
 workday,gfs.wd5/usprivate-gfs,Gordon Food Service
+workday,gh.wd1/gh,Guardant Health
 workday,ghr.wd1/lateral-emea,Bank of America
 workday,ghr.wd1/us-emplsv,Bank of America
 workday,gi.wd1/global_infrastructure,Global Infrastructure
@@ -4014,6 +4043,7 @@ workday,globalhr.wd5/rec_rtx_ext_gateway,RTX
 workday,globusmedical.wd5/gmed_careers,Globus Medical
 workday,gnw.wd1/enact_mi,Enact Mortgage Insurance
 workday,gnw.wd1/gnw,Genworth Financial
+workday,gobeacon.wd1/beaconmobilitycareers,Beacon Mobility
 workday,godirect.wd5/voya_jobs,Voya Financial
 workday,golimitless.wd1/staff_external_career_site,International Mission Board
 workday,goodrx.wd1/careers,GoodRx
@@ -4076,6 +4106,7 @@ workday,hilbgroup.wd5/hg-careers,Hilb Group
 workday,hindscc.wd1/hccexternalcareerssite,Hinds Community College
 workday,hiscox.wd3/hiscox_external_site,Hiscox
 workday,hitachi.wd1/hitachi,Hitachi Energy
+workday,hitt.wd503/hitt,HITT Contracting
 workday,hkex.wd3/hkexcareerpage,Hong Kong Exchanges
 workday,hl.wd1/campus,Houlihan Lokey
 workday,hmhw.wd12/hmh_careers,HMH
@@ -4132,6 +4163,7 @@ workday,imerys.wd3/imerys_career2,Imerys
 workday,imf.wd5/imf,International Monetary Fund
 workday,imh.wd108/intermountaincareers,Intermountain Healthcare
 workday,incora.wd5/incora,Incora
+workday,infobip.wd3/infobipcareers,Infobip
 workday,ing.wd3/icsgblcor,ING
 workday,ingrammicro.wd5/ingrammicro,Ingram Micro
 workday,ingredion.wd1/ingredioncareers,Ingredion
@@ -4184,6 +4216,7 @@ workday,jcrew.wd1/jcrewcareers,J.Crew
 workday,jcrew.wd1/madewellcareers,J.Crew
 workday,jd.wd103/campus_career_site,JINGDONG
 workday,jda.wd5/jda_careers,Blue Yonder
+workday,jdgroupnam.wd1/hspretail,Hibbett
 workday,jdgroupnam.wd1/jdfl_corporate_careers,JD Finish line
 workday,jefferson.wd5/external,Jefferson County Colorado
 workday,jeffersonhealth.wd5/thomasjeffersonexternal,Jefferson Health
@@ -4296,6 +4329,7 @@ workday,marvell.wd1/marvellcareers2,Marvell
 workday,maryfreebed.wd12/mfb,Mary Free Bed Rehabilitation Hospital
 workday,masco.wd1/deltafaucet,Delta Faucet
 workday,masco.wd1/masco,Masco
+workday,masseyservices.wd5/masseyservices,Massey Services
 workday,massgeneralbrigham.wd1/mgbexternal,Mass General Brigham
 workday,massmutual.wd1/mmascendcareers,MassMutual Ascend
 workday,massmutual.wd1/mmcareers,MassMutual Ascend
@@ -4464,6 +4498,7 @@ workday,oatey.wd5/oatey_external_,OATEY
 workday,oceanspray.wd5/oceansprayjobs,Ocean Spray
 workday,ochsner.wd1/ochsner,Ochsner Health
 workday,oclc.wd1/oclc_careers,OCLC
+workday,octa.wd1/octa_careers,Orange County Transportation Authority
 workday,oh.wd3/oh,Ontario Health
 workday,ohiohealth.wd5/ohiohealthjobs,Ohiohealth
 workday,okgov.wd1/okgovjobs,Oklahoma State Government
@@ -4479,6 +4514,7 @@ workday,oneok.wd1/oneok_early_careers,ONEOK
 workday,oneoncology.wd1/oneoncology,OneOncology
 workday,ontic.wd103/onticcareers,Ontic
 workday,onto.wd1/onto_careers,Onto Innovation
+workday,optioncare.wd1/optioncare,Option Care Health
 workday,optrust.wd3/optrust,OPTrust
 workday,orchidortho.wd5/careers,Orchid Orthopedic Solutions
 workday,oregon.wd5/sor_external_career_site,Oregon State Government
@@ -4510,11 +4546,13 @@ workday,owensminor.wd1/omcareers,Owens & Minor
 workday,oxford.wd5/southerntide,Southern Tide
 workday,oxy.wd5/corporate,Occidental Petroleum
 workday,oxy.wd5/universityrelations,Occidental Petroleum Corporation (Oxy)
+workday,pacelabs.wd108/careers,Pace Analytical Services
 workday,pacificlife.wd1/pacificlifecareers,Pacific Life
 workday,pacificsource.wd5/pacificsource,PacificSource
 workday,pae.wd1/amentum_careers,Amentum
 workday,paloaltonetworks.wd5/panwexternalcareers,Palo Alto Networks
 workday,papajohns.wd1/papajohnscareers,Papa John's
+workday,paqinc.wd504/paq_careers,PAQ Food 4 Less and Rancho San Miguel Markets
 workday,parexel.wd1/parexel_external_careers,Parexel
 workday,parsons.wd5/search,Parsons
 workday,patientfirst.wd5/patientfirst,Patient First
@@ -4558,6 +4596,7 @@ workday,premera.wd5/premera,Premera Blue Cross
 workday,premierinc.wd1/external_professional,Premier
 workday,pretiumenterpriseservices.wd1/selene,Selene
 workday,priceline.wd1/priceline,Priceline
+workday,prim.wd108/primoris,Primoris Services
 workday,primerica.wd1/pri,Primerica
 workday,primetherapeutics.wd1/primetherapeuticscareers,Prime Therapeutics
 workday,primient.wd1/external_careers,Primient
@@ -4584,6 +4623,7 @@ workday,pwc.wd3/global_campus_careers,PricewaterhouseCoopers (PwC)
 workday,pwc.wd3/global_experienced_careers,PricewaterhouseCoopers (PwC)
 workday,pwc.wd3/us_entry_level_careers,PricewaterhouseCoopers (PwC)
 workday,pwc.wd3/us_experienced_careers,PricewaterhouseCoopers (PwC)
+workday,pyebarkerfire.wd1/pb_v2,Pye-Barker Fire & Safety
 workday,q2ebanking.wd5/q2,Q2
 workday,qbe.wd3/qbe-careers,QBE Insurance
 workday,qtsdatacenters.wd5/qts,QTS
@@ -4690,6 +4730,7 @@ workday,sbdinc.wd1/stanley_black_decker_career_site,Stanley Black & Decker
 workday,scanhealthplan.wd108/scancareers,SCAN
 workday,scgov.wd5/scgov,Sarasota County
 workday,schnucks.wd5/schnuckscareers,Schnucks
+workday,schreiberfoods.wd115/schreiber_careers,Schreiber Foods
 workday,sci.wd5/sci,Service Corporation International
 workday,scj.wd5/external_career_site,SC Johnson
 workday,scottsmiraclegro.wd5/smgexternal,Scotts Miracle-Gro
@@ -4712,6 +4753,7 @@ workday,sharpservices.wd3/sharp,Sharp Packaging Services
 workday,shawinc.wd1/external,Shaw Industries Group
 workday,shell.wd3/shellcareers,Shell
 workday,shi.wd12/shicareers,SHI International
+workday,shm.wd5/summit_citymd,Summit Health
 workday,sierraspace.wd1/sierra_space_external_career_site,Sierra Space
 workday,sifive.wd1/sifivecareers,SiFive
 workday,signetjewelers.wd1/bluenile,Blue Nile
@@ -4995,6 +5037,7 @@ workday,wattswater.wd5/external,Watts Water
 workday,wattswater.wd5/intern-external,Watts Water
 workday,wawa.wd1/careers,Wawa
 workday,waystar.wd1/waystar,Waystar
+workday,weis.wd108/careers,Weis Markets
 workday,wellington.wd5/campus,Wellington Management
 workday,wellington.wd5/external,Wellington Management
 workday,wellsky.wd1/wellskycareers,WellSky
@@ -5025,6 +5068,7 @@ workday,woodmac.wd3/woodmaccareers,Wood Mackenzie
 workday,woodward.wd5/woodward,Woodward Governor
 workday,workday.wd5/workday_early_career,Workday
 workday,workday.wd5/workday_jobs,Workday
+workday,worldacceptance.wd12/world_finance,World Finance
 workday,worldpay.wd5/worldpay_external_careers_site,Worldpay
 workday,woundedwarriorproject.wd5/wwp,Wounded Warrior Project
 workday,wpi.wd5/wpi_external_career_site,Worcester Polytechnic Institute
@@ -5035,6 +5079,7 @@ workday,wvumedicine.wd1/wvuh,WVUMedicine
 workday,wwecorp.wd5/tko,"TKO Group Holdings, Inc"
 workday,wwecorp.wd5/wwecorp,WWE
 workday,wwwinc.wd1/www,Wolverine World Wide
+workday,wynd.wd5/external,Travel + Leisure Co.
 workday,xcelenergy.wd1/external,Xcel Energy
 workday,xenergy.wd5/x-energyus,X-energy
 workday,xylem.wd5/xylem-careers,Xylem
@@ -5064,6 +5109,7 @@ jazzhr,bodyspec,BodySpec
 jazzhr,brightsilicontechnologies,Bright Silicon Technologies
 jazzhr,calyxcontainers,Calyx Containers
 jazzhr,centurum,Centurum
+jazzhr,childrenslawcenter,The Children's Law Center
 jazzhr,cityofwoodstock,City of Woodstock
 jazzhr,coatscompany,Coats
 jazzhr,cvhcare,CVHCare
@@ -5093,6 +5139,7 @@ jazzhr,neboagency,Nebo
 jazzhr,obsidian,Obsidian Entertainment
 jazzhr,peaktwentyone,Peak 21
 jazzhr,petersontechnologies,Peterson Technologies
+jazzhr,proautomated,ProAutomated
 jazzhr,prospectequities,Prospect Equities
 jazzhr,rantecpowersystemsinc,Rantec Power Systems Inc.
 jazzhr,redarchsolutions,Red Arch Solutions
@@ -5121,6 +5168,7 @@ jazzhr,vantagemedtech,Vantage MedTech
 jazzhr,vikingforestproductsllc,Viking Forest Products
 jazzhr,virtualtechnologygroupllc,Virtual Technologies Group
 jazzhr,wellhealthtechnologiescorp,WELLSTAR
+jazzhr,whitewater,WhiteWater Express Car Wash
 jazzhr,wmeexpress,WME Express
 jazzhr,wonderbotz,WonderBotz
 jazzhr,wyetech,Wyetech

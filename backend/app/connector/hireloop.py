@@ -307,7 +307,7 @@ def register(server: MCPServer) -> None:
             "them under Possible Connections on that company's jobs. Only people a public page names as working "
             "there, each with that page's https address, and no contact details."
         ),
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True,
                                     openWorldHint=False),
     )
     async def save_people_to_contact(
@@ -397,7 +397,7 @@ def register(server: MCPServer) -> None:
             "Saves answers to one pending form's written questions, by question id. An answer saved again replaces "
             "the earlier one. The applicant reviews each answer in the browser extension before it goes into the form."
         ),
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True,
                                     openWorldHint=False),
     )
     async def save_question_answers(request_id: str, answers: list[AnswerIn]) -> Saved:
@@ -428,7 +428,7 @@ def register(server: MCPServer) -> None:
             "Saves a cover letter tailored to one pending form's job. Saved again, it replaces the earlier one. The "
             "applicant sees it in the browser extension's panel and in their HireLoop cover-letter library."
         ),
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True,
                                     openWorldHint=False),
     )
     async def save_cover_letter(
@@ -485,7 +485,7 @@ def register(server: MCPServer) -> None:
             "checks each rewording against the resume, drops any that adds a fact or loses a number, and saves the job's "
             "tailored resume; the applicant reviews and can undo every change."
         ),
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False,
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False,
                                     openWorldHint=False),
     )
     async def save_tailored_resume(
@@ -554,7 +554,7 @@ def register(server: MCPServer) -> None:
             "Saves the questions you prepared for one application from get_interviews, in place of any saved before. "
             "Name the applicant's experiences by handle only; HireLoop shows their own words beside each question."
         ),
-        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True,
                                     openWorldHint=False),
     )
     async def save_interview_prep(

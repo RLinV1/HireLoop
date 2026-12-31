@@ -673,7 +673,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeStatusOf", "gmailCodes", "emailNotifications",
+  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "emailNotifications",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -1040,6 +1040,7 @@ async function codeLook(sender) {
   if (!since) throw new ApiError("HireLoop isn't waiting for a code on this page.", 0);
   try {
     const found = await api(`/applicants/${await applicantId()}/gmail/code`, { method: "POST", body: { url: senderPage(sender), since } });
+    if (found) delete found.link;
     if (!found || found.for_page !== true || !found.code) return found;
     if (await sharedSystem(tabId, new URL(senderPage(sender)).hostname) || !(await stillOpen(sender))) return NO_CODE;
     const given = await changeCodePending(sender, (entry) =>
@@ -1074,7 +1075,11 @@ async function codeCheckNow(tabId) {
   const found = await api(`/applicants/${await applicantId()}/gmail/code`, {
     method: "POST", body: { url: withoutCode(page.href), since: new Date(asked - CODE_WAIT_MS).toISOString(), wide: true },
   });
-  if (!found || !found.code) return { filled: false, code: null, sender: null, reason: (found && found.reason) || "none" };
+  if (!found || !found.code) {
+    const nothing = { filled: false, code: null, sender: null, reason: (found && found.reason) || "none" };
+    const link = found && found.for_page === true && linkFor(found.link, page);
+    return link ? { ...nothing, sender: found.sender, link } : nothing;
+  }
   let filled = false;
   if (found.for_page === true && !(await sharedSystem(tabId, page.hostname))) {
     await endCodeWait(tabId, asked);
@@ -1085,6 +1090,29 @@ async function codeCheckNow(tabId) {
     ]);
   }
   return { filled, code: filled ? null : found.code, sender: found.sender, reason: null };
+}
+
+function linkFor(address, page) {
+  if (typeof address !== "string" || address.length > 2000 || !/^https:\/\/[!-~]+$/.test(address)) return null;
+  try {
+    const url = new URL(address);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+    const [to, from] = [url.hostname, page.hostname];
+    const sameSystem = isHiringHost(to) && isHiringHost(from) && hiringSystem(to) === hiringSystem(from) && !from.endsWith(".myworkdayjobs.com");
+    return to === from || sameSystem ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+async function codeLinkOpen(address, tabId) {
+  const page = await webAddress(tabId);
+  const url = page && linkFor(address, page);
+  if (!url) throw new ApiError("That link doesn't match this page. Open the email in Gmail instead.", 0);
+  await chrome.tabs.create({ url }).catch(() => {
+    throw new ApiError("Chrome couldn't open the link. Open the email in Gmail instead.", 0);
+  });
+  return true;
 }
 
 async function endCodeWait(tabId, asked) {
@@ -1786,6 +1814,8 @@ async function handle(message, sender) {
       return emailNotifications();
     case "codeCheckNow":
       return codeCheckNow(tabOf(message, sender));
+    case "codeLinkOpen":
+      return codeLinkOpen(message.link, tabOf(message, sender));
     case "siteAccountTyped":
       return api("/site-accounts/typed", {
         method: "POST",

@@ -49,6 +49,7 @@ def test_application_answers_read_back_and_a_wrong_shape_reads_as_unanswered():
         "involuntary_discharge": "no",
         "outside_work": "yes",
         "criminal_record": "maybe",
+        "text_messages": "no",
     }
     answers = answers_from_bank(bank)
     assert answers.onsite_ok == "yes"
@@ -62,6 +63,7 @@ def test_application_answers_read_back_and_a_wrong_shape_reads_as_unanswered():
     assert answers.involuntary_discharge == "no"
     assert answers.outside_work == "yes"
     assert answers.criminal_record is None
+    assert answers.text_messages == "no"
     assert answers.referred_at is None
 
 

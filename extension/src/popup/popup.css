@@ -74,9 +74,10 @@ a { color: var(--link); margin-right: 8px; }
 #message.error { color: var(--danger); }
 .code-note { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 16px; background: var(--tint); }
 #code-status:not(:empty), #code-result:has(#code-line:not(:empty)) { padding-block: 10px; }
-#code-result p { flex: 1; margin: 0; }
+#code-result p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+#link-host { display: block; color: var(--muted); }
 #code-value { font-size: 15px; user-select: all; }
-#copy-code { flex: none; margin: 0; }
+#copy-code, #open-link { flex: none; margin: 0; }
 #connect-ai { margin: 0; border-color: var(--brand); }
 #connect-ai h2, #email-notifications h2 { font-size: 14px; margin: 0; }
 #connect-ai .hint, #email-notifications .hint { margin: 2px 0 0; }
