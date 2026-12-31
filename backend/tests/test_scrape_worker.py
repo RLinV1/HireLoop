@@ -784,6 +784,31 @@ async def test_the_catalog_sync_takes_more_boards_than_one_statement_holds(datab
     assert (count, renamed) == (4200, "Renamed")
 
 
+async def test_a_board_the_catalog_dropped_is_not_read_again(database, tmp_path):
+    path = tmp_path / "boards.csv"
+    path.write_text("ats,token,company\nlever,demo,Demo\nashby,acme,Acme\n", encoding="utf-8")
+    async with get_engine().begin() as conn:
+        await schedules.sync_catalog_diff(conn, path)
+        path.write_text("ats,token,company\nashby,acme,Acme\n", encoding="utf-8")
+        rows, new, _ = await schedules.sync_catalog_diff(conn, path)
+        stored = await conn.scalar(text("SELECT count(*) FROM scraper_schedules"))
+    assert ([row.token for row in rows], new, stored) == (["acme"], 0, 2)
+
+
+async def test_a_renamed_board_imports_its_jobs_again_under_the_new_name(database, tmp_path):
+    path = tmp_path / "boards.csv"
+    path.write_text("ats,token,company\nashby,acme,Wrong\nashby,other,Other\n", encoding="utf-8")
+    async with get_engine().begin() as conn:
+        rows, _, _ = await schedules.sync_catalog_diff(conn, path)
+        for _ in range(2):
+            await schedules.advance_fingerprint(conn, [(row.id, "aabbccdd") for row in rows])
+        path.write_text("ats,token,company\nashby,acme,Acme\nashby,other,Other\n", encoding="utf-8")
+        rows, _, _ = await schedules.sync_catalog_diff(conn, path)
+    found = {row.token: (row.company, row.fingerprint, row.unchanged_reads, row.fingerprint_until) for row in rows}
+    assert found["acme"] == ("Acme", None, 0, None)
+    assert found["other"][:2] == ("Other", "aabbccdd")
+
+
 async def test_bulk_log_tasks_mixes_failed_and_done_rows():
     """One failed board in a batch of good ones must not drop the batch.
 

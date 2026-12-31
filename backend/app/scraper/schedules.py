@@ -114,6 +114,8 @@ async def sync_catalog_diff(
     if not csv_boards:
         return existing, 0, db_now
 
+    listed = {(board["ats"], board["token"]) for board in csv_boards}
+    existing = [row for row in existing if (row.ats, row.token) in listed]
     by_key = {(r.ats, r.token): r for r in existing}
     to_insert = []
     to_update = []
@@ -139,7 +141,7 @@ async def sync_catalog_diff(
         await conn.execute(
             text(
                 "UPDATE scraper_schedules s"
-                " SET company = v.company"
+                " SET company = v.company, fingerprint = NULL, unchanged_reads = 0, fingerprint_until = NULL"
                 " FROM unnest(CAST(:ids AS uuid[]), CAST(:companies AS varchar[]))"
                 "   AS v(id, company)"
                 " WHERE s.id = v.id"
@@ -149,6 +151,13 @@ async def sync_catalog_diff(
                 "companies": [company for _, company in to_update],
             },
         )
+        renamed = {
+            row.id: row for row in await conn.execute(
+                select(*_schedules.c, func.now().label("db_now"))
+                .where(_schedules.c.id.in_([sid for sid, _ in to_update]))
+            )
+        }
+        existing = [renamed.get(row.id, row) for row in existing]
 
     all_rows = list(existing) + new_rows
     return all_rows, len(new_rows), db_now

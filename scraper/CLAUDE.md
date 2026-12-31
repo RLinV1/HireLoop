@@ -465,8 +465,9 @@ you keep it**, by hand. Postings themselves are always read from the employer.
   that starts a new repo goes unread.
 - **To retire a board, delete its row and add `"ats/token": {"decision":
   "rejected"}` to `discovery-review.json`** in the same change. Deleting the row
-  alone is not enough: discovery would propose it again. Dead boards need no
-  retiring; they rest by themselves.
+  alone is not enough: discovery would propose it again. Dead boards rest by
+  themselves, but retire one whose company has another board: an unread board
+  holds back the employer links of that company's Jobright jobs.
 - `discovery-review.md` is generated from that ledger; never hand-edit it.
 
 How to run discovery by hand, and its rules: `docs/discovery.md`.
