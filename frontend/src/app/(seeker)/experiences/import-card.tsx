@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { importResume, type ImportResponse } from "@/lib/bank-actions";
+import { ExperienceChanges } from "@/components/experience-changes";
 import { HeaderOffers } from "@/components/header-offers";
-import { headerSummary, importSummary } from "@/lib/import-summary";
+import { hasChanges, headerSummary, importSummary } from "@/lib/import-summary";
 
 /**
  * What an import wrote into the experience bank (ADR 0003). An upload
@@ -85,6 +86,12 @@ export function ImportCard({
           </>
         )}
       </p>
+
+      {hasChanges(result?.changes) && (
+        <div className="mt-4">
+          <ExperienceChanges changes={result.changes} />
+        </div>
+      )}
 
       {result?.header?.offers.length ? (
         <div className="mt-2">

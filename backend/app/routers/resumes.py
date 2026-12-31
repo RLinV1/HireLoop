@@ -5,7 +5,8 @@ It reads the text (`services/resume_reading.py`: the model first while the
 student has an AI reading left today, the heuristic parser behind it;
 KAN-732, ADR 0007) and writes what it read into the experience bank with
 `services/bank.py`'s `import_upload`, as entries and skills the upload owns
-(ADR 0005), in the same transaction as the row and the AI use. The response's `bank` says what it wrote and who read it (`ImportResult`); the
+(ADR 0005), in the same transaction as the row and the AI use. The response's `bank` says what it wrote, who read it and what changed in
+the student's experiences (`ImportResult`, its `changes`); the
 reading is not kept anywhere else. `GET .../{resume_id}` returns one
 resume as the list does.
 **The parse preview** (KAN-372, ADR 0006): `POST .../preview` takes a file
@@ -459,6 +460,7 @@ def _imported(
             skills_added=imported.skills_added,
             entries_replaced=imported.entries_replaced,
             skills_replaced=imported.skills_replaced,
+            changes=imported.changes,
             read_by=read.read_by,
             read_model=read.model if read.read_by == "model" else None,
             read_reason=read.reason,

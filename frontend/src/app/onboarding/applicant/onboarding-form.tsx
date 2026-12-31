@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { statesNarrowCountries, type FeedFilters } from "@/app/(seeker)/jobs/filter-query";
+import { ExperienceChangesDialog } from "@/components/experience-changes";
 import type { PickOption } from "@/components/filter-controls";
 import { ArrowLeftIcon } from "@/components/icons";
 import { Logo } from "@/components/logo";
@@ -14,6 +15,7 @@ import { ChoiceCard } from "@/components/ui/choice-card";
 import { ChoiceTile } from "@/components/ui/choice-tile";
 import type { TailorSource } from "@/lib/tailor-actions";
 import { cn } from "@/lib/cn";
+import { changesExisting } from "@/lib/import-summary";
 import { getProfile, updateProfile } from "@/lib/profile-actions";
 import { webLink } from "@/lib/profile-links";
 import {
@@ -22,6 +24,7 @@ import {
   setPrimaryResume,
   uploadResume,
   type PreviewEntry,
+  type ResumeItem,
   type ResumePreview,
 } from "@/lib/resume-actions";
 import { showRunTab, startPractice } from "@/lib/autofill-extension";
@@ -400,6 +403,7 @@ export function OnboardingForm({
    *  onboarding on it. */
   const [made, setMade] = useState<TailorSource | null>(accountResume?.made ?? null);
   const [replacing, setReplacing] = useState(false);
+  const [read, setRead] = useState<ResumeItem | null>(null);
   /** The resume page's answer: upload one, build one after setup, or not
    *  yet (null), which is also Decide Later's. */
   const [builtHere, setBuiltHere] = useState(false);
@@ -654,6 +658,7 @@ export function OnboardingForm({
       // AN UPLOAD STAYS THE FILE ALONE (Raymond, 2026-12-26), with no copy
       // and no editor: the student just checked its reading, so setup goes on.
       if (uploadedId) setMade({ uploaded_resume_id: uploadedId });
+      if (saved && changesExisting(saved.bank?.changes)) setRead(saved);
       pickResume(null);
       setBusy(null);
       setReplacing(false);
@@ -949,6 +954,13 @@ export function OnboardingForm({
     // page, and the Header row's scroll into view then slid the whole
     // screen 358px left (2026-11-18)
     <main className="flex min-h-svh flex-1 overflow-x-clip lg:h-svh lg:flex-none">
+      {read?.bank?.changes && (
+        <ExperienceChangesDialog
+          changes={read.bank.changes}
+          name={read.original_filename ?? "your resume"}
+          onClose={() => setRead(null)}
+        />
+      )}
       <div
         ref={column}
         data-panel-scroll
