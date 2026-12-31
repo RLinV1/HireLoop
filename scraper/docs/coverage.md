@@ -25,7 +25,7 @@ Checked and not built (2026-12-22):
   curated-list import for them. 74 and 27 boards are now in `boards.csv`.
   Wyetech is on both JazzHR and Lever; the Lever board is retired
   (`discovery-review.json`), since the lists' open links are JazzHR's.
-- **Pinpoint** also has a reader and no board; not checked.
+- **Pinpoint** has a reader, and two boards since 2026-12-31.
 
 ## Employers' own sitemaps
 

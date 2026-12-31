@@ -95,6 +95,45 @@ def test_posting_key_reads_one_posting_behind_two_link_shapes() -> None:
         "https://careers-acme.icims.com/jobs/1234/login")
 
 
+KLA = "https://kla.wd1.myworkdayjobs.com"
+ORACLE = "https://elxb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites"
+ADP = "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=3e0b4a5d-028d-41c6-be9e-a5b222313f88"
+FEDEX = "https://freight.wd108.myworkdayjobs.com/fxf_external_career_site/job/FXF-USUSAFXFEPHPhiladelphia-PA"
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    (f"{KLA}/UR/job/Ann-Arbor-MI/Research-Intern---Coating_2642033", f"{KLA}/annarbor/job/x/Research-Intern_2642033-1"),
+    ("https://wd108.myworkdaysite.com/recruiting/tepa/Tepa/job/Denver-CO/Data-Analyst-Intern_R-00274",
+     "https://tepa.wd108.myworkdayjobs.com/en-US/tepa/job/Denver-CO/Data-Analyst-Intern_R-00274/apply"),
+    ("https://neboagency.applytojob.com/apply/LjpaOqetOU",
+     "https://neboagency.applytojob.com/apply/LjpaOqetOU/Full-Stack-Engineering-Intern"),
+    ("https://apply.workable.com/bask-health-1/j/E81C7F7D3B/", "https://apply.workable.com/bask-health-1/j/E81C7F7D3B/apply"),
+    (f"{ORACLE}/CX/job/2390", f"{ORACLE}/CX_1/job/2390/"),
+])
+def test_one_posting_behind_two_links_has_one_key(one, other) -> None:
+    assert posting_key(one) == posting_key(other) is not None
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    (f"{ADP}&jobId=9201855906070_1", f"{ADP}&jobId=9201855928831_1"),
+    (f"{ADP}&jobId=9201855906070_1", f"{ADP}&jobId=9201855906070_2"),
+    (f"{FEDEX}/XMLNAME-10189--Driver-Apprentice-City_RC7114", f"{FEDEX}/XMLNAME-10189--Driver-Apprentice-City_RC7135"),
+    (f"{KLA}/x/job/y/Designer_R-20261216-0011", f"{KLA}/x/job/y/Designer_R-20261216-0015"),
+    (f"{KLA}/x/job/y/Analyst_R-5", f"{KLA}/x/job/y/Analyst_R-6"),
+    (f"{KLA}/x/job/y/Analyst_JR_12345_1", f"{KLA}/x/job/y/Analyst_JR_12346_1"),
+    (f"{KLA}/x/job/y/Analyst_JR26-75", f"{KLA}/x/job/y/Analyst_JR26-76"),
+    ("https://acme.taleo.net/careersection/ex/jobdetail.ftl?job=260007TY",
+     "https://acme.taleo.net/careersection/ex/jobdetail.ftl?job=260007U0"),
+    ("https://jobs.jobvite.com/acme/job/oXAPAfwG", "https://jobs.jobvite.com/acme/job/oxAPAfwg"),
+])
+def test_two_postings_on_one_site_have_two_keys(one, other) -> None:
+    assert None is not posting_key(one) != posting_key(other) is not None
+
+
+def test_a_link_that_names_only_the_company_has_no_key() -> None:
+    assert posting_key(f"{ADP}&jobId=618478") is None
+
+
 async def test_lists_add_jobs_marked_with_their_source(database) -> None:
     summary = await refresh_lists(get_engine(), read=_reader(
         _simplify("https://amazon.jobs/en/jobs/10626785/sde-intern"),
@@ -127,6 +166,27 @@ async def test_simplify_link_wins_over_jobright_for_the_same_job(database) -> No
     ))
     assert summary["kept"] == 1
     assert list(await _rows()) == ["https://acme.com/jobs/12345"]
+
+
+async def test_one_lists_own_repeats_are_one_job(database) -> None:
+    site = "https://acme.wd5.myworkdayjobs.com/"
+    held = site + "campus/job/x/SWE-Intern_R-125692"
+    other = site + "campus/job/x/SWE-Intern_R-125700"
+    summary = await refresh_lists(get_engine(), read=_reader(
+        _simplify(held),
+        _simplify(site + "en-US/careers/job/x/Software-Intern_R-125692-1", title="Software Intern"),
+        _simplify("https://acme.com/careers/intern"),
+        _simplify(other),
+    ))
+    assert (summary["kept"], summary["duplicates"]) == (2, 2)
+    assert await _open() == [held, other]
+
+
+async def test_two_adp_jobs_of_one_company_are_both_listed(database) -> None:
+    jobs = [f"{ADP}&jobId=9201855906070_1", f"{ADP}&jobId=9201855928831_1"]
+    await refresh_lists(get_engine(), read=_reader(
+        _simplify(jobs[0], title="Data Intern"), _simplify(jobs[1], title="Sales Intern")))
+    assert await _open() == jobs
 
 
 async def test_simplify_wins_over_speedyapply_and_both_over_jobright(database) -> None:
@@ -491,31 +551,107 @@ async def test_the_copy_a_user_saved_stays_open(database) -> None:
         assert await _open() == urls[:1]
 
 
-async def test_no_copy_a_user_saved_closes_for_another(database) -> None:
+async def test_jobright_copies_two_users_saved_become_one(database) -> None:
     urls = [JR + number for number in ("aaa", "bbb", "ccc")]
     async with get_engine().begin() as conn:
         await import_feed(conn, [to_listing(_jobright(url)) for url in urls], close_missing=False)
     await _save(urls[0])
     await _save(urls[2])
     await refresh_lists(get_engine(), read=_reader(*map(_jobright, urls)))
-    assert await _open() == [urls[0], urls[2]]
+    assert await _open() == [urls[0]]
 
 
 @pytest.mark.parametrize("saved", [True, False])
-async def test_a_saved_job_stays_open_beside_the_boards_copy(database, saved) -> None:
+async def test_a_saved_job_takes_the_boards_link(database, saved) -> None:
     job = replace(_jobright(JR + "aaa"), locations=("Austin, TX, United States",))
     await refresh_lists(get_engine(), read=_reader(job))
+    mine = (await _ids())[job.apply_url]
     if saved:
         await _save(job.apply_url)
     board = f"{GH}700001"
     await _board(board, "Software Engineer", "Globex", "new_grad")
     for read in (_reader(job), _reader(_jobright(JR + "bbb", "Data Analyst"))):
         await refresh_lists(get_engine(), read=read)
-        assert (job.apply_url in await _open()) is saved
+        assert [url for url in await _open() if url != JR + "bbb"] == [board]
+        assert ((await _ids())[board] == mine) is saved
     async with get_engine().begin() as conn:
         await conn.execute(text("UPDATE job_postings SET status = 'closed' WHERE apply_url = :url"), {"url": board})
     await refresh_lists(get_engine(), read=_reader(_jobright(JR + "bbb", "Data Analyst")))
     assert job.apply_url not in await _open()
+
+
+LOOP = "https://ats.rippling.com/loop/jobs/533fb89e-0bd4-46d9-aaed-63c0391a9ee2"
+
+
+def _loop() -> tuple[Listed, Listed]:
+    jobright = replace(_jobright(JR + "aaa", "2027 New Grad / AI Software Engineer (NY)", "Loop"),
+                       locations=("New York, NY, United States",), company_domain="loop.com", level="new_grad")
+    simplify = replace(_simplify(LOOP, "AI Software Engineer New Grad", "Loop"), student=False,
+                       locations=("NYC",), level="new_grad", start_term=None)
+    return jobright, simplify
+
+
+async def test_jobrights_copy_with_its_city_in_the_title_is_simplifys_job(database) -> None:
+    await refresh_lists(get_engine(), read=_reader(*_loop()))
+    assert await _open() == [LOOP]
+
+
+@pytest.mark.parametrize("stored_apart", [False, True])
+async def test_a_saved_jobright_job_takes_simplifys_link(database, stored_apart) -> None:
+    jobright, simplify = _loop()
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [to_listing(job) for job in _loop()[:1 + stored_apart]], close_missing=False)
+    await _save(jobright.apply_url)
+    mine = (await _ids())[jobright.apply_url]
+    for _ in range(2):
+        await refresh_lists(get_engine(), read=_reader(jobright, simplify))
+        assert await _open() == [LOOP]
+        assert (await _ids())[LOOP] == mine
+        assert (await _rows())[LOOP][0] == "simplify"
+
+
+async def test_a_closed_saved_job_does_not_close_the_boards(database) -> None:
+    jobright, simplify = _loop()
+    async with get_engine().begin() as conn:
+        board = to_listing(simplify).model_copy(update={"source": None})
+        await import_feed(conn, [to_listing(jobright), board], close_missing=False)
+        await conn.execute(text("UPDATE job_postings SET status = 'closed', closes_at = '2026-12-14',"
+                                " closed_reason = 'gone_from_board' WHERE apply_url = :url"),
+                           {"url": jobright.apply_url})
+    await _save(jobright.apply_url)
+    mine = (await _ids())[jobright.apply_url]
+    await refresh_lists(get_engine(), read=_reader(jobright))
+    assert await _open() == [LOOP]
+    assert (await _ids())[LOOP] == mine
+    assert (await _rows())[LOOP][:3] == (None, "published", None)
+
+
+async def test_two_saved_copies_become_one(database) -> None:
+    jobright, simplify = _loop()
+    async with get_engine().begin() as conn:
+        await import_feed(conn, [to_listing(jobright), to_listing(simplify)], close_missing=False)
+    await _save(jobright.apply_url)
+    await _save(LOOP)
+    await refresh_lists(get_engine(), read=_reader(jobright, simplify))
+    assert await _open() == [LOOP]
+
+
+async def test_a_saved_jobright_job_two_postings_fit_keeps_its_link(database) -> None:
+    jobright, simplify = _loop()
+    await refresh_lists(get_engine(), read=_reader(jobright))
+    await _save(jobright.apply_url)
+    other = replace(simplify, apply_url=LOOP[:-4] + "0000")
+    await refresh_lists(get_engine(), read=_reader(jobright, simplify, other))
+    assert await _open() == sorted([LOOP, other.apply_url, jobright.apply_url])
+
+
+async def test_a_name_pair_for_boards_does_not_part_the_lists(database) -> None:
+    await refresh_lists(get_engine(), read=_reader(
+        replace(_jobright(JR + "aaa", "Data Intern", "JLL"), locations=("Austin, TX, United States",),
+                company_domain="jll.com", student=True),
+        _simplify("https://jll.wd1.myworkdayjobs.com/x/job/Austin/Data-Intern_R12345", "Data Intern", "JLL"),
+    ))
+    assert len(await _open()) == 1
 
 
 async def test_the_saved_copy_is_the_one_that_gets_the_employers_link(database) -> None:

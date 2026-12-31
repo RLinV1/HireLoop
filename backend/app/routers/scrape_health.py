@@ -12,8 +12,10 @@ GET /admin/scrape-health  ?days=1..90 (default 14)
     their last good one), resting (rest_until ahead) and stale (unread for
     2 days or never read), and the backlog: tasks
     pending and claimed, and when the oldest pending one was made.
-    `systems`: per hiring system, the enabled boards, how many were ever
-    read, and the newest read.
+    `systems`: per hiring system, the enabled boards, how many are read
+    (read at least once, and not gone or closed by their site's robots.txt
+    since), the newest read, and `unread`, the others by the reason in their
+    newest answer (null before the first).
     `lists`: per public list (Simplify, Jobright), the open jobs only it gave.
     `days`: per day (UTC) per hiring system, board reads done and failed,
     their mean seconds, and the jobs first seen on its boards.
@@ -51,11 +53,17 @@ class BoardsSummary(BaseModel):
     oldest_pending_at: datetime.datetime | None
 
 
+class UnreadBoards(BaseModel):
+    reason: str | None
+    boards: int
+
+
 class SystemBoards(BaseModel):
     ats: str
     boards: int
     read: int
     last_read_at: datetime.datetime | None
+    unread: list[UnreadBoards]
 
 
 class ListJobs(BaseModel):

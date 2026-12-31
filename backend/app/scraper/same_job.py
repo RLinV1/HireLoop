@@ -5,7 +5,13 @@ not to the employer (`lists.py`). A wrong "same" can put a wrong apply link on
 a job, so every word that is not known noise parts two titles ("Starship" and
 "Starshield", "Associate" and none, "I" and "II"). "Spring" is a season only
 beside a year (it is also a Java framework), and "graduate" in an internship's
-title is the degree asked for, so it stays a word there.
+title is the degree asked for, so it stays a word there. "Engineering" is
+"Engineer" only in an internship's title. A length ("4 Months") parts two titles
+only when both state one, as a season does.
+
+A title that ends in its own posting's place ("AI Software Engineer (NY)") is the
+title without it (`Places.read`). The place then narrows a posting in several, so
+"(NY)" and "(SF)" stay two jobs where each lists both cities.
 
 `_NAMES` and `_NAMES_AT` join a company two sources name differently, each pair
 read in live data. No rule does it: dropping "Technologies" or "Systems" from
@@ -28,6 +34,13 @@ _NAMES = {
     "caci international": "caci",
     "general atomics aeronautical systems": "general atomics",
     "sambanova systems": "sambanova",
+    "bmo bank": "bank of montreal",
+    "atlantic health system": "atlantic health",
+    "woven by toyota": "woven",
+    "copart of connecticut": "copart",
+    "ferguson enterprises": "ferguson",
+    "charles stark draper laboratory": "draper",
+    "holmanautogroup": "holman",
 }
 _NAMES_AT = {
     ("shield", "shield.ai"): "shield ai",
@@ -83,6 +96,12 @@ _NAMES_AT = {
     ("securitas security services usa", "securitasinc.com"): "securitas",
     ("teledyne technologies incorporated", "teledyne.com"): "teledyne",
     ("varda space industries", "varda.com"): "varda space",
+    ("southwest airline career page", "southwest.com"): "southwest airlines",
+    ("gerber collision glass", "gerbercollision.com"): "boyd",
+    ("n c department of information technology", "it.nc.gov"): "state of north carolina",
+    ("state of oklahoma", "oklahoma.gov"): "oklahoma state government",
+    ("rsm us llp", "rsmus.com"): "rsm",
+    ("patterson companies", "pattersoncompanies.com"): "patterson",
 }
 _TERM = re.compile(
     r"\b(?:summer|fall|autumn|winter|20[2-3]\d|spring(?= 20[2-3]\d))\b|(?<=\b20[2-3]\d )spring\b"
@@ -95,6 +114,10 @@ _NEW_GRAD = re.compile(
 _GRADUATE = re.compile(r"\bgrad(?:uate)?s?\b")
 _INTERN = re.compile(r"\bintern(?:ship)?s?\b")
 _COOP = re.compile(r"\bco ?ops?\b")
+_LENGTH = re.compile(r"\b(\d{1,2}) ?(month|week)s?\b")
+_PROGRAM = re.compile(r"\binternship program\b(?! (?:manag|coordinat|direct|lead|assist|assoc|special|analy))")
+_ROMAN = {"i": "1", "ii": "2", "iii": "3"}
+_LAST_PART = re.compile(r"\s*(?:\(([^()]+)\)|\[([^\[\]]+)\]|\s[-\u2013\u2014|]\s+([^-\u2013\u2014|()]+))\s*$")
 _BETWEEN_PLACES = re.compile(r"[;|/\n•]")
 
 
@@ -131,6 +154,7 @@ class Title:
     new_grad: bool
     seasons: frozenset[str]
     years: frozenset[str]
+    lengths: frozenset[str] = frozenset()
 
     def same(self, other: Title, *, any_level: bool = False) -> bool:
         """`any_level` also joins a title that states "new grad" with one that
@@ -141,6 +165,7 @@ class Title:
             and (any_level or self.new_grad == other.new_grad)
             and _meet(self.seasons, other.seasons)
             and _meet(self.years, other.years)
+            and _meet(self.lengths, other.lengths)
         )
 
 
@@ -152,22 +177,30 @@ def _meet(one: frozenset[str], other: frozenset[str]) -> bool:
 def read_title(title: str | None, student: bool = False) -> Title:
     """`student`: the posting is known to be an internship whatever its title says."""
     text = re.sub(r"[^a-z0-9+#]+", " ", (title or "").lower()).strip()
+    lengths = frozenset(f"{number} {unit}" for number, unit in _LENGTH.findall(text))
+    text = _PROGRAM.sub("internship", _LENGTH.sub(" ", text))
     terms = {"fall" if t == "autumn" else t for t in _TERM.findall(text)}
     text = _COOP.sub("coop", _INTERN.sub("intern", _STYLE.sub(" ", _TERM.sub(" ", text))))
     text = " ".join(text.split())
     if student and not re.search(r"\b(?:intern|coop)\b", text):
         text += " intern"
-    level = _NEW_GRAD if re.search(r"\b(?:intern|coop)\b", text) else _GRADUATE
+    early = bool(re.search(r"\b(?:intern|coop)\b", text))
+    level = _NEW_GRAD if early else _GRADUATE
     bare, found = _NEW_GRAD.subn(" ", text)
     if level is _GRADUATE:
         bare, more = _GRADUATE.subn(" ", bare)
         found += more
     years = frozenset(t for t in terms if t.isdigit())
+    words = [_ROMAN.get(w, w) for w in bare.split() if w != "and"]
+    if early:
+        words = ["engineer" if w == "engineering" else w for w in words if w not in ("intern", "coop")]
+        words += sorted({"intern", "coop"} & set(bare.split()))
     return Title(
-        words=tuple(sorted(w for w in bare.split() if w != "and")),
+        words=tuple(sorted(words)),
         new_grad=bool(found),
         seasons=frozenset(terms) - years,
         years=years,
+        lengths=lengths,
     )
 
 
@@ -178,6 +211,20 @@ class Places:
     def __init__(self, resolver: LocationResolver) -> None:
         self._resolver = resolver
         self._read: dict[str, list[_Spot]] = {}
+
+    def read(self, title: str | None, location: str | None, student: bool = False) -> tuple[Title, str | None]:
+        title = title or ""
+        while location and (last := _LAST_PART.search(title)):
+            named = _STYLE.sub("", next(part for part in last.groups() if part).lower())
+            if not self._resolver.names_only_places(named):
+                break
+            there = self._spots(named)
+            here = [place for place in _BETWEEN_PLACES.split(location)
+                    if any(a.near(b) for a in self._spots(place) for b in there)]
+            if not here:
+                break
+            title, location = title[:last.start()], "; ".join(here)
+        return read_title(title, student), location
 
     def agree(self, one: str | None, other: str | None) -> bool:
         here, there = self._spots(one or ""), self._spots(other or "")

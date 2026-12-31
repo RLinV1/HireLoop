@@ -12,7 +12,7 @@ wins over the same posting from a list.
   with the employer's own apply link. Every category is kept.
 - **Jobright** has one list per field and level (`JOBRIGHT`).
   It publishes only a Markdown table in each README. Its links go to
-  jobright.ai's own page for the job, which is behind a bot check, so the
+  jobright.ai's own page for the job, which names it only when signed in, so the
   employer's link is not known here; `backend/app/scraper/lists.py` finds some on
   the company's own board. Jobright lists old jobs again as new, so a job is
   dated by its id when that is earlier (`_first_added`).
@@ -85,7 +85,7 @@ _MONTHS = {m: i for i, m in enumerate(
     ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 _JOBRIGHT_ID = re.compile(r"/jobs/info/([0-9a-f]{8})[0-9a-f]{16}$")
 _JOBRIGHT_SINCE = dt.datetime(2023, 1, 1, tzinfo=dt.UTC)
-_LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<url>[^)\s]+)\)")
+_LINK = re.compile(r"\[(?P<text>.*?)\]\((?P<url>[^)\s]+)\s*\)")
 
 
 _CELL = re.compile(r"(?<!\\)\|")

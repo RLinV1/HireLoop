@@ -9,6 +9,7 @@ import { RailSidebarProvider } from "@/components/app-sidebar";
 import { SidebarInset, SidebarTrigger } from "@/components/shadcn/sidebar";
 import { Skeleton } from "@/components/shadcn/skeleton";
 import Link from "@/components/intent-link";
+import { ThemeButton } from "@/components/theme-button";
 import { ShallowRouting } from "@/components/shallow-routing";
 import { FINISH_SETUP_PATH, needsAccountSetup } from "@/lib/account-setup";
 import { cn } from "@/lib/cn";
@@ -49,8 +50,9 @@ import {
  * #fcfcfc, 2026-11-03), as Simplify's is. On 2026-11-02 the page went grey
  * (#f5f5f5) because white cards blended into a white page; on the grey,
  * white cards and light edges read as muted. Simplify's own page is #fcfcfc
- * with #e8e8e8 hairlines; here a card's outer edge is --color-border-surface,
- * a step darker (ui/card.tsx), and only its rules are #e8e8e8. Anything that sits on the page and needs its
+ * with #e8e8e8 hairlines; here a card's outer edge is --color-border-surface
+ * (ui/card.tsx) and its rules --color-border-subtle, both darker since
+ * 2026-12-31. Anything that sits on the page and needs its
  * own edge is white; a sticky bar is the page's colour, so it hides what
  * scrolls under it without showing as a strip.
  *
@@ -217,6 +219,8 @@ export default async function AppLayout({
                 </Link>
 
                 <SeekerNotificationsBell className={BAR_ICON} />
+
+                <ThemeButton className={cn(BAR_ICON, "max-sm:hidden [&_svg]:size-6")} />
 
                 {/* Streamed: it waits on the API, and nothing else in the bar or
                     the page should wait with it. The fallback holds the photo's

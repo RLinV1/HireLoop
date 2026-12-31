@@ -263,6 +263,7 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 - The app's colors are the web app's, light and dark
   (`frontend/src/shared-ui/tokens.css`, `frontend/src/app/theme-dark.css`):
   `ui/Theme.kt`'s `LightBrand` and `DarkBrand`, read through `Brand`. The
+  light `Brand.Line` is `--color-border-surface`, a card's outer edge. The
   app follows the phone's dark mode, as the website's System choice follows
   the computer; `res/values-night/themes.xml` gives the window a dark theme,
   which the website tabs' web views pass to the website as
