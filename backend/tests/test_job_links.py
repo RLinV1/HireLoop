@@ -31,6 +31,8 @@ SAME = [
     ("https://careers.acme.com/job/Reading-Intern-PA/1461610200/", "https://careers.acme.com/talentcommunity/apply/1461610200/?locale=en_US"),
     ("https://jobs.acme.com/Brand/job/Reading-Intern/1461521400/", "https://jobs.acme.com/job/Reading-Intern-%28New%29/1461521400/?ats=successfactors"),
     ("https://jobs.acme.com/job/petah-tikva/ai-intern/27595/104934256032", "https://jobs.acme.com/en/job/petah-tikva/ai-intern/27595/104934256032"),
+    ("https://acme.directapply.one/jobs/view/Data-Intern/Mokena-IL-US/57ebb7f8edd7f2d1b6ff39816c07d75fe15b6245b499364f58215e66/",
+     "https://acme.directapply.one/jobs/apply/57ebb7f8edd7f2d1b6ff39816c07d75fe15b6245b499364f58215e66/contact-info"),
     ("https://jobs.acme.com/global/en/job/132906BR", "https://jobs.acme.com/us/en/job/132906BR/Data-Intern"),
     ("https://www.google.com/about/careers/applications/jobs/results/74757914387980998",
      "https://www.google.com/about/careers/applications/jobs/results/74757914387980998-data-intern?q=x"),

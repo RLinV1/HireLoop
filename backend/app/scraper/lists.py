@@ -269,7 +269,8 @@ class _Employers:
 
     def posting(self, company: str, title: Title, location: str | None, url: str,
                 listed_at: str | None) -> Posting | None:
-        fit = _only_one(self._on_boards.like(company, title, location, url, any_level=False))
+        fits = self._on_boards.like(company, title, location, url, any_level=False)
+        fit = _only_one([fit for fit in fits if not self._places.other_town(location, fit.location)])
         if fit and self._places.surely_agree(location, fit.location) and _can_be(
             fit, listed_at, self._seen[company].windowed, self._now
         ):

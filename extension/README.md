@@ -301,8 +301,10 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    each saved entry that has none. Text you typed and lists you opened stay,
    and so does everything when **Replace What the Site Filled In** is off or
    when you go back to a step HireLoop already filled. If Workday loads the whole
-   page again, HireLoop no longer knows what you typed before. A panel that matches
-   nothing is left alone and nothing is added; the panel asks you to check
+   page again, HireLoop no longer knows what you typed before. A job panel that
+   matches nothing is cleared and becomes the next saved job that has no panel.
+   If you typed in it, replacing is off, or it is a school or website, it is
+   left alone and nothing is added; the panel asks you to check
    for missing entries. A required date that only says "Date", "Today's Date",
    "Signature Date" or "Current Date" (the signing date on Self Identify)
    gets today's date to check; a birth, start, available or graduation
@@ -513,10 +515,12 @@ extension doesn't add its own for a queue job). The tab closes by itself two
 seconds later, and its window with it when it is the only tab there, unless
 your server didn't record the submit or you went to another site in it. Any
 other tab in the **HireLoop** tab group closes the same way after its submit,
-such as one a job's Apply link opened there. A tab outside the group stays. Once
-your server has it, an **Application Submitted** pop-up names the job and links
-to it in your Tracker, on a form you filled yourself too (`saySubmitted` in
-`src/background.js`). It follows
+such as one a job's Apply link opened there. A tab outside the group stays. As soon as
+the page confirms your submit, an **Application Submitted** pop-up names the job,
+on a form you filled yourself too (`saySubmitted` in `src/background.js`). It
+says when your server has it and then links to it in your Tracker, or says it
+couldn't be saved. If the site moves to another of its pages within a minute, it
+opens there again unless you closed it. It follows
 the panel's Appearance setting. Done, Esc or a press outside it closes it. A
 queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there

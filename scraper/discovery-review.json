@@ -79,5 +79,41 @@
   },
   "workday/redbulltechnology.wd3/rb_racing": {
     "decision": "rejected"
+  },
+  "lever/salesdemo-jr": {
+    "decision": "rejected"
+  },
+  "workday/symbotic.wd1/symbotic": {
+    "decision": "rejected"
+  },
+  "workday/walmart.wd5/walmartexternal": {
+    "decision": "rejected"
+  },
+  "workday/walmart.wd5/non-workdayinternal": {
+    "decision": "rejected"
+  },
+  "ashby/mtesting.ai": {
+    "decision": "rejected"
+  },
+  "ashby/f7d8749a-72d6-407c-bf98-292ea630c73a": {
+    "decision": "rejected"
+  },
+  "ashby/veeda-labs": {
+    "decision": "rejected"
+  },
+  "ashby/icon": {
+    "decision": "rejected"
+  },
+  "ashby/tempo": {
+    "decision": "rejected"
+  },
+  "greenhouse/embed": {
+    "decision": "rejected"
+  },
+  "greenhouse/agency": {
+    "decision": "rejected"
+  },
+  "greenhouse/prolificacademicltd": {
+    "decision": "rejected"
   }
 }

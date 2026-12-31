@@ -1130,6 +1130,60 @@ The Jobs page SHALL let a signed-in applicant save the filters in use under a na
 - **WHEN** the applicant deletes a saved search and presses Undo
 - **THEN** the search is back in the list
 
+### Requirement: DirectApply careers sites are read from their sitemap
+
+The scraper SHALL read an employer's DirectApply careers site from its sitemap,
+honouring robots.txt, and SHALL link each posting to the employer's own page.
+A sitemap that names no posting SHALL count as an incomplete read. The posting's
+page SHALL give its title, date, places and description.
+
+#### Scenario: A brand of the employer
+- **WHEN** Jobright lists a DISH TV job, and one EchoStar posting has the same title and place
+- **THEN** the job opens EchoStar's own posting instead of jobright.ai
+
+#### Scenario: Two postings fit
+- **WHEN** two EchoStar postings have the job's title and place
+- **THEN** the job keeps its jobright.ai link
+
+#### Scenario: One title in many towns
+- **WHEN** several postings with the job's title are in its state, and exactly one names its town
+- **THEN** the job opens that posting
+
+#### Scenario: Only another town's posting is left
+- **WHEN** the one posting with the job's title in its state names another town
+- **THEN** the job keeps its jobright.ai link
+
+#### Scenario: A sitemap with no jobs
+- **WHEN** the sitemap answers and names no posting
+- **THEN** the board counts as unread and none of its postings close
+
+### Requirement: Companies that share a name match only their own boards
+
+A Jobright job SHALL be matched only to its own company's boards when another
+company in the catalog has the same name, or one that differs only in a word like
+"Group" or "Corp". The job's company name or website SHALL decide which company it is.
+
+#### Scenario: Names that differ in one legal word
+- **WHEN** Jobright lists a job at Brunswick Corporation, and the catalog holds boards of Brunswick and of Brunswick Group
+- **THEN** the job can take a link only from Brunswick's board
+
+#### Scenario: The same name with two websites
+- **WHEN** Jobright lists a job at "RoadRunner" with the website roadrunnerwm.com
+- **THEN** the job can take a link only from RoadRunner Recycling's board
+
+### Requirement: The catalog decides which boards are read
+
+A round SHALL read only boards the catalog names. A board the catalog dropped
+SHALL NOT be read again, and SHALL NOT hold back employer links for its company's other boards.
+
+#### Scenario: A board leaves the catalog
+- **WHEN** a stack has stored a board and an update drops it from the catalog
+- **THEN** the next round does not read it
+
+#### Scenario: A company name is corrected
+- **WHEN** an update corrects a board's company name and the board's list has not changed
+- **THEN** the board's jobs show the corrected name after its next read
+
 ### Requirement: An unread board says why
 
 The scraper SHALL report a board whose site cannot be reached as "unreachable" and one whose robots.txt forbids the read as "robots.txt". Neither SHALL be read.

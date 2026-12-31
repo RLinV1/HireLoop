@@ -19,7 +19,9 @@ IAM roles. The files here are what runs on the instance:
 
 1. A pull request merges to `main`.
 2. The **CI** workflow runs on `main`.
-3. When CI succeeds, the **Deploy** workflow starts.
+3. When CI succeeds, the **Deploy** workflow starts. It skips
+   this commit when a newer one has passed CI or is still in it, so many
+   merges close together make few deploys (`docs/ci.md`, "Skipped deploys").
 4. Deploy builds the `api` and `web` images and pushes them to ECR. Each image
    gets two tags: the commit SHA and `latest`. If both SHA tags already exist,
    it skips the build.
