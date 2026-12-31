@@ -114,6 +114,21 @@ A new page goes in `frontend/e2e/pages.mjs`. A failed run keeps screenshots
 and a trace in its `website-tour` artifact; `coverage/pressed.txt` there lists
 what was pressed.
 
+## Skipped deploys
+
+A deploy starts after each green CI run on `main`, then stops at once when a
+newer CI run on `main` has passed, is running or is waiting. That newer commit
+includes this one and deploys itself. A newer run that already failed or was
+cancelled does not count. The `newest` job in both deploy workflows does this.
+
+- It compares CI runs, not commits. The weekly release commit starts no CI, so
+  comparing with the tip of `main` would skip a deploy that nothing replaces.
+- If the newer run fails after this deploy was skipped, nothing deploys until
+  the next green run. To deploy sooner, press **Run workflow** with the commit
+  you want. A run started by hand is never skipped.
+- Merges that never pause for longer than CI takes hold the deploy back until
+  they do.
+
 ## Auto-merge
 
 `auto-merge.yml` turns on squash auto-merge for each pull request Raymond (`RLinV1`)
