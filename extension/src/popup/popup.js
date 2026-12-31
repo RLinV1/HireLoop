@@ -451,6 +451,18 @@ async function tellPage(message) {
 }
 $("fold").addEventListener("click", (event) => tellPage({ open: false, keyboard: event.detail === 0 }));
 $("close-panel").addEventListener("click", () => tellPage({ close: true }));
+document.addEventListener("keydown", (event) => {
+  if (!framed || event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat) return;
+  tellPage({ open: false, keyboard: true, back: true });
+});
+
+async function togglePanel(windowId) {
+  if (framed || (await chrome.tabs.getCurrent())) return;
+  if ((await chrome.windows.getCurrent()).id === windowId) window.close();
+}
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (message?.type === "togglePanel" && sender.id === chrome.runtime.id && !sender.tab) togglePanel(message.windowId);
+});
 
 chrome.storage.local.get("panelPlace").then(({ panelPlace }) => {
   $(panelPlace === "page" ? "place-page" : "place-side").checked = true;

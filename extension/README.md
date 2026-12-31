@@ -195,7 +195,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    opening it again shows what was filled. The review ends when you leave the page
    or sign out. Press **Fill**, or press **Alt+Shift+F** on the page,
    which opens the side panel and fills in one step (change it at
-   `chrome://extensions/shortcuts`).
+   `chrome://extensions/shortcuts`). **Open or close HireLoop** there has no
+   keys until you pick some.
    Pick the panel's **Appearance** in its Settings: System (the default, the
    same as this computer), Light or Dark.
    Beside a Workday page, Settings also has **Answer No to Have You Worked Here
@@ -204,7 +205,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    To have it on top of the page instead, open **Settings** and pick **On top
    of the page** under **Where HireLoop opens**. The same panel then covers the
    page's right edge. The arrow at its top folds it to a small HireLoop icon on
-   that edge; press the icon to open it again. The × on the icon, or beside the
+   that edge, and so does Escape inside the panel, which puts the cursor back
+   where it was on the page; press the icon to open it again. The × on the icon, or beside the
    arrow, closes HireLoop on that tab until you press the toolbar icon. When
    the extension is reloaded or updated, its old panel leaves the page by itself;
    a press in one that is still there only says to reload the page. The
@@ -873,6 +875,10 @@ storage. The code box finder is `src/content/code.js`, the wait is
   setting first. With **On top of the page** Chrome's side panel is turned off,
   the open fails, and only then is the setting read (`clickedOnPage`). Don't
   move the read before the open: the side panel then never opens.
+- Chrome tells the worker nothing about whether the side panel is open before
+  Chrome 141, so the open or close shortcut opens it and also sends `togglePanel`: a
+  panel already open in that window closes itself, and one that is only now
+  opening isn't listening yet.
 - `chrome.runtime.getURL` gives `popup.html`'s changing address, in the service
   worker too. Chrome blocks that address as a tab (`ERR_BLOCKED_BY_CLIENT`), so
   open the tab with the plain path, as `clickedOnPage` does. To check that a message comes from the panel, compare with

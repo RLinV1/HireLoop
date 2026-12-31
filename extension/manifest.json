@@ -58,6 +58,9 @@
         "mac": "Alt+Shift+F"
       },
       "description": "Fill the job application on this page"
+    },
+    "toggle-panel": {
+      "description": "Open or close HireLoop"
     }
   },
   "content_security_policy": {

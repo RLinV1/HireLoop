@@ -29,6 +29,7 @@
   let shadow;
   let frame = null;
   let watch = null;
+  let before = null;
 
   const alive = () => Boolean(chrome.runtime?.id);
 
@@ -82,8 +83,12 @@
     }, 1000);
   }
 
-  function set(open, { focus = true, focusVisible = true } = {}) {
+  function set(open, { focus = true, focusVisible = true, back = false } = {}) {
     if (!alive()) return remove();
+    if (open && icon.hidden === false) {
+      const at = document.activeElement;
+      before = at && at !== document.body && at !== host ? at : null;
+    }
     if (open && !frame) {
       frame = document.createElement("iframe");
       frame.title = "HireLoop";
@@ -93,7 +98,8 @@
     }
     if (frame) frame.hidden = !open;
     icon.hidden = cross.hidden = open;
-    if (focus) (open ? frame : icon).focus({ preventScroll: true, focusVisible });
+    const to = open ? frame : back && before?.isConnected ? before : icon;
+    if (focus) to.focus({ preventScroll: true, focusVisible });
     tell({ open });
   }
 
@@ -114,7 +120,7 @@
 
   chrome.runtime.onMessage.addListener((message, sender) => {
     if (sender.id !== chrome.runtime.id) return false;
-    if (message?.type === "pagePanel" && host && message.open === false) set(false, { focusVisible: Boolean(message.keyboard) });
+    if (message?.type === "pagePanel" && host && message.open === false) set(false, { focusVisible: Boolean(message.keyboard), back: Boolean(message.back) });
     if (message?.type === "pagePanel" && host && message.close) close();
     if (message?.type === "pagePanelGone") remove();
     return false;
