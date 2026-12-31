@@ -66,6 +66,7 @@ from app.routers.preferences import router as preferences_router
 from app.routers.profiles import router as profile_router
 from app.routers.resume_reading import router as resume_reading_router
 from app.routers.resumes import router as resume_router
+from app.routers.saved_searches import router as saved_searches_router
 from app.routers.scout import router as scout_router
 from app.routers.scrape_health import router as scrape_health_router
 from app.routers.sent_applications import router as sent_applications_router
@@ -168,6 +169,7 @@ app.include_router(sent_resumes_router)
 app.include_router(tailor_router)
 app.include_router(assistant_router)
 app.include_router(preferences_router)
+app.include_router(saved_searches_router)
 app.include_router(autofill_answers_router)
 app.include_router(autofill_router)
 app.include_router(autofill_resumes_router)

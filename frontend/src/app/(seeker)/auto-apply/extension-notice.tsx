@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 
 import { buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { EXTENSION_INSTALL_URL, extensionState } from "@/lib/autofill-extension";
+import { extensionState } from "@/lib/autofill-extension";
+import { usePublicSetting } from "@/lib/use-public-setting";
 
 /**
  * The one thing Auto Apply can't run without, the Chrome extension, as the
@@ -21,12 +22,13 @@ import { EXTENSION_INSTALL_URL, extensionState } from "@/lib/autofill-extension"
  * THE EXTENSION is asked itself (`ping`) on load and when the student comes
  * back to the tab, since an install happens elsewhere. Until it answers,
  * nothing shows, so the notice never flashes for a student who has it.
- * Add to Chrome opens its Chrome Web Store page (`EXTENSION_INSTALL_URL`)
+ * Add to Chrome opens its Chrome Web Store page, or this site's setup page without one,
  * in a new tab: bordered, the notice's button for an action that goes
  * somewhere new (frontend/docs/design.md).
  */
 export function ExtensionNotice({ className }: { className?: string }) {
   const installed = useExtensionInstalled();
+  const storeUrl = usePublicSetting("NEXT_PUBLIC_EXTENSION_INSTALL_URL");
   if (installed !== false) return null;
   return (
     <Notice
@@ -34,7 +36,7 @@ export function ExtensionNotice({ className }: { className?: string }) {
       className={className}
       actions={
         <a
-          href={EXTENSION_INSTALL_URL}
+          href={storeUrl ?? "/extension-setup"}
           target="_blank"
           rel="noreferrer"
           className={buttonClasses({ variant: "secondary", size: "sm" })}

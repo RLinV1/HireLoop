@@ -1,10 +1,11 @@
 import "server-only";
 
+import { publicSetting } from "./public-settings";
 import { turnstilePassed, type TurnstileAction } from "./turnstile-answer";
 
 const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY;
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const SITE_URL = publicSetting("NEXT_PUBLIC_SITE_URL") || "http://localhost:3000";
 
 /** Null when the token passes, else the message to show. Same 5s limit and
  *  messages as the API's _verify_turnstile, so a slow or down Cloudflare

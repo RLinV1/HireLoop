@@ -93,19 +93,26 @@ Env lives in `frontend/.env.local` (template: `.env.example`). Next reads
 | Variable | Kind | Use |
 | --- | --- | --- |
 | `API_URL` | server | The Python API, `http://localhost:8000` by default. Never `NEXT_PUBLIC_`. |
-| `NEXT_PUBLIC_SUPABASE_URL` | build time | The Supabase (GoTrue) gateway. |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | build time | The anon key. It is public by design. |
-| `NEXT_PUBLIC_SITE_URL` | build time | This deployment's own address, for share cards (`metadataBase`). Defaults to `http://localhost:3000`. |
-| `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | build time | Optional. Company logos beyond what the scraper found. |
+| `NEXT_PUBLIC_SUPABASE_URL` | public | The Supabase (GoTrue) gateway. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public | The anon key. It is public by design. |
+| `NEXT_PUBLIC_SITE_URL` | public | This deployment's own address, for share cards (`metadataBase`). Defaults to `http://localhost:3000`. |
+| `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | public | Optional. Company logos beyond what the scraper found. |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional | Bot check on signup, sign-in and Forgot Password. Leave empty and the widget and the check are off. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional, server | Google sign-in through the app's own callback. Unset, Google goes through Supabase. |
 | `CONNECTOR_API_URL` | server | The API's public address for the Claude connection's links, when it is not `API_URL`. Same value as the backend's. |
 | `UPDATE_CHECK` | server | `off` stops the account menu's check for a newer release (`lib/update-check.ts`, `docs/releases.md`). On by default. |
-| `NEXT_PUBLIC_EXTENSION_INSTALL_URL` | build time | Where "Add to Chrome" links. Empty means this site's `/extension-setup`. |
+| `NEXT_PUBLIC_EXTENSION_INSTALL_URL` | public | Where "Add to Chrome" links. Empty means this site's `/extension-setup`. |
 
-- **`NEXT_PUBLIC_*` values are inlined at build time.** In Docker they are
-  build arguments (`../selfhost/docker-compose.yml`). Changing one needs a new
-  build, not a restart.
+- **Read a `NEXT_PUBLIC_*` value only through `publicSetting(name)`**
+  (`src/lib/public-settings.ts`), or `usePublicSetting(name)` where a client
+  component draws with it. `process.env.NEXT_PUBLIC_X` is written into the build,
+  and one image serves every self-hosted site, so a direct read would hold the
+  build's value there. The server reads its environment, then the build's
+  value; the browser reads `window.hireloopSettings`, which the root layout
+  writes. Pages built ahead of time hold `http://<name>.invalid` until
+  `scripts/web-settings.mjs` fills them in as the container starts. A new
+  setting goes into `public-settings.ts`, that script,
+  `selfhost/web.Dockerfile` and `selfhost/docker-compose.yml`.
 - **The service-role key never appears in this folder.** One `NEXT_PUBLIC_`
   prefix would put it in every browser. Only the anon key comes here.
 - **A clone with no env file still boots.** The session step in `proxy.ts`
