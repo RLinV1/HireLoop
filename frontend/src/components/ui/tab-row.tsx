@@ -19,11 +19,13 @@ export function TabRow({
   label,
   value,
   options,
+  shallow = false,
   className,
 }: {
   label: string;
   value: string;
   options: TabLink[];
+  shallow?: boolean;
   className?: string;
 }) {
   const row = useRef<HTMLDivElement>(null);
@@ -50,7 +52,14 @@ export function TabRow({
       style={{ maskImage }}
       className={cn("-mx-1 -mt-1 [scrollbar-width:none] overflow-x-auto px-1 pt-1", className)}
     >
-      <TabLinks ruled label={label} value={value} className="min-w-max" options={options} />
+      <TabLinks
+        ruled
+        shallow={shallow}
+        label={label}
+        value={value}
+        className="min-w-max"
+        options={options}
+      />
     </div>
   );
 }

@@ -22,10 +22,8 @@ import { BackToJobs } from "./page-actions";
  *
  * `back` replaces Back to the Jobs page: the application's own page
  * (/applications/[jobId], KAN-256) draws this bar too, and goes back to
- * Applications. It puts its own tabs in `tabs`, beside Back (KAN-824), and
- * has no actions once it is applied to. The job's own page no longer does:
- * its Overview and Company sit on the job panel's rule (./job-tabs.tsx, KAN-1029,
- * 2026-12-05), since beside Back they read as one row with it.
+ * Applications. Neither page puts its tabs here: beside Back they read as
+ * one row with it (KAN-1029, 2026-12-05), and an application has seven.
  *
  * BELOW md IT SCROLLS AWAY. On a phone the actions wrap to rows beside Back,
  * a lot to hold over a 812px screen; the Jobs page stopped
@@ -35,13 +33,9 @@ import { BackToJobs } from "./page-actions";
  */
 export function JobActionBar({
   back,
-  tabs,
   children,
 }: {
   back?: ReactNode;
-  /** The job's Overview and Company (./job-tabs), after Back, or an
-   *  application's tabs. */
-  tabs?: ReactNode;
   /** The actions, at the right end. */
   children?: ReactNode;
 }) {
@@ -90,7 +84,6 @@ export function JobActionBar({
     >
       {/* The split view's list is Back's list, already on screen. */}
       {back ?? <BackToJobs className="group/back in-data-split:@4xl/main:hidden" />}
-      {tabs}
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-md:has-data-phone-first:basis-full">
         {children}
       </div>
