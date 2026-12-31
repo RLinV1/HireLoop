@@ -1,3 +1,4 @@
+import datetime
 import uuid
 
 import pytest
@@ -14,9 +15,10 @@ FIELDS = ("title", "organization", "location", "dates", "degree", "field_of_stud
           "tools", "issuer", "link")
 
 
-def entry(owner, title="SWE Intern", organization="Acme", *, start="2026-06-01", bullets=("Built a tool",), **fields):
+def entry(owner, title="SWE Intern", organization="Acme", *, start="2026-06-01", bullets=("Built a tool",), day=1, **fields):
     return HeldEntry(
         id=uuid.uuid4(), owner=owner, section="experience", section_name=None, start=start,
+        created=datetime.datetime(2026, 12, day, tzinfo=datetime.UTC),
         fields=dict.fromkeys(FIELDS, "") | {"title": title, "organization": organization, "dates": start} | fields,
         bullets=list(bullets))
 
@@ -95,6 +97,12 @@ def test_the_primary_resumes_copy_is_the_one_compared():
     result = changes(
         before := Held([entry(OTHER, location="Austin"), entry(OLD, location="Boston")], []),
         Held([*before.entries, entry(NEW, location="Remote")], []), NEW, OLD)
+    assert [f.before for f in result.entries[0].fields] == ["Boston"]
+
+
+def test_without_a_primary_copy_the_newest_copy_is_the_one_compared():
+    result = added(
+        Held([entry(None, location="Austin"), entry(OLD, location="Boston", day=9)], []), entry(NEW, location="Remote"))
     assert [f.before for f in result.entries[0].fields] == ["Boston"]
 
 

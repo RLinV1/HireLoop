@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+
 import { SECTIONS } from "@/app/(seeker)/experiences/sections";
 import {
   Dialog,
@@ -152,6 +154,7 @@ export function ExperienceChangesDialog({
   resumeId?: string;
   onClose: () => void;
 }) {
+  const popup = useRef<HTMLDivElement>(null);
   return (
     <Dialog
       open
@@ -159,7 +162,7 @@ export function ExperienceChangesDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent ref={popup} initialFocus={popup} className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>What Changed in Your Experiences</DialogTitle>
           <DialogDescription className="break-words">
@@ -167,7 +170,7 @@ export function ExperienceChangesDialog({
           </DialogDescription>
         </DialogHeader>
         <div
-          className="max-h-[60dvh] overflow-y-auto overscroll-none"
+          className="-mx-2 max-h-[60dvh] overflow-y-auto overscroll-none px-2 py-1"
           tabIndex={0}
           role="group"
           aria-label="Changes"

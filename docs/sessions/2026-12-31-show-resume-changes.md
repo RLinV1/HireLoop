@@ -12,7 +12,7 @@
 
 ## Decisions
 
-- A plain upload is compared with all the user's entries, the primary resume's copy first. A replace is compared with what that upload held.
+- A plain upload is compared with all the user's entries, the primary resume's copy first, then the newest. A replace is compared with what that upload held.
 - An updated entry says the earlier version stays with its own resume, when it does.
 - A changed title counts as an update when the company, the section and the start month are the same.
 - Bullets pair when at least half their words match. Bullets in another order are no change.

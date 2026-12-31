@@ -1,3 +1,4 @@
+import datetime
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ class HeldEntry:
     section: str
     section_name: str | None
     start: str
+    created: datetime.datetime
     fields: dict[str, str]
     bullets: list[str]
 
@@ -59,6 +61,7 @@ def held(bank) -> Held:
             HeldEntry(
                 id=e.row.id, owner=e.row.resume_id, section=str(e.row.section),
                 section_name=names.get(e.row.custom_section_id), start=str(e.row.start_month or ""),
+                created=e.row.created_at,
                 fields={
                     "title": _words(e.row.title),
                     "organization": _words(e.row.organization),
@@ -144,7 +147,8 @@ def changes(before: Held, after: Held, resume_id: uuid.UUID, primary: uuid.UUID 
     own = [e for e in before.entries if e.owner == resume_id]
     own_skills = [s for s in before.skills if s.owner == resume_id]
     replaced = bool(own or own_skills)
-    old = own if replaced else sorted(before.entries, key=lambda e: e.owner != primary)
+    old = own if replaced else sorted(
+        sorted(before.entries, key=lambda e: e.created, reverse=True), key=lambda e: e.owner != primary)
     old_skills = own_skills if replaced else before.skills
     new = [e for e in after.entries if e.owner == resume_id]
     new_skills = [s for s in after.skills if s.owner == resume_id]

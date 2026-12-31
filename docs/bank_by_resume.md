@@ -79,7 +79,7 @@ table says it the same way.
 
 - When the upload held entries or skills before, they are the old side.
   Otherwise the old side is all the student's entries, the primary resume's
-  first, because the student sees copies as one row.
+  first and then the newest, because the student sees copies as one row.
 - `removed` means the row left the bank. A plain upload removes nothing.
 - `kept` on an updated entry means its earlier version is still in the bank,
   under the resume it came from.
