@@ -22,6 +22,7 @@ from app.models.dto import BEFORE_APPLIED, application_stage, job_post_status
 from app.models.jobs import Job_Post
 from app.models.sent_resume import Sent_Resume
 from app.queries.jobs.filters import LISTED, OPEN
+from app.queries.notifications import clear_auto_apply
 from app.services.added_logos import added_logo
 from app.services.autofill import named_form_links
 from app.services.job_links import page_path, posting_name, same_page
@@ -127,6 +128,7 @@ async def mark_applied(
             },
         )
     )
+    await clear_auto_apply(db, applicant_id, job_id)
     await db.commit()
     return await fetch_applied_at(db, applicant_id, job_id)
 

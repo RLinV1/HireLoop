@@ -149,7 +149,7 @@ Auto Apply SHALL be off for every applicant until they allow it. The first time 
 
 #### Scenario: Turned off again
 - **WHEN** the applicant turns Auto Apply off in Settings
-- **THEN** no new job opens, no form is submitted, and turning it on asks again
+- **THEN** no new job opens, no form is submitted, open tabs create no account, and turning it on asks again
 
 ### Requirement: The bell says when Auto Apply couldn't finish
 When a queued job moves to Needs You, the server SHALL add one notification that names the job and opens the queue. It SHALL add no second one while the first is unread, and SHALL mark it read once the job is submitted, skipped or closed.

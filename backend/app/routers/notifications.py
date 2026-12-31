@@ -12,7 +12,8 @@ GET and POST for the top bar's bell (KAN-298).
         All Read). Opening the bell marked everything read until KAN-829,
         which left Mark All Read nothing to do.
 
-The writers are app/services/job_alerts.py and company_follows.py; nothing
+The writers are app/services/job_alerts.py, company_follows.py and
+app/auto_apply/notices.py; nothing
 here creates a notification.
 """
 

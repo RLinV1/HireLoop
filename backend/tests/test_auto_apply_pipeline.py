@@ -55,8 +55,8 @@ def fake_recommended(scored, calls):
 
 def notices_of(monkeypatch):
     told = []
-    for name in ("add", "clear"):
-        monkeypatch.setattr(pipeline.notices, name, AsyncMock(side_effect=lambda *_, name=name: told.append(name)))
+    monkeypatch.setattr(pipeline.notices, "add", AsyncMock(side_effect=lambda *_: told.append("add")))
+    monkeypatch.setattr(pipeline, "clear_auto_apply", AsyncMock(side_effect=lambda *_: told.append("clear")))
     return told
 
 
@@ -423,11 +423,13 @@ def test_a_failed_commit_rolls_back_and_removes_no_file(monkeypatch, uploaded):
 # --- dequeue_job ---
 
 def test_dequeue_job_removes_a_queued_one_and_commits(monkeypatch):
+    bell = notices_of(monkeypatch)
     monkeypatch.setattr(pipeline, "remove_queued", AsyncMock(return_value=True))
     db = FakeDB()
 
     asyncio.run(pipeline.dequeue_job(db, APPLICANT, JOB))
     db.commit.assert_awaited_once()
+    assert bell == ["clear"]
 
 
 @pytest.mark.parametrize(

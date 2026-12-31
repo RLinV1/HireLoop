@@ -901,9 +901,9 @@ function createAccountNotPressed(sender, login) {
 
 async function choicesFor(tabId, me) {
   const choices = (me && me.auto_apply) || {};
-  if (choices.enabled !== true || tabId === null) return choices;
+  if (typeof choices.enabled !== "boolean" || tabId === null) return choices;
   const { queueTabs = {} } = await session.get("queueTabs");
-  return queueTabs[tabId] ? { ...choices, create_account_for_me: true } : choices;
+  return queueTabs[tabId] ? { ...choices, create_account_for_me: choices.enabled } : choices;
 }
 
 async function accountsAreOurs(tabId, submits = false) {

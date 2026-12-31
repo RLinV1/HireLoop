@@ -90,6 +90,7 @@ from app.models.dto import application_stage
 from app.queries.companies import fetch_hidden_companies
 from app.queries.jobs import kept
 from app.queries.jobs.filters import JobFilters
+from app.queries.notifications import clear_auto_apply
 from app.queries.preferences import fetch_hidden_sites
 from app.routers.jobs import EmptyBank, fetch_recommended
 from app.schemas.applications import Application
@@ -233,6 +234,7 @@ async def dequeue_job(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UU
     of what happened, not a plan.
     """
     if await remove_queued(db, applicant_id, job_id):
+        await clear_auto_apply(db, applicant_id, job_id)
         await db.commit()
         return
     stage = await fetch_stage(db, applicant_id, job_id)
@@ -410,7 +412,7 @@ async def finish_application(
     if outcome == "closed":
         await close_posting(db, job_id)
     if new != application_stage.needs_you:
-        await notices.clear(db, applicant_id, job_id)
+        await clear_auto_apply(db, applicant_id, job_id)
     elif stage != new:
         await notices.add(db, applicant_id, job_id)
     await db.commit()

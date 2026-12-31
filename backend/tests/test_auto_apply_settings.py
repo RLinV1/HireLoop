@@ -167,3 +167,22 @@ async def test_a_failed_job_shows_in_the_bell(student, database):
     await client.post(f"{me}/applications", json={"job_id": job})
     await client.post(f"{me}/applications/{job}/finish", json={"outcome": "failed"})
     assert (await client.get(f"{me}/notifications")).json()["unread_count"] == 1
+
+
+@pytest.mark.parametrize("ends", ["applied", "tracker", "removed", "dequeued"])
+async def test_a_job_that_ends_another_way_leaves_the_bell(student, database, ends):
+    client, me = student
+    job = await _seed_posting(database, GREENHOUSE)
+    await client.post(f"{me}/applications", json={"job_id": job})
+    await client.put(f"{me}/applications/{job}/fill", json={"state": "needs_you"})
+    if ends == "applied":
+        res = await client.post(f"/applications/{job}/applied")
+    elif ends == "tracker":
+        res = await client.put(f"{me}/applications/{job}/stage", json={"stage": "applied"})
+    elif ends == "removed":
+        res = await client.delete(f"{me}/applications/{job}/record")
+    else:
+        await client.put(f"{me}/applications/{job}/fill", json={"state": "ready"})
+        res = await client.delete(f"{me}/applications/{job}")
+    assert res.is_success, res.text
+    assert (await client.get(f"{me}/notifications")).json()["unread_count"] == 0

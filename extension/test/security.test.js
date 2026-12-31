@@ -812,6 +812,10 @@ test("Auto Apply's own tabs sign in and create accounts whatever the panel's swi
   assert.equal((await press(w({ ...off, enabled: true }), undefined, undefined, 3)).data, "");
   assert.match((await signIn(w({ ...off, enabled: true }), 9)).data, /off/, "a page the person opened follows the switch");
   assert.match((await signIn(w({ ...off, enabled: false }))).data, /off/);
+  const on = { create_account_for_me: true, enabled: false };
+  assert.match((await signIn(w(on))).data, /off/, "an open tab stops once Auto Apply is turned off");
+  assert.match((await press(w(on), undefined, undefined, 3)).data, /off/);
+  assert.equal((await signIn(w(on), 9)).data, "", "a page the person opened keeps the panel's switch");
   const seen = async (one, tabId) => (await send(one, { type: "bundle" }, page("https://acme.wd5.myworkdayjobs.com/login", tabId))).data.auto_apply.create_account_for_me;
   assert.equal(await seen(w({ ...off, enabled: true }), 3), true);
   assert.equal(await seen(w({ ...off, enabled: true }), 9), false);
