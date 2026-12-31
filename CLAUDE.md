@@ -152,7 +152,7 @@ Python tooling.
   `extension/README.md`.
 - `android/`: the Android app (Kotlin, Jetpack Compose). Four tabs: Swipe,
   the main screen (swipe right on a match to queue it for auto apply, left to
-  skip it), Auto Apply (the Submit for me setting and the statistics on the
+  skip it), Auto Apply (the Auto Apply and Submit for Me switches and the statistics on the
   applications), and Documents and Profile, the website's own pages in an
   in-app view, with Sign out over Profile. It never fills or
   submits an application itself: the extension fills the queue, and submits
