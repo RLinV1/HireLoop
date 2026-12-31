@@ -47,7 +47,7 @@ WHAT IT DOES
 
 WHAT IT NEVER DOES
 • Auto Apply never runs until you allow it. Outside Auto Apply it never presses Next or Submit. It presses Create Account or Sign In, once each, in Auto Apply's tabs, and on a page you fill yourself only with Create Accounts and Sign In for Me on. It presses the Verify button (it may say Confirm, Continue or Submit Code) on a code it filled only in Auto Apply's tabs, once per tab and site, with Submit for me on. Both settings are on until you turn them off.
-• It never touches CAPTCHAs. It never saves an emailed code. Gmail is read for a code only while a page asks for one after HireLoop filled its Create Account form (for at most 2 minutes), or when you press the envelope button. Fill Verification Codes From Gmail is off until you turn it on, and gethireloop.me does not offer it. On a form it fills, it accepts terms, privacy and required agreements and consent to messages about your application, and lists each one. Turn that off in Settings. It leaves marketing and statements of fact to you.
+• It never touches CAPTCHAs. It never saves an emailed code. Gmail is read for a code only while a page asks for one after HireLoop filled its Create Account form (for at most 2 minutes), or when you press the envelope button. Fill Verification Codes From Gmail is off until you turn it on. On a form it fills, it accepts terms, privacy and required agreements and consent to messages about your application, and lists each one. Turn that off in Settings. It leaves marketing and statements of fact to you.
 • It talks to one server only: gethireloop.me, or your own server if you set one. No analytics, no tracking, no third parties.
 
 YOU NEED
