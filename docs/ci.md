@@ -192,6 +192,12 @@ entries: GitHub's npm security updates still open on their own. One for
 it and raise the override instead. An `ignore` list can only hang on an npm
 entry, and adding one would also open version updates for every package.
 
+It never moves the API image to a new Python version (`ignore` in the `docker`
+entry): `backend/pyproject.toml` and `scout/pyproject.toml` pin 3.12, so an
+image on another version cannot build. Move all of them together by hand:
+both `requires-python` lines, the backend's lockfile, `selfhost/api.Dockerfile`
+(`FROM` and `UV_PYTHON`) and the workflows' `python-version`.
+
 ## The Compose stack job
 
 It starts HireLoop the way a new user does (`README.md`):
