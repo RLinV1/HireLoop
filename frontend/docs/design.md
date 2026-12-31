@@ -85,6 +85,7 @@ The tokens live in `src/shared-ui/tokens.css` and `src/app/globals.css`. The liv
 ### Dialogs
 
 - **Never a dialog over a dialog.** A second layer reads as a page laid over a page.
+- A dialog has 24px of padding, 20px on a phone (`--dialog-pad` in `shared-ui/dialog.tsx`), 20px between its parts and 12px between its buttons. At 16px and 8px a question read as cramped (Raymond, 2026-12-31). Its buttons are always buttons: a way out is `secondary`, never bare text beside two boxes.
 - A dialog keeps a 16px margin at every width. Its header and its buttons stay in view: only the middle scrolls.
 - No backdrop blurs. A dialog's and a panel's backdrop dims the page.
 - A dialog of steps makes the next step its primary. Its buttons sit right with the primary last.
