@@ -17,6 +17,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,11 +63,12 @@ private fun SignedIn(model: AppViewModel, screen: Screen.SignedIn) {
     // new matches and the Auto Apply tab reads its numbers again. ON_START also comes when this
     // screen first shows; that one is skipped, since sign-in has just loaded both.
     var wasStopped by remember { mutableStateOf(false) }
+    SideEffect { model.autoApplyShowing = tab == Tab.AUTO_APPLY }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { wasStopped = true }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         if (wasStopped) {
             wasStopped = false
-            model.cameBack(autoApplyShowing = tab == Tab.AUTO_APPLY)
+            model.cameBack()
         }
     }
     // Leaving the signed-in screen (Sign out, a session that ended) ends the views too, with their

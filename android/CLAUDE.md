@@ -137,6 +137,7 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   queued) leaves Undo on the change before. A new deck (`restart`, a new
   Date Posted or filter) waits for the writes too, so a job just swiped is
   never dealt again. A newer statistics read cancels the one in flight.
+  A swipe reads the statistics again only while the Auto Apply tab shows.
   A refill that read the server while a swipe was on its way never marks
   the deck done (a page of jobs just swiped looks like "no more"); the
   swipe's landing refills again, and the empty deck shows the spinner
@@ -157,7 +158,10 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   a job that has one keeps it, since the swipe had arrived or the user
   changed the job on the website since. A job taken off the queue there has
   no application, so its swipe is sent again. One that still fails comes back on top. A swipe cancelled before its write
-  ended (the app closed) stays saved. Sign-out (`leave`) retires and clears
+  ended stays saved. Swipes and Undo run in the app's own scope
+  (`SwipeSender`), not the screen's, so Back closing the app doesn't cancel
+  them; the next open waits up to 5 seconds for them, then cancels the rest,
+  so two decks never write the saved copy at once. Sign-out (`leave`) retires and clears
   it, so a late landing can't save it again.
 - **Back in front** (the activity's start after a stop, `HireLoopApp`'s
   `LifecycleEventEffect`): an empty deck with nothing coming
