@@ -133,7 +133,7 @@ The panel's Settings SHALL show Create Accounts and Sign In for Me, on until tur
 - **THEN** the tick goes back to what is saved and the panel says why
 
 ### Requirement: Auto Apply asks once before it runs
-Auto Apply SHALL be off for every applicant until they allow it. The first time they queue or start a job on the website, or turn Auto Apply on in Settings, HireLoop SHALL say how it works and list what they allow: creating accounts, signing in, agreeing to a site's terms, answers HireLoop AI writes and submitting without review. It SHALL say that sites that email a code need Fill Verification Codes From Gmail. The server SHALL keep when they agreed. Without the permission the server SHALL give the extension no job and no permission to submit.
+Auto Apply SHALL be off for every applicant until they allow it. The first time they queue or start a job on the website, or turn Auto Apply on in Settings, HireLoop SHALL say how it works and list what they allow: creating accounts, signing in, agreeing to a site's terms, answers HireLoop AI writes and submitting without review. It SHALL say that sites that email a code need Fill Verification Codes From Gmail.
 
 #### Scenario: The first job
 - **WHEN** an applicant who never agreed presses Auto Apply on a job
@@ -142,6 +142,9 @@ Auto Apply SHALL be off for every applicant until they allow it. The first time 
 #### Scenario: Not now
 - **WHEN** they press Not Now
 - **THEN** nothing runs, the queue stays, and a notice over it offers Turn On Auto Apply
+
+### Requirement: Nothing runs without the permission
+The server SHALL keep when the applicant agreed. Without the permission it SHALL give the extension no job and no permission to submit.
 
 #### Scenario: An extension installed before
 - **WHEN** an older extension asks for the next job of an applicant who has not agreed
