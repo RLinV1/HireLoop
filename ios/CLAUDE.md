@@ -139,6 +139,9 @@ when the screens change.
   lands before the switches redraw as disabled); a read that overlapped a
   save, or that a newer read overtook, is dropped; `clear()` at sign-out
   drops a save or read still on its way.
+- **Reduce Motion:** a swiped card is removed with no throw (`SwipeableCard`).
+  Android needs no code for it: Compose reads the phone's animation setting,
+  and with animations removed the throw takes no time.
 - **VoiceOver and large text**: match lines read "Matches: …" or
   "Missing: …" (`JobFormat.highlightLabel`), the toast's sentence is
   announced, the card's title and facts scroll with its highlights, and
