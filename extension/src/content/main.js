@@ -454,10 +454,13 @@
     // the general fill leaves every element they dealt with alone.
     const workday = ns.workday && ns.workday.isWorkday(document) && !ctl.stopped ? await ns.workday.fillWorkday(document, data, facts, { stopped, tickAgreements: choices.tickAgreements, skipSkills: !ns.profile.doesForSite(data, "workday_fill_skills", choices.workdaySkills), overwrite }) : null;
     if (workday) workday.handled.forEach((el) => skip.add(el));
+    const smart = ns.smartrecruiters && ns.smartrecruiters.isSmartRecruiters(document) && !ctl.stopped ? await ns.smartrecruiters.fillSmartRecruiters(document, data, facts, { stopped, getResume }) : null;
+    if (smart) smart.handled.forEach((el) => skip.add(el));
     const ownForm = !ns.applyLink || ns.applyLink.ownForm(fields, isTop ? ns.scan.embeddedForms(document, true) : []);
-    const own = (d) => ownForm && !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel));
+    const own = (d) => ownForm && !skip.has(d.el) && !(d.els || []).some((el) => skip.has(el)) && !(workday && [d.el, ...(d.els || [])].some(ns.workday.inPanel)) && !(smart && [d.el, ...(d.els || [])].some(ns.smartrecruiters.inPanel));
     const results = [
       ...(workday ? workday.results : []),
+      ...(smart ? smart.results : []),
       ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickAgreements: choices.tickAgreements, overwrite })),
     ];
     if (ctl !== ns.control) return;

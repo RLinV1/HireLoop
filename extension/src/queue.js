@@ -54,6 +54,8 @@
 
   function companyOf(url) {
     if (!COMPANY_IN_PATH.test(url.hostname)) return "";
+    const oneClick = /^\/oneclick-ui\/company\/([^/]+)/i.exec(url.pathname);
+    if (oneClick) return oneClick[1].toLowerCase();
     const first = url.pathname.split("/").find((part) => part && !/^[a-z]{2}-[a-z]{2}$/i.test(part)) || "";
     return (first === "embed" ? url.searchParams.get("for") || "" : first).toLowerCase();
   }
