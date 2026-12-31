@@ -300,11 +300,12 @@ class TestEveryMajor:
 
     def test_jobright_company_cells_with_a_space_or_brackets(self) -> None:
         def company(cell: str) -> tuple[str, str | None]:
-            row = f"| **{cell}** | [SWE](https://jobright.ai/jobs/info/1) | Austin, TX | Hybrid | Dec 11 |"
+            link = "https://jobright.ai/jobs/info/1"
+            row = f"| **{cell}** | [SWE]({link}) | Austin, TX | Hybrid | Dec 11 |"
             [job] = lists.parse_jobright(row, student=False, today=NOW.date())
             return job.company, job.company_domain
 
-        assert company("[Concurrent](https://poweredbyconcurrent.com )") == ("Concurrent", "poweredbyconcurrent.com")
+        assert company("[Concurrent](https://concurrent.com )") == ("Concurrent", "concurrent.com")
         assert company("[[solidcore]](https://www.solidcore.co)") == ("[solidcore]", "solidcore.co")
 
     def test_jobright_is_read_for_fields_beyond_software(self) -> None:
