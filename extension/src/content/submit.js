@@ -299,6 +299,14 @@
     doc.addEventListener("input", (e) => {
       if (trusted(e) && e.target) typedAt.set(e.target, Date.now());
     }, true);
+    for (const type of ["click", "keydown"]) {
+      doc.addEventListener(type, (e) => {
+        if (!trusted(e) || e.key === "Tab" || !e.target || !e.target.closest) return;
+        const list = e.target.closest("button[aria-haspopup='listbox'], [data-automation-id='multiSelectContainer']");
+        const box = list && (list.matches("button") ? list : list.querySelector("input"));
+        if (box) typedAt.set(box, Date.now());
+      }, true);
+    }
   }
 
   if (globalThis.document && !globalThis.__jfhWatching) {

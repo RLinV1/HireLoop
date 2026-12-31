@@ -79,6 +79,10 @@ def test_company_key_ignores_spaces_and_punctuation(one, other):
     ("PNC", "pnc.com", "PNC Financial Services"),
     ("The TJX Companies, Inc.", "tjx.com", "TJX"),
     ("Cable One/Sparklight Careers", "cableone.biz", "Cable One"),
+    ("Albertsons Companies", "albertsonscompanies.com", "Albertsons"),
+    ("Intermountain Health", "intermountainhealthcare.org", "Intermountain Healthcare"),
+    ("Securitas Security Services USA, Inc.", "securitasinc.com", "Securitas"),
+    ("Dollar Tree Stores", "dollartree.com", "Dollar Tree"),
     ("Nestl\u00e9", "nestle.com", "Nestle"),
 ])
 def test_a_name_pair_joins_a_company_only_at_its_own_website(listed, website, board):
