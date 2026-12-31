@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 
+import { getAutofillAnswers } from "@/lib/autofill-answers-actions";
 import { getProfilePage } from "@/lib/profile-page-actions";
 
 import { getTrackerUnscored } from "../applications/data";
@@ -9,8 +11,10 @@ import { getAppliedApplications, getHeadline } from "./data";
 import { HomeFrame } from "./frame";
 import { Headline, HeadlineSkeleton } from "./headline";
 import { ProfileCard, ProfileCardSkeleton } from "./profile-card";
+import { ProfileReminder } from "./profile-reminder";
 import { Streak, StreakFailed, StreakSkeleton } from "./streak";
 import { loadTopMatches, TopMatches, TopMatchesSkeleton } from "./top-matches";
+import { missingFromProfile, PROFILE_REMINDER_COOKIE } from "./unfinished";
 
 export const metadata: Metadata = {
   title: "Home",
@@ -126,12 +130,13 @@ export default function HomePage() {
   const stats = getHeadline();
   const applied = getAppliedApplications();
   const profile = getProfilePage();
+  const answers = getAutofillAnswers();
 
   return (
     <HomeFrame
-      followUps={
+      notice={
         <Suspense fallback={null}>
-          <HomeFollowUps />
+          <HomeNotice profile={profile} answers={answers} />
         </Suspense>
       }
       tiles={
@@ -146,7 +151,7 @@ export default function HomePage() {
       }
       profile={
         <Suspense fallback={<ProfileCardSkeleton />}>
-          <ProfileCard data={profile} />
+          <ProfileCard data={profile} answers={answers} />
         </Suspense>
       }
       activity={
@@ -158,9 +163,21 @@ export default function HomePage() {
   );
 }
 
-async function HomeFollowUps() {
+async function HomeNotice({
+  profile,
+  answers,
+}: {
+  profile: ReturnType<typeof getProfilePage>;
+  answers: ReturnType<typeof getAutofillAnswers>;
+}) {
+  const className = "min-w-0 flex-1 basis-80";
+  const [{ profile: read }, saved, kept] = await Promise.all([profile, answers, cookies()]);
+  if (read.profile && kept.get(PROFILE_REMINDER_COOKIE)?.value !== read.profile.id) {
+    const missing = missingFromProfile(read.profile, saved.error ? null : saved.answers);
+    if (missing.length > 0) return <ProfileReminder href={missing[0].href} className={className} />;
+  }
   const { applications } = await getTrackerUnscored();
-  return <FollowUps applications={applications} className="min-w-0 flex-1 basis-80" />;
+  return <FollowUps applications={applications} className={className} />;
 }
 
 /** The four numbers once the scores and the tracker are in. The range
