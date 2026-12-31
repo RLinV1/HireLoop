@@ -205,9 +205,13 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    **Next** under **Needs you**, or **Alt+Shift+N** on the page, goes to the next
    field that still needs an answer, in page order (change the key at
    `chrome://extensions/shortcuts`).
-   Beside a Workday page, Settings also has **Answer No to Have You Worked Here
-   Before?** and **Fill In My Skills**, both on by default. A field marked red
-   turns green as soon as you answer it.
+   Answers that apply to one site only are in HireLoop, on My Profile >
+   Application Answers > **By Site**. Workday has two, both on until you pick
+   No: answer No to "Have you worked here before?" and fill in your skills. An
+   answer saved there wins over the switch an older version of the extension
+   kept in this panel. Each answer to a question has an **Edit** link in the
+   panel that opens the place in HireLoop where you change it. A field marked
+   red turns green as soon as you answer it.
    With the panel closed, the toolbar icon shows how many fields and written
    questions still need you, or `✓` when none do, until the tab opens another page.
    To have it on top of the page instead, open **Settings** and pick **On top

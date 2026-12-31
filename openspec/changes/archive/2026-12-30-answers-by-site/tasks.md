@@ -1,0 +1,4 @@
+- [x] Save both answers on the server and ask them under By Site
+- [x] Read them in the extension, with an older switch as the fallback
+- [x] Replace the switches with a link, and add Edit links to the review
+- [x] Tests, docs and session note

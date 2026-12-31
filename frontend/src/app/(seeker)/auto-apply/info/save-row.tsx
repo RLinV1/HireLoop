@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
 
 /**
  * The foot of an Application Info form: Settings' own Save row
@@ -16,16 +17,23 @@ export function SaveRow({
   saving,
   error,
   onDiscard,
+  className,
 }: {
   changed: boolean;
   saving: boolean;
   error: string | null;
   onDiscard: () => void;
+  className?: string;
 }) {
   return (
     // The card's bottom padding is the row's own, so the row is the card's
     // foot wherever it sticks.
-    <div className="bg-panel border-border-subtle sticky bottom-0 z-10 mt-6 -mb-5 flex flex-col gap-3 border-t py-4 @xl/main:-mb-6">
+    <div
+      className={cn(
+        "bg-panel border-border-subtle sticky bottom-0 z-10 mt-4 -mb-5 flex flex-col gap-3 border-t py-3 @xl/main:-mb-6",
+        className,
+      )}
+    >
       {error && (
         <p role="alert" className="text-note text-danger">
           {error}
