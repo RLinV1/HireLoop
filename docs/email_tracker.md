@@ -96,7 +96,7 @@ Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):
 
 | Method | Path | Does |
 |---|---|---|
-| PUT | `/applicants/{id}/applications/{job_id}/stage` | The stage menu |
+| PUT | `/applicants/{id}/applications/{job_id}/stage` | The stage menu. Import CSV sends `applied_on` too |
 | GET | `/applicants/{id}/events` | Accepted events, soonest first. `?status=proposed` lists emails waiting for review |
 | POST | `/applicants/{id}/applications/{job_id}/events` | Create Event |
 | PUT | `/applicants/{id}/tracker/stages` | The stage menu on up to 200 rows at once. Answers the ids that could not be moved |
