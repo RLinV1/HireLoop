@@ -758,6 +758,24 @@ async def _listed(client, me, job) -> dict:
     return next(row for row in rows if row["job"]["id"] == job)
 
 
+async def test_an_offer_is_kept_whole_and_cleared(student, database):
+    client, me = student
+    job = await _seed_posting(database)
+    url = f"/applicants/{me}/applications/{job}/offer"
+    typed = {"base_pay": 120000, "bonus": 5000.5, "location": "NYC", "answer_by": "2027-01-05"}
+    assert (await client.put(url, json=typed)).status_code == 404
+    await client.post(f"/jobs/{job}/saved")
+    assert (await _listed(client, me, job))["offer"] is None
+
+    assert (await client.put(url, json=typed)).status_code == 204
+    offer = (await _listed(client, me, job))["offer"]
+    assert offer == {**typed, "pay_per": "year", "start_on": None, "notes": None}
+    for bad in ({"base_pay": -1}, {"pay_per": "month"}, {"answer_by": "soon"}, {"notes": "x" * 2001}):
+        assert (await client.put(url, json=bad)).status_code == 422
+    assert (await client.put(url, json={"pay_per": "hour"})).status_code == 204
+    assert (await _listed(client, me, job))["offer"] is None
+
+
 async def test_a_saved_job_takes_its_own_apply_by_and_clears_it(student, database):
     client, me = student
     job = await _seed_posting(database)

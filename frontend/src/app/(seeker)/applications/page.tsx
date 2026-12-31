@@ -19,6 +19,7 @@ import { ClosedNotice } from "./closed-saved";
 import { emailUpdates } from "./email-update";
 import { EmailUpdates } from "./email-updates";
 import { FollowUps } from "./follow-ups";
+import { OffersNotice } from "./offers-notice";
 import { ApplicationsList } from "./list";
 import { TrackerPickProvider } from "./pick";
 import { applicationHref, filterApplications, parseQuery } from "./query";
@@ -96,6 +97,8 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
             source,
           }))}
         />
+
+        <OffersNotice applications={all} className="mt-4" />
 
         <Suspense fallback={null}>
           <FollowUps applications={applications} className="mt-4" />

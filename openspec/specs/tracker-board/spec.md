@@ -265,6 +265,21 @@ While a signed-in page is visible, the website SHALL read the person's applicati
 - **WHEN** the read fails
 - **THEN** every job keeps the stage it shows
 
+### Requirement: Offers are compared side by side
+The website SHALL show every application at Offer side by side, soonest day to answer first, with the base pay for each year or hour, bonus, location, start date, day to answer by and notes the applicant typed. The Tracker SHALL link to it while there is an offer. The next day to answer by SHALL show on Home, on the application's timeline and in the Calendar, only while the application is at Offer. Only the applicant SHALL see what they typed.
+
+#### Scenario: Two offers
+- **WHEN** two applications are at Offer and the applicant opens Compare Offers
+- **THEN** both show side by side with the same fields in the same order
+
+#### Scenario: The day to answer is near
+- **WHEN** an offer has a day to answer by that has not passed
+- **THEN** Home names the employer and the day
+
+#### Scenario: The offer is turned down
+- **WHEN** the applicant moves the application to Rejected
+- **THEN** its day to answer by leaves Home, the timeline and the Calendar
+
 ### Requirement: Notes on an application
 An application's page SHALL have a Notes box for up to 5,000 characters of plain text, saved while the person types and when they leave the box. A save that fails SHALL say so and keep the text, with Try Again. Only the applicant SHALL see the notes. Deleting the application SHALL delete them.
 
@@ -275,6 +290,7 @@ An application's page SHALL have a Notes box for up to 5,000 characters of plain
 #### Scenario: The save fails
 - **WHEN** the server cannot be reached
 - **THEN** the text stays in the box and the page offers Try Again
+
 ### Requirement: Applications can be imported from a CSV
 The Tracker SHALL import a CSV of up to 500 rows. It SHALL match the company, title, link, stage and applied date columns, let the person change the match, and show each row before adding any. A row with no company, title or web link, one already on the Tracker and one listed twice SHALL be left out with the reason. An application past saved SHALL keep its stage. The file SHALL be read in the browser only.
 
@@ -289,6 +305,7 @@ The Tracker SHALL import a CSV of up to 500 rows. It SHALL match the company, ti
 #### Scenario: The daily limit is reached
 - **WHEN** the import passes the day's limit part way
 - **THEN** it stops, says how many rows were not tried, and the same file can be imported again later
+
 ### Requirement: Selected applications change in one request
 Status and Delete on a selection SHALL send the selected applications together, up to 200 in a request, and SHALL say how many could not be changed. The others SHALL still change.
 

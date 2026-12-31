@@ -3,6 +3,7 @@
 import { addedJobCall, applicantCall, encodeId } from "@/lib/applicant-call";
 
 import type { ApplicationStage } from "../auto-apply/actions";
+import type { Offer } from "./offers";
 
 /**
  * The Applications Tracker's own writes (KAN-413), through the API's routes
@@ -137,6 +138,13 @@ export async function acceptUpdate(eventId: string, jobId: string | null) {
   return send(`/events/${encodeId(eventId)}/accept`, {
     method: "POST",
     body: JSON.stringify({ job_id: jobId }),
+  });
+}
+
+export async function saveOffer(jobId: string, offer: Offer) {
+  return send(`/applications/${encodeId(jobId)}/offer`, {
+    method: "PUT",
+    body: JSON.stringify(offer),
   });
 }
 

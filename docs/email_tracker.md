@@ -99,6 +99,7 @@ Built (`backend/app/routers/tracker.py`, over `queries/tracker.py`):
 | PUT | `/applicants/{id}/applications/{job_id}/stage` | The stage menu. Import CSV sends `applied_on` too |
 | GET | `/applicants/{id}/events` | Accepted events, newest added first. `?status=proposed` lists emails waiting for review. 50 at a time: `?limit=` (100 at most) and `?before=` (the last event's id). The website reads every page, since the Tracker needs them all |
 | POST | `/applicants/{id}/applications/{job_id}/events` | Create Event |
+| PUT | `/applicants/{id}/applications/{job_id}/offer` | Offers: pay, bonus, location, start date, the day to answer by and notes |
 | PUT | `/applicants/{id}/applications/{job_id}/notes` | The applicant's own notes, saved as they type (at most 5,000 characters) |
 | PUT | `/applicants/{id}/tracker/stages` | The stage menu on up to 200 rows at once. Answers the ids that could not be moved |
 | POST | `/applicants/{id}/tracker/delete` | Delete up to 200 rows at once |

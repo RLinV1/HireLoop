@@ -169,6 +169,7 @@ def _applications(applicant_id: uuid.UUID) -> Select:
             Job_Application.follow_up_dismissed_at.label("follow_up_dismissed_at"),
             Job_Application.ticked_consents.label("ticked_consents"),
             Job_Post.closes_at.label("closes_at"),
+            Job_Application.offer.label("offer"),
             OPEN.label("open"),
             Sent_Resume,
         )
@@ -198,6 +199,7 @@ def _to_application(row) -> Application:
         notes=row.notes,
         follow_up_dismissed_at=row.follow_up_dismissed_at,
         closes_at=row.closes_at,
+        offer=row.offer,
         open=row.open,
         sent_resume=SentResumeResponse.from_row(row.Sent_Resume) if row.Sent_Resume else None,
         ticked_consents=list(row.ticked_consents or []),

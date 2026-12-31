@@ -77,6 +77,7 @@ class Job_Application(Base):
     # or queued any other way
     company_name: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str | None] = mapped_column(Text)
+    offer: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     description: Mapped[str | None] = mapped_column(Text, deferred=True)
     keywords: Mapped[list[dict] | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
     keywords_hash: Mapped[str | None] = mapped_column(Text, deferred=True)
