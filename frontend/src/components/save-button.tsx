@@ -52,6 +52,7 @@ export function SaveButton({
       tooltip={false}
       // A toggle: pressed while saved.
       aria-pressed={saved}
+      data-shortcut="save"
       onClick={onClick}
       disabled={disabled}
     >

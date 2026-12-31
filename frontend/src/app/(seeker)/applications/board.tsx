@@ -97,6 +97,7 @@ function ApplicationCard({
     <Card
       as="li"
       padding="sm"
+      data-shortcut-row
       draggable={onDragStart != null}
       onDragStart={onDragStart ?? undefined}
       onDragEnd={onDragEnd}

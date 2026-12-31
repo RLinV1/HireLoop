@@ -10,7 +10,7 @@ import {
   withoutHidden,
 } from "./feed-stages.ts";
 
-test("saved, in progress and applied jobs leave the feed; auto apply's stay", () => {
+test("saved, in progress, applied and skipped jobs leave the feed; auto apply's stay", () => {
   for (const stage of [
     "saved",
     "in_progress",
@@ -18,10 +18,11 @@ test("saved, in progress and applied jobs leave the feed; auto apply's stay", ()
     "interviewing",
     "offer",
     "rejected",
+    "skipped",
   ] as const) {
     assert.equal(leavesFeed(stage), true, stage);
   }
-  for (const stage of ["queued", "needs_you", "skipped", null, undefined] as const) {
+  for (const stage of ["queued", "needs_you", null, undefined] as const) {
     assert.equal(leavesFeed(stage), false, String(stage));
   }
 });
