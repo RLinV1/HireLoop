@@ -36,6 +36,24 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
    (approve its waiting runs first); the push run that follows makes the
    release. Coding agents never merge or edit a release pull request.
 
+## The Android app
+
+Each release attaches `HireLoop-android.apk`, signed with HireLoop's own key.
+Without the key the `android-apk` job says so and attaches nothing. To set it up
+once, in an empty folder outside the repository:
+
+```bash
+keytool -genkeypair -keystore hireloop.jks -alias hireloop -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=HireLoop"
+base64 -w0 hireloop.jks > hireloop.jks.txt
+```
+
+Under Settings > Secrets and variables > Actions, add
+`ANDROID_KEYSTORE_BASE64` (the text file's contents) and
+`ANDROID_KEYSTORE_PASSWORD` (the password you typed), then delete the text file.
+**Keep `hireloop.jks` and its password somewhere safe, with a copy.** An update
+signed with another key does not install over the app: with the key lost, every
+user must uninstall it first. Never commit it.
+
 ## The images each release publishes
 
 The Release workflow's `images` job builds `hireloop-api` and `hireloop-web` at

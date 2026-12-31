@@ -46,15 +46,26 @@ tabs' website when its theme is set to System.
 
 ## Install it
 
-There is no store listing. Each pull request and each push to `main` that
-changes `android/` builds a debug APK:
+There is no store listing. Download `HireLoop-android.apk` from the newest
+[release](https://github.com/RLinV1/HireLoop/releases/latest) on your phone and
+open it. Android asks you to allow installs from that app (your browser or file
+manager) the first time. A release without that file was made before the app
+had its own signing key.
+
+If you installed a debug build before, uninstall it first: Android refuses an
+update signed with another key. You then sign in again.
+
+### A test build
+
+For trying a change only. A debug build lets anyone with your unlocked phone
+and a cable read the app's files, your sign-in included. Each pull request and
+each push to `main` that changes `android/` makes one:
 
 1. Open the **Android app** workflow run on GitHub (the pull request's
    Checks tab, or Actions > Android app) and download the
    **hireloop-android-debug** artifact. It is a zip with `app-debug.apk`
    inside.
-2. Copy `app-debug.apk` to your phone and open it. Android asks you to allow
-   installs from that app (your browser or file manager) the first time.
+2. Copy `app-debug.apk` to your phone and open it.
 
 Or build it yourself with the Android SDK: `./gradlew :app:assembleDebug`,
 then `adb install app/build/outputs/apk/debug/app-debug.apk`.
