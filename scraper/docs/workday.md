@@ -46,7 +46,8 @@ no date or was older than the window at the board's last read. So a posting remo
 after it left the window stays open in a student's tracker.
 
 A read that reaches the end of the list counts only if the distinct postings add up
-to the count Workday gave; otherwise it raises `Incomplete`, which is evidence of
+to the count Workday gave, within 1 in 500 (so exactly, under 500 postings: Corewell
+Health lists 2 fewer than the 2,074 it counts); otherwise it raises `Incomplete`, which is evidence of
 nothing. A board that is capped, or past `WORKDAY_MAX` (5,000 postings), is read
 through the window like any other. When the window is not reached first, the capped
 one is split by its own facets (`_split_capped`, up to `MAX_FACET_DEPTH` 3): the
@@ -108,6 +109,27 @@ paths are case-blind, and so is our reading of its robots.txt (`polite.FOLD_CASE
 Robots files are read as the lane reaches each host. All of Workday is one pace
 (`polite.SHARED_PACE`), one request every half second (`Provider.delay_s`),
 retries included.
+
+**A refused robots.txt is asked for again, never read as "no rules".** A 4xx means a
+site has no rules, and until 2026-12-31 that took in Workday's random 429. Four boards
+whose rules forbid us (`thales.wd3/careers`, `mckesson.wd3/sourcer_on_req`,
+`candescent.wd501/hiring`, `applied.wd501/applied`) were each read once that way. It now
+waits like any refused request, and a board whose rules stay refused is deferred.
+
+**Why boards stay unread** (the live site, 2026-12-31: 167 of 1,770 never read, each
+tried 6 or 7 times, so none was waiting its turn):
+
+| Boards | Cause | Can it be read? |
+|---|---|---|
+| 148 | The careers site's robots.txt disallows it. 71 of the files were read again by hand that day and all 71 do | No, by the employer's choice |
+| 13 | 403 "permission denied" from Workday itself, not its bot check: the site is not public | No |
+| 2 | 401 "Unable to verify credentials" from Workday itself (Gensler, Redfin) | Not until the employer mends it |
+| 3 | Too large (CVS, Dollar Tree, Circle K): over 5,000 postings with the window not reached | Not within a run |
+| 1 | Its count ran 2 over its list (Corewell Health) | Yes, since a count within 1 in 500 passes |
+
+A board that is gone ("no such board") was counted as read, since its second such answer
+is a complete read with nothing open. All 44 that GitHub's run of 2026-12-30 found gone
+were. The worker logs the reason now, and Scrape Health counts them as gone.
 
 **429s are random here, not a matter of speed.** On 2026-12-22, 20 boards asked
 3 s apart from a home network gave 13 answers and 7 refusals with no

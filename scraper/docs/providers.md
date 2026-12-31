@@ -27,8 +27,8 @@ recorded responses (`tests/fixtures/providers/`).
 - Three work-style flags can be set together. Remote wins.
 - Salary amounts are strings.
 - A company that left Recruitee still answers 404, but its robots.txt redirects
-  to recruitee.com, which reads as a disallow, so the board shows as "skipped,
-  robots.txt", not "no such board". Harmless.
+  to recruitee.com, which counts as no answer, so the board shows as
+  "unreachable", not "no such board". Harmless.
 - No logo reader: the board page is too big.
 
 ## BambooHR
@@ -82,9 +82,11 @@ recorded responses (`tests/fixtures/providers/`).
   unreachable robots.txt skips the board for the run.
 - No logo: the page names only a website, often "UNAVAILABLE".
 - **iCIMS took every customer's site offline on 2026-12-17** after a possible
-  security incident. The hosts still resolve to a name with no address, which the
-  robots check reports as "robots.txt disallows us". Jibe's sites are iCIMS's too
-  and failed with them. No board or posting is closed by it, and resting boards
+  security incident. The hosts still resolve to a name with no address, so their
+  boards are reported as "unreachable" (as "robots.txt" until 2026-12-31, which read
+  as a refusal). On 2026-12-31 none of the 317 had an address, from a home network,
+  two public DNS resolvers and the live server alike, so Scrape Health's 0 of 317 is
+  true. Jibe's sites are iCIMS's too and failed with them. No board or posting is closed by it, and resting boards
   are asked again within a day, so nothing needs changing when iCIMS returns.
 
 ## Oracle Cloud

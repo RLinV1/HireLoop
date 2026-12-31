@@ -100,6 +100,9 @@ class _Until:
     def allows(self, url: str) -> bool:
         return self.robots.allows(url)
 
+    def unread(self, url: str) -> Exception | None:
+        return self.robots.unread(url)
+
     def pace(self, url: str) -> None:
         if time.monotonic() > self.until:
             raise providers.Incomplete("out of time: the run's reads ended")
