@@ -115,7 +115,7 @@
       }
     }
     const title = (heading && heading.length <= 120 && !NOISE.test(heading) ? heading : "") || titleFrom(ogTitle || pageTitle, company);
-    return { company: company.trim(), title: title.trim(), system: system ? system.name : null };
+    return { company: company.trim(), title: title.replace(/&amp;/g, "&").trim(), system: system ? system.name : null };
   }
 
   const STEP_NAME = /^(create account|sign in|log in|sign up|my information|my experience|application questions|voluntary disclosures|self identify|review|apply|job application|careers?)$/i;
