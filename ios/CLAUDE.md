@@ -180,7 +180,8 @@ when the screens change.
   leaves it, and the server would read "C++" as "C" and two spaces.
 - Colors are the web app's (`frontend/src/shared-ui/tokens.css`), light
   and dark (`frontend/src/app/theme-dark.css`): `Brand`, each a dynamic color
-  that follows the phone's appearance. Draw cards and panels with
+  that follows the phone's appearance. The light `Brand.line` is
+  `--color-border-surface`, a card's outer edge. Draw cards and panels with
   `Brand.panel`, never `.white`, or dark mode shows white boxes. In dark, no
   one purple holds 4.5:1 both for words and under white words: `Brand.indigo`
   (the app's tint) is for words, and every `.borderedProminent` button takes

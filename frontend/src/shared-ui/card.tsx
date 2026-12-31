@@ -18,7 +18,7 @@ import { cn } from "./cn.ts";
  * (the search detail header): the mockup draws no shadow there, and a shadow
  * against an identical background would only muddy the edge.
  *
- * THE EDGE IS --color-border-surface (#d9d9d9, 2026-11-09), a mid grey
+ * THE EDGE IS --color-border-surface (#c4c4c4, 2026-12-31), a mid grey
  * between a rule and a control's edge. From 2026-11-03 it was
  * --color-border-control (#878c97), the edge of a button and a field, and
  * the user found every card ringed in near black too strong and confusing:
@@ -36,8 +36,8 @@ import { cn } from "./cn.ts";
  * three kinds of card until then, each with its own corner, edge, shadow and
  * title. Every white block on a seeker page is this card now, 16px from the
  * next, titled with ui/section-heading.tsx. `tone` is the one way a card
- * may look different: `tile` is Home's tile, which keeps KAN-173's look (no
- * outline, set apart by --shadow-tile, the 20px corner), and a tinted
+ * may look different: `tile` is Home's tile, which keeps KAN-173's look (the
+ * edge drawn by --shadow-tile, the 20px corner), and a tinted
  * headline tile passes its tint as a `bg-*` token over the white. `href`
  * makes the whole card a link: an outline that darkens under the pointer,
  * a focus ring, and `group/card` for an arrow that slides
@@ -82,7 +82,7 @@ export type CardProps = {
    *  (components/ui/card.tsx), the app's window none, for a plain `<a>`. Shared
    *  parts take what is Next's as a prop, never an import (./CLAUDE.md). */
   linkAs?: ElementType;
-  /** `tile` is Home's tile: no outline, --shadow-tile, the 20px corner. */
+  /** `tile` is Home's tile: its edge is in --shadow-tile, the 20px corner. */
   tone?: CardTone;
   padding?: CardPadding;
   /** Paints the top edge with a status colour and thickens it to 3px. */
