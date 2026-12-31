@@ -126,6 +126,33 @@ async def test_unsubmitted_never_queues_an_application_the_extension_didnt_say_w
     assert res.status_code == 422
 
 
+async def test_unsubmitted_turns_what_it_sent_back_into_a_draft(student, database):  # noqa: F811
+    # Fault (2026-12-31 audit): the final copy stayed, so every later save
+    # answered 409 and What You Sent showed a submit that never happened.
+    client, me = student
+    job = await _seed_posting(database)
+    sent = f"/applicants/{me}/applications/{job}/sent"
+
+    def body(answer: str, draft: bool = False) -> dict:
+        return {"answers": [{"question": "Why us?", "answer": answer}], "draft": draft}
+
+    await client.post(f"/applicants/{me}/applications", json={"job_id": job})
+    await client.post(f"/applicants/{me}/applications/{job}/finish", json={"outcome": "submitted"})
+    assert (await client.put(sent, json=body("first"))).status_code == 204
+
+    res = await client.post(
+        f"/applicants/{me}/applications/{job}/finish", json={"outcome": "unsubmitted", "state": "ready"})
+    assert res.status_code == 200
+    kept = (await client.get(sent)).json()
+    assert (kept["draft"], kept["answers"][0]["answer"]) == (True, "first")
+
+    assert (await client.put(sent, json=body("second", draft=True))).status_code == 204
+    await client.post(f"/applicants/{me}/applications/{job}/finish", json={"outcome": "submitted"})
+    assert (await client.put(sent, json=body("third"))).status_code == 204
+    kept = (await client.get(sent)).json()
+    assert (kept["draft"], kept["answers"][0]["answer"]) == (False, "third")
+
+
 async def test_applied_lists_the_latest_applied_first(student, database):  # noqa: F811
     client, me = student
     jobs = [await _seed_posting(database) for _ in range(3)]

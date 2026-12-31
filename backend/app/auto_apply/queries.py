@@ -34,7 +34,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.applications import Job_Application
+from app.models.applications import Job_Application, Sent_Application
 from app.models.built_resume import Built_Resume
 from app.models.disabled_job_systems import Disabled_Job_System
 from app.models.dto import BEFORE_APPLIED, application_stage, job_post_status
@@ -400,6 +400,24 @@ async def set_stage(
             Job_Application.job_id == job_id,
         )
         .values(**values)
+    )
+
+
+async def reopen_sent(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> None:
+    """Turns the final copy of what this application sent back into a draft,
+    for "I didn't submit this" (KAN-401): the submit never happened, so its
+    answers are only the answers so far. Without this the kept final copy
+    refused every later save (409, which the extension reads as kept), and
+    What You Sent kept showing a submit that never happened. The frozen cover
+    letter goes, as a draft keeps none."""
+    await db.execute(
+        update(Sent_Application)
+        .where(
+            Sent_Application.applicant_id == applicant_id,
+            Sent_Application.job_id == job_id,
+            Sent_Application.draft.is_(False),
+        )
+        .values(draft=True, cover_letter_name=None, cover_letter_text=None)
     )
 
 
