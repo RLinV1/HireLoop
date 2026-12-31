@@ -160,8 +160,8 @@ jobs:
           context: .
           file: selfhost/web.Dockerfile
           platforms: linux/amd64
-          # As selfhost/docker-compose.yml passes them. NEXT_PUBLIC_* are
-          # inlined at build time: HIRELOOP_ANON_KEY must equal ANON_KEY in the
+          # Used where the host's own settings are
+          # empty (selfhost/web.Dockerfile). HIRELOOP_ANON_KEY must equal ANON_KEY in the
           # instance's selfhost/.env (SSM /hireloop/selfhost-env).
           build-args: |
             NEXT_PUBLIC_SUPABASE_URL=http://supabase:8000

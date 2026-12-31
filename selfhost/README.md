@@ -23,12 +23,30 @@ sh selfhost/supabase/generate-keys.sh      # writes selfhost/.env with fresh sec
 docker compose -f selfhost/docker-compose.yml up -d --build --wait
 ```
 
-The first build takes several minutes. Then open **http://localhost:3000**,
+The first build takes several minutes. To skip it, use a release's own images
+("Without building", below). Then open **http://localhost:3000**,
 sign up with your email address, and sign in. Email confirmation is off
 by default for the Compose stack.
 
 Check it with `docker compose -f selfhost/docker-compose.yml ps` and
 `curl http://localhost:8000/health/db`.
+
+### Without building
+
+Each release publishes its API and web images for Intel/AMD (`amd64`) and ARM
+(`arm64`) computers. On a small server, download them instead of building:
+
+```sh
+git checkout "$(git describe --tags --abbrev=0 origin/main)"
+docker compose -f selfhost/docker-compose.yml -f selfhost/docker-compose.release.yml up -d --wait
+```
+
+It needs Docker Compose 2.24.4 or newer. The images match the release you
+checked out; `HIRELOOP_RELEASE=0.20.0` in `selfhost/.env` picks another one.
+Give both `-f` files in every later command too, or Compose builds again.
+Build instead when you change the code, when your network needs `EXTRA_CA_FILE`,
+or on `main` between two releases. The first release with images is the one
+after 0.19.0.
 
 ### Check the stack works
 
@@ -132,9 +150,8 @@ Every setting lives in `selfhost/.env`. `generate-keys.sh` creates it from
 values to the containers. The repository's root `.env` is not used.
 
 - After a change, run `docker compose -f selfhost/docker-compose.yml up -d`.
-- Values the web app is built with (`SITE_URL`, the keys, `TURNSTILE_SITE_KEY`,
-  `BRANDFETCH_CLIENT_ID`, `EXTENSION_INSTALL_URL`) need
-  `up -d --build`.
+- The web app reads its settings when it starts, so no change here needs a
+  new build.
 - `generate-keys.sh` fills only the secrets and never overwrites one that is
   set. `--rotate-jwt` makes a new signing key and signs everyone out.
 - Keep `selfhost/.env` private and back it up. Without it you cannot open the
@@ -295,7 +312,7 @@ reverse proxy that handles HTTPS in front of both.
    resume downloads) and what Auth uses in its own links. It must be the
    gateway's address as your browser sees it. Leave `SUPABASE_JWT_ISSUER`
    unset.
-3. Rebuild: `docker compose -f selfhost/docker-compose.yml up -d --build --wait`.
+3. Apply it: `docker compose -f selfhost/docker-compose.yml up -d --wait`.
 4. Proxy to the local ports. With [Caddy](https://caddyserver.com), which
    gets certificates by itself:
 
@@ -383,6 +400,9 @@ git fetch --tags
 git checkout "$(git describe --tags --abbrev=0 origin/main)"   # or: git pull, for main
 docker compose -f selfhost/docker-compose.yml up -d --build --wait
 ```
+
+With the ready-made images ("Without building"), the last line is
+`docker compose -f selfhost/docker-compose.yml -f selfhost/docker-compose.release.yml up -d --wait`.
 
 Each release also attaches the Chrome extension zip
 (`hireloop-extension-<version>.zip`); load the new one from the same release.
