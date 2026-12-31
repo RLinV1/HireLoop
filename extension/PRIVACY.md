@@ -46,17 +46,18 @@ receive nothing.
   the package.
 - It does not sell or transfer your data, and does not use it for anything
   other than filling forms you choose to fill.
-- It presses Submit for you only on a queued Auto Apply job, with **Submit
-  for me** on (Settings > Auto Apply on your HireLoop, on by default), when
-  the form was filled with nothing left for you and has no CAPTCHA or
-  account form. Turn it off there to press every Submit yourself. **Submit
-  Without Review** (off by default) also lets it send answers HireLoop AI
-  wrote, and go through a Workday form step by step, without you reading them.
-- With **Create Accounts for Me** on (Settings > Auto Apply, or the side
-  panel's Settings, on by default),
-  it presses a job site's Create Account button on a form it filled from the
-  account saved on your server, once for each saved account, and presses Sign In
-  once on a form it filled from that account. Turn it off there to press both yourself.
+- Auto Apply runs only after you allow it on your HireLoop (Settings > Auto
+  Apply), and you can turn it off there. It presses Submit for you only on a
+  queued Auto Apply job, with **Submit for me** on (the same page, on by
+  default), when nothing is left for you and the form has no CAPTCHA. That
+  includes answers HireLoop AI wrote, and you have not read them. Turn it off
+  to press every Submit yourself.
+- In the tabs Auto Apply opens, it presses a job site's Create Account button
+  on a form it filled from the account saved on your server, once for each
+  saved account, and presses Sign In once on a form it filled from that
+  account. On a page you fill yourself, it does the same with **Create
+  Accounts and Sign In for Me** on (the side panel's Settings, on by default).
+  Turn it off there to press both yourself.
 
 - With **Tick Agreement Boxes for Me** on (the side panel's Settings, on by
   default), it ticks the terms, privacy-policy and data-processing boxes on the
@@ -66,8 +67,7 @@ receive nothing.
   that application.
 - It presses a site's Verify button (it may say Confirm, Continue or Submit
   Code) on a verification code it filled only in a
-  tab Auto Apply opened, once for each tab and site, with **Submit for me** and
-  **Create Accounts for Me** on, on a form that asks for nothing but the code.
+  tab Auto Apply opened, once for each tab and site, with **Submit for me** on, on a form that asks for nothing but the code.
 - From the answers on a form, it never collects passwords, one-time or
   verification codes, government or tax ids, birth dates, bank, card or other payment fields, CAPTCHA or hidden
   fields, the contents of files you attach (only the file name), or the

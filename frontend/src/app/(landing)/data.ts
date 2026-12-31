@@ -224,7 +224,7 @@ export const faqs = [
   {
     question: "Does HireLoop apply without me?",
     answer:
-      "It can. The Chrome extension fills in each queued form and, with Submit for Me on, presses Submit once nothing is left for you. A form with a CAPTCHA, an account to make or a question only you can answer waits for you. Auto Apply does not take Workday jobs yet; on those you open the form and the extension fills it. Turn on Submit Without Review to also send answers AI wrote, or turn Submit for Me off to press every Submit yourself. Both are in Settings > Auto Apply.",
+      "It can, once you allow Auto Apply. For each job you queue, the Chrome extension creates the account, signs in, fills the form, answers written questions with AI and presses Submit. A form with a CAPTCHA or a question only you can answer waits for you. Auto Apply does not take Workday jobs yet; on those you open the form and the extension fills it. Turn Submit for Me off in Settings > Auto Apply to press every Submit yourself.",
   },
   {
     question: "How much does it cost?",

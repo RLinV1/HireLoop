@@ -334,35 +334,31 @@ public struct Facets: Decodable, Equatable, Sendable {
 /// GET/PUT /applicants/{id}/auto-apply/settings: how Auto Apply finishes a
 /// queued job (the website's Settings > Auto Apply), with the server's defaults.
 public struct AutoApplySettings: Decodable, Equatable, Sendable {
+    public var enabled: Bool
     public var submitForMe: Bool
-    public var submitWithoutReview: Bool
-    public var createAccountForMe: Bool
 
-    public init(submitForMe: Bool = true, submitWithoutReview: Bool = false, createAccountForMe: Bool = true) {
+    public init(enabled: Bool = false, submitForMe: Bool = true) {
+        self.enabled = enabled
         self.submitForMe = submitForMe
-        self.submitWithoutReview = submitWithoutReview
-        self.createAccountForMe = createAccountForMe
     }
 
     public subscript(_ item: AutoApplySwitch) -> Bool {
         get {
             switch item {
+            case .enabled: enabled
             case .submitForMe: submitForMe
-            case .submitWithoutReview: submitWithoutReview
-            case .createAccounts: createAccountForMe
             }
         }
         set {
             switch item {
+            case .enabled: enabled = newValue
             case .submitForMe: submitForMe = newValue
-            case .submitWithoutReview: submitWithoutReview = newValue
-            case .createAccounts: createAccountForMe = newValue
             }
         }
     }
 
     enum CodingKeys: String, CodingKey {
-        case submitForMe = "submit_for_me", submitWithoutReview = "submit_without_review", createAccountForMe = "create_account_for_me"
+        case enabled, submitForMe = "submit_for_me"
     }
 
     /// A key the server leaves out takes its default (as Android's and the
@@ -370,36 +366,44 @@ public struct AutoApplySettings: Decodable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = AutoApplySettings()
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? defaults.enabled
         submitForMe = try c.decodeIfPresent(Bool.self, forKey: .submitForMe) ?? defaults.submitForMe
-        submitWithoutReview = try c.decodeIfPresent(Bool.self, forKey: .submitWithoutReview) ?? defaults.submitWithoutReview
-        createAccountForMe = try c.decodeIfPresent(Bool.self, forKey: .createAccountForMe) ?? defaults.createAccountForMe
     }
 }
 
 public enum AutoApplySwitch: String, CaseIterable, Identifiable, Sendable {
+    case enabled
     case submitForMe = "submit_for_me"
-    case submitWithoutReview = "submit_without_review"
-    case createAccounts = "create_account_for_me"
 
     public var id: String { rawValue.replacingOccurrences(of: "_", with: "-") }
 
     public var title: String {
         switch self {
+        case .enabled: "Auto Apply"
         case .submitForMe: "Submit for Me"
-        case .submitWithoutReview: "Submit Without Review"
-        case .createAccounts: "Create Accounts for Me"
         }
     }
 
     public var line: String {
         switch self {
+        case .enabled:
+            "HireLoop does each queued job for you: it creates the account, signs in, fills every step and answers written questions. CAPTCHAs and questions it can't answer wait for you."
         case .submitForMe:
-            "Press Submit on a queued job's form once every field it needs is filled. Forms with a CAPTCHA, an account to make, an answer HireLoop AI wrote or more than one step wait for you."
-        case .submitWithoutReview:
-            "Send queued jobs without you reading them first, while Submit for Me is on. That includes answers HireLoop AI wrote. You can't take an application back once it is sent. CAPTCHAs, a code the application asks for and questions HireLoop has no answer for still wait for you."
-        case .createAccounts:
-            "Press Create Account and Sign In on job sites with the account saved in your Password Manager. CAPTCHAs are left to you. Emailed codes are filled and verified only with Fill Verification Codes From Gmail on."
+            "Auto Apply also presses Submit, without you reading the application first. Turn this off to press Submit yourself. You can't take an application back once it is sent."
         }
     }
+}
+
+public enum AutoApplyPermission {
+    public static let title = "Turn On Auto Apply?"
+    public static let about = "HireLoop opens each job you queue in Chrome on your computer, fills the form from your profile and resume, and submits it."
+    public static let allows = [
+        "Create accounts on job sites, with your email and a password kept in your Password Manager",
+        "Sign in to those accounts",
+        "Agree to a site's terms, privacy policy and application messages",
+        "Write answers with HireLoop AI when you have none saved",
+        "Submit applications without you reading them first",
+    ]
+    public static let after = "You can't take an application back once it is sent. A CAPTCHA or a question HireLoop can't answer waits for you, and you get a notification on the website. For sites that email you a code, also turn on Fill Verification Codes From Gmail in the website's Settings > Notifications. To press Submit yourself, turn off Submit for Me."
 }
 

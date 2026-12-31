@@ -92,8 +92,8 @@ export default async function ConnectClaudePage({
       </p>
       <p className="text-note text-ink-meta mt-2">
         {assistant} writes with your own {assistant} plan. {assistant} never submits an application.
-        The extension submits a queued form only while Submit for Me is on in Settings, and only
-        once nothing on it is left for you.
+        The extension submits a queued form only once you allow Auto Apply, while Submit for Me is
+        on in Settings, and only once nothing on it is left for you.
       </p>
       <ConsentForm requestId={requestId} />
     </AuthCard>

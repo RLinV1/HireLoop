@@ -14,6 +14,7 @@ import { getApplications, getRunApplications } from "../applications";
 import { getWrittenQuestions } from "../answers/questions";
 import type { SavedJob } from "../add-jobs-dialog";
 import { ExtensionNotice } from "../extension-notice";
+import { PermissionNotice } from "../permission";
 import { ruleResume } from "../resume-rule";
 import { UpNext } from "../up-next";
 import { jobLogo } from "@/lib/job-logo";
@@ -169,23 +170,14 @@ export default async function AutoApplyPage() {
   );
 }
 
-/**
- * One line over the queue on what Auto Apply does for the student with
- * their Settings > Auto Apply choices, which are on until they turn them
- * off (2026-12-23), with a link to change them. Nothing when all are off.
- */
+/** One line over the queue on what Auto Apply does with it, or the way to turn it on. */
 function AutoApplyLine({ settings }: { settings: AutoApplySettings }) {
-  const does = [
-    settings.submit_for_me &&
-      (settings.submit_without_review
-        ? "submits applications without your review"
-        : "submits the forms it fills completely"),
-    settings.create_account_for_me && "makes the accounts job sites ask for",
-  ].filter(Boolean);
-  if (!does.length) return null;
+  if (!settings.enabled) return <PermissionNotice />;
   return (
     <p className="text-note text-ink-meta mb-4">
-      HireLoop {does.join(" and ")} for you.{" "}
+      {settings.submit_for_me
+        ? "HireLoop fills and submits these applications for you."
+        : "HireLoop fills these applications and leaves Submit to you."}{" "}
       <TextLink href="/settings/auto-apply">Change this in Settings</TextLink>
     </p>
   );

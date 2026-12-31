@@ -1515,12 +1515,12 @@ under an address that changes each browser session.
 
 ### Requirement: Auto Apply settings are kept per applicant
 
-The server SHALL keep three Auto Apply choices for each applicant: Submit for me, on until turned off, and Submit Without Review and the experimental swipe deck, off until turned on. Only the applicant SHALL read or change them. The server SHALL answer `tick_terms` as true whatever is stored or sent.
+The server SHALL keep these Auto Apply choices for each applicant: the permission to run and the experimental swipe deck, off until turned on, and Submit for me and Create Accounts and Sign In for Me, on until turned off. Only the applicant SHALL read or change them. The server SHALL answer `tick_terms` as true, and `submit_without_review` as the permission, whatever is stored or sent.
 
 #### Scenario: Nothing saved yet
 
 - **WHEN** an applicant who never opened the settings asks for them
-- **THEN** Submit for me is on, and Submit Without Review and the swipe deck are off
+- **THEN** Submit for me is on, and the permission and the swipe deck are off
 
 #### Scenario: Another applicant's settings
 
@@ -1530,7 +1530,7 @@ The server SHALL keep three Auto Apply choices for each applicant: Submit for me
 #### Scenario: The extension gets the settings
 
 - **WHEN** the extension loads the applicant's data
-- **THEN** the data carries the applicant's saved Auto Apply settings
+- **THEN** the data carries the applicant's saved Auto Apply settings, with Submit for me off while there is no permission
 
 #### Scenario: A stored false
 
@@ -1539,8 +1539,8 @@ The server SHALL keep three Auto Apply choices for each applicant: Submit for me
 
 #### Scenario: An older app saves the settings
 
-- **WHEN** an app that doesn't know Submit Without Review saves the settings
-- **THEN** Submit Without Review keeps its value
+- **WHEN** an app that doesn't know the permission saves the settings
+- **THEN** the permission keeps its value
 
 ### Requirement: The boxes a fill ticked are kept on the application
 
@@ -1971,9 +1971,9 @@ When the built or uploaded resume list fails to load, Up Next SHALL NOT show Cho
 - **WHEN** the upload list fails to load but the built list holds a default resume
 - **THEN** each job with no picked resume shows that default resume, and no notice shows
 
-### Requirement: Create Accounts for Me presses Create Account once
+### Requirement: A fill presses Create Account once
 
-With the applicant's Create Accounts for Me setting on (the default), a fill SHALL press the Create Account button of a form it filled from the account saved on the server, once for each saved account, when every required box is filled, the form has one such button, no CAPTCHA or code box and nobody typing in it. It SHALL NOT press a social sign-up.
+In a tab Auto Apply opened, or with the panel's Create Accounts and Sign In for Me on (the default), a fill SHALL press the Create Account button of a form it filled from the account saved on the server, once for each saved account, when every required box is filled, the form has one such button, no CAPTCHA or code box and nobody typing in it. It SHALL NOT press a social sign-up.
 
 #### Scenario: A filled Create Account form
 
@@ -2105,11 +2105,11 @@ Leaving the page SHALL end the request.
 
 ### Requirement: An answer HireLoop AI wrote is never submitted for the applicant
 Submit for me SHALL NOT submit a form that holds an answer HireLoop AI wrote,
-drafted now or brought back from last time, unless Submit Without Review is on. A queued form that is ready to
+drafted now or brought back from last time, unless the applicant allowed Auto Apply and the form is in one of its tabs. A queued form that is ready to
 submit without its optional written questions SHALL get no new drafts.
 
 #### Scenario: A queued form with a drafted answer
-- **WHEN** Submit for me is on, Submit Without Review is off and a queued form holds a drafted answer
+- **WHEN** the applicant has not allowed Auto Apply and a form holds a drafted answer
 - **THEN** the form is not submitted and waits for the applicant
 
 ### Requirement: The panel has its own Appearance
@@ -2462,7 +2462,7 @@ The extension SHALL require `https://*/*` at install and SHALL NOT show a choice
 - **THEN** nothing opens and the page says how to change Site access
 
 ### Requirement: A fill signs in once with the saved account
-In a tab where the person pressed Fill or Auto Apply opened the job, with Create Accounts for Me on, a fill SHALL press Sign In on a form holding the site's one saved account. It SHALL press once for each site and account until that site lets the applicant in. It SHALL NOT press with a CAPTCHA, a code box, an error on the page, somebody typing, more than one Sign In button, or in a queue tab that was refilled after a restart.
+In a tab Auto Apply opened, or where the person pressed Fill with Create Accounts and Sign In for Me on, a fill SHALL press Sign In on a form holding the site's one saved account. It SHALL press once for each site and account until that site lets the applicant in. It SHALL NOT press with a CAPTCHA, a code box, an error on the page, somebody typing, more than one Sign In button, or in a queue tab that was refilled after a restart.
 
 #### Scenario: A queued job behind a sign-in
 
@@ -2484,8 +2484,8 @@ In a tab where the person pressed Fill or Auto Apply opened the job, with Create
 - **WHEN** Workday loads the application after the press
 - **THEN** that page is filled without another press of Fill
 
-### Requirement: Submit Without Review sends queued jobs with no one stepping in
-With Submit Without Review and Submit for me both on, read fresh for each form, Auto Apply SHALL submit a queued job's filled form with answers HireLoop AI wrote. On Workday it SHALL press Save and Continue once on each filled step, then Submit. It SHALL stop for a bot check, a password or code box, a field with no known answer, a draft with a blank to fill, or the person typing.
+### Requirement: Auto Apply sends queued jobs with no one stepping in
+With the applicant's permission and Submit for me on, both read fresh for each form, Auto Apply SHALL submit a queued job's filled form with answers HireLoop AI wrote. On Workday it SHALL press Save and Continue once on each filled step, then Submit. It SHALL stop for a bot check, a password or code box, a field with no known answer, a draft with a blank to fill, or the person typing.
 
 #### Scenario: A Workday job with a written question
 - **WHEN** a queued Workday job's steps are filled and HireLoop AI answers its question
@@ -2606,7 +2606,7 @@ When a site changes a filled box just after the fill, the extension SHALL put th
 - **THEN** the saved first name is put back
 
 ### Requirement: The Submit settings are read fresh for each form
-The extension SHALL read Submit for me and Submit Without Review from the server for each form it fills, and SHALL NOT press Submit when they cannot be read.
+The extension SHALL read Submit for me and the permission from the server for each form it fills, and SHALL NOT press Submit when they cannot be read.
 
 #### Scenario: Turned off a moment ago
 - **WHEN** the applicant turns Submit for me off and a form is filled right after
@@ -2616,7 +2616,7 @@ The extension SHALL read Submit for me and Submit Without Review from the server
 When the applicant presses Auto Apply after changing a Submit setting, the extension SHALL fill the queue's open tabs again under the new choice, or, when jobs were picked, only the picked ones. It SHALL leave alone a tab whose Submit it already pressed, a tab carried over a restart and a site that is not answering.
 
 #### Scenario: Turned on, then Auto Apply again
-- **WHEN** a tab was filled with Submit Without Review off, and the applicant turns it on and presses Auto Apply
+- **WHEN** a tab was filled with Submit for me off, and the applicant turns it on and presses Auto Apply
 - **THEN** the tab is filled again and its form is submitted if nothing else stops it
 
 #### Scenario: Nothing changed
@@ -2635,7 +2635,7 @@ When the applicant presses Auto Apply after changing a Submit setting, the exten
 With Submit for me on, a Ready queue tab whose Submit is left to the applicant SHALL say why in the toolbar badge title, the side panel, `run/status` and the web app's Auto Apply page: `submit_captcha` for a bot check on the form, `submit_answers` for answers HireLoop AI wrote that wait for the applicant, `submit_odd` for an answer of its own that looks off, `submit_prefilled` for required answers the page filled in by itself. It SHALL say so too when the bot check appears after the fill.
 
 #### Scenario: An AI answer holds a link
-- **WHEN** a queued form is filled completely with Submit Without Review on, and HireLoop AI's answer holds a link
+- **WHEN** a queued form is filled completely with Auto Apply allowed and Submit for me on, and HireLoop AI's answer holds a link
 - **THEN** the tab stays Ready and says to check the answer and press Submit
 
 #### Scenario: A reCAPTCHA badge
@@ -2719,7 +2719,7 @@ When a press of the envelope finds no code but the page's own site emailed a ver
 - **THEN** the panel shows no link
 
 ### Requirement: Verify is pressed only in Auto Apply's tabs
-After the automatic fill of a code, the extension SHALL press Verify only in a tab Auto Apply opened, once for each tab and site, with Submit for me and Create Accounts for Me both on, read fresh. The form SHALL ask for nothing but the code and have exactly one Verify button. It SHALL NOT press with a CAPTCHA or a password box, or while the person is typing.
+After the automatic fill of a code, the extension SHALL press Verify only in a tab Auto Apply opened, once for each tab and site, with the applicant's permission and Submit for me on, read fresh. The form SHALL ask for nothing but the code and have exactly one Verify button. It SHALL NOT press with a CAPTCHA or a password box, or while the person is typing.
 
 #### Scenario: A queued job's code form
 - **WHEN** Auto Apply's tab holds a form with only the filled code and one Verify button, and both settings are on
@@ -2893,7 +2893,7 @@ In a Workday Work Experience or Education panel that matches a saved entry, the 
 - **THEN** the automatic fill changes no filled box
 
 ### Requirement: An odd AI answer is never sent without a person
-With Submit Without Review on, Auto Apply SHALL NOT press Submit, or a Workday step's Save and Continue, while the form holds an answer HireLoop AI wrote with a link, an email address, a phone number or 12 words in a row copied from the page. The question's own words SHALL NOT count as copied. Text the person typed SHALL NOT be checked.
+With Auto Apply allowed and Submit for me on, it SHALL NOT press Submit, or a Workday step's Save and Continue, while the form holds an answer HireLoop AI wrote with a link, an email address, a phone number or 12 words in a row copied from the page. The question's own words SHALL NOT count as copied. Text the person typed SHALL NOT be checked.
 
 #### Scenario: A posting puts a link in the answer
 - **WHEN** a queued form is filled and HireLoop AI's answer holds a web address

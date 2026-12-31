@@ -14,6 +14,8 @@ export function openedNote(result: OpenApplicationResult): string {
       return "Nothing is queued to open.";
     case "signed_out":
       return "The extension can't see your sign-in. Refresh this page, then try again.";
+    case "not_allowed":
+      return "Auto Apply is off. Turn it on in Settings to start your queue.";
     case "error":
       return `The extension couldn't open the application: ${result.error}`;
   }

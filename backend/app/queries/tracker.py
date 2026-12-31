@@ -38,6 +38,7 @@ from app.models.dto import (
 from app.models.jobs import Job_Post
 from app.models.resume import Resume
 from app.models.sent_resume import Sent_Resume
+from app.queries.notifications import clear_auto_apply
 from app.services.postings import ADDED
 
 # How far along each stage is. An event moves its application only forward
@@ -154,6 +155,8 @@ async def set_stage(
             .where(Job_Application.applicant_id == applicant_id, Job_Application.job_id == job_id)
             .values(stage=stage)
         )
+    if stage != application_stage.needs_you:
+        await clear_auto_apply(db, applicant_id, job_id)
     await db.commit()
     return stage
 
@@ -418,6 +421,7 @@ async def delete_application(db: AsyncSession, applicant_id: uuid.UUID, job_id: 
     )).first()
     if removed is None:
         return False
+    await clear_auto_apply(db, applicant_id, job_id)
     if removed.applied_at is not None and not await db.scalar(
         select(Job_Post.id).where(Job_Post.id == job_id, ADDED)
     ):

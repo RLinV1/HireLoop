@@ -7,6 +7,7 @@ import { changedStages, needsRedraw, type Stages } from "./live-stages";
 import { readStageChanges, rememberStage } from "./shown-list";
 
 const EVERY_MS = 15_000;
+export const STAGES_MOVED = "hireloop:stages-moved";
 
 async function readStages(): Promise<Stages | null> {
   try {
@@ -41,6 +42,7 @@ export function LiveStages() {
       known = stages;
       const ids = Object.keys(moved);
       for (const id of ids) rememberStage(id, moved[id]);
+      if (ids.length) window.dispatchEvent(new Event(STAGES_MOVED));
       if (ids.length && needsRedraw(path.current)) router.refresh();
     }
 

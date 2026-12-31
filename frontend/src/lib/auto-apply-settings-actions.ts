@@ -18,16 +18,10 @@ export async function getAutoApplySettings(): Promise<AutoApplySettings | null> 
   }
 }
 
-const KEYS = [
-  "submit_for_me",
-  "submit_without_review",
-  "create_account_for_me",
-  "swipe_deck",
-] as const;
+const KEYS = ["enabled", "submit_for_me", "swipe_deck"] as const;
 
-/** Saves one setting, over what the API has now (the API takes the whole
- *  object), and answers what it kept. Two switches flipped one after the
- *  other each keep the other's change. */
+/** Saves one setting and answers what the API kept. The API changes only
+ *  what it is sent, so two switches never undo each other. */
 export async function saveAutoApplySetting(
   name: keyof AutoApplySettings,
   value: boolean,
@@ -37,17 +31,8 @@ export async function saveAutoApplySetting(
   try {
     const { id, token } = await getApplicantSession();
     const path = `/applicants/${id}/auto-apply/settings`;
-    const now = await apiGet(path, token);
-    if (!now.ok) return { settings: null, error: await extractErrorMessage(now) };
-    const current = (await now.json()) as AutoApplySettings;
-    const body: AutoApplySettings = {
-      submit_for_me: Boolean(current.submit_for_me),
-      create_account_for_me: Boolean(current.create_account_for_me),
-      submit_without_review: Boolean(current.submit_without_review),
-      swipe_deck: Boolean(current.swipe_deck),
-      [name]: Boolean(value),
-    };
-    const res = await apiFetch(path, { method: "PUT", body: JSON.stringify(body) }, token);
+    const body = JSON.stringify({ [name]: Boolean(value) });
+    const res = await apiFetch(path, { method: "PUT", body }, token);
     if (!res.ok) return { settings: null, error: await extractErrorMessage(res) };
     return { settings: (await res.json()) as AutoApplySettings, error: null };
   } catch {

@@ -68,9 +68,9 @@ export function ExtensionStep({ state }: { state: ExtensionState | null }) {
         ) : (
           <>
             <p>
-              The extension fills each application form in its own tab, and presses its Submit once
-              nothing is left for you. A form with a CAPTCHA, an account to make or a question for
-              you waits for you. Turn off Submit for Me in Settings to press every Submit yourself.
+              The extension fills each application form in its own tab. Auto Apply asks for your
+              permission before it runs. Then it creates accounts, signs in and submits for you. A
+              form with a CAPTCHA or a question it can&apos;t answer waits for you.
             </p>
             {installUrl ? (
               <ButtonLink

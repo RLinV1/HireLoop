@@ -77,7 +77,7 @@ export type FillStart = { fill: "started" | "kept" };
  *  its tabs show, `jobId` the first. */
 export type OpenApplicationResult =
   | ({ opened: true; jobId: string; jobIds: string[]; url: string } & FillStart)
-  | { opened: false; reason: "not_installed" | "queue_empty" | "signed_out" }
+  | { opened: false; reason: "not_installed" | "queue_empty" | "signed_out" | "not_allowed" }
   | { opened: false; reason: "error"; error: string };
 
 /**

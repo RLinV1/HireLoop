@@ -15,6 +15,12 @@ student = test_built_resumes.student
 pytestmark = pytest.mark.anyio
 
 
+@pytest.fixture(autouse=True)
+async def allowed(student):
+    client, me = student
+    assert (await client.put(f"{me}/auto-apply/settings", json={"enabled": True})).status_code == 200
+
+
 async def _queue(client, me, database, count: int) -> list[str]:
     """`count` Greenhouse job postings queued in order, oldest first."""
     jobs = []

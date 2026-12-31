@@ -1,7 +1,8 @@
 """
 Settings > Auto Apply and Experimental features: how Auto Apply works for
-one applicant. Both Auto Apply switches are on until the applicant turns
-them off (Raymond, 2026-12-23); the swipe deck is off until they turn it on.
+one applicant. Auto Apply is off until the applicant allows it, and Submit for
+Me is on until they turn it off (Raymond, 2026-12-30); the swipe deck is off
+until they turn it on.
 
 GET /applicants/{id}/auto-apply/settings
 PUT /applicants/{id}/auto-apply/settings   the whole object

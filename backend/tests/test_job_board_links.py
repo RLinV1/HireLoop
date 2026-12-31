@@ -15,6 +15,12 @@ student = test_built_resumes.student
 
 pytestmark = pytest.mark.anyio
 
+
+@pytest.fixture(autouse=True)
+async def allowed(student):
+    client, me = student
+    assert (await client.put(f"{me}/auto-apply/settings", json={"enabled": True})).status_code == 200
+
 LEVER_FORM = "https://jobs.lever.co/acme/0b5e5a0c-6f0e-4a8e-9d1c-3c2f1f4b8a11"
 
 

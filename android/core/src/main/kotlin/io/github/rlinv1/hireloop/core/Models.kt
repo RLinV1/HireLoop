@@ -150,37 +150,42 @@ data class Facets(
  */
 @Serializable
 data class AutoApplySettings(
+    val enabled: Boolean = false,
     @SerialName("submit_for_me") val submitForMe: Boolean = true,
-    @SerialName("submit_without_review") val submitWithoutReview: Boolean = false,
-    @SerialName("create_account_for_me") val createAccountForMe: Boolean = true,
 ) {
     fun isOn(switch: AutoApplySwitch): Boolean = when (switch) {
+        AutoApplySwitch.ENABLED -> enabled
         AutoApplySwitch.SUBMIT_FOR_ME -> submitForMe
-        AutoApplySwitch.SUBMIT_WITHOUT_REVIEW -> submitWithoutReview
-        AutoApplySwitch.CREATE_ACCOUNTS -> createAccountForMe
     }
 
     fun with(switch: AutoApplySwitch, on: Boolean): AutoApplySettings = when (switch) {
+        AutoApplySwitch.ENABLED -> copy(enabled = on)
         AutoApplySwitch.SUBMIT_FOR_ME -> copy(submitForMe = on)
-        AutoApplySwitch.SUBMIT_WITHOUT_REVIEW -> copy(submitWithoutReview = on)
-        AutoApplySwitch.CREATE_ACCOUNTS -> copy(createAccountForMe = on)
     }
 }
 
 enum class AutoApplySwitch(val key: String, val title: String, val line: String) {
+    ENABLED(
+        "enabled",
+        "Auto Apply",
+        "HireLoop does each queued job for you: it creates the account, signs in, fills every step and answers written questions. CAPTCHAs and questions it can't answer wait for you.",
+    ),
     SUBMIT_FOR_ME(
         "submit_for_me",
         "Submit for Me",
-        "Press Submit on a queued job's form once every field it needs is filled. Forms with a CAPTCHA, an account to make, an answer HireLoop AI wrote or more than one step wait for you.",
+        "Auto Apply also presses Submit, without you reading the application first. Turn this off to press Submit yourself. You can't take an application back once it is sent.",
     ),
-    SUBMIT_WITHOUT_REVIEW(
-        "submit_without_review",
-        "Submit Without Review",
-        "Send queued jobs without you reading them first, while Submit for Me is on. That includes answers HireLoop AI wrote. You can't take an application back once it is sent. CAPTCHAs, a code the application asks for and questions HireLoop has no answer for still wait for you.",
-    ),
-    CREATE_ACCOUNTS(
-        "create_account_for_me",
-        "Create Accounts for Me",
-        "Press Create Account and Sign In on job sites with the account saved in your Password Manager. CAPTCHAs are left to you. Emailed codes are filled and verified only with Fill Verification Codes From Gmail on.",
-    ),
+}
+
+object AutoApplyPermission {
+    const val TITLE = "Turn On Auto Apply?"
+    const val ABOUT = "HireLoop opens each job you queue in Chrome on your computer, fills the form from your profile and resume, and submits it."
+    val allows = listOf(
+        "Create accounts on job sites, with your email and a password kept in your Password Manager",
+        "Sign in to those accounts",
+        "Agree to a site's terms, privacy policy and application messages",
+        "Write answers with HireLoop AI when you have none saved",
+        "Submit applications without you reading them first",
+    )
+    const val AFTER = "You can't take an application back once it is sent. A CAPTCHA or a question HireLoop can't answer waits for you, and you get a notification on the website. For sites that email you a code, also turn on Fill Verification Codes From Gmail in the website's Settings > Notifications. To press Submit yourself, turn off Submit for Me."
 }

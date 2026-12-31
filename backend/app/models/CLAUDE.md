@@ -418,8 +418,10 @@ and `source` exist for the Gmail reader; one typed by hand is `accepted` and
 
 ### `notifications`
 
-One row per digest or followed company's news (the bell's entry), written by
-`../services/job_alerts.py` and `../services/company_follows.py`.
+One row per digest, followed company's news or job Auto Apply couldn't finish (the
+bell's entry), written by `../services/job_alerts.py`,
+`../services/company_follows.py` and `../auto_apply/notices.py` (`auto_apply`, at
+most one unread for each job).
 `type` is a plain string (no enum), and `data` holds the digest's jobs as a JSON
 array, so the bell renders without a second query. `job_id` inside `data` is not
 a foreign key: a notification is a historical record. `read_at` is NULL until
