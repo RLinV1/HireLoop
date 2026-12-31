@@ -26,6 +26,11 @@ test("a card dragged on the board moves the application's stage", async ({
 test("a column on the board is selected and deleted", async ({ page, problems, account }) => {
   await signIn(page, account);
   await page.goto("/applications");
+  await expect(page.getByRole("link", { name: "List View" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.goto("/applications?view=board");
   const board = page.getByRole("region", { name: "Applications Board" });
   const column = board
     .locator("section")

@@ -4,7 +4,6 @@ import { PAGE_SEARCH } from "@/components/ui/search-field";
 import { cn } from "@/lib/cn";
 
 import { SEEKER_GUTTER } from "../gutter";
-import { STAGE_COLOR, STAGE_ORDER } from "../stage-colors";
 import { ViewSwitcher } from "./view-switcher";
 
 /**
@@ -18,7 +17,8 @@ import { ViewSwitcher } from "./view-switcher";
  * half the panel's gain on each side, the title and its line, the layout
  * switch (live: it moves the query in place, as on the page), then the
  * filter bar's search and dropdowns as bars at the widths the real row
- * shows them, and the board's columns with cards in a card's shape.
+ * shows them, and the list's card with rows in a row's shape: the logo,
+ * the role and company, then the cells.
  *
  * A loading.tsx wraps everything under its folder, so this one also covers
  * ./[jobId]: a link to an application from outside the tracker (none today
@@ -51,42 +51,38 @@ export default function ApplicationsLoading() {
         </div>
       </div>
 
-      <BoardSkeleton />
+      <ListSkeleton />
     </div>
   );
 }
 
-/** The board's columns, with cards in a card's shape. */
-function BoardSkeleton() {
+/** The list's card: its header row, then rows in a row's shape. */
+function ListSkeleton() {
   return (
-    <div aria-hidden="true" className="mt-4 overflow-hidden">
-      <div
-        className="grid items-start gap-3"
-        style={{ gridTemplateColumns: `repeat(${STAGE_ORDER.length}, minmax(13.5rem, 1fr))` }}
-      >
-        {STAGE_ORDER.map((stage, column) => (
-          <div key={stage} className={cn("rounded-card border p-2", STAGE_COLOR[stage].panel)}>
-            <div className="flex items-center gap-2 px-1 pb-2">
-              <Skeleton className="size-6 shrink-0 rounded-full" />
-              <Skeleton className="h-4 w-24" />
-            </div>
-            <div className="flex flex-col gap-2">
-              {Array.from({ length: Math.max(1, 4 - column) }, (_, i) => (
-                <Card key={i} padding="sm" className="flex flex-col gap-1.5 p-2.5">
-                  <div className="flex items-start gap-2.5">
-                    <Skeleton className="rounded-control size-8 shrink-0" />
-                    <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <Skeleton className="h-3.5 w-full" />
-                      <Skeleton className="h-3 w-1/2" />
-                    </span>
-                  </div>
-                  <Skeleton className="h-3 w-20" />
-                </Card>
-              ))}
-            </div>
-          </div>
-        ))}
+    <Card padding="none" aria-hidden="true" className="mt-4 overflow-hidden">
+      <div className="border-border-subtle flex h-10 items-center gap-6 border-b px-4">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="ml-auto h-3 w-16" />
+        <Skeleton className="hidden h-3 w-16 @2xl/main:block" />
+        <Skeleton className="hidden h-3 w-16 @4xl/main:block" />
       </div>
-    </div>
+      <ul>
+        {Array.from({ length: 6 }, (_, i) => (
+          <li
+            key={i}
+            className="border-border-subtle flex items-center gap-3 border-b px-4 py-3 last:border-b-0"
+          >
+            <Skeleton className="rounded-control size-9 shrink-0" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Skeleton className="h-3.5 w-48 max-w-full" />
+              <Skeleton className="h-3 w-28 max-w-full" />
+            </span>
+            <Skeleton className="h-6 w-20 shrink-0 rounded-full" />
+            <Skeleton className="hidden h-3 w-16 shrink-0 @2xl/main:block" />
+            <Skeleton className="hidden h-3 w-16 shrink-0 @4xl/main:block" />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

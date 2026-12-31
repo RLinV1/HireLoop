@@ -26,8 +26,8 @@ import { sortKey, type Application } from "../tracker";
 export const VIEWS = ["list", "grid", "board"] as const;
 export type View = (typeof VIEWS)[number];
 
-/** The board is the primary view (Raymond, 2026-12-30), so a bare URL shows it. */
-export const DEFAULT_VIEW: View = "board";
+/** The list is the primary view (Raymond, 2026-12-31), so a bare URL shows it. */
+export const DEFAULT_VIEW: View = "list";
 
 /** The list's orders (KAN-282 added the last three). Each runs one way, the
  *  way its column is read: the latest application first, the best match
