@@ -24,6 +24,10 @@ def _admin(owners: list[str]) -> ColumnElement[bool]:
     )
 
 
+async def admin_ids(db: AsyncSession, owners: list[str]) -> list:
+    return list(await db.scalars(select(Applicant_Profile.id).where(_admin(owners)).order_by(Applicant_Profile.id)))
+
+
 def _jobs(*stages: application_stage):
     return (
         select(func.count())

@@ -11,7 +11,7 @@ from app.deps import get_admin, get_owner, is_owner, listed
 from app.models.profiles import Applicant_Profile
 from app.models.waitlist import Waitlist_Entry
 from app.queries import admin_accounts as accounts
-from app.queries import admin_actions, feedback, waitlist
+from app.queries import admin_actions, duplicates, feedback, waitlist
 from app.routers.auth import erase_account
 from app.schemas.admin_accounts import (
     AdminAction,
@@ -45,6 +45,7 @@ async def admin_counts(
         admins=admins,
         waiting=(await waitlist.count_by_status(db))["waiting"],
         feedback=(await feedback.count_by_status(db))["new"],
+        duplicates=await duplicates.count_open(db),
     )
 
 

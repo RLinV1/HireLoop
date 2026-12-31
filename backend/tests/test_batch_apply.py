@@ -91,7 +91,7 @@ async def test_fill_takes_only_a_tabs_end_states(student, database):
     assert res.status_code == 422
 
 
-async def test_a_closed_posting_leaves_the_queue_marked_closed(student, database):
+async def test_a_closed_posting_leaves_the_queue(student, database):
     client, me = student
     first, second = await _queue(client, me, database, 2)
 
@@ -99,8 +99,10 @@ async def test_a_closed_posting_leaves_the_queue_marked_closed(student, database
 
     # Not applied and not needs_you: the job is gone, so the queue goes on past it for good.
     assert (res.status_code, res.json()) == (200, {"job_id": first, "stage": "skipped"})
+    # One student's report leaves the shared posting open; a second
+    # student's closes it (tests/test_closed_reports.py).
     application = (await client.get(f"{me}/applications/{first}")).json()
-    assert (application["stage"], application["open"]) == ("skipped", False)
+    assert (application["stage"], application["open"]) == ("skipped", True)
     assert await _next(client, me) == second
 
 

@@ -10,6 +10,7 @@ import {
   getAdminCounts,
   getAdminStats,
   getAdminUsers,
+  getDuplicates,
   getFeedback,
   getWaitlist,
 } from "@/lib/admin-account-queries";
@@ -20,6 +21,7 @@ import { getCurrentAccount } from "@/lib/session";
 
 import { SEEKER_GUTTER } from "../gutter";
 import { Activity } from "./activity";
+import { Duplicates } from "./duplicates";
 import { FeedbackList } from "./feedback";
 import { HealthLinks } from "./health-links";
 import { Stats } from "./stats";
@@ -61,6 +63,12 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             href: adminHref({ tab: "feedback" }),
           },
           {
+            value: "duplicates",
+            label: "Duplicates",
+            count: counts.duplicates,
+            href: adminHref({ tab: "duplicates" }),
+          },
+          {
             value: "admins",
             label: "Admins",
             count: counts.admins,
@@ -80,6 +88,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         <StatsTab />
       ) : query.tab === "feedback" ? (
         <FeedbackTab query={query} />
+      ) : query.tab === "duplicates" ? (
+        <DuplicatesTab query={query} />
       ) : query.tab === "activity" ? (
         <ActivityTab query={query} />
       ) : query.tab === "health" ? (
@@ -160,6 +170,28 @@ async function StatsTab() {
   const { data, status } = await getAdminStats();
   if (!data) refuse(status);
   return <Stats stats={data} />;
+}
+
+async function DuplicatesTab({ query }: { query: AdminQuery }) {
+  const { data, status } = await getDuplicates(query);
+  if (!data) refuse(status);
+  const pages = Math.max(1, Math.ceil(data.counts[query.dupes] / data.page_size));
+  if (query.page > pages) redirect(adminHref({ ...query, page: pages }));
+
+  return (
+    <>
+      <Duplicates
+        key={query.dupes}
+        reports={data.reports}
+        merges={data.merges}
+        counts={data.counts}
+        shown={query.dupes}
+      />
+      {pages > 1 && (
+        <PageLinks page={query.page} pages={pages} href={(page) => adminHref({ ...query, page })} />
+      )}
+    </>
+  );
 }
 
 async function FeedbackTab({ query }: { query: AdminQuery }) {

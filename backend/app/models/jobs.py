@@ -109,6 +109,7 @@ class Job_Post(BaseModel):
     # employer's own board and for a company's own job. Only the list step
     # writes or closes a job that has one.
     source: Mapped[str | None] = mapped_column(Text)
+    merged_into: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("job_postings.id", ondelete="SET NULL"))
     # The posting's meaning as a vector
     embedding: Mapped[list[float] | None] = mapped_column(
         VECTOR(dto.EMBEDDING_DIMENSIONS), deferred=True
@@ -168,6 +169,7 @@ class Job_Post(BaseModel):
             name="job_postings_company_domain"
         ),
 
+        Index("job_postings_merged_into_idx", "merged_into", postgresql_where=text("merged_into IS NOT NULL")),
         Index(  # index by job status ranked from earliest posted to latest 
             "job_postings_status_idx",
             "status", 
