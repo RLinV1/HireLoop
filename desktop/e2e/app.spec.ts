@@ -383,6 +383,32 @@ test("View > Appearance turns the app and the website dark and is remembered", a
   await app.close();
 });
 
+test("Edit > Find looks for text on the page, and Escape gives the window back to the website", async () => {
+  const { app, page } = await launch();
+  await signIn(await connect(app, page));
+  const top = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const views = BrowserWindow.getAllWindows()[0]!.contentView.children;
+      return views[views.length - 1]!.getBounds().y;
+    });
+  await expect.poll(top).toBe(0);
+  await pressMenu(app, "Edit", "Find…");
+  await expect(page.locator("#find-text")).toBeFocused();
+  await expect.poll(top).toBe(48);
+  await page.fill("#find-text", "sign");
+  await expect(page.locator("#find-count")).toHaveText("1 of 2");
+  await page.click("text=Next");
+  await expect(page.locator("#find-count")).toHaveText("2 of 2");
+  await page.click("text=Previous");
+  await expect(page.locator("#find-count")).toHaveText("1 of 2");
+  await page.fill("#find-text", "not on this page");
+  await expect(page.locator("#find-count")).toHaveText("No matches");
+  await page.press("#find-text", "Escape");
+  await expect(page.locator(".find")).toHaveCount(0);
+  await expect.poll(top).toBe(0);
+  await app.close();
+});
+
 test("a website page that crashes says so, and Open HireLoop loads it again", async () => {
   const { app, page } = await launch();
   await connect(app, page);
