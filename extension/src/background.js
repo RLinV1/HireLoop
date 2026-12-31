@@ -689,6 +689,7 @@ async function status() {
 const TOKEN_TYPES = new Set(["claudeToken", "claudeNewToken", "claudeRevokeToken"]);
 
 const POPUP_ONLY = new Set([
+  "newVersion",
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
@@ -1631,6 +1632,19 @@ async function webApp() {
   return webUrl && s.ok ? s : null;
 }
 
+async function newVersion() {
+  const { version: mine, update_url: fromStore } = chrome.runtime.getManifest();
+  const web = fromStore ? null : await webApp();
+  if (!web) return null;
+  try {
+    const { version } = await raw("/api/extension-version", { base: web.base });
+    if (!/^\d+\.\d+\.\d+$/.test(version) || version.localeCompare(mine, "en", { numeric: true }) <= 0) return null;
+    return { version, url: `${web.base}/extension-setup#download` };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Lets the web app's own pages reach the extension: src/web/bridge.js runs
  * on the web app's host, and the worker answers only its exact origin
@@ -1822,6 +1836,8 @@ async function handle(message, sender) {
   switch (message.type) {
     case "status":
       return status();
+    case "newVersion":
+      return newVersion();
     case "stale":
       return stale();
     case "restart":

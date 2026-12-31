@@ -163,7 +163,8 @@ internal, and bumping them would also change `backend/uv.lock`.
   (`selfhost/NO-PHONE-HOME.md`). A fork that publishes its own releases sets
   `UPDATE_CHECK_REPO=owner/repo`.
 - The extension's popup shows its version beside its name, from
-  `manifest.json`.
+  `manifest.json`. When the website's `GET /api/extension-version` names a newer
+  one, the panel says so (`extension/README.md`, "Update an unpacked install").
 
 ## One-time setup on GitHub
 

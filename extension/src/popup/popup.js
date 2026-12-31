@@ -199,11 +199,18 @@ $("browser-sign-in").addEventListener("click", signInOnWebsite);
 
 function showRestart() {
   $("restart").hidden = false;
+  $("new-version").hidden = true;
 }
 
 $("restart-button").addEventListener("click", () => send({ type: "restart" }));
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (sender.id === chrome.runtime.id && !sender.tab && message?.type === "updated") showRestart();
+});
+send({ type: "newVersion" }).then(({ ok, data }) => {
+  if (!ok || !data || !$("restart").hidden) return;
+  $("new-version").hidden = false;
+  $("new-version-line").textContent = `HireLoop ${data.version} is out. You have ${chrome.runtime.getManifest().version}.`;
+  $("get-update").addEventListener("click", () => chrome.tabs.create({ url: data.url }));
 });
 send({ type: "stale" }).then((reply) => {
   if (reply.ok && reply.data) showRestart();

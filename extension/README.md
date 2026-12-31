@@ -109,6 +109,13 @@ Do that once for the update that first brings this check, because the old
 worker does not have it. A Chrome Web Store install updates itself and skips
 the check.
 
+**When a newer release is out**, the panel says so under its top bar each time it
+opens, with **Get the Update**, which opens your website's Set Up the Extension
+page. It asks your own website (`GET /api/extension-version`), which asks GitHub
+at most every 12 hours (`UPDATE_CHECK`, `../docs/releases.md`), so the extension
+itself never contacts GitHub. It says nothing while **Restart HireLoop** shows, and
+nothing on a Chrome Web Store install.
+
 ## Connect it to your server
 
 1. For the live site, click the toolbar icon and press **Connect**.
