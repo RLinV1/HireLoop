@@ -119,7 +119,7 @@ export function TopMatchesList({
 function TopMatchRowView({ row, canMarkApplied }: { row: TopMatchRow; canMarkApplied: boolean }) {
   const line = row.facts.join(" · ");
   return (
-    <article className="bg-well hover:bg-hover rounded-card relative flex w-full flex-col gap-3 p-3 transition-colors duration-150 @xl/main:flex-row @xl/main:items-center">
+    <article className="bg-well hover:bg-hover rounded-card ring-border-surface relative flex w-full flex-col gap-3 p-3 ring-1 transition-colors duration-150 ring-inset @xl/main:flex-row @xl/main:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <CompanyLogo
           name={row.company}
