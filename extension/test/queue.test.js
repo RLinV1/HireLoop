@@ -6,7 +6,9 @@
 // fake Chrome and a fake server.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { JSDOM } = require("jsdom");
 const { create, fillState, formUrl, MAX_TABS } = require("../src/queue.js");
+const { confirmedUrl } = require("../src/content/submitted.js");
 const { worker, sampleData } = require("./helpers.js");
 
 const APPLICANT = "00000000-0000-4000-8000-000000000001";
@@ -389,6 +391,15 @@ test("a submitted tab closes when the page only changed the end of its address",
   await w.q.submitted(w.first);
   w.tab.url = page;
   assert.equal(await w.q.closeApplied(w.first, `${page}&step=application`, 0), true);
+});
+
+test("a Rippling tab closes on its confirmation, whose address gains the job's id", async () => {
+  const w = await submittedTab();
+  const page = "https://ats.rippling.com/loop/jobs/533fb89e-0bd4-46d9-aaed-63c0391a9ee2/apply";
+  w.deps.confirmed = confirmedUrl;
+  await w.q.submitted(w.first);
+  w.tab.url = `${page}?jobBoardSlug=loop&jobId=533fb89e-0bd4-46d9-aaed-63c0391a9ee2&step=confirmation`;
+  assert.equal(await w.q.closeApplied(w.first, `${page}?step=application`, 0), true);
 });
 
 for (const [name, change] of [
@@ -812,6 +823,32 @@ test("a submit on another posting in a queue tab never marks the queued job as s
   const other = await submitOn("https://job-boards.greenhouse.io/acme/jobs/222");
   assert.equal(other.some((p) => p.includes(job(1))), false);
   assert.ok(other.includes(`/jobs/${job(9)}/applied`));
+});
+
+test("the confirmation page says HireLoop recorded it, and says nothing when the server did not", async () => {
+  const url = "https://job-boards.greenhouse.io/acme/jobs/111";
+  const queued = { jobId: job(1), url, state: "ready", sites: ["greenhouse.io"], landed: true, frames: {} };
+  const submit = async ({ inQueue, refuse }) => {
+    const { window } = new JSDOM("<!doctype html><body><p>Thank you for applying</p></body>", { runScripts: "outside-only" });
+    const answers = { "/autofill/me": { applicant_id: APPLICANT }, "/jobs/added-by-link": { job_id: job(9) } };
+    const send = worker(async (address) => {
+      const { pathname } = new URL(address);
+      const status = refuse && /\/(finish|added-by-link)$/.test(pathname) ? 503 : 200;
+      return new Response(JSON.stringify(answers[pathname] || {}), { status, headers: { "content-type": "application/json" } });
+    }, { chromeExtra: { scripting: { executeScript: async ({ func, args = [] }) => {
+      window.eval(`(${func})(...${JSON.stringify(args)})`);
+      return [];
+    } } } });
+    if (inQueue) send.store.session.queueTabs = { 5: structuredClone(queued) };
+    const tab = { tab: { id: 5, windowId: 7, url } };
+    await send({ type: "submitAttempt", job: { company: "Acme", title: "Role" } }, 5, url, tab);
+    await send({ type: "submitConfirmed", job: { company: "Acme", title: "Role" } }, 5, url, tab);
+    return Array.from(window.document.querySelectorAll("[role='status']"), (n) => n.textContent);
+  };
+  assert.deepEqual(await submit({ inQueue: true }), ["HireLoop recorded this application. This tab closes by itself."]);
+  assert.deepEqual(await submit({ inQueue: false }), ["HireLoop recorded this application."]);
+  assert.deepEqual(await submit({ inQueue: true, refuse: true }), []);
+  assert.deepEqual(await submit({ inQueue: false, refuse: true }), []);
 });
 
 test("formUrl: a Paylocity and a Jobvite posting open on their form", () => {

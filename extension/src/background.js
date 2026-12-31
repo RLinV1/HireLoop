@@ -1284,6 +1284,26 @@ function badge(tabId, text, title) {
 
 const sentAnything = (note) => Boolean(note && ((note.answers && note.answers.length) || note.resume || note.letter));
 
+function drawRecorded(words) {
+  const note = document.createElement("div");
+  note.setAttribute("role", "status");
+  Object.assign(note.style, {
+    position: "fixed", top: "16px", left: "50%", transform: "translateX(-50%)", zIndex: "2147483647",
+    maxWidth: "calc(100vw - 32px)", boxSizing: "border-box", padding: "12px 16px", borderRadius: "8px",
+    background: "#14532d", color: "#ffffff", font: "600 14px/1.4 system-ui, sans-serif", pointerEvents: "none",
+  });
+  document.body.append(note);
+  note.textContent = words;
+  setTimeout(() => note.remove(), 10000);
+}
+
+function sayRecorded(tabId, closes) {
+  const words = `HireLoop recorded this application.${closes ? " This tab closes by itself." : ""}`;
+  return Promise.resolve()
+    .then(() => chrome.scripting.executeScript({ target: { tabId }, func: drawRecorded, args: [words] }))
+    .catch(() => {});
+}
+
 /** One submit, tracked once: the first sign that it went in wins. */
 async function confirmSubmit(tabId, fallback) {
   // A queue tab: the server's own application finishes as submitted, which
@@ -1297,7 +1317,9 @@ async function confirmSubmit(tabId, fallback) {
     const done = await queue.submitted(tabId);
     const jobId = await queue.appliedJob(tabId);
     const saved = !(jobId && sentAnything(noted)) || (await sendAnswers(tabId, jobId, kept, { resume: noted.resume, letter: noted.letter }));
-    if (jobId && noted.job && saved) queue.closeApplied(tabId, from).catch(() => {});
+    const closes = Boolean(jobId && noted.job && saved);
+    if (jobId) sayRecorded(tabId, closes);
+    if (closes) queue.closeApplied(tabId, from).catch(() => {});
     return done;
   }
   const asked = sessionsEnded;
@@ -1312,6 +1334,7 @@ async function confirmSubmit(tabId, fallback) {
   try {
     const jobId = await trackApplied(job);
     badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
+    sayRecorded(tabId, false);
     if (sentAnything(pending)) await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter });
     await notifySubmitted(job);
     return true;

@@ -87,7 +87,9 @@ Python tooling.
   question's empty box gets a small **Autofill with HireLoop AI** button in
   its top right corner, and a note under it. One real press drafts that one
   answer into the box for the user to edit (`GET /autofill/ai` picks the
-  writer). A box with text never gets one, nor do cover letter fields or
+  writer). The other exception is a note after a submit: once the server has
+  recorded the application, the page says so for ten seconds (Raymond asked for
+  it, 2026-12-30; `sayRecorded` in `background.js`). A box with text never gets one, nor do cover letter fields or
   questions that check for a bot. With **Answer Written Questions
   Automatically** (Settings, on by default, Raymond's call, 2026-12-26) Fill
   also drafts every empty one by itself, except a follow-up ("If yes, ..."); off, nothing is drafted until the

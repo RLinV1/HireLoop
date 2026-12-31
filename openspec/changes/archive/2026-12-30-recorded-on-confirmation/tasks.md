@@ -1,0 +1,3 @@
+- [x] Show the note once the server has the submit, and never when it does not
+- [x] Know Rippling's confirmation address
+- [x] Tests, docs and session note
