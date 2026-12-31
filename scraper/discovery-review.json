@@ -34,5 +34,8 @@
   },
   "greenhouse/embed": {
     "decision": "rejected"
+  },
+  "greenhouse/agency": {
+    "decision": "rejected"
   }
 }

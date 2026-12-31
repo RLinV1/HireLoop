@@ -7,4 +7,6 @@
 
 Limits: Workday refused every read of `foxfactory.wd1/fox`, `boydgroup.wd1/boydcareers` and Walmart's `wd504` second site that day. Fox Factory's name comes from the board's address and its own postings found by web search. Clario's board had no recent jobs. A retired board's stored jobs stay until they pass two weeks.
 
-Left, for Raymond to decide: `greenhouse/agency` (Meridial, AI training gigs listed under Invisible Technologies, 817 postings), and the private and internal boards.
+Later that day Raymond had `greenhouse/agency` retired too (Meridial, AI training gigs shown as Invisible Technologies, 817 postings): HireLoop does not want AI training jobs.
+
+Left: read the boards whose address says private, confidential, internal, referral or test, then ask Raymond which to retire.

@@ -4,7 +4,7 @@ An audit of the job board catalog on 2026-12-31 found a hiring system's sales de
 
 ## What Changes
 
-- Ten boards leave the catalog and are marked rejected
+- Eleven boards leave the catalog and are marked rejected, one of them an AI training gig marketplace (Raymond's call)
 - Twelve boards get their right company name
 - Companies that share a name (Boyd, Ontic, Roadrunner, Brunswick, Andersen, Brain, Figure) match only their own boards
 - A board the catalog drops is not read again, and a corrected name reaches the board's stored jobs at its next read
