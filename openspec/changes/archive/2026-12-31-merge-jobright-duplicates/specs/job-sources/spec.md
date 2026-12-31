@@ -15,6 +15,26 @@ list's own repeats of a job SHALL be one job.
 - **WHEN** two links on one company's Workday site end in `_R-125692` and `_R-125692-1`
 - **THEN** one job is listed
 
+### Requirement: Two applications to one job become one
+
+When people work with two copies of one job, all SHALL move to the employer's copy,
+and a person on both SHALL keep one application. It SHALL keep the further stage,
+both copies' notes and events, and what each has alone. Both copies SHALL need a
+readable place that agrees and dates within 30 days, and only one posting may fit.
+An application being filled SHALL wait, unless the other was already sent.
+
+#### Scenario: Applied to both
+- **WHEN** a person applied to Jobright's and Simplify's copy of a job
+- **THEN** the Tracker shows one application, with the employer's link
+
+#### Scenario: Both went out with saved answers
+- **WHEN** both applications hold the answers they sent
+- **THEN** the answers of the kept application stay, and both sent resumes stay
+
+#### Scenario: Two teams
+- **WHEN** a person applied to "Software Engineering (Identity & Risk)" and "Software Engineering (Consumer & Marketing)" at one company
+- **THEN** both applications stay
+
 ## MODIFIED Requirements
 
 ### Requirement: Two postings are one job by title, place and number
@@ -71,6 +91,6 @@ another copy.
 - **WHEN** a user saved a Jobright job and Simplify or the company's board lists the same job
 - **THEN** the user's saved job opens the employer's link, and the job is listed once
 
-#### Scenario: The user saved both copies
-- **WHEN** a user saved both Jobright's and Simplify's copy of a job
-- **THEN** both stay open
+#### Scenario: Two postings fit
+- **WHEN** two postings could be the user's saved Jobright job
+- **THEN** every copy stays open

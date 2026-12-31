@@ -551,14 +551,14 @@ async def test_the_copy_a_user_saved_stays_open(database) -> None:
         assert await _open() == urls[:1]
 
 
-async def test_no_copy_a_user_saved_closes_for_another(database) -> None:
+async def test_jobright_copies_two_users_saved_become_one(database) -> None:
     urls = [JR + number for number in ("aaa", "bbb", "ccc")]
     async with get_engine().begin() as conn:
         await import_feed(conn, [to_listing(_jobright(url)) for url in urls], close_missing=False)
     await _save(urls[0])
     await _save(urls[2])
     await refresh_lists(get_engine(), read=_reader(*map(_jobright, urls)))
-    assert await _open() == [urls[0], urls[2]]
+    assert await _open() == [urls[0]]
 
 
 @pytest.mark.parametrize("saved", [True, False])
@@ -626,14 +626,14 @@ async def test_a_closed_saved_job_does_not_close_the_boards(database) -> None:
     assert (await _rows())[LOOP][:3] == (None, "published", None)
 
 
-async def test_two_saved_copies_both_stay(database) -> None:
+async def test_two_saved_copies_become_one(database) -> None:
     jobright, simplify = _loop()
     async with get_engine().begin() as conn:
         await import_feed(conn, [to_listing(jobright), to_listing(simplify)], close_missing=False)
     await _save(jobright.apply_url)
     await _save(LOOP)
     await refresh_lists(get_engine(), read=_reader(jobright, simplify))
-    assert await _open() == sorted([LOOP, jobright.apply_url])
+    assert await _open() == [LOOP]
 
 
 async def test_a_saved_jobright_job_two_postings_fit_keeps_its_link(database) -> None:

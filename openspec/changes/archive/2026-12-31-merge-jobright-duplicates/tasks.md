@@ -7,4 +7,5 @@
 - [x] Add Loop's board
 - [x] Tests and docs
 - [x] Read the posting number where each hiring system puts it
+- [x] Join two applications to copies of one job
 - [x] Tell the two Loops apart and read bracketed company names

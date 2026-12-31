@@ -155,8 +155,14 @@ Jobright's links are never opened.
 - Jobright's own copies of one job in one place become one. A Jobright job a user
   saved, applied to or made a document for takes the link of the one copy that fits, on another
   list or a board, and keeps its id (`_take_links`); the unused copy closes. Before 2026-12-31 it
-  kept its jobright.ai link beside that copy, for every user to see twice. Where users work with
-  both copies, or two postings fit, both stay until neither a list nor a board has them.
+  kept its jobright.ai link beside that copy, for every user to see twice. Where two postings
+  fit, both stay.
+- Two copies users work with become one (`join_copies`, `backend/app/services/same_application.py`),
+  at the start of each lists round, over stored jobs open or closed. Everyone moves to the
+  employer's copy; a person on both keeps one application: the further stage, both notes and
+  events, one set of sent answers. It cannot be undone, so it asks more than a link does: a place
+  read on both sides, dates within 30 days, one posting that fits. An application in progress or
+  queued waits, since the extension holds its job id, unless the other copy was already sent.
 - "Engineer" and "Engineer, New Grad" are one job only when both are known to be early
   career. A job with no level, or an experienced one, needs the same title.
 - CareerKernel drops every job after 14 days, open or not, so a job it stops naming closes

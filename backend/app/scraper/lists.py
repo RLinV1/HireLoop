@@ -38,8 +38,14 @@ Rules, each against a silent failure:
 - **A Jobright job a user works with takes the other copy's link** (`_take_links`)
   when one posting on another list or a board is that job. The row keeps its id,
   so the user's application and documents stay with it, and the unused copy
-  closes. Where a user works with both copies, or two postings fit, both stay:
-  a job a user works with (`USED_BY`) never closes for another copy.
+  closes. Where two postings fit, both stay.
+- **Two copies users work with become one** (`join_copies`), first, in a
+  transaction of its own, over every stored job, open or closed: an applied job
+  often closes before the next round. Everyone moves to the employer's copy and
+  a person on both keeps one application (`services/same_application.py`). That
+  cannot be undone, so both copies need a readable place and dates within
+  `SAME_JOB_DAYS`, and only one posting may fit. An application being filled
+  waits: the extension holds its job id.
 - **Only the last two weeks are added** (`without_old`): the lists hold about
   56,000 rows and the Jobs page shows two weeks. A job already stored stays
   until its list drops it, so a saved job never closes for its age.
@@ -95,6 +101,7 @@ from app.scripts.import_jobs import (
     parse_posted_at,
 )
 from app.services.location_resolver import LocationResolver
+from app.services.same_application import move_applications
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +115,7 @@ _FACTS = (
 _PART_TIME = re.compile(r"\bpart[- ]?time\b", re.IGNORECASE)
 WINDOW_SLACK_DAYS = 3
 CLOSE_FLOOR = 50
+SAME_JOB_DAYS = 30
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![0-9a-z])(?:[a-z]{0,3}[-_]?)?(\d{5,}[0-9a-z]*)", re.IGNORECASE)
 # Hosts where a posting number is only unique within one company's site.
@@ -297,6 +305,59 @@ async def _take_links(conn: AsyncConnection, takes: dict[str, str]) -> dict[str,
     return made
 
 
+def _rank(row) -> tuple[int, str]:
+    return (ORDER.index(row.source) if row.source else -1, row.apply_url)
+
+
+def _names(row) -> set[str]:
+    return {company_key(row.company_name, row.company_domain), company_key(row.company_name)}
+
+
+async def join_copies(conn: AsyncConnection, places: Places) -> int:
+    rows = (await conn.execute(
+        select(_jobs.c.id, _jobs.c.apply_url, _jobs.c.company_name, _jobs.c.company_domain, _jobs.c.title,
+               _jobs.c.location_raw, _jobs.c.experience_level, _jobs.c.source, _jobs.c.posted_at)
+        .where(_jobs.c.company_id.is_(None), _jobs.c.added_by_student.is_(False), _jobs.c.apply_url.is_not(None))
+    )).all()
+    used = await _used(conn)
+    copies = [row for row in rows if row.source and row.apply_url in used]
+    companies = {name for row in copies for name in _names(row)}
+    stored = _Jobs(places)
+    for row in rows:
+        for name in _names(row) & companies:
+            stored.add(name, *_stored(row, places), row.apply_url, row, early=row.experience_level in EARLY)
+
+    joined, emptied = 0, []
+    for row in sorted(copies, key=_rank, reverse=True):
+        fits = {
+            fit.id: fit for name in _names(row)
+            for fit in stored.like(name, *_stored(row, places), row.apply_url,
+                                   any_level=row.experience_level in EARLY)
+            if _rank(fit) < _rank(row) and not (
+                fit.posted_at and row.posted_at
+                and abs(fit.posted_at - row.posted_at) > dt.timedelta(days=SAME_JOB_DAYS))
+        }.values()
+        better = [fit for fit in fits if fit.source != row.source]
+        if len({posting_key(fit.apply_url) or fit.apply_url for fit in better}) > 1:
+            continue
+        if not better and row.source == "jobright":
+            better = [fit for fit in fits if fit.apply_url in used]
+        into = min(better, key=lambda fit: (fit.apply_url not in used, _rank(fit)), default=None)
+        if (
+            into is None or not (into.posted_at and row.posted_at)
+            or not places.surely_agree(row.location_raw, into.location_raw)
+            or (row.source == "jobright" and into.apply_url not in used)
+        ):
+            continue
+        moved, left = await move_applications(conn, row.id, into.id)
+        joined += moved
+        if not left:
+            emptied.append(row.apply_url)
+    if emptied:
+        await _close(conn, emptied, "replaced")
+    return joined
+
+
 def _same_place(
     copies: list[tuple[lists.Listed, str | None]], places: Places
 ) -> list[list[lists.Listed]]:
@@ -388,6 +449,9 @@ async def refresh_lists(
     async with engine.begin() as conn:
         resolver, role_resolver = await _build_resolvers(conn)
         places = Places(resolver)
+        summary["joined"] = await join_copies(conn, places)
+
+    async with engine.begin() as conn:
         rows = (await conn.execute(
             select(_jobs.c.apply_url, _jobs.c.company_name, _jobs.c.company_domain, _jobs.c.title,
                    _jobs.c.location_raw, _jobs.c.experience_level, _jobs.c.status, _jobs.c.source,
