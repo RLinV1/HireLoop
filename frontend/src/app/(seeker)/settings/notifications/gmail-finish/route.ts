@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { extractErrorMessage, apiFetch } from "@/lib/auth";
+import { gmailErrorCode } from "@/lib/gmail-connect-errors";
 import { pathSegment } from "@/lib/path-segment";
 import { routeOrigin } from "@/lib/route-origin";
 import { GMAIL_FINISH_PATH, withNext } from "@/lib/sign-in-next";
@@ -12,14 +13,14 @@ import { getApplicantSession } from "@/lib/session";
  * refuses a state that names another account. That binds the flow to this
  * browser's session, so a victim cannot be made to finish someone else's
  * consent link (login CSRF). Always ends on Settings with
- * ?gmail=connected or ?gmail=error&gmail_error=<line>.
+ * ?gmail=connected or ?gmail=error&gmail_error=<code>.
  */
 export const dynamic = "force-dynamic";
 
-function back(request: NextRequest, result: string, message?: string) {
+function back(request: NextRequest, result: string, code?: string) {
   const url = new URL("/settings/notifications", routeOrigin(request));
   url.searchParams.set("gmail", result);
-  if (message) url.searchParams.set("gmail_error", message.slice(0, 200));
+  if (code) url.searchParams.set("gmail_error", code);
   return NextResponse.redirect(url, 303);
 }
 
@@ -47,9 +48,9 @@ export async function GET(request: NextRequest) {
       },
       session.token,
     );
-    if (!res.ok) return back(request, "error", await extractErrorMessage(res));
+    if (!res.ok) return back(request, "error", gmailErrorCode(await extractErrorMessage(res)));
     return back(request, "connected");
   } catch {
-    return back(request, "error", "Gmail sign-in failed. Try Connect again.");
+    return back(request, "error", "failed");
   }
 }

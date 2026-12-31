@@ -58,7 +58,8 @@ code and talk over HTTP. The package names keep their old `workit` prefix
 7. `api`, then `web`.
 8. `jobs`, after `migrate`: scrapes and imports postings
    (`app.scripts.job_refresh`).
-9. `ollama`, idle until a user turns Local AI on in Settings > AI Models.
+9. `ollama`, only with the `local-ai` profile, for Local AI in Settings > AI
+   Models.
 
 `selfhost/supabase/generate-keys.sh` writes `selfhost/.env` with fresh secrets.
 Ports bind to 127.0.0.1 only. `selfhost/NO-PHONE-HOME.md` lists what the app
@@ -159,8 +160,8 @@ extraction, resume reading, intake, the editor assistant and the extension's
 drafted answers all call `workit_scout.llm.LLM`. It speaks the OpenAI protocol,
 so the user picks the model:
 
-- **Ollama**, the built-in local option. Compose always starts it, and
-  `SCOUT_BASE_URL` defaults to its address, but no feature asks it until a
+- **Ollama**, the built-in local option. Compose starts it with the `local-ai`
+  profile, and `SCOUT_BASE_URL` defaults to its address, but no feature asks it until a
   user turns Local AI on (`docs/ai-models.md`).
 - **Any OpenAI-compatible endpoint** (Groq, OpenAI, Gemini, OpenRouter, vLLM)
   through `SCOUT_BASE_URL`, `SCOUT_MODEL` and `SCOUT_API_KEY`, or a chain of

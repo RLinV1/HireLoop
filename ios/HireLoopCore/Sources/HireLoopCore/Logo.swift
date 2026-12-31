@@ -41,18 +41,27 @@ public enum Logo {
 
 /// The session's logos: each domain asked of the user's server once (a miss
 /// is kept too, so a company with no logo isn't asked again), a request in
-/// flight shared, the oldest dropped past `limit`. A failed load isn't told
-/// apart from a miss by the API, so both are kept; the cache goes with the
-/// session at sign-out.
+/// flight shared, the oldest dropped past `limit`. A load that failed is
+/// asked again after `retryAfter`; the cache goes with the session at sign-out.
 public actor LogoCache {
-    private let load: @Sendable (String) async -> Data?
+    private let load: @Sendable (String) async throws -> Data?
     private let limit: Int
+    private let retryAfter: TimeInterval
+    private let now: @Sendable () -> Date
+    private var failed: [String: Date] = [:]
     private var kept: [String: Data?] = [:]
     private var order: [String] = []
-    private var running: [String: Task<Data?, Never>] = [:]
+    private var running: [String: Task<Data?, Error>] = [:]
 
-    public init(limit: Int = 200, load: @escaping @Sendable (String) async -> Data?) {
+    public init(
+        limit: Int = 200,
+        retryAfter: TimeInterval = 60,
+        now: @escaping @Sendable () -> Date = { Date() },
+        load: @escaping @Sendable (String) async throws -> Data?
+    ) {
         self.limit = limit
+        self.retryAfter = retryAfter
+        self.now = now
         self.load = load
     }
 
@@ -63,12 +72,21 @@ public actor LogoCache {
             order.append(key)
             return hit
         }
-        if let task = running[key] { return await task.value }
+        if let at = failed[key], now().timeIntervalSince(at) < retryAfter { return nil }
+        if let task = running[key] { return (try? await task.value) ?? nil }
         let load = self.load
-        let task = Task { await load(key) }
+        let task = Task { try await load(key) }
         running[key] = task
-        let data = await task.value
+        let data: Data?
+        do {
+            data = try await task.value
+        } catch {
+            running[key] = nil
+            failed[key] = now()
+            return nil
+        }
         running[key] = nil
+        failed[key] = nil
         kept[key] = .some(data)
         order.append(key)
         while order.count > limit { kept[order.removeFirst()] = nil }

@@ -196,27 +196,25 @@ class HireLoopApi(
      * logo, a domain the server wouldn't take, an answer that isn't an
      * image, or one over [MAX_LOGO_BYTES]: the card shows the company's
      * letter then. Only the user's own server is asked, never the
-     * employer's own logo address, which is another site.
+     * employer's own logo address, which is another site. Throws when the
+     * server can't be reached or is failing, which says nothing about the logo.
      */
     suspend fun logo(domain: String?): ByteArray? {
         val name = domain?.lowercase()?.takeIf { DOMAIN.matches(it) } ?: return null
         val request = get("/company-logos/$name").header("Accept", "image/*").build()
-        return try {
-            withContext(Dispatchers.IO) {
-                client.newCall(request).execute().use { answer ->
-                    val type = answer.body?.contentType()
-                    if (!answer.isSuccessful || type?.type != "image") return@use null
-                    val length = answer.body?.contentLength() ?: -1
-                    if (length > MAX_LOGO_BYTES) return@use null
-                    val bytes = answer.body?.source()?.let { src ->
-                        src.request(MAX_LOGO_BYTES + 1L)
-                        src.buffer.readByteArray(minOf(src.buffer.size, MAX_LOGO_BYTES + 1L))
-                    } ?: return@use null
-                    bytes.takeIf { it.isNotEmpty() && it.size <= MAX_LOGO_BYTES }
-                }
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { answer ->
+                if (answer.code >= 500 || answer.code == 429) throw ApiException(answer.code, UNREADABLE)
+                val type = answer.body?.contentType()
+                if (!answer.isSuccessful || type?.type != "image") return@use null
+                val length = answer.body?.contentLength() ?: -1
+                if (length > MAX_LOGO_BYTES) return@use null
+                val bytes = answer.body?.source()?.let { src ->
+                    src.request(MAX_LOGO_BYTES + 1L)
+                    src.buffer.readByteArray(minOf(src.buffer.size, MAX_LOGO_BYTES + 1L))
+                } ?: return@use null
+                bytes.takeIf { it.isNotEmpty() && it.size <= MAX_LOGO_BYTES }
             }
-        } catch (_: IOException) {
-            null
         }
     }
 
@@ -244,21 +242,24 @@ class HireLoopApi(
         send(Request.Builder().url(url("/applicants/$applicantId/applications/$jobId/pass")).delete())
     }
 
-    /** Auto Apply's settings (Submit for me, Tick terms boxes, the website's Swipe tab). */
+    /** Auto Apply's settings (the website's Settings > Auto Apply). */
     suspend fun autoApplySettings(applicantId: String): AutoApplySettings =
         decode(send(get("/applicants/$applicantId/auto-apply/settings")))
 
-    /** Saves the whole object; answers what the server kept. */
-    suspend fun saveAutoApplySettings(applicantId: String, settings: AutoApplySettings): AutoApplySettings {
-        val body = buildJsonObject {
-            put("submit_for_me", settings.submitForMe)
-            put("tick_terms", settings.tickTerms)
-            put("swipe_deck", settings.swipeDeck)
-        }
+    /** Saves one switch; the server keeps the rest. Answers what the server has now. */
+    suspend fun saveAutoApplySwitch(applicantId: String, switch: AutoApplySwitch, on: Boolean): AutoApplySettings {
+        val body = buildJsonObject { put(switch.key, on) }
         return decode(send(Request.Builder().url(url("/applicants/$applicantId/auto-apply/settings")).put(body.toString().toRequestBody(JSON_TYPE))))
     }
 
-    /** Every application, any stage: what the statistics count. */
+    suspend fun stages(applicantId: String): List<StageRow> = try {
+        decode(send(get("/applicants/$applicantId/applications/stages")))
+    } catch (e: ApiException) {
+        if (e.status != 422 && !e.olderServer) throw e
+        decode(send(get("/applicants/$applicantId/applications")))
+    }
+
+    /** Every application, any stage, with its job posting. */
     suspend fun applications(applicantId: String): List<Application> =
         decode(send(get("/applicants/$applicantId/applications")))
 

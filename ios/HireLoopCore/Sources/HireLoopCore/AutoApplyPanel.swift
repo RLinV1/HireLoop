@@ -3,7 +3,7 @@ import Foundation
 /// What the Auto Apply tab needs from the server; `HireLoopAPI` behind it in the app, a fake in tests.
 public protocol AutoApplySource: Sendable {
     func read() async throws -> AutoApplySettings
-    func save(_ settings: AutoApplySettings) async throws -> AutoApplySettings
+    func save(_ item: AutoApplySwitch, on: Bool) async throws -> AutoApplySettings
 }
 
 /// The API as the Auto Apply tab's source for one applicant.
@@ -17,8 +17,8 @@ public struct APIAutoApplySource: AutoApplySource {
     }
 
     public func read() async throws -> AutoApplySettings { try await api.autoApplySettings(applicantId: applicantId) }
-    public func save(_ settings: AutoApplySettings) async throws -> AutoApplySettings {
-        try await api.saveAutoApplySettings(applicantId: applicantId, settings)
+    public func save(_ item: AutoApplySwitch, on: Bool) async throws -> AutoApplySettings {
+        try await api.saveAutoApplySwitch(applicantId: applicantId, item, on: on)
     }
 }
 
@@ -36,7 +36,7 @@ public struct AutoApplyState: Equatable, Sendable {
     }
 }
 
-/// The Auto Apply tab's two switches (the website's Settings > Auto Apply),
+/// The Auto Apply tab's switches (the website's Settings > Auto Apply),
 /// as the Android app's `AutoApplyPanel`. A switch flips at once and goes
 /// back if the save fails. One save at a time: a second tap while one is on
 /// its way sends nothing. A read that overlapped a save (it may have reached
@@ -72,20 +72,18 @@ public final class AutoApplyPanel {
         }
     }
 
-    /// Saves one switch. The server takes the whole object, so this reads it
-    /// first: a change made on the website since the tab opened is kept.
-    public func set(_ source: AutoApplySource, _ change: (inout AutoApplySettings) -> Void) async {
+    /// Saves one switch and only that one, so a change made on the website
+    /// since the tab opened is kept.
+    public func set(_ source: AutoApplySource, _ item: AutoApplySwitch, on: Bool) async {
         guard let shown = state.settings, !state.saving else { return }
         version += 1
         let started = version
         var flipped = shown
-        change(&flipped)
+        flipped[item] = on
         state = AutoApplyState(settings: flipped, saving: true)
         let next: AutoApplyState
         do {
-            var latest = try await source.read()
-            change(&latest)
-            next = AutoApplyState(settings: try await source.save(latest))
+            next = AutoApplyState(settings: try await source.save(item, on: on))
         } catch {
             next = AutoApplyState(settings: shown, error: Self.message(error))
         }

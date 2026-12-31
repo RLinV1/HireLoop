@@ -186,21 +186,20 @@ final class HireLoopAPITests: XCTestCase {
         XCTAssertFalse(Unreachable().olderServer)
     }
 
-    func testAutoApplySettingsAreReadAndSavedWhole() async throws {
+    func testAutoApplySettingsAreReadAndSavedOneSwitchAtATime() async throws {
         let t = FakeTransport()
-        t.on("GET", "/applicants/me1/auto-apply/settings", #"{"submit_for_me":true,"tick_terms":true,"swipe_deck":false}"#)
+        t.on("GET", "/applicants/me1/auto-apply/settings", #"{"submit_for_me":true,"submit_without_review":true,"swipe_deck":false}"#)
         t.on("PUT", "/applicants/me1/auto-apply/settings") { req in
             let sent = String(data: req.httpBody ?? Data(), encoding: .utf8)
-            XCTAssertEqual(sent, #"{"submit_for_me":false,"swipe_deck":false,"tick_terms":true}"#)
+            XCTAssertEqual(sent, #"{"submit_for_me":false}"#)
             XCTAssertEqual(req.value(forHTTPHeaderField: "Content-Type"), "application/json")
-            return (200, sent ?? "")
+            return (200, #"{"submit_for_me":false,"submit_without_review":true,"swipe_deck":false}"#)
         }
         let client = try api(t, MemorySessionStore(Session(accessToken: "a1", refreshToken: "r1")))
-        var settings = try await client.autoApplySettings(applicantId: "me1")
-        XCTAssertEqual(settings, AutoApplySettings())
-        settings.submitForMe = false
-        let saved = try await client.saveAutoApplySettings(applicantId: "me1", settings)
-        XCTAssertEqual(saved, AutoApplySettings(submitForMe: false))
+        let settings = try await client.autoApplySettings(applicantId: "me1")
+        XCTAssertEqual(settings, AutoApplySettings(submitWithoutReview: true))
+        let saved = try await client.saveAutoApplySwitch(applicantId: "me1", .submitForMe, on: false)
+        XCTAssertEqual(saved, AutoApplySettings(submitForMe: false, submitWithoutReview: true))
         XCTAssertEqual(t.sent, ["GET /applicants/me1/auto-apply/settings", "PUT /applicants/me1/auto-apply/settings"])
     }
 
@@ -209,7 +208,7 @@ final class HireLoopAPITests: XCTestCase {
         // An older server sends only some keys; a newer one adds keys the app doesn't know.
         XCTAssertEqual(try decode("{}"), AutoApplySettings())
         XCTAssertEqual(try decode(#"{"submit_for_me":false}"#), AutoApplySettings(submitForMe: false))
-        XCTAssertEqual(try decode(#"{"swipe_deck":true,"create_account_for_me":false}"#), AutoApplySettings(swipeDeck: true))
+        XCTAssertEqual(try decode(#"{"swipe_deck":true,"create_account_for_me":false}"#), AutoApplySettings(createAccountForMe: false))
         XCTAssertThrowsError(try decode(#"{"submit_for_me":"yes"}"#), "a wrong type still fails")
     }
 
@@ -228,6 +227,21 @@ final class HireLoopAPITests: XCTestCase {
         XCTAssertEqual(t.sent.filter { $0 == "POST /autofill/session/refresh" }.count, 1)
         XCTAssertEqual(store.load()?.accessToken, "a2")
         XCTAssertEqual(store.load()?.email, "me@example.com")
+    }
+
+    func testStagesComeFromTheLightReadAndAnOlderServersFullList() async throws {
+        let row = #"{"job":{"id":"j1","title":"t","company":"c"},"stage":"queued","added_at":"2026-12-01T00:00:00Z"}"#
+        for (status, body, want) in [
+            (200, #"[{"job_id":"j1","stage":"applied","applied_at":"2026-12-01T00:00:00Z"}]"#, StageRow(stage: "applied", appliedAt: "2026-12-01T00:00:00Z")),
+            (422, #"{"detail":[{"msg":"Input should be a valid UUID"}]}"#, StageRow(stage: "queued")),
+        ] {
+            let t = FakeTransport()
+            t.on("GET", "/applicants/me1/applications/stages") { _ in (status, body) }
+            t.on("GET", "/applicants/me1/applications") { _ in (200, "[\(row)]") }
+            let store = MemorySessionStore(Session(accessToken: "a1", refreshToken: "r1", expiresAt: 99_999, email: "me@example.com"))
+            let got = try await api(t, store, now: 1_000).stages(applicantId: "me1")
+            XCTAssertEqual(got, [want])
+        }
     }
 
     func testA401RefreshesAndRetriesOnce() async throws {
