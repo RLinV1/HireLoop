@@ -53,8 +53,10 @@ def workday(
     the first, which the caller paces like any board's one request. The list names
     newest postings first, so the read stops after two pages in a row whose every
     row is older than the window (`_past_window`): one page can be pinned older
-    rows. A read that reaches the end of the list and does not
-    add up to the count Workday gave raises `Incomplete`.
+    rows. A read that reaches the end of the list and is
+    more than 1 in 500 off the count Workday gave raises `Incomplete`: Corewell
+    Health counts 2,074 and lists 2,072, 2 short on five of six reads (2026-12-30),
+    and was never read while the two had to match.
 
     A board reporting exactly WORKDAY_CAP, or past WORKDAY_MAX, is read through
     the window the same way. When the window is not reached first, the capped one
@@ -86,7 +88,7 @@ def workday(
         if is_capped:
             rows = {}
             _split_capped(url, pace, first, {}, set(), 0, rows)
-        if len(rows) != size:
+        if abs(len(rows) - size) > size // 500:
             raise Incomplete(f"read {len(rows):,} distinct postings of {size:,}")
 
     host = "https://{tenant}.{wd}.myworkdayjobs.com/{site}".format(**_parts("workday", token))

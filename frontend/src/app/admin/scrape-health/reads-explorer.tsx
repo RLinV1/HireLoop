@@ -5,7 +5,7 @@ import { useState } from "react";
 import { SelectField } from "@/components/ui/select-field";
 import { cn } from "@/lib/cn";
 import type { ScrapeHealth } from "@/lib/fill-health";
-import { dayLabel, systemName } from "@/lib/scrape-status";
+import { dayLabel, systemName, unreadCauses } from "@/lib/scrape-status";
 
 import { Key } from "../day-columns";
 import { count } from "../format";
@@ -40,7 +40,8 @@ type SortKey = (typeof COLUMNS)[number]["key"];
  *
  * BOARDS BY HIRING SYSTEM: one bar per system, most boards first. A bar's
  * length is the system's boards against the largest system's, and its dark
- * part the boards ever read; the row's figure says both, so nothing is read
+ * part the boards read; under it, why the others are not (a site that asks
+ * bots to stay out is no fault to fix). The row's figure says both, so nothing is read
  * by colour alone. Each row is a button that filters Board Reads to its
  * system, and a second press clears it. It lifts under the pointer because
  * it acts: the rows lifted before they did anything, which a design review
@@ -129,6 +130,13 @@ export function ReadsExplorer({
                       style={{ width: `${(s.read / s.boards) * 100}%` }}
                     />
                   </span>
+                  {s.unread.length > 0 && (
+                    <span className="text-note text-ink-meta mt-2 block [overflow-wrap:anywhere] tabular-nums">
+                      {unreadCauses(s.unread)
+                        .map(({ cause, boards }) => `${count(boards)} ${cause}`)
+                        .join(" · ")}
+                    </span>
+                  )}
                 </button>
               </li>
             );
@@ -136,7 +144,7 @@ export function ReadsExplorer({
         </ul>
         <p className="text-note text-ink-muted mt-4 flex flex-wrap justify-center gap-5">
           <Key swatch="bg-brand">Read</Key>
-          <Key swatch="bg-brand-pale">Not Read Yet</Key>
+          <Key swatch="bg-brand-pale">Not Read</Key>
         </p>
       </Panel>
 

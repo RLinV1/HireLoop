@@ -103,6 +103,16 @@ def test_an_unreadable_robots_txt_is_unreachable(monkeypatch):
     assert {r.url.path for r in seen} == {"/robots.txt"}
 
 
+def test_a_robots_txt_that_asks_us_to_wait_is_tried_again_later(monkeypatch):
+    def handler(request):
+        return httpx.Response(429 if request.url.path == "/robots.txt" else 200, content=PNG)
+
+    seen = _serve(monkeypatch, handler, robots=True)
+    with pytest.raises(company_logos.Unreachable):
+        company_logos.fetch_icon("acme.example")
+    assert {r.url.path for r in seen} == {"/robots.txt"}
+
+
 def test_a_robots_txt_that_disallows_us_is_a_miss(monkeypatch):
     def handler(request):
         if request.url.path == "/robots.txt":

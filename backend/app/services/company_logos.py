@@ -382,7 +382,7 @@ class _Reader:
                     raise OSError(f"robots.txt not read from {urlsplit(url).hostname}") from error
             raise OSError(f"robots.txt redirected too often at {urlsplit(url).hostname}")
         except urllib.error.HTTPError as error:
-            if not 400 <= error.code < 500:
+            if error.code == 429 or not 400 <= error.code < 500:
                 self.robots_down.add(origin)
             raise
         except OSError:

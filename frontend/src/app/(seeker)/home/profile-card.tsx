@@ -1,12 +1,15 @@
 import type { ComponentType } from "react";
 import {
   EnvelopeSimpleIcon,
+  FileTextIcon,
+  GraduationCapIcon,
   IdentificationCardIcon,
   LinkIcon,
   PhoneIcon,
+  WrenchIcon,
 } from "@phosphor-icons/react/ssr";
 
-import { PencilIcon, PinIcon } from "@/components/icons";
+import { BriefcaseIcon, PencilIcon, PinIcon } from "@/components/icons";
 import Link from "@/components/intent-link";
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { Avatar } from "@/components/avatar";
@@ -16,19 +19,23 @@ import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { getAutofillAnswers } from "@/lib/autofill-answers-actions";
+import type { getBank } from "@/lib/bank-actions";
 import { linkText, phoneText } from "@/lib/profile-links";
 import type { ProfilePageData } from "@/lib/profile-page-actions";
 
-import { missingFromProfile } from "./unfinished";
+import { background, workAuthorization } from "./profile-facts";
+import { missingFromProfile, WORK_AUTHORIZATION } from "./unfinished";
 
 export async function ProfileCard({
   data,
   answers,
+  bank,
 }: {
   data: Promise<ProfilePageData>;
   answers: ReturnType<typeof getAutofillAnswers>;
+  bank: ReturnType<typeof getBank>;
 }) {
-  const [{ avatar, profile: read }, saved] = await Promise.all([data, answers]);
+  const [{ avatar, profile: read }, saved, held] = await Promise.all([data, answers, bank]);
   const profile = read.profile;
   if (!profile) {
     return (
@@ -41,9 +48,14 @@ export async function ProfileCard({
     );
   }
 
-  const link = profile.linkedin_url || profile.github_url || profile.portfolio_url;
+  const links = [
+    { label: "LinkedIn", url: profile.linkedin_url },
+    { label: "GitHub", url: profile.github_url },
+    { label: "Portfolio", url: profile.portfolio_url },
+  ].filter((link) => link.url);
+  if (links.length === 0) links.push({ label: "LinkedIn", url: null });
+  const known = held.data && background(held.data);
   const missing = missingFromProfile(profile, saved.error ? null : saved.answers);
-  const unanswered = missing.find((m) => m.href !== "/profile");
   return (
     <Card
       as="section"
@@ -91,14 +103,40 @@ export async function ProfileCard({
           label="Phone Number"
         />
         <Fact Icon={PinIcon} text={profile.location} label="Location" />
-        <Fact Icon={LinkIcon} text={link && linkText(link)} label="Link" add="LinkedIn" />
-        {unanswered && (
+        {links.map(({ label, url }) => (
+          <Fact key={label} Icon={LinkIcon} text={url && linkText(url)} label={label} />
+        ))}
+        {known && (
+          <>
+            <Fact
+              Icon={GraduationCapIcon}
+              text={known.education}
+              label="Education"
+              href="/experiences"
+            />
+            <Fact
+              Icon={BriefcaseIcon}
+              text={known.experience}
+              label="Experience"
+              href="/experiences"
+            />
+            <Fact Icon={WrenchIcon} text={known.skills} label="Skills" href="/experiences" />
+            <Fact
+              Icon={FileTextIcon}
+              text={known.resume}
+              label="Starred Resume"
+              add="Resume"
+              href="/resumes"
+            />
+          </>
+        )}
+        {!saved.error && (
           <Fact
             Icon={IdentificationCardIcon}
-            text={null}
+            text={workAuthorization(saved.answers)}
             label="Work Authorization"
             add="Answers"
-            href={unanswered.href}
+            href={WORK_AUTHORIZATION}
           />
         )}
       </ul>
@@ -106,7 +144,8 @@ export async function ProfileCard({
   );
 }
 
-const FACTS = "mt-4 grid flex-1 gap-2 @xl/main:grid-cols-2 @4xl/main:flex @4xl/main:flex-col";
+const FACTS =
+  "mt-3 grid flex-1 @xl/main:grid-cols-2 @xl/main:gap-x-6 @4xl/main:flex @4xl/main:flex-col";
 
 function Fact({
   Icon,
@@ -122,9 +161,9 @@ function Fact({
   href?: string;
 }) {
   return (
-    <li className="bg-well rounded-card flex min-h-14 min-w-0 items-center gap-3 px-3 py-2 @4xl/main:max-h-24 @4xl/main:flex-1">
+    <li className="border-border-subtle flex min-h-11 min-w-0 items-center gap-3 border-t py-1 @4xl/main:flex-1">
       <Icon aria-hidden className="text-ink-meta size-5 shrink-0" />
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-note text-ink-meta">{label}</p>
         {text ? (
           <p className="text-label text-ink truncate" title={text}>
@@ -161,8 +200,13 @@ export function ProfileCardSkeleton() {
         </div>
       </div>
       <div aria-hidden="true" className={FACTS}>
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="rounded-card min-h-14 @4xl/main:max-h-24 @4xl/main:flex-1" />
+        {Array.from({ length: 9 }, (_, i) => (
+          <div
+            key={i}
+            className="border-border-subtle flex min-h-11 items-center border-t @4xl/main:flex-1"
+          >
+            <Skeleton className="h-4 w-full max-w-44" />
+          </div>
         ))}
       </div>
     </Card>

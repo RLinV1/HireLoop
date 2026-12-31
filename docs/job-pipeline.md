@@ -129,10 +129,11 @@ Jobright's links are never opened.
   open, and a job a user adds by link is never touched.
 - A posting a board read found wins: same link, same posting number, or the same job
   by company, title and place (`backend/app/scraper/same_job.py`). Titles are compared
-  as words, without season, year, work style and "new grad" synonyms; any other word
+  as words, without season, year, length ("4 Months"), work style and "new grad" synonyms, and
+  without the posting's own place at the end ("(NY)"); any other word
   that differs makes two jobs. Between lists, Simplify's wins, then SpeedyApply's,
-  coawp's, CareerKernel's, then Jobright's. Jobright is last because the others' link is the employer's form and Jobright's is jobright.ai's page for the job (its bot check
-  hides the employer's link).
+  coawp's, CareerKernel's, then Jobright's. Jobright is last because the others' link is the employer's form and Jobright's is jobright.ai's page for the job (its public
+  page does not name the employer's link: it needs a sign-in, checked 2026-12-31).
 - A Jobright job the company's own board lists gets the employer's link and the board's
   date, and becomes that board's job (`source` empty). The round's board cycle hands over
   everything those boards listed, titles the early-career filter drops too, so this makes
@@ -157,15 +158,28 @@ Jobright's links are never opened.
   the other one's link. `test_same_job.py` checks each against the real catalog.
 - Jobright lists old jobs again as new. A job is dated by its id (the first 8 hex digits
   are the time Jobright first added it) when that is earlier than the listed day.
-- Jobright's own copies of one job in one place become one. A listed job a user
-  saved, applied to or made a document for never closes for another copy, a board's too:
-  it closes once neither its list nor a board has it.
+- Jobright's own copies of one job in one place become one. A Jobright job a user
+  saved, applied to or made a document for takes the link of the one copy that fits, on another
+  list or a board, and keeps its id (`_take_links`); the unused copy closes. Before 2026-12-31 it
+  kept its jobright.ai link beside that copy, for every user to see twice. Where two postings
+  fit, both stay.
+- Two copies users work with become one (`join_copies`, `backend/app/services/same_application.py`),
+  at the start of each lists round, over stored jobs open or closed. Everyone moves to the
+  employer's copy; a person on both keeps one application: the further stage, both notes and
+  events, one set of sent answers. It cannot be undone, so it asks more than a link does: a place
+  read on both sides, dates within 30 days, one posting that fits. An application in progress or
+  queued waits, since the extension holds its job id, unless the other copy was already sent.
 - "Engineer" and "Engineer, New Grad" are one job only when both are known to be early
   career. A job with no level, or an experienced one, needs the same title.
 - CareerKernel drops every job after 14 days, open or not, so a job it stops naming closes
   only if it was posted under 11 days ago, or over 120.
-- Two posting numbers on one site are two jobs, whatever their titles.
-- A company the sources name differently is joined by a short list in `same_job.py`.
+- Two posting numbers on one site are two jobs, whatever their titles. `posting_key` reads the
+  number where that hiring system puts it (`_NAMED`). Until 2026-12-31 it took the last long
+  number or id in any link, so different jobs of one ADP company counted as one and were hidden
+  (153 jobs on ADP, Workday and Taleo that day).
+- A company the sources name differently is joined by a short list in `same_job.py`. A name
+  paired by website there still matches its plain name on the other lists, which give no
+  website ("JLL" on Simplify).
 - A list posting closes when a list read whole no longer names it
   (`gone_from_board`), or when a board now has it (`replaced`).
 - None of the repos has a license file. HireLoop copies nothing from them into the repo;
