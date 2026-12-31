@@ -96,6 +96,42 @@ async def test_scrape_health_counts_boards_reads_and_failures_for_admins_only(da
     ]
 
 
+async def test_scrape_health_says_why_the_other_boards_are_not_read(database, monkeypatch, now):
+    monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
+    scrape_health.forget()
+    hour = datetime.timedelta(hours=1)
+    async with database() as s:
+        async def board(token, *answers, read=False):
+            schedule = await _board(s, "workday", token, last_read=now if read else None)
+            for ago, (status, error) in enumerate(reversed(answers)):
+                await _task(s, schedule, status, error=error, at=now - ago * hour)
+
+        await board("good", ("failed", "robots.txt"), ("done", None), read=True)
+        await board("down-now", ("done", None), ("failed", "timeout: slow"), read=True)
+        await board("gone", ("done", "no such board"), ("done", "no such board"), read=True)
+        await board("forbidden-since", ("done", None), ("failed", "robots.txt"), read=True)
+        await board("forbidden", ("failed", "unreachable: x"), ("failed", "robots.txt"))
+        await board("large", ("failed", "too large: 17,815 postings"))
+        await board("waiting")
+        await s.commit()
+
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as api:
+            _as(ADMIN)
+            answer = (await api.get("/admin/scrape-health")).json()
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+    [workday] = answer["systems"]
+    assert (workday["boards"], workday["read"]) == (7, 2)
+    assert workday["unread"] == [
+        {"reason": "robots.txt", "boards": 2},
+        {"reason": None, "boards": 1},
+        {"reason": "no such board", "boards": 1},
+        {"reason": "too large", "boards": 1},
+    ]
+
+
 async def test_scrape_health_groups_failed_reads_by_reason(database, monkeypatch, now):
     monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
     scrape_health.forget()

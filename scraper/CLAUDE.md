@@ -333,8 +333,11 @@ cases the same way, including ones that must be rejected.
 Every request goes through `web.get`, behind `polite.Robots`.
 
 - `Robots` reads each origin's robots.txt once, on first use (paced). A 4xx
-  means no rules; a 5xx **or an unreachable robots.txt** means complete
-  disallow for the run.
+  means no rules; a 5xx, a 429 **or an unreachable robots.txt** means complete
+  disallow for the run. `read_board` names the two apart: "robots.txt" is the
+  site's own no, "unreachable" a site that could not be asked (`Robots.unread`).
+  One label for both made iCIMS's outage look like 317 refusals. Workday's 429
+  is asked again, then the board is deferred (`docs/workday.md`).
 - **A run never gives `Robots` a list of hosts to read up front.** Those reads
   go one at a time, before any deadline starts. On 2026-12-17 and 2026-12-18
   the Jibe careers sites stopped answering the snapshot workflow: 183 hosts

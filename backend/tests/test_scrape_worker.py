@@ -1020,6 +1020,26 @@ async def test_real_cycles_close_only_what_left_the_board(
     assert open_now == still_open
 
 
+async def test_a_board_that_is_gone_is_logged_as_no_such_board(database, boards_csv, monkeypatch):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None):
+        pass
+
+    monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
+    monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
+    monkeypatch.setattr(
+        worker, "read_board", lambda board, robots: BoardRead(ReadStatus.MISSING, reason="no such board")
+    )
+    async with get_engine().begin() as conn:
+        await _seed_cycle_lease(conn)
+        await schedules.sync_catalog(conn, boards_csv)
+
+    await worker.run_cycle(get_engine(), full=True)
+
+    async with get_engine().connect() as conn:
+        logged = (await conn.execute(text("SELECT status, error FROM scraper_tasks"))).one()
+    assert tuple(logged) == ("done", "no such board")
+
+
 async def _read_once(monkeypatch, fingerprinted, moved=""):
     import asyncio
     from types import SimpleNamespace

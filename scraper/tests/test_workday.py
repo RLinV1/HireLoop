@@ -280,6 +280,28 @@ class TestList:
         with pytest.raises(Incomplete):
             providers.workday(AXOS, "Axos")
 
+    @pytest.mark.parametrize(
+        ("counted", "whole"),
+        [(502, True), (500, True), (501, True), (503, False), (499, False)],
+    )
+    def test_a_count_one_in_five_hundred_off_the_list_is_whole(
+        self, monkeypatch, counted: int, whole: bool
+    ) -> None:
+        rows = [{**AXOS_ROWS[0], "externalPath": f"/job/{n}"} for n in range(501)]
+        monkeypatch.setattr(providers.systems.workday, "WORKDAY_PAGE", 501)
+        board_pages(
+            monkeypatch,
+            {
+                ((), 0): {"total": counted, "jobPostings": rows},
+                ((), 501): {"total": 0, "jobPostings": []},
+            },
+        )
+        if whole:
+            assert len(providers.workday(AXOS, "Axos")) == 501
+        else:
+            with pytest.raises(Incomplete):
+                providers.workday(AXOS, "Axos")
+
     def test_a_later_page_not_found_is_no_read(self, monkeypatch) -> None:
         # Only the first request can say the board is gone; a 404 on a later page
         # is a page we could not read, and closes nothing.
@@ -1089,7 +1111,9 @@ class TestScrapeOne:
     def test_a_disallowed_careers_site_is_skipped(self, monkeypatch) -> None:
         monkeypatch.setattr(providers.fetch, "_post_json", lambda url, payload: pytest.fail("read"))
         robots = SimpleNamespace(
-            allows=lambda url: "/caterpillarcareers/" not in url, pace=lambda url: None
+            allows=lambda url: "/caterpillarcareers/" not in url,
+            unread=lambda url: None,
+            pace=lambda url: None,
         )
         assert run._scrape_one(self.board, robots) == (run.Outcome.SKIPPED, [], "robots.txt")
 
@@ -1179,6 +1203,7 @@ class TestPolite:
     def test_workday_is_asked_every_half_second(self, monkeypatch) -> None:
         slept: list[float] = []
         monkeypatch.setattr(polite.web, "get", lambda url, timeout: b"")
+        monkeypatch.setattr(providers.fetch, "_wait_out", lambda host, delay=None: None)
         monkeypatch.setattr(polite.time, "sleep", slept.append)
         robots = polite.Robots()
         robots.pace("https://nvidia.wd5.myworkdayjobs.com/x")
