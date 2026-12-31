@@ -10,6 +10,15 @@ export function codesStep(status: Reading, on: boolean): "patch" | "google" {
   return !on || status.read_replies ? "patch" : "google";
 }
 
+export function asksForCodes(turnOn: string | null, status: Reading): boolean {
+  return (
+    turnOn === "codes" &&
+    status.oauth_available &&
+    !status.read_codes &&
+    codesStep(status, true) === "google"
+  );
+}
+
 export function waitsForGoogle(
   status: Pick<GmailStatus, "oauth_available" | "read_available" | "method">,
 ): boolean {

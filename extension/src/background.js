@@ -719,7 +719,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "emailNotifications", "turnOnEmails",
+  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "setGmailCodes",
   "accountChoice", "setAccountChoice",
 ]);
 
@@ -1018,27 +1018,15 @@ async function setAccountChoice(on) {
   return saved.create_account_for_me === true;
 }
 
-async function emailNotifications() {
-  const asked = sessionsEnded;
-  const id = await applicantId();
-  const gmail = await api(`/applicants/${id}/gmail`);
-  const kinds = gmail.notices_from ? await api(`/applicants/${id}/profile`) : gmail;
-  if (asked !== sessionsEnded) throw new ApiError("Sign in from the HireLoop side panel first.", 401);
-  return {
-    connected: gmail.connected,
-    address: gmail.address,
-    canSend: gmail.can_send !== false,
-    error: gmail.last_error,
-    from: gmail.notices_from || null,
-    on: Boolean(kinds.notify_submitted || kinds.notify_needs_input || kinds.notify_errors),
-  };
-}
-
-async function turnOnEmails() {
-  await api(`/applicants/${await applicantId()}/profile`, {
-    method: "PATCH",
-    body: { notify_submitted: true, notify_needs_input: true, notify_errors: true },
-  });
+async function setGmailCodes(on) {
+  const route = `/applicants/${await applicantId()}/gmail`;
+  try {
+    const { read_codes: saved } = await api(route, { method: "PATCH", body: { read_codes: on } });
+    return saved ? "on" : "off";
+  } catch (error) {
+    if (on && [404, 409].includes(error.status)) return "google";
+    throw error;
+  }
 }
 
 async function startCodeWait(tabId, url, kept) {
@@ -2016,7 +2004,7 @@ async function handle(message, sender) {
       return { ...data, auto_apply: await choicesFor(tabId, data) };
     }
     case "fillChoices": {
-      const names = ["overwriteSite", "tickAgreements", "neverWorkedHere", "workdaySkills"];
+      const names = ["overwriteSite", "tickAgreements", "workdaySkills"];
       const kept = await local.get(names);
       return Object.fromEntries(names.map((name) => [name, kept[name] !== false]));
     }
@@ -2084,10 +2072,8 @@ async function handle(message, sender) {
       return accountChoice();
     case "setAccountChoice":
       return setAccountChoice(message.on === true);
-    case "emailNotifications":
-      return emailNotifications();
-    case "turnOnEmails":
-      return turnOnEmails();
+    case "setGmailCodes":
+      return setGmailCodes(message.on === true);
     case "codeCheckNow":
       return codeCheckNow(tabOf(message, sender));
     case "codeLinkOpen":

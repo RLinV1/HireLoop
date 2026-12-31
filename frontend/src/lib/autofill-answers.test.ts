@@ -48,6 +48,20 @@ test("text messages start unanswered and None of These Apply leaves them so", ()
   assert.ok(!("text_messages" in noneOfTheseApply(NO_ANSWERS)));
 });
 
+test("only Workday's skills are on before the student picks, and showing that saves nothing", () => {
+  const asked = SITE_QUESTIONS.flatMap((s) => s.questions);
+  assert.deepEqual(
+    asked.map((q) => [q.key, q.unset]),
+    [
+      ["workday_never_worked_here", null],
+      ["workday_fill_skills", "yes"],
+    ],
+  );
+  assert.deepEqual(changedAnswers({ ...NO_ANSWERS, postal_code: "00000" }, NO_ANSWERS), {
+    postal_code: "00000",
+  });
+});
+
 test("a typed list splits on commas and drops blanks and repeats", () => {
   assert.deepEqual(parseList(" Acme, , Globex,acme "), ["Acme", "Globex"]);
 });

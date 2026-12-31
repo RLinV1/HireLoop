@@ -421,6 +421,20 @@
     return n;
   }
 
+  function requiredGroup(els, label) {
+    const asked = words(label);
+    for (let n = commonAncestor(els), i = 0; n && i < 6; n = n.parentElement, i++) {
+      if (Array.from(n.querySelectorAll("input:not([type='hidden']), select, textarea")).some((e) => !els.includes(e))) return false;
+      if (n.getAttribute("aria-required") === "true") return true;
+      for (const c of n.children) {
+        if (c.contains(els[0])) break;
+        const said = c.textContent || "";
+        if (marked(said) && (/^\s*[*✱]\s*$/.test(said) || (asked && words(said).includes(asked)))) return true;
+      }
+    }
+    return false;
+  }
+
   const PICK_HINT = /^(please )?(select|check|choose|mark|tick|pick) (all|any)( of the (following|options|boxes))?( (that|which))?( may)? (apply|applies)$/;
 
   function groupLabel(els) {
@@ -757,7 +771,7 @@
       d.id = "";
       if (new Set(g.els.map((e) => e.name)).size > 1) Object.assign(d, { name: "", automation: "" });
       d.els = g.els;
-      d.required = d.required || g.els.some((e) => e.required) || marked(label);
+      d.required = d.required || g.els.some((e) => e.required) || marked(label) || requiredGroup(g.els, label);
       d.options = g.els.map((e) => ({ label: optionLabel(e), value: e.value, el: e }));
       d.filled = g.els.some((e) => e.checked);
       result.push(d);

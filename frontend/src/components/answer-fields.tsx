@@ -42,12 +42,14 @@ export function YesNoChips({
   onChange,
   labelledBy,
   size,
+  labels = { yes: "Yes", no: "No" },
 }: {
   value: YesNo | null;
   onChange: (next: YesNo | null) => void;
   /** The question's heading, which names the group. */
   labelledBy: string;
   size?: Size;
+  labels?: Record<YesNo, string>;
 }) {
   return (
     <div role="group" aria-labelledby={labelledBy} className="flex gap-2">
@@ -58,7 +60,7 @@ export function YesNoChips({
           pressed={value === v}
           onClick={() => onChange(value === v ? null : v)}
         >
-          {v === "yes" ? "Yes" : "No"}
+          {labels[v]}
         </Chip>
       ))}
     </div>

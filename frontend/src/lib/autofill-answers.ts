@@ -624,6 +624,8 @@ export const SITE_QUESTIONS: {
     key: "workday_never_worked_here" | "workday_fill_skills";
     question: string;
     note: string;
+    unset: YesNo | null;
+    labels?: Record<YesNo, string>;
   }[];
 }[] = [
   {
@@ -631,13 +633,16 @@ export const SITE_QUESTIONS: {
     questions: [
       {
         key: "workday_never_worked_here",
-        question: "Answer No to \u201cHave you worked here before?\u201d",
-        note: "Left blank when the company is in your experience.",
+        question: "When a form asks \u201cHave you worked here before?\u201d",
+        note: "HireLoop leaves this question for you until you pick Answer No, and always when the company is in your experience.",
+        unset: null,
+        labels: { yes: "Answer No", no: "Leave It for Me" },
       },
       {
         key: "workday_fill_skills",
         question: "Fill in your skills",
-        note: "Pick No to skip the Skills section.",
+        note: "On unless you pick No, which skips the Skills section.",
+        unset: "yes",
       },
     ],
   },

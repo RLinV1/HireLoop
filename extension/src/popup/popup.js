@@ -48,18 +48,19 @@ function show(id) {
     claudeText = "";
   }
   drawConnect(id === "ready");
-  drawEmail(id === "ready");
+  drawCodes(id === "ready");
   drawAccounts(id === "ready");
   showReviews(id === "ready");
 }
 
 let envelopeView = 0;
 let connectView = 0;
-let emailView = 0;
+let codesView = 0;
+let codesSaving = false;
 const SETTINGS_MS = 5000;
 let accountsView = 0;
 let accountsSaving = false;
-let emailUrl = "";
+let codesUrl = "";
 let claudeText = "";
 let claudeExpires = 0;
 let mcpUrl = "";
@@ -120,13 +121,13 @@ function draw(status) {
       ai.hidden = false;
       autoApply.href = new URL("/auto-apply", web).href;
       autoApply.hidden = false;
-      emailUrl = new URL("/settings/notifications", web).href;
+      codesUrl = new URL("/settings/notifications?turn_on=codes", web).href;
     } else {
       link.hidden = true;
       ai.hidden = true;
       answers.hidden = true;
       autoApply.hidden = true;
-      emailUrl = "";
+      codesUrl = "";
     }
     show("ready");
   }
@@ -277,36 +278,28 @@ async function drawConnect(ready) {
   $("chatgpt-state").textContent = open ? "Signs in on the website." : "Needs a server with a public https address.";
 }
 
-const TURN_ON = "Turn On Emails";
-const CONNECT = "Connect Gmail";
+const FINISH = "Finish in the Google window to turn it on.";
 
-function emailLine({ connected, address, canSend, error, from, on }) {
-  if (from && !on && connected) return ["Every email is off. Your connected Gmail is only for verification codes.", TURN_ON];
-  if (from) return on ? [`HireLoop emails you from ${from}.`, "Manage"] : ["Off. HireLoop can email you when a job is submitted or needs you.", TURN_ON];
-  if (!connected) return ["HireLoop can email you from your own Gmail when a job is submitted or needs you.", CONNECT];
-  if (!canSend) return [`Connected as ${address}, but HireLoop can't send emails from it.`, "Manage"];
-  if (error) return [`Connected as ${address}. Last send failed: ${error}`, "Manage"];
-  return [on ? `Connected as ${address}.` : `Connected as ${address}, but every email is turned off.`, "Manage"];
-}
-
-async function drawEmail(ready) {
-  const view = ++emailView;
+async function drawCodes(ready) {
+  if (ready && codesSaving) return;
+  const view = ++codesView;
+  const box = $("fill-codes");
   if (!ready) {
-    $("email-state").textContent = "";
-    $("email-open").hidden = true;
+    $("codes-setting").hidden = true;
     return;
   }
-  const reply = await send({ type: "emailNotifications" });
-  if (view !== emailView) return;
-  const [line, label] = reply.ok ? emailLine(reply.data) : ["Couldn't check your email notifications.", ""];
-  $("email-state").textContent = label && !emailUrl && label !== TURN_ON ? `${line} ${label} in HireLoop's Settings > Notifications.` : line;
-  $("email-open").textContent = label;
-  $("email-open").hidden = !label || (!emailUrl && label !== TURN_ON);
+  const reply = await send({ type: "gmailCodes" });
+  if (view !== codesView) return;
+  const known = reply.ok && ["on", "off"].includes(reply.data);
+  $("codes-setting").hidden = !known;
+  box.disabled = !known;
+  box.checked = known && reply.data === "on";
+  if (box.checked && $("message").textContent === FINISH) say("");
 }
 
 function refreshSettings() {
   if (!document.hidden && !$("ready").hidden && !$("home").hidden) {
-    return Promise.all([drawEmail(true), drawAccounts(true)]);
+    return Promise.all([drawCodes(true), drawAccounts(true)]);
   }
 }
 
@@ -345,15 +338,22 @@ $("create-accounts").addEventListener("change", async () => {
   say(reply.ok ? "" : reply.error, !reply.ok);
 });
 
-$("email-open").addEventListener("click", async () => {
-  const button = $("email-open");
-  if (button.textContent === CONNECT) return chrome.windows.create({ url: emailUrl, type: "popup", width: 560, height: 760 });
-  if (button.textContent !== TURN_ON) return chrome.tabs.create({ url: emailUrl });
-  button.disabled = true;
-  const reply = await send({ type: "turnOnEmails" });
-  say(reply.ok ? "" : reply.error, !reply.ok);
-  await refreshSettings();
-  button.disabled = false;
+$("fill-codes").addEventListener("change", async () => {
+  const view = ++codesView;
+  const box = $("fill-codes");
+  const on = box.checked;
+  box.disabled = true;
+  codesSaving = true;
+  const reply = await send({ type: "setGmailCodes", on });
+  codesSaving = false;
+  if (view !== codesView) return;
+  box.checked = reply.ok ? reply.data === "on" : !on;
+  box.disabled = false;
+  if (!reply.ok) return say(reply.error, true);
+  if (reply.data !== "google") return say("");
+  if (!codesUrl) return say("Turn it on in HireLoop's Settings > Notifications.");
+  say(FINISH);
+  chrome.windows.create({ url: codesUrl, type: "popup", width: 560, height: 760 });
 });
 
 async function copyPrompt(text, app) {

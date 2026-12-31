@@ -646,7 +646,7 @@ export function OnboardingForm({
       // the API before a dropped connection, sent again on retry. Not a
       // reason to keep the student here.
       if (uploadError && !duplicateOf) return fail(uploadError);
-      setSavedResume(resume!.name);
+      setSavedResume(saved?.original_filename ?? resume!.name);
       setResumePlan("upload");
       setToured(false);
       const uploadedId = saved?.id ?? duplicateOf;
