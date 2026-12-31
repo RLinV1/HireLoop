@@ -1778,19 +1778,27 @@ The extension SHALL match a label without its "(required)".
 - **THEN** it gets the saved street address
 
 ### Requirement: A submitted queue tab closes by itself
-Four seconds after the server records a queue tab's submit, the extension SHALL
-close that tab. It SHALL leave the tab open when the server did not record the
+Two seconds after the server records a queue tab's submit, the extension SHALL
+close that tab. It SHALL close any other tab in the HireLoop tab group the same way. It SHALL leave the tab open when the server did not record the
 submit or when the tab went to another site or another job meanwhile. A change
 after the `?` of the same page that names no other job SHALL NOT keep it open.
 It SHALL close even as the only tab in its window.
 
 #### Scenario: Submitted
 - **WHEN** the applicant submits a queue tab's form and the server records it
-- **THEN** the confirmation shows for four seconds and the tab closes
+- **THEN** the confirmation shows for two seconds and the tab closes
 
 #### Scenario: The server did not record it
 - **WHEN** the server can't be told about the submit
 - **THEN** the tab stays open and its badge says so
+
+#### Scenario: A tab Auto Apply did not open
+- **WHEN** a job's Apply link opened a new tab in the HireLoop group and its submit is recorded
+- **THEN** that tab closes after two seconds
+
+#### Scenario: A tab outside the group
+- **WHEN** the applicant submits in their own tab, or in a group of their own
+- **THEN** the tab stays open
 
 #### Scenario: Alone in its window
 - **WHEN** the submitted tab is the only one in its window
@@ -1801,7 +1809,7 @@ It SHALL close even as the only tab in its window.
 - **THEN** the tab closes
 
 #### Scenario: Another job on the same page
-- **WHEN** the applicant opens a job named by a different `jobId` within the four seconds
+- **WHEN** the applicant opens a job named by a different `jobId` within the two seconds
 - **THEN** the tab stays open
 
 ### Requirement: The Auto Apply count follows the queue

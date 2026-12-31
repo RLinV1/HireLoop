@@ -7,6 +7,7 @@ After a submit, the only sign that HireLoop recorded it was a small mark on the 
 ## What Changes
 
 - Once the server has recorded a submit, an Application Submitted pop-up opens over the page. It names the job and links to it in the Tracker. In an Auto Apply tab that is about to close, it says so.
+- A submitted Auto Apply tab closes after two seconds, not four. Any other tab in the HireLoop tab group closes too.
 - Rippling's `step=confirmation` address counts as a confirmation, so its tab closes.
 
 ## Impact

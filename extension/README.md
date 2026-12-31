@@ -473,9 +473,11 @@ Filling a tab yourself (**Fill**) never moves it to another page.
 
 When you press Submit and the page says the application went in, the job
 moves to **Applied** on your server, which emails you (one email; the
-extension doesn't add its own for a queue job). The tab closes by itself four
+extension doesn't add its own for a queue job). The tab closes by itself two
 seconds later, and its window with it when it is the only tab there, unless
-your server didn't record the submit or you went to another site in it. Once
+your server didn't record the submit or you went to another site in it. Any
+other tab in the **HireLoop** tab group closes the same way after its submit,
+such as one a job's Apply link opened there. A tab outside the group stays. Once
 your server has it, an **Application Submitted** pop-up names the job and links
 to it in your Tracker, on a form you filled yourself too (`saySubmitted` in
 `src/background.js`). Done, Esc or a press outside it closes it. A

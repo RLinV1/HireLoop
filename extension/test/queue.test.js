@@ -432,6 +432,34 @@ test("a submitted tab whose address wasn't known stays", async () => {
   assert.equal(await w.q.closeApplied(w.first, undefined, 0), false);
 });
 
+async function groupedTab(title = "HireLoop") {
+  const w = await submittedTab();
+  const tab = { id: 900, url: FORM, windowId: 7, groupId: 3 };
+  w.tabs.set(900, tab);
+  w.deps.tabGroups = { ...w.deps.tabGroups, get: async () => ({ title }) };
+  return { ...w, tab };
+}
+
+test("a submitted tab that Auto Apply did not open closes too while it is in the HireLoop group", async () => {
+  const w = await groupedTab();
+  assert.equal(await w.q.inGroup(900), true);
+  assert.equal(await w.q.closeGrouped(900, FORM, 0), true);
+  assert.equal(w.tabs.has(900), false);
+});
+
+for (const [name, title, change] of [
+  ["is in no group", "HireLoop", (w) => { w.tab.groupId = -1; }],
+  ["is in the person's own group", "Reading", () => {}],
+  ["went to another site", "HireLoop", (w) => { w.tab.url = "https://elsewhere.test/"; }],
+]) {
+  test(`a submitted tab that Auto Apply did not open stays when it ${name}`, async () => {
+    const w = await groupedTab(title);
+    change(w);
+    assert.equal(await w.q.closeGrouped(900, FORM, 0), false);
+    assert.ok(w.tabs.has(900));
+  });
+}
+
 test("a submit the server didn't take leaves the tab as it was and says so", async () => {
   const w = world({ queued: 1 });
   await w.q.open({});
@@ -828,8 +856,10 @@ test("a submit on another posting in a queue tab never marks the queued job as s
 test("a recorded submit opens Application Submitted on the page, and nothing when the server did not record it", async () => {
   const url = "https://job-boards.greenhouse.io/acme/jobs/111";
   const queued = { jobId: job(1), url, state: "ready", sites: ["greenhouse.io"], landed: true, frames: {} };
-  const submit = async ({ inQueue, refuse, webUrl = "https://hire.example", title = "Role" }) => {
+  const submit = async ({ inQueue, refuse, group = -1, refuseAnswers, webUrl = "https://hire.example", title = "Role" }) => {
     const { window } = new JSDOM("<!doctype html><body><p>Thank you for applying</p></body>", { runScripts: "outside-only" });
+    const closed = [];
+    const waits = [];
     window.eval(`
       const attach = Element.prototype.attachShadow;
       Element.prototype.attachShadow = function (options) { window.shadowMode = options.mode; return (window.shadow = attach.call(this, options)); };
@@ -839,20 +869,21 @@ test("a recorded submit opens Application Submitted on the page, and nothing whe
     const answers = { "/autofill/me": { applicant_id: APPLICANT }, "/jobs/added-by-link": { job_id: job(9) } };
     const send = worker(async (address) => {
       const { pathname } = new URL(address);
-      const status = refuse && /\/(finish|added-by-link)$/.test(pathname) ? 503 : 200;
+      const status = (refuse && /\/(finish|added-by-link)$/.test(pathname)) || (refuseAnswers && pathname.endsWith("/sent")) ? 503 : 200;
       return new Response(JSON.stringify(answers[pathname] || {}), { status, headers: { "content-type": "application/json" } });
     }, { chromeExtra: { scripting: { executeScript: async ({ func, args = [] }) => {
       window.eval(`(${func})(...${JSON.stringify(args)})`);
       return [];
-    } } }, local: { webUrl } });
+    } }, tabs: { get: async (id) => ({ id, url, groupId: group }), remove: async (id) => { closed.push(id); } }, tabGroups: { get: async () => ({ title: "HireLoop" }) } },
+    local: { webUrl }, setTimeout: (fn, ms) => { waits.push(ms); return setTimeout(fn, 0); } });
     if (inQueue) send.store.session.queueTabs = { 5: structuredClone(queued) };
     const tab = { tab: { id: 5, windowId: 7, url } };
-    await send({ type: "submitAttempt", job: { company: "Acme", title } }, 5, url, tab);
+    await send({ type: "submitAttempt", job: { company: "Acme", title }, answers: [{ question: "Why us?", answer: "The work." }] }, 5, url, tab);
     await send({ type: "submitConfirmed", job: { company: "Acme", title } }, 5, url, tab);
     await new Promise((resolve) => setTimeout(resolve, 20));
     const box = window.shadow && window.shadow.querySelector("dialog[open]");
     return box && {
-      window, box,
+      window, box, closed, waits,
       heading: box.querySelector("h2").textContent,
       lines: Array.from(box.querySelectorAll("p"), (p) => p.textContent),
       link: box.querySelector("a") && box.querySelector("a").href,
@@ -862,7 +893,16 @@ test("a recorded submit opens Application Submitted on the page, and nothing whe
   assert.equal(queue.heading, "Application Submitted");
   assert.deepEqual(queue.lines, ["Role at Acme", "HireLoop recorded it in your Tracker. This tab closes by itself."]);
   assert.equal(queue.link, `https://hire.example/applications/${job(1)}`);
+  assert.deepEqual(queue.closed, [5]);
+  assert.ok(queue.waits.includes(2000));
+  const grouped = await submit({ inQueue: false, group: 3 });
+  assert.match(grouped.lines[1], /This tab closes by itself\.$/);
+  assert.deepEqual(grouped.closed, [5]);
+  const unsaved = await submit({ inQueue: false, group: 3, refuseAnswers: true });
+  assert.doesNotMatch(unsaved.lines[1], /closes/, "a tab whose answers weren't saved stays");
+  assert.deepEqual(unsaved.closed, []);
   const own = await submit({ inQueue: false });
+  assert.deepEqual(own.closed, []);
   assert.deepEqual(own.lines, ["Role at Acme", "HireLoop recorded it in your Tracker."]);
   assert.equal(own.link, `https://hire.example/applications/${job(9)}`);
   assert.equal(own.window.shadowMode, "closed", "the page can't read it, and its words never count as a confirmation");

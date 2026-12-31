@@ -1373,13 +1373,16 @@ async function confirmSubmit(tabId, fallback) {
   await dropDraft(tabId);
   if (!job) return false;
   await setPending(tabId, null);
+  const from = tabId == null ? null : ((await chrome.tabs.get(tabId).catch(() => null)) || {}).url;
   // The page and this worker can both see one confirmation: count it once.
   if (!(await markTracked(job.url))) return false;
   try {
     const jobId = await trackApplied(job);
     badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
-    saySubmitted(tabId, jobId, job, false);
-    if (sentAnything(pending)) await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter });
+    const saved = !sentAnything(pending) || (await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter }));
+    const closes = Boolean(pending && saved && (await queue.inGroup(tabId)));
+    saySubmitted(tabId, jobId, job, closes);
+    if (closes) queue.closeGrouped(tabId, from).catch(() => {});
     await notifySubmitted(job);
     return true;
   } catch (err) {
