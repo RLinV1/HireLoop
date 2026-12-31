@@ -97,7 +97,7 @@ Env lives in `frontend/.env.local` (template: `.env.example`). Next reads
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | build time | The anon key. It is public by design. |
 | `NEXT_PUBLIC_SITE_URL` | build time | This deployment's own address, for share cards (`metadataBase`). Defaults to `http://localhost:3000`. |
 | `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | build time | Optional. Company logos beyond what the scraper found. |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional | Bot check on signup and sign-in. Leave empty and the widget and the check are off. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional | Bot check on signup, sign-in and Forgot Password. Leave empty and the widget and the check are off. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional, server | Google sign-in through the app's own callback. Unset, Google goes through Supabase. |
 | `CONNECTOR_API_URL` | server | The API's public address for the Claude connection's links, when it is not `API_URL`. Same value as the backend's. |
 | `UPDATE_CHECK` | server | `off` stops the account menu's check for a newer release (`lib/update-check.ts`, `docs/releases.md`). On by default. |

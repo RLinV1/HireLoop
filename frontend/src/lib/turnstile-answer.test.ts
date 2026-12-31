@@ -14,6 +14,7 @@ test("a token from another form or site is refused", () => {
   for (const change of [
     { success: false },
     { action: "signup" },
+    { action: "reset" },
     { action: undefined },
     { hostname: "localhost" },
     { hostname: undefined },
