@@ -161,7 +161,10 @@ Jobright's links are never opened.
   career. A job with no level, or an experienced one, needs the same title.
 - CareerKernel drops every job after 14 days, open or not, so a job it stops naming closes
   only if it was posted under 11 days ago, or over 120.
-- Two posting numbers on one site are two jobs, whatever their titles.
+- Two posting numbers on one site are two jobs, whatever their titles. `posting_key` reads the
+  number where that hiring system puts it (`_NAMED`). Until 2026-12-31 it took the last long
+  number or id in any link, so different jobs of one ADP company counted as one and were hidden
+  (153 jobs on ADP, Workday and Taleo that day).
 - A company the sources name differently is joined by a short list in `same_job.py`. A name
   paired by website there still matches its plain name on the other lists, which give no
   website ("JLL" on Simplify).

@@ -109,28 +109,50 @@ _PART_TIME = re.compile(r"\bpart[- ]?time\b", re.IGNORECASE)
 WINDOW_SLACK_DAYS = 3
 CLOSE_FLOOR = 50
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
-_ICIMS_NUMBER = re.compile(r"/jobs/(\d+)/")
-_NUMBER = re.compile(r"(?<![0-9a-z])(?:[a-z]{0,3}[-_]?)?(\d{5,})(?![0-9])", re.IGNORECASE)
+_NUMBER = re.compile(r"(?<![0-9a-z])(?:[a-z]{0,3}[-_]?)?(\d{5,}[0-9a-z]*)", re.IGNORECASE)
 # Hosts where a posting number is only unique within one company's site.
-_PER_SITE = ("myworkdayjobs.com", "oraclecloud.com", "icims.com", "ultipro.com")
+_PER_SITE = ("myworkdayjobs.com", "oraclecloud.com", "icims.com", "ultipro.com", "bamboohr.com", "csod.com",
+             "avature.net", "jibeapply.com", "taleo.net")
+_CASED = ("applytojob.com", "jobvite.com")
+_WORKDAY = r"_((?:[a-z]{0,3}\d\d_)?[^/_?#]+?)(?:(?<!\D\d\d)(?<!\D20\d\d)-\d)?(?:/apply(?:/[^?#]*)?)?/?(?:[?#]|$)"
+_NAMED = {
+    system: re.compile(pattern, re.IGNORECASE)
+    for system, pattern in {
+        "adp.com": r"(?:[?&](?:jobId|reqId)=|/job/)(\d+_\d+|\d{10,})",
+        "applytojob.com": r"/apply/(?:jobs/details/)?([a-z0-9]{10})(?![a-z0-9])",
+        "bamboohr.com": r"/careers/(\d+)",
+        "csod.com": r"/requisition/(\d+)",
+        "dayforcehcm.com": r"/([^/]+)/[^/]+/jobs/(\d+)",
+        "icims.com": r"/jobs/(\d+)",
+        "jobvite.com": r"/job/([a-z0-9]+)",
+        "myworkdayjobs.com": _WORKDAY,
+        "oraclecloud.com": r"/job/([a-z0-9_-]+)",
+        "workable.com": r"/j/([a-z0-9]+)",
+    }.items()
+}
+_WORKDAY_SITE = re.compile(r"(wd\d+)\.myworkdaysite\.com(?:/[a-z]{2}-[a-z]{2})?/recruiting/([^/]+)", re.IGNORECASE)
 
 
 def posting_key(url: str) -> tuple[str, str] | None:
     """(site, posting number) from a link, or None when it names none. The
     same posting behind two link shapes (Ashby's `/application`, Greenhouse's
     two hosts) gets one key."""
-    match = re.match(r"https?://([^/?#]+)(.*)", url, re.IGNORECASE)
+    match = re.match(r"https?://([^/?#]+)(.*)", _WORKDAY_SITE.sub(r"\2.\1.myworkdayjobs.com", url), re.IGNORECASE)
     if not match:
         return None
     host, rest = match.group(1).lower().removeprefix("www."), match.group(2)
-    site = host if host.endswith(_PER_SITE) else ".".join(host.split(".")[-2:])
-    if host.endswith("icims.com") and (number := _ICIMS_NUMBER.match(rest)):
-        return (site, number[1])
+    system = ".".join(host.split(".")[-2:])
+    site = host if system in _PER_SITE else system
+    if system in _NAMED:
+        if not (named := _NAMED[system].search(rest)):
+            return None
+        number = "/".join(named.groups())
+        return (site, number if system in _CASED else number.lower())
     found = _UUID.findall(rest)
     if found:
         return (site, found[-1].lower())
     numbers = _NUMBER.findall(rest)
-    return (site, numbers[-1]) if numbers else None
+    return (site, numbers[-1].lower()) if numbers else None
 
 
 def _level(job: lists.Listed) -> str | None:
@@ -404,12 +426,12 @@ async def refresh_lists(
                 continue
             title, location = places.read(job.title, _place(job), job.student)
             early = _level(job) in EARLY
-            on_lists = [] if job.source == "simplify" else [
+            on_lists = [
                 fit for name in {company, company_key(job.company)}
                 for fit in on_direct.like(name, title, location, url, any_level=early)
             ]
             fits = {*on_lists, *open_jobs.like(company, title, location, url, any_level=early)}
-            listed_twice = job.source != "simplify" and posting_key(url) in direct_keys
+            listed_twice = posting_key(url) in direct_keys
             if listed_twice or has(url) or fits:
                 replaced.add(url)
                 if job.source == "jobright" and url in used and len(fits) == 1:

@@ -6,3 +6,5 @@
 - [x] Give a saved Jobright job the other copy's link
 - [x] Add Loop's board
 - [x] Tests and docs
+- [x] Read the posting number where each hiring system puts it
+- [x] Tell the two Loops apart and read bracketed company names

@@ -1,3 +1,20 @@
+## ADDED Requirements
+
+### Requirement: A posting number is the hiring system's own
+
+The posting number in a link SHALL be read where that hiring system puts it, never
+from a company's id, a street address or a title. A link that names only the
+company SHALL have no number, and its title, company and place SHALL decide. One
+list's own repeats of a job SHALL be one job.
+
+#### Scenario: Two jobs of one ADP company
+- **WHEN** two links share ADP's `cid` and name two `jobId`s
+- **THEN** both jobs are listed
+
+#### Scenario: One Workday posting listed twice
+- **WHEN** two links on one company's Workday site end in `_R-125692` and `_R-125692-1`
+- **THEN** one job is listed
+
 ## MODIFIED Requirements
 
 ### Requirement: Two postings are one job by title, place and number

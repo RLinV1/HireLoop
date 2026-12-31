@@ -95,6 +95,43 @@ def test_posting_key_reads_one_posting_behind_two_link_shapes() -> None:
         "https://careers-acme.icims.com/jobs/1234/login")
 
 
+KLA = "https://kla.wd1.myworkdayjobs.com"
+ORACLE = "https://elxb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites"
+ADP = "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=3e0b4a5d-028d-41c6-be9e-a5b222313f88"
+FEDEX = "https://freight.wd108.myworkdayjobs.com/fxf_external_career_site/job/FXF-USUSAFXFEPHPhiladelphia-PA"
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    (f"{KLA}/UR/job/Ann-Arbor-MI/Research-Intern---Coating_2642033", f"{KLA}/annarbor/job/x/Research-Intern_2642033-1"),
+    ("https://wd108.myworkdaysite.com/recruiting/tepa/Tepa/job/Denver-CO/Data-Analyst-Intern_R-00274",
+     "https://tepa.wd108.myworkdayjobs.com/en-US/tepa/job/Denver-CO/Data-Analyst-Intern_R-00274/apply"),
+    ("https://neboagency.applytojob.com/apply/LjpaOqetOU",
+     "https://neboagency.applytojob.com/apply/LjpaOqetOU/Full-Stack-Engineering-Intern"),
+    ("https://apply.workable.com/bask-health-1/j/E81C7F7D3B/", "https://apply.workable.com/bask-health-1/j/E81C7F7D3B/apply"),
+    (f"{ORACLE}/CX/job/2390", f"{ORACLE}/CX_1/job/2390/"),
+])
+def test_one_posting_behind_two_links_has_one_key(one, other) -> None:
+    assert posting_key(one) == posting_key(other) is not None
+
+
+@pytest.mark.parametrize(("one", "other"), [
+    (f"{ADP}&jobId=9201855906070_1", f"{ADP}&jobId=9201855928831_1"),
+    (f"{ADP}&jobId=9201855906070_1", f"{ADP}&jobId=9201855906070_2"),
+    (f"{FEDEX}/XMLNAME-10189--Driver-Apprentice-City_RC7114", f"{FEDEX}/XMLNAME-10189--Driver-Apprentice-City_RC7135"),
+    (f"{KLA}/x/job/y/Designer_R-20261216-0011", f"{KLA}/x/job/y/Designer_R-20261216-0015"),
+    (f"{KLA}/x/job/y/Analyst_JR26-75", f"{KLA}/x/job/y/Analyst_JR26-76"),
+    ("https://acme.taleo.net/careersection/ex/jobdetail.ftl?job=260007TY",
+     "https://acme.taleo.net/careersection/ex/jobdetail.ftl?job=260007U0"),
+    ("https://jobs.jobvite.com/acme/job/oXAPAfwG", "https://jobs.jobvite.com/acme/job/oxAPAfwg"),
+])
+def test_two_postings_on_one_site_have_two_keys(one, other) -> None:
+    assert None is not posting_key(one) != posting_key(other) is not None
+
+
+def test_a_link_that_names_only_the_company_has_no_key() -> None:
+    assert posting_key(f"{ADP}&jobId=618478") is None
+
+
 async def test_lists_add_jobs_marked_with_their_source(database) -> None:
     summary = await refresh_lists(get_engine(), read=_reader(
         _simplify("https://amazon.jobs/en/jobs/10626785/sde-intern"),
@@ -127,6 +164,27 @@ async def test_simplify_link_wins_over_jobright_for_the_same_job(database) -> No
     ))
     assert summary["kept"] == 1
     assert list(await _rows()) == ["https://acme.com/jobs/12345"]
+
+
+async def test_one_lists_own_repeats_are_one_job(database) -> None:
+    site = "https://acme.wd5.myworkdayjobs.com/"
+    held = site + "campus/job/x/SWE-Intern_R-125692"
+    other = site + "campus/job/x/SWE-Intern_R-125700"
+    summary = await refresh_lists(get_engine(), read=_reader(
+        _simplify(held),
+        _simplify(site + "en-US/careers/job/x/Software-Intern_R-125692-1", title="Software Intern"),
+        _simplify("https://acme.com/careers/intern"),
+        _simplify(other),
+    ))
+    assert (summary["kept"], summary["duplicates"]) == (2, 2)
+    assert await _open() == [held, other]
+
+
+async def test_two_adp_jobs_of_one_company_are_both_listed(database) -> None:
+    jobs = [f"{ADP}&jobId=9201855906070_1", f"{ADP}&jobId=9201855928831_1"]
+    await refresh_lists(get_engine(), read=_reader(
+        _simplify(jobs[0], title="Data Intern"), _simplify(jobs[1], title="Sales Intern")))
+    assert await _open() == jobs
 
 
 async def test_simplify_wins_over_speedyapply_and_both_over_jobright(database) -> None:

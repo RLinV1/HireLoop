@@ -11,8 +11,11 @@ Raymond had one Loop job twice in the Tracker: "AI Software Engineer New Grad" f
 
 Jobright's public page does not name the employer's link (checked 2026-12-31: it needs a sign-in), so HireLoop still finds it on the other lists and the employers' boards.
 
+The whole set of links was then checked (28,320 postings). A link's posting number was guessed from the last long number in it, which on ADP is the company's id: 153 real jobs on ADP, Workday and Taleo were hidden as copies of others, and 361 repeated links were missed.
+
 ## What Changes
 
+- The posting number is read where each hiring system puts it, and one list's own repeats are joined.
 - Those title differences no longer make two jobs.
 - A Jobright job is also compared by its plain company name with the other lists' jobs, and seven more company names are paired.
 - A Jobright job a user works with takes the link of the one copy that fits, and keeps its id, application and documents. The unused copy closes.
