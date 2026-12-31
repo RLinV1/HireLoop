@@ -167,7 +167,7 @@ export function ExperienceChangesDialog({
           </DialogDescription>
         </DialogHeader>
         <div
-          className="max-h-[60dvh] overflow-y-auto"
+          className="max-h-[60dvh] overflow-y-auto overscroll-none"
           tabIndex={0}
           role="group"
           aria-label="Changes"

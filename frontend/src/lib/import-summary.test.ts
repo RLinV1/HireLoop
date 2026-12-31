@@ -61,6 +61,8 @@ const IMPORT = {
   found: 3,
   entries_added: 3,
   skills_added: 2,
+  entries_replaced: 0,
+  skills_replaced: 0,
   read_by: "parser" as const,
   uses_left: 1,
 };
