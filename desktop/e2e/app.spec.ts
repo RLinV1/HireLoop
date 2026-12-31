@@ -467,6 +467,7 @@ test("closing the window keeps the app in the tray, and opening it again brings 
   const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
   await expect.poll(windows).toBe(0);
+  await expect.poll(() => app.windows().length).toBe(0);
   await app.evaluate(({ app }) => {
     app.emit("second-instance", {}, [], "", null);
   });
