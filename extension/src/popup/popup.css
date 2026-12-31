@@ -80,8 +80,8 @@ a { color: var(--link); margin-right: 8px; }
 #copy-code, #open-link, #get-update { flex: none; margin: 0; }
 #new-version { padding-block: 10px; }
 #connect-ai { margin: 0; border-color: var(--brand); }
-#connect-ai h2, #email-notifications h2 { font-size: 14px; margin: 0; }
-#connect-ai .hint, #email-notifications .hint { margin: 2px 0 0; }
+#connect-ai h2 { font-size: 14px; margin: 0; }
+#connect-ai .hint { margin: 2px 0 0; }
 .ai-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .ai-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ai-row > button { flex: none; margin: 0; }

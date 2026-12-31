@@ -10,6 +10,7 @@ import {
   type GmailStatus,
 } from "@/lib/gmail-actions";
 
+import { useLeaveGuard } from "../unsaved-changes";
 import { GmailSwitch } from "./gmail-switch";
 
 export function GmailUpdates({
@@ -21,6 +22,7 @@ export function GmailUpdates({
 }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const leave = useLeaveGuard();
   if (!status.read_available && !status.read_replies) return null;
 
   const failed = (text: string | null) =>
@@ -28,11 +30,13 @@ export function GmailUpdates({
 
   function turnOn() {
     setMessage(null);
-    start(async () => {
-      const { url, error } = await startGmailOAuth("replies");
-      if (error || !url) return failed(error);
-      window.location.assign(url);
-    });
+    leave(() =>
+      start(async () => {
+        const { url, error } = await startGmailOAuth("replies");
+        if (error || !url) return failed(error);
+        window.location.assign(url);
+      }),
+    );
   }
 
   function turnOff() {

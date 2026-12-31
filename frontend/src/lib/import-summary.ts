@@ -1,4 +1,4 @@
-import type { HeaderFill, HeaderFillField, ImportResult } from "@/lib/bank-actions";
+import type { HeaderFill, HeaderFillField, ImportChanges, ImportResult } from "@/lib/bank-actions";
 
 function count(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
@@ -31,12 +31,29 @@ export function readingNote(reading: ReadBy): string {
   return why ? `Read by rules only, because ${why}.` : "Read by rules only.";
 }
 
+export function hasChanges(changes: ImportChanges | undefined): changes is ImportChanges {
+  return Boolean(
+    changes &&
+    (changes.entries.length || changes.skills_added.length || changes.skills_removed.length),
+  );
+}
+
+export function changesExisting(changes: ImportChanges | undefined): changes is ImportChanges {
+  return Boolean(
+    changes &&
+    (changes.skills_removed.length || changes.entries.some((entry) => entry.kind !== "added")),
+  );
+}
+
 /** What an import wrote into the experience bank, and who read it, for My
  *  Profile's upload note and intake's import card alike. */
 export function importSummary(result: ImportResult, filename: string | null): string {
   const from = filename ?? "your resume";
   const how = readingNote(result);
   if (result.found === 0) return `HireLoop couldn't find any entries in ${from}. ${how}`;
+  if (result.changes && !hasChanges(result.changes))
+    return `Everything in ${from} is already in your Experiences. ${how}`;
+  if (result.changes) return `Here is what ${from} changed in your Experiences. ${how}`;
   const added = [
     result.entries_added ? count(result.entries_added, "entry", "entries") : "",
     result.skills_added ? count(result.skills_added, "skill", "skills") : "",

@@ -6,7 +6,7 @@ import { latestResume } from "./saved-resume.ts";
 const upload = { id: "u1", original_filename: "maya.pdf", created_at: "2026-12-01T10:00:00Z" };
 const copy = {
   id: "b1",
-  name: "maya (Copy)",
+  name: "maya_2",
   job_posting_id: null,
   created_at: "2026-12-01T10:00:05Z",
 };
@@ -17,7 +17,7 @@ test("an account with no resume is asked for one", () => {
 
 test("the newest of the uploads and built resumes is the saved one", () => {
   assert.deepEqual(latestResume([upload], [copy]), {
-    name: "maya (Copy)",
+    name: "maya_2",
     made: { built_resume_id: "b1" },
   });
   const replaced = { ...upload, id: "u2", created_at: "2026-12-02T10:00:00Z" };
