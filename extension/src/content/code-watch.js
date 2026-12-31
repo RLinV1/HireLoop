@@ -30,7 +30,7 @@
   async function start() {
     if (state.run) state.run.end();
     let box = null;
-    let waiting = false;
+    let waiting = "";
     let looking = false;
     let lookTimer = null;
     let checkTimer = null;
@@ -41,7 +41,7 @@
     const live = () => state.run === run;
 
     function say(is, sender = "") {
-      waiting = is === "waiting";
+      waiting = is === "waiting" || is === "retrying" ? is : "";
       ask({ type: "codeStatus", state: is, sender });
     }
 
@@ -95,7 +95,11 @@
       check();
       if (!live() || !box) return;
       if (found.for_page === true && found.code) enter(found);
-      else schedule(found.wait || next - Date.now());
+      else {
+        const now = found.retry ? "retrying" : found.wait ? waiting : "waiting";
+        if (now !== waiting) say(now);
+        schedule(found.wait || next - Date.now());
+      }
     }
 
     function enter({ code: value, sender }) {

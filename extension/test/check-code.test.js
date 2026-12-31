@@ -474,6 +474,14 @@ test("the automatic wait shows for the panel's own tab, and not once it is over"
   assert.equal(line(), "", "a wait older than 2 minutes is over");
 });
 
+test("while the server fails, the panel says it is still looking and keeps a pressed code", async (t) => {
+  const p = await panel(t, { answer: () => HANDED });
+  await p.press();
+  await p.status(1, { state: "retrying", sender: "", at: Date.now() });
+  assert.equal(p.$("code-status").textContent, "Still looking for your code");
+  assert.equal(p.$("code-value").textContent, "482913");
+});
+
 test("the wait ending doesn't take the pressed code away", async (t) => {
   const p = await panel(t, { answer: () => HANDED, statuses: { 1: { state: "waiting", sender: "", at: Date.now() } } });
   await p.press();
