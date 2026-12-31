@@ -10,6 +10,7 @@ import { TextLink } from "@/components/ui/text-link";
 import {
   connectGmailWithPassword,
   disconnectGmail,
+  getGmailStatus,
   sendGmailTest,
   startGmailOAuth,
   updateGmailNotify,
@@ -25,6 +26,8 @@ import { GMAIL_SETUP_PROMPT } from "./gmail-setup";
 import { GmailUpdates } from "./gmail-updates";
 import { NoticeSwitch } from "./notice-switch";
 import { NOTICES } from "./notices";
+
+const REFRESH_MS = 5000;
 
 const DISCONNECTED: Omit<
   GmailStatus,
@@ -96,6 +99,15 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const leave = useLeaveGuard();
+
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const { status: next } = await getGmailStatus().catch(() => ({ status: null }));
+      if (next) setStatus(next);
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   if (!status) {
     return (

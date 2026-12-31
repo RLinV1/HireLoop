@@ -11,7 +11,7 @@
 // - spell-checks with the Mac's own checker only: on Windows and Linux,
 //   Electron's checker downloads its dictionaries from Google, so it is off.
 
-import { BrowserWindow, Menu, WebContentsView, session, shell, type Session as ElectronSession } from "electron";
+import { BrowserWindow, Menu, WebContentsView, dialog, session, shell, type Session as ElectronSession } from "electron";
 import { isMailLink, isWebAddress, sameSite } from "../core/web-address.ts";
 import { isProviderSignIn } from "../core/web-sign-in.ts";
 import type { FindQuery, Found, WebStatus } from "../shared/ipc.ts";
@@ -184,6 +184,17 @@ export class Website {
         address,
         message: `Your HireLoop website stopped working (${details.reason}). Press Open HireLoop to load it again.`,
       });
+    });
+    wc.on("will-prevent-unload", (e) => {
+      const answer = dialog.showMessageBoxSync(this.win, {
+        type: "question",
+        message: "Leave without saving?",
+        detail: "You have unsaved changes on this page.",
+        buttons: ["Leave", "Stay"],
+        defaultId: 1,
+        cancelId: 1,
+      });
+      if (answer === 0) e.preventDefault();
     });
     wc.on("did-finish-load", () => {
       if (this.view !== view) return;

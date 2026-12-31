@@ -17,8 +17,9 @@ None.
 ### Modified Capabilities
 
 - `website-navigation`: how Settings saves.
+- `auto-apply-settings`: Submit for Me waits for Save Changes.
 - `gmail-updates`: the link that opens Google for verification codes.
 
 ## Impact
 
-The website's Settings only. No API change and no migration.
+The website's Settings, and the Windows and Mac app, which now asks before a reload loses unsaved changes. No API change and no migration.

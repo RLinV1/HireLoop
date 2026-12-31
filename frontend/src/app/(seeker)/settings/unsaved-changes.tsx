@@ -1,5 +1,6 @@
 "use client";
 
+import { XIcon } from "@phosphor-icons/react/ssr";
 import {
   createContext,
   useContext,
@@ -13,6 +14,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { ConfirmButtons } from "@/components/ui/confirm-buttons";
+import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/cn";
 
 import { resetEntries, saveEntries, type UnsavedEntry } from "./unsaved-entries";
@@ -214,7 +216,7 @@ export function SaveBar() {
       >
         {asked.error ?? "You have unsaved changes."}
       </p>
-      <div className="flex shrink-0 justify-end gap-2">
+      <div className="flex shrink-0 justify-end gap-3">
         <Button variant="secondary" onClick={asked.discard} disabled={asked.busy}>
           Discard
         </Button>
@@ -240,25 +242,31 @@ export function SaveQuestion() {
         aria-modal="true"
         aria-labelledby={title}
         aria-describedby={line}
-        className="bg-panel border-border-surface rounded-card shadow-lift flex w-full max-w-sm flex-col gap-4 border p-5"
+        className="bg-panel border-border-surface shadow-lift relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl border"
       >
-        <div className="flex flex-col gap-1">
-          <h3 id={title} className="text-subtitle text-ink">
+        <IconButton
+          place="row"
+          label="Keep Editing"
+          onClick={asked.keep}
+          disabled={asked.busy}
+          className="absolute top-3 right-3"
+        >
+          <XIcon aria-hidden />
+        </IconButton>
+        <div className="flex flex-col gap-2 p-5 pr-14 sm:p-6 sm:pr-14">
+          <h3 id={title} className="text-title text-ink leading-tight">
             Save Your Changes?
           </h3>
           <p id={line} className="text-body text-ink-meta">
             You changed your settings and haven&apos;t saved them.
           </p>
+          {asked.error && (
+            <p role="alert" className="text-body text-danger">
+              {asked.error}
+            </p>
+          )}
         </div>
-        {asked.error && (
-          <p role="alert" className="text-note text-danger">
-            {asked.error}
-          </p>
-        )}
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" onClick={asked.keep} disabled={asked.busy}>
-            Keep Editing
-          </Button>
+        <div className="border-border-subtle bg-muted/50 flex justify-end gap-3 border-t px-5 py-4 sm:px-6">
           <Button variant="secondary" onClick={asked.discard} disabled={asked.busy}>
             Discard
           </Button>
