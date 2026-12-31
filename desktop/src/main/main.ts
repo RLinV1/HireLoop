@@ -53,10 +53,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
 } else {
   app.on("second-instance", (_e, argv) => {
     finishSignIn(argv);
-    if (!win) return;
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
+    if (app.isReady() && settings) openApp();
   });
   app.on("open-url", (e, url) => {
     e.preventDefault();
@@ -72,7 +69,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
 }
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin" || smoke) app.quit();
+  if (smoke || (process.platform !== "darwin" && !statusIcon?.inTray)) app.quit();
 });
 
 app.on("activate", () => {
@@ -115,6 +112,10 @@ async function start() {
     counts: readCounts,
     open: openApp,
     openAutoApply: () => void openAutoApply(),
+    back: () => {
+      const { phase, address } = website?.current ?? {};
+      if (phase === "failed" && address) website?.open(address);
+    },
     notify: () => settings.get().notify,
     setNotify: (on) => settings.update({ notify: on }),
     openAtLogin: () => {
@@ -162,7 +163,7 @@ function setLinuxOpenAtLogin(on: boolean) {
       return;
     }
     const image = process.env.APPIMAGE;
-    const entry = autostartEntry(image && path.isAbsolute(image) ? image : process.execPath);
+    const entry = autostartEntry(image && path.isAbsolute(image) ? image : process.execPath, [HIDDEN_ARG]);
     if (!entry) return;
     mkdirSync(path.dirname(file), { recursive: true });
     writeAtomic(file, entry);
@@ -171,11 +172,16 @@ function setLinuxOpenAtLogin(on: boolean) {
   }
 }
 
-/** On Windows the login start passes --hidden, so the app waits in the notification area. */
+/** On Windows and Linux the login start passes --hidden, so the app waits in the notification area; a Mac says so itself (startedAtLogin). */
 function loginOptions(): { args?: string[] } {
   return process.platform === "win32" ? { args: [HIDDEN_ARG] } : {};
 }
 const HIDDEN_ARG = "--hidden";
+
+function startedAtLogin(): boolean {
+  if (process.argv.includes(HIDDEN_ARG)) return true;
+  return process.platform === "darwin" && loginItems() && app.getLoginItemSettings().wasOpenedAtLogin;
+}
 
 /** Brings the window forward (making it again on a Mac where it was closed). */
 function openApp() {
@@ -272,14 +278,17 @@ function createWindow() {
   lockToAppPages(win.webContents);
   website = new Website(
     win,
-    (s: WebStatus) => win?.webContents.send(Channels.status, s),
+    (s: WebStatus) => {
+      win?.webContents.send(Channels.status, s);
+      if (s.phase === "failed") look();
+    },
     onMoved,
     (address) => void shell.openExternal(webSignIn.start(address)),
   );
-  // Started at login on Windows: the window waits until the tray icon opens it.
+  // Started at login: the window waits until the tray icon opens it.
   // With no server saved there is no tray icon (createTray waits for one), so
   // a hidden start would leave the app running with nothing on screen.
-  const startHidden = process.argv.includes(HIDDEN_ARG) && !shownOnce && !!settings.get().webAddress;
+  const startHidden = startedAtLogin() && !shownOnce && !!settings.get().webAddress;
   // Maximized when it was closed: maximized again (before showing, since that shows it on Windows).
   pendingMaximize = !!bounds && settings.get().maximized;
   win.once("ready-to-show", () => {
