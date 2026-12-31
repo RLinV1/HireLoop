@@ -36,6 +36,21 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
    (approve its waiting runs first); the push run that follows makes the
    release. Coding agents never merge or edit a release pull request.
 
+## The images each release publishes
+
+The Release workflow's `images` job builds `hireloop-api` and `hireloop-web` at
+the release's tag, on GitHub's own `amd64` and `arm64` machines, and pushes
+them to `ghcr.io/rlinv1`. `image-tags` then joins the two under `X.Y.Z` and
+`latest`. `selfhost/docker-compose.release.yml` names the current version, and
+Release Please raises it (the lines marked `x-release-please-version`).
+
+**Once, after the first release with images:** GitHub makes a new package
+private. Open each one from the profile's Packages tab, then Package settings >
+Change visibility > Public. Until then only the owner can download them.
+
+If one build fails, use "Re-run failed jobs" on that run. The live site does
+not use these images: its deploys build their own.
+
 ## Each change listed once
 
 Squash-merge every pull request. A pull request merged with "Create a merge
@@ -108,7 +123,8 @@ writes the same number into `package.json`, `frontend/package.json`,
 `extension/package-lock.json`, `extension/manifest.json`,
 `desktop/package.json` and `desktop/package-lock.json` (the list is
 `extra-files` in `release-please-config.json`; the desktop app shows it as
-its version). Never edit these by hand.
+its version). It also raises the marked lines in
+`selfhost/docker-compose.release.yml`. Never edit these by hand.
 `.github/workflows/versions.yml` runs `.github/scripts/check-version.mjs` on
 every pull request and push to `main`, and fails if any of them disagree; it
 also runs the release-notes tidy-up's tests. A new file that carries
