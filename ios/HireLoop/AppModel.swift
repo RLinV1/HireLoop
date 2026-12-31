@@ -30,7 +30,7 @@ final class AppModel {
     private(set) var statsLoading = false
     private(set) var statsError: String?
 
-    /// The Auto Apply tab's two switches (the website's Settings > Auto Apply), as `AutoApplyPanel` keeps them.
+    /// The Auto Apply tab's switches (the website's Settings > Auto Apply), as `AutoApplyPanel` keeps them.
     private(set) var autoApplyState = AutoApplyState()
     /// Nil until read.
     var autoApply: AutoApplySettings? { autoApplyState.settings }
@@ -188,7 +188,7 @@ final class AppModel {
         let client = try HireLoopAPI(baseAddress: address, sessions: store, onSignedOut: { [weak self] in
             Task { @MainActor in self?.sessionEnded() }
         })
-        logos = LogoCache { domain in await client.logo(domain: domain) }
+        logos = LogoCache { domain in try await client.logo(domain: domain) }
         return client
     }
 
@@ -384,7 +384,7 @@ final class AppModel {
         let request = statsReads.begin()
         Task {
             do {
-                let read = Stats.from(try await client.applications(applicantId: account.id))
+                let read = Stats.from(try await client.stages(applicantId: account.id))
                 if statsReads.isNewest(request) { stats = read }
             } catch {
                 guard statsReads.isNewest(request) else { return }
@@ -402,9 +402,9 @@ final class AppModel {
 
     /// Saves one switch (HireLoopCore/AutoApplyPanel.swift): it flips at once,
     /// goes back if the save fails, and a tap while one is saving sends nothing.
-    func setAutoApply(_ change: @escaping @Sendable (inout AutoApplySettings) -> Void) {
+    func setAutoApply(_ item: AutoApplySwitch, on: Bool) {
         guard !autoApplyPanel.state.saving, let source = autoApplySource() else { return }
-        Task { await autoApplyPanel.set(source, change) }
+        Task { await autoApplyPanel.set(source, item, on: on) }
     }
 
     private func autoApplySource() -> APIAutoApplySource? {

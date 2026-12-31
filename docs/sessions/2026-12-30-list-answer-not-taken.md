@@ -1,0 +1,3 @@
+- **Done:** a list button that still says Select One is no longer listed as filled (Raymond's report on M&T Bank's Workday, 2026-12-30).
+- **Cause:** `dropped` in `fill.js` skipped every element that is not a text box.
+- **Open:** why Workday ignored the first pick is not known. Tested on mock pages only. A degree list inside a Workday school panel is filled by `workday.js` and does not get this check.

@@ -178,6 +178,10 @@ Steps:
   Settings with an error, and nothing is linked (login CSRF). A nonce cookie
   was not used because the API and web app may sit on different hosts, so
   the web app cannot set a cookie the API's callback would receive.
+- The finish route puts only a short code in `?gmail_error=`, never text, so a
+  crafted link can't put its own sentence on Settings.
+  `frontend/src/lib/gmail-connect-errors.ts` turns the API's sentence into the
+  code and back; its test fails when `gmail.py` rewords one of them.
 - `frontend/src/app/(seeker)/settings/notifications/gmail-card.tsx` and
   `frontend/src/lib/gmail-actions.ts`: the Settings card.
 - Tests: `backend/tests/test_gmail.py` (no network: SMTP and HTTP are faked).

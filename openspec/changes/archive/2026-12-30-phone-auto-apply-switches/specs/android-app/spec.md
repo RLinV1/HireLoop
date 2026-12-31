@@ -1,0 +1,14 @@
+## MODIFIED Requirements
+
+### Requirement: The Auto Apply tab holds its settings and the statistics
+The Auto Apply tab SHALL show the switches of the website's Settings > Auto Apply (Submit for Me, Submit Without Review and Create Accounts for Me), with the website's words and as the server keeps them, and show the statistics under them. A change SHALL save at once and SHALL send only the switch that changed, so the server keeps every other setting.
+
+#### Scenario: Turning Submit for me off
+
+- **WHEN** the applicant turns off Submit for Me on the Auto Apply tab
+- **THEN** the server keeps it off, and every other setting stays as it was, one changed on the website a moment ago included
+
+#### Scenario: A server older than the settings
+
+- **WHEN** the signed-in server has no Auto Apply settings to read
+- **THEN** the swipe deck shows, and the tab bar reads Swipe, Auto Apply, Documents, Profile

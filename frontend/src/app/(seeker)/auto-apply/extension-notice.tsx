@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 
 import { buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { useAppMode } from "@/components/workit-app";
 import { EXTENSION_INSTALL_URL, extensionState } from "@/lib/autofill-extension";
 
 /**
@@ -25,13 +24,10 @@ import { EXTENSION_INSTALL_URL, extensionState } from "@/lib/autofill-extension"
  * Add to Chrome opens its Chrome Web Store page (`EXTENSION_INSTALL_URL`)
  * in a new tab: bordered, the notice's button for an action that goes
  * somewhere new (frontend/docs/design.md).
- *
- * Never in HireLoop Auto Apply's window (D36): the app fills the queue there.
  */
 export function ExtensionNotice({ className }: { className?: string }) {
   const installed = useExtensionInstalled();
-  const inApp = useAppMode() != null;
-  if (inApp || installed !== false) return null;
+  if (installed !== false) return null;
   return (
     <Notice
       Icon={GoogleChromeLogoIcon}

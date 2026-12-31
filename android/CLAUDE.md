@@ -75,7 +75,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   no application yet), queues with `POST /applicants/{id}/applications`,
   skips with `POST .../applications/{job_id}/pass`, and undoes with the
   matching `DELETE`s (`backend/app/routers/auto_apply.py`). Statistics are
-  worked out from `GET /applicants/{id}/applications` (every stage); there is
+  worked out from `GET /applicants/{id}/applications/stages` (every stage; a
+  server without it answers 422 and the app reads the full list); there is
   no stats route. A new count belongs in `core/Stats.kt` with a test.
 - **The web app's wording and grouping win.** Statistics counts a saved job
   as In progress, as the Tracker does
@@ -183,9 +184,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   and the company's letter are hidden; a "Why It Fits" line reads
   "Meets: ..." or "Doesn't meet: ...".
 - **Auto Apply's switches** (`core/AutoApplyPanel.kt`): one save at a
-  time (a second tap while one is on its way does nothing), each a read of
-  the server's settings and a save of the whole object with the one
-  change; a read that overlapped a save is dropped, so it can't flip a
+  time (a second tap while one is on its way does nothing), sending only
+  the switch that changed, since the server keeps the rest; a read that overlapped a save is dropped, so it can't flip a
   switch back, and so is a read that a newer read overtook (as iOS's);
   sign-out drops whatever is on its way.
 - **A rotation keeps the activity.** `MainActivity` handles size and
@@ -199,9 +199,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
 - **Four tabs, kept simple** (Raymond, 2026-12-23: "the bottom tabs should
   be how we go to different views", "simplicity is the best"): Swipe,
   Auto Apply, Documents, Profile, the same as on iOS. A new screen joins
-  one of them before it gets a fifth tab. Auto Apply's two switches save
-  through `AppViewModel.setAutoApply`, which reads the server's settings
-  first because its PUT takes the whole object.
+  one of them before it gets a fifth tab. Auto Apply's switches
+  (`AutoApplySwitch`) are the website's Settings > Auto Apply, word for word.
 - **Times are the phone's.** A posting's time with an offset counts on the
   phone's calendar (`JobFormat.posted`, `Stats`), never by its UTC date.
 - **Every web app screen is the website's, not a copy.** The Documents and
@@ -246,7 +245,8 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   answer up to the server's own 512 KB cap, and checks the domain against
   the server's `DOMAIN` pattern first. `Logos.kt` decodes it at most 192 px
   a side (and nothing claiming over 4096 x 4096 pixels) and keeps it, or
-  "none", in memory until sign-out. The tile is white in both themes, as
+  "none", in memory until sign-out; a load that failed (no connection, a
+  5xx) is asked again after a minute (`FailedLoads`). The tile is white in both themes, as
   the website's.
 - The app's colors are the web app's, light and dark
   (`frontend/src/shared-ui/tokens.css`, `frontend/src/app/theme-dark.css`):

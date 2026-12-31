@@ -155,6 +155,19 @@ export const monthLabels = (cells: Cell[], weeks: number) => {
   return out;
 };
 
+const WEEK_PX = 12;
+
+export const weeksThatFit = (width: number): number => Math.max(8, Math.floor(width / WEEK_PX));
+
+export const recentWeeks = (cells: Cell[], weeks: number, count: number) => {
+  const skip = weeks - count;
+  if (skip <= 0) return { cells, weeks };
+  return {
+    cells: cells.slice(skip * 7).map((cell) => ({ ...cell, week: cell.week - skip })),
+    weeks: count,
+  };
+};
+
 /** Box height in grid units. Empty days are thin slabs; the busiest day is
  *  about 7.6 cells tall. */
 export const barHeight = (count: number, max: number): number =>

@@ -73,6 +73,14 @@ _NAMES_AT = {
     ("corning incorporated", "corning.com"): "corning",
     ("barr engineering", "barr.com"): "barr",
     ("icf", "icf.com"): "icf international",
+    ("albertsons companies", "albertsonscompanies.com"): "albertsons",
+    ("dekalb county government", "dekalbcountyga.gov"): "dekalb county",
+    ("dollar tree stores", "dollartree.com"): "dollar tree",
+    ("icapital", "icapital.com"): "icapital network",
+    ("intermountain health", "intermountainhealthcare.org"): "intermountain healthcare",
+    ("securitas security services usa", "securitasinc.com"): "securitas",
+    ("teledyne technologies incorporated", "teledyne.com"): "teledyne",
+    ("varda space industries", "varda.com"): "varda space",
 }
 _TERM = re.compile(
     r"\b(?:summer|fall|autumn|winter|20[2-3]\d|spring(?= 20[2-3]\d))\b|(?<=\b20[2-3]\d )spring\b"

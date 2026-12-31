@@ -11,7 +11,7 @@ import java.time.DayOfWeek
 /** One week's applications, for the bar chart. `start` is that week's Monday. */
 data class WeekCount(val start: LocalDate, val applied: Int)
 
-/** The statistics screen, worked out from the applications list (every stage). */
+/** The statistics screen, worked out from the applications' stages (every stage). */
 data class Stats(
     val queued: Int,
     val needsYou: Int,
@@ -36,7 +36,7 @@ data class Stats(
 ) {
     companion object {
         fun from(
-            applications: List<Application>,
+            applications: List<StageRow>,
             today: LocalDate = LocalDate.now(),
             zone: ZoneId = ZoneId.systemDefault(),
             weekCount: Int = 8,

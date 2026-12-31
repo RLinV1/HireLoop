@@ -57,6 +57,16 @@ test("a company's fuller name in the page title is not the job title", () => {
   assert.equal(titleFrom("Scale Engineer", "Scale"), "Scale Engineer");
 });
 
+test("a job title keeps what follows its dash", () => {
+  const full = "Software Engineer - December 2026 Graduates";
+  for (const page of [full, `${full} @ Meow`, `${full} - Meow`, `Meow - ${full}`, `${full} | Meow`, `${full} at Meow`, `Meow | ${full} | Careers`]) {
+    assert.equal(titleFrom(page, "Meow"), full, page);
+  }
+  assert.equal(titleFrom("Analyst \u2013 Risk - Globex", "Globex"), "Analyst \u2013 Risk");
+  assert.equal(titleFrom("Backend Intern | New York | Initech", "Initech"), "Backend Intern");
+  assert.equal(guessJob({ url: PALANTIR_URL, pageTitle: PALANTIR }).title, "Backend Software Engineer - Application Development");
+});
+
 test("Lever's own heading is found on the posting and the apply page", () => {
   const pages = [
     '<div class="posting-headline"><h2>Backend Software Engineer - Application Development</h2></div>',

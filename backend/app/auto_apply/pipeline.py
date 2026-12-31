@@ -34,6 +34,7 @@ from app.auto_apply.queries import (
     fetch_open_apply_url,
     fetch_open_form_url,
     fetch_stage,
+    fetch_stages,  # noqa: F401 (re-exported)
     pass_application,
     queue_applications,
     queue_counts,  # noqa: F401 (re-exported)

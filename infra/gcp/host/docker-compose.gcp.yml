@@ -70,9 +70,6 @@ services:
       - 127.0.0.1:${WEB_HOST_PORT:-3000}:3000
     logging: *tagged
 
-  ollama:
-    profiles: ["local-ai"]
-
   mailpit:
     # Loopback only (read it over an IAP SSH port forward: README.md).
     ports: !override

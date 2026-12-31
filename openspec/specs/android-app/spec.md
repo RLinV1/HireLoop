@@ -228,7 +228,7 @@ The app SHALL draw with the website's dark palette when the phone is in dark mod
 
 ### Requirement: The deck's cards show the company's logo from the user's server
 
-A card SHALL show the company's logo when the user's HireLoop server keeps an icon for the company's website, and the company's first letter otherwise. The app SHALL fetch logos only from the user's own server, without the session's token.
+A card SHALL show the company's logo when the user's HireLoop server keeps an icon for the company's website, and the company's first letter otherwise. The app SHALL fetch logos only from the user's own server, without the session's token, and SHALL ask again after a minute for a logo whose load failed.
 
 #### Scenario: A company the server has an icon for
 
@@ -239,6 +239,11 @@ A card SHALL show the company's logo when the user's HireLoop server keeps an ic
 
 - **WHEN** the company has no website, or the server has no icon for it
 - **THEN** the card shows the company's first letter
+
+#### Scenario: A short drop in the connection
+
+- **WHEN** a logo's request fails because the connection dropped, and a card for that company shows more than a minute later
+- **THEN** the app asks for the logo again
 
 ### Requirement: An Android card names the posting's site
 
@@ -264,13 +269,12 @@ The signed-in app SHALL open on Swipe and SHALL have four bottom tabs, in this o
 - **THEN** the swipe deck shows with no tab pressed, and the four tabs are under it
 
 ### Requirement: The Auto Apply tab holds its settings and the statistics
-
-The Auto Apply tab SHALL show Submit for me as the server keeps it, save a change at once over the server's current settings, and show the statistics under it.
+The Auto Apply tab SHALL show the switches of the website's Settings > Auto Apply (Submit for Me, Submit Without Review and Create Accounts for Me), with the website's words and as the server keeps them, and show the statistics under them. A change SHALL save at once and SHALL send only the switch that changed, so the server keeps every other setting.
 
 #### Scenario: Turning Submit for me off
 
-- **WHEN** the applicant turns off Submit for me on the Auto Apply tab
-- **THEN** the server keeps it off, and the website's Swipe choice stays as it was
+- **WHEN** the applicant turns off Submit for Me on the Auto Apply tab
+- **THEN** the server keeps it off, and every other setting stays as it was, one changed on the website a moment ago included
 
 #### Scenario: A server older than the settings
 

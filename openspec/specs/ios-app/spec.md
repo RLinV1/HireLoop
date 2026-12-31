@@ -108,6 +108,13 @@ The app SHALL accept an `https://` address anywhere and an `http://` address onl
 - **WHEN** the app starts signed in and the server can't be reached
 - **THEN** it shows a Try again screen and keeps the session, instead of asking for the password again
 
+### Requirement: iOS reads the statistics only for their own tab
+A swipe or an Undo SHALL NOT read the applications again while the Auto Apply tab is out of sight. Opening the tab SHALL read them.
+
+#### Scenario: Ten right swipes on iOS
+- **WHEN** the applicant queues ten jobs and then opens the Auto Apply tab
+- **THEN** the app reads the applications once, for the tab
+
 ### Requirement: Filters narrow the deck
 
 The Swipe tab SHALL offer the Jobs page's filters. A filter that takes its choices from the server SHALL list what the user's server lists, and a chosen value SHALL stay on screen to turn off even when the server no longer lists it. Salary SHALL offer a minimum and a maximum. Within a group any choice SHALL match and groups SHALL combine. A new choice SHALL deal a new deck, and the choices SHALL be kept between launches.
@@ -157,7 +164,7 @@ The iOS app SHALL draw in the web app's light palette when the phone is light an
 
 ### Requirement: The iOS deck's cards show the company's logo from the user's server
 
-A card in the iOS app SHALL show the company's logo when the user's HireLoop server keeps a bitmap icon for the company's website, and the company's first letter otherwise. The app SHALL fetch logos only from the user's own server, without the session's token, and SHALL ask for each company's logo at most once per session.
+A card in the iOS app SHALL show the company's logo when the user's HireLoop server keeps a bitmap icon for the company's website, and the company's first letter otherwise. The app SHALL fetch logos only from the user's own server, without the session's token, SHALL ask only once per session for a logo it got or that does not exist, and SHALL ask again after a minute for one whose load failed.
 
 #### Scenario: A company the server has an icon for
 
@@ -173,6 +180,11 @@ A card in the iOS app SHALL show the company's logo when the user's HireLoop ser
 
 - **WHEN** the app asks the server for a company's logo
 - **THEN** the request has no Authorization header
+
+#### Scenario: A short drop in the connection on iOS
+
+- **WHEN** a logo's request fails because the connection dropped, and a card for that company shows more than a minute later
+- **THEN** the app asks for the logo again
 
 ### Requirement: An iOS card names the posting's site
 
@@ -198,13 +210,12 @@ The signed-in iOS app SHALL open on Swipe and SHALL have four tabs, in this orde
 - **THEN** the swipe deck shows, and the tab bar reads Swipe, Auto Apply, Documents, Profile
 
 ### Requirement: The iOS Auto Apply tab holds its settings and the statistics
-
-The Auto Apply tab SHALL show Submit for me as the server keeps it, save a change at once over the server's current settings, and show the statistics under it.
+The Auto Apply tab SHALL show the switches of the website's Settings > Auto Apply (Submit for Me, Submit Without Review and Create Accounts for Me), with the website's words and as the server keeps them, and show the statistics under them. A change SHALL save at once and SHALL send only the switch that changed, so the server keeps every other setting.
 
 #### Scenario: Turning Submit for me off on iOS
 
-- **WHEN** the applicant turns off Submit for me on the Auto Apply tab
-- **THEN** the server keeps it off, and the website's Swipe choice stays as it was
+- **WHEN** the applicant turns off Submit for Me on the Auto Apply tab
+- **THEN** the server keeps it off, and every other setting stays as it was, one changed on the website a moment ago included
 
 #### Scenario: A server older than the settings
 
@@ -370,17 +381,16 @@ The iOS app SHALL keep the unsent swipes and saved Undo, with the account and se
 - **THEN** the swipes are moved to the Keychain and removed from the settings, and the next sign-in to that account still sends them
 
 ### Requirement: The iOS Auto Apply settings read with missing keys
-
-The iOS app SHALL read the Auto Apply settings even when the server leaves a key out, taking the same defaults as the Android app and the website: Submit for me on, Tick terms on, Swipe off.
+The iOS app SHALL read the Auto Apply settings even when the server leaves a key out, taking the same defaults as the Android app and the website: Submit for Me on, Submit Without Review off, Create Accounts for Me on.
 
 #### Scenario: An older server
 
-- **WHEN** the server's answer has no `tick_terms` or `swipe_deck` key
+- **WHEN** the server's answer has no `submit_without_review` or `create_account_for_me` key
 - **THEN** the Auto Apply tab shows the switches with those defaults instead of failing
 
-### Requirement: iOS reads the statistics only for their own tab
-A swipe or an Undo SHALL NOT read the applications again while the Auto Apply tab is out of sight. Opening the tab SHALL read them.
+### Requirement: The iOS deck respects Reduce Motion
+With the phone's Reduce Motion on, a card that is queued or skipped SHALL leave the deck with no throw and no rotation of its own.
 
-#### Scenario: Ten right swipes on iOS
-- **WHEN** the applicant queues ten jobs and then opens the Auto Apply tab
-- **THEN** the app reads the applications once, for the tab
+#### Scenario: A button press with Reduce Motion on
+- **WHEN** Reduce Motion is on and the applicant presses Queue
+- **THEN** the next card shows at once and the job is queued

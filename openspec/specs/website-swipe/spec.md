@@ -68,3 +68,10 @@ On a phone the card SHALL show the title and company beside the logo, so the pay
 #### Scenario: A small phone
 - **WHEN** a card with pay, six facts and two short reasons shows on a 375 by 667 screen
 - **THEN** all of them are in view
+
+### Requirement: Swipe shows its shape while matches load
+The Swipe page SHALL show a placeholder in its card's shape until the matches arrive, and SHALL say to a screen reader that matches are loading.
+
+#### Scenario: Slow match scoring
+- **WHEN** a student opens Swipe and the matches are still being scored
+- **THEN** the page shows the placeholder at once, and the first match replaces it

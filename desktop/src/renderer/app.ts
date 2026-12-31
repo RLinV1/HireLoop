@@ -47,8 +47,17 @@ function connectForm(state: AppState): HTMLElement {
     h("div", { class: "hint", id: "address-hint" }, "Where you open HireLoop in your browser."),
     address,
     error,
-    submit,
+    h("div", { class: "actions" }, submit),
   );
+  const saved = state.address;
+  if (state.status.phase === "failed" && saved) {
+    const again = h("button", { class: "btn quiet", type: "button", id: "try-again" }, "Try Again");
+    again.addEventListener("click", () => {
+      address.value = saved;
+      form.requestSubmit();
+    });
+    submit.after(again);
+  }
   if (!state.sessionKept) {
     form.append(
       h(

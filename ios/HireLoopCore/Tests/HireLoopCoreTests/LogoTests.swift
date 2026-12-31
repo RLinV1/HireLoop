@@ -23,7 +23,7 @@ final class LogoTests: XCTestCase {
         let t = FakeTransport()
         let client = try api(t)
         for bad in ["../autofill/config", "acme", "acme.com/x", "acme.com?x=1", "-acme.com", "acme-.com", "a..com", "ACME .com", "", nil] as [String?] {
-            let logo = await client.logo(domain: bad)
+            let logo = try await client.logo(domain: bad)
             XCTAssertNil(logo, bad ?? "nil")
         }
         XCTAssertEqual(t.requests.count, 0)
@@ -44,6 +44,45 @@ final class LogoTests: XCTestCase {
             let logo = try await api(t).logo(domain: "acme.com")
             XCTAssertNil(logo)
         }
+    }
+
+    func testALogoTheServerCouldntSendIsAFailureNotNone() async throws {
+        for status in [429, 503] {
+            let t = FakeTransport()
+            t.on("GET", "/company-logos/acme.com", status: status, data: Data())
+            do {
+                _ = try await api(t).logo(domain: "acme.com")
+                XCTFail("\(status) is a failure")
+            } catch let e as ApiError {
+                XCTAssertEqual(e.status, status)
+            }
+        }
+        let t = FakeTransport()
+        t.on("GET", "/company-logos/acme.com") { _ in throw Offline() }
+        do {
+            _ = try await api(t).logo(domain: "acme.com")
+            XCTFail("no connection is a failure")
+        } catch is Offline {}
+    }
+
+    func testAFailedLoadIsAskedAgainAfterAMinute() async {
+        let asked = LockedList()
+        let clock = LockedClock()
+        let cache = LogoCache(now: { clock.now }) { domain in
+            asked.add(domain)
+            if asked.items.count == 1 { throw Offline() }
+            return Self.png
+        }
+        let failed = await cache.logo("acme.com")
+        clock.move(59)
+        let resting = await cache.logo("acme.com")
+        XCTAssertNil(failed)
+        XCTAssertNil(resting)
+        XCTAssertEqual(asked.items.count, 1)
+        clock.move(1)
+        let back = await cache.logo("acme.com")
+        XCTAssertEqual(back, Self.png)
+        XCTAssertEqual(asked.items.count, 2)
     }
 
     func testTheBitmapTypesTheServerKeeps() {
@@ -82,6 +121,13 @@ final class LogoTests: XCTestCase {
         let count = await cache.count
         XCTAssertEqual(count, 2)
     }
+}
+
+final class LockedClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var time = Date(timeIntervalSince1970: 1_000)
+    func move(_ seconds: TimeInterval) { lock.withLock { time += seconds } }
+    var now: Date { lock.withLock { time } }
 }
 
 final class LockedList: @unchecked Sendable {
