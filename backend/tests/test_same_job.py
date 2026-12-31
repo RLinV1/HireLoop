@@ -166,6 +166,38 @@ def test_names_that_only_share_a_word_stay_apart(one, other):
     assert company_key(one) != company_key(other)
 
 
+@pytest.mark.parametrize(("token", "listed"), [
+    ("boydcorp.wd12/boyd_careers", [("Boyd", "boydcorp.com"), ("Boyd Corporation", "boydcorp.com")]),
+    ("boydgroup.wd1/boydcareers", [
+        ("Boyd Group Services Inc.", "boydgroup.com"), ("The Boyd Group", "boydgroup.com"), ("Boyd Group", None),
+        ("Boyd", "boydgroup.com"), ("Gerber Collision & Glass", "gerbercollision.com"),
+    ]),
+    ("ontic", [("Ontic", "ontic.co"), ("Ontic", "ontic.ai"), ("Ontic Technologies", None)]),
+    ("ontic.wd103/onticcareers", [("Ontic", "ontic.com")]),
+    ("ashby/roadrunner", [("Roadrunner", "roadrunner.ai")]),
+    ("greenhouse/roadrunner", [("RoadRunner", "roadrunnerwm.com"), ("RoadRunner Recycling Inc.", None)]),
+    ("rrts.wd1/careers", [("Roadrunner", "rrts.com"), ("Roadrunner Freight", None)]),
+    ("brunswick.wd1/search", [("Brunswick Corporation", "brunswick.com"), ("Brunswick", None)]),
+    ("brunswickgroup", [("Brunswick Group", None), ("Brunswick", "brunswickgroup.com")]),
+    ("careers.andersen.com", [("Andersen", "andersen.com")]),
+    ("andersen.wd12/andersen_external_career_site", [
+        ("Andersen Corporation", None), ("Andersen Corp.", None), ("Andersen", "andersenwindows.com"),
+    ]),
+    ("brainco", [("Brain Co.", "brain.co"), ("Brain", "brain.co")]),
+    ("braincorporation", [("Brain Corp", None), ("Brain Corporation", None), ("Brain", "braincorp.com")]),
+    ("greenhouse/figure", [("Figure", "figure.com"), ("Figure Lending", None)]),
+    ("figureai", [("Figure", "figure.ai")]),
+    ("foxfactory.wd1/fox", [("Fox Factory", "ridefox.com")]),
+    ("fox.wd1/domestic", [("Fox Corporation", "foxcorporation.com")]),
+])
+def test_companies_that_share_a_name_match_only_their_own_board(token, listed):
+    boards = {f"{board['ats']}/{board['token']}": company_key(board["company"]) for board in _load_csv(BOARDS_CSV)}
+    own = [name for name in boards if name == token or name.partition("/")[2] == token]
+    assert len(own) == 1
+    for company, website in listed:
+        assert [name for name, key in boards.items() if key == company_key(company, website)] == own
+
+
 def test_the_two_authentics_have_their_own_names():
     names = {board["token"]: board["company"] for board in _load_csv(BOARDS_CSV)}
     assert company_key(names["authenticbrandsgroup"]) != company_key(names["authenticinsurance"])
