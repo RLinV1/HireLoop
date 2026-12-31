@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  type AdminActions,
   type AdminCounts,
   type AdminQuery,
   type AdminStats,
@@ -27,6 +28,10 @@ export function getAdminUsers({ q, page, tab }: AdminQuery): Promise<Read<AdminU
   if (q) params.set("q", q);
   if (tab === "admins") params.set("admins", "true");
   return readAdmin(`/admin/users?${params}`);
+}
+
+export function getAdminActions({ page }: AdminQuery): Promise<Read<AdminActions>> {
+  return readAdmin(`/admin/actions?page=${page}`);
 }
 
 export function getWaitlist({ status, page }: AdminQuery): Promise<Read<WaitlistPage>> {
