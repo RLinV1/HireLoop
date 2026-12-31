@@ -8,9 +8,9 @@ does the applying. Four tabs at the bottom:
   at a time, best first. Swipe right (or press the check) to add the job to
   your auto-apply queue. Swipe left (or press the cross) to skip it, so it
   never comes back. **Undo** takes back the last swipe.
-- **Auto Apply**: **Submit for me**, the same
-  setting as the website's Settings > Auto Apply (on until you turn
-  it off), then your statistics: how many jobs you applied to (and in the
+- **Auto Apply**: the two switches of the website's Settings >
+  Auto Apply (**Auto Apply**, off until you agree to what it does, and **Submit
+  for Me**, on until you turn it off), then your statistics: how many jobs you applied to (and in the
   last 7 days), what is in the queue, how many heard back, your interview
   rate, a chart of applications per week and where every application stands.
 - **Documents**: the website's Resumes and Cover Letters pages.
@@ -24,8 +24,8 @@ Files the website makes, like a resume PDF, are saved to Downloads.
 
 The app never fills an application itself. Queued jobs are filled by the
 HireLoop extension on your computer (Auto Apply in the web app, or the side
-panel). With **Submit for me** on, the extension submits the forms it fills
-completely; any form with a CAPTCHA, an account to make or a question it
+panel). It runs only after you allow Auto Apply. With **Submit for
+Me** on, the extension submits them; any form with a CAPTCHA or a question it
 couldn't answer waits for you there.
 
 Only jobs that auto apply can fill are dealt (the same matches the web app's

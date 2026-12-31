@@ -141,6 +141,9 @@ when the screens change.
   lands before the switches redraw as disabled); a read that overlapped a
   save, or that a newer read overtook, is dropped; `clear()` at sign-out
   drops a save or read still on its way.
+- **Turning Auto Apply on asks first** (`AutoApplyPermission`): the same list the
+  website shows. Nothing is saved until the person agrees. Change its words with
+  `frontend/src/app/(seeker)/auto-apply/permission.tsx`.
 - **Reduce Motion:** a swiped card is removed with no throw (`SwipeableCard`).
   Android needs no code for it: Compose reads the phone's animation setting,
   and with animations removed the throw takes no time.

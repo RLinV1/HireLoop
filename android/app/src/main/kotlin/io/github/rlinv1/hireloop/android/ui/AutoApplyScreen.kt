@@ -83,7 +83,13 @@ fun AutoApplyScreen(model: AppViewModel) {
                         line = switch.line,
                         on = settings.isOn(switch),
                         enabled = !state.saving,
-                    ) { on -> if (switch == AutoApplySwitch.ENABLED && on) asking = true else model.setAutoApply(switch, on) }
+                    ) { on ->
+                        if (switch == AutoApplySwitch.ENABLED && on) {
+                            asking = true
+                        } else {
+                            model.setAutoApply(switch, on)
+                        }
+                    }
                 }
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }

@@ -201,6 +201,9 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   Auto Apply, Documents, Profile, the same as on iOS. A new screen joins
   one of them before it gets a fifth tab. Auto Apply's switches
   (`AutoApplySwitch`) are the website's Settings > Auto Apply, word for word.
+- **Turning Auto Apply on asks first** (`AutoApplyPermission`): the same list the
+  website shows. Nothing is saved until the person agrees. Change its words with
+  `frontend/src/app/(seeker)/auto-apply/permission.tsx`.
 - **Times are the phone's.** A posting's time with an offset counts on the
   phone's calendar (`JobFormat.posted`, `Stats`), never by its UTC date.
 - **Every web app screen is the website's, not a copy.** The Documents and

@@ -12,7 +12,7 @@
 // nothing left for the applicant, the form's one final Submit is pressed
 // for them. Never on a page with a bot check, a password box (an account
 // form), a Workday form (several steps), or more or fewer than one final
-// Submit. Submit Without Review (off until the person turns it on) also
+// Submit. Auto Apply, which the person allows first, also
 // presses a Workday step's Save and Continue once, and Workday's Submit.
 // The presses in this file are the only clicks in src/ outside fill.js's
 // safeClick (test/never-submit.test.js).
