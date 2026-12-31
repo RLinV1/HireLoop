@@ -40,7 +40,7 @@ import { savePreferences } from "./actions";
 import { ClaudeStep, useClaudeConnected } from "./claude-step";
 import { changeDraft, changeUpload, draftOf, onboardingDraft } from "./draft";
 import { LinkFields, LINKS, LocationField, NO_CONTACT, type Contact } from "./contact-fields";
-import { CAN_INSTALL, ExtensionStep, useExtensionState } from "./extension-step";
+import { ExtensionStep, useExtensionState, useInstallUrl } from "./extension-step";
 import { nextPracticeTab, practiceDone, PracticeStep, usePracticeStatus } from "./practice-step";
 import { PreviewPanel } from "./preview-panel";
 import { APPLICATION_PAGES, ApplicationPanel } from "./application-panel";
@@ -423,6 +423,7 @@ export function OnboardingForm({
   const [error, setError] = useState<string | null>(null);
 
   const extension = useExtensionState(step === EXTENSION);
+  const installUrl = useInstallUrl();
   const claude = useClaudeConnected(step === CLAUDE);
   const practice = usePracticeStatus(step === PRACTICE);
   const done = practiceDone(practice);
@@ -831,7 +832,7 @@ export function OnboardingForm({
   // Where the forward button can never turn on here, the skip is the main
   // button in its place.
   const skipClaude = page === "Claude" && claude !== true;
-  const skipSetup = page === "Extension" && !CAN_INSTALL && extension?.installed !== true;
+  const skipSetup = page === "Extension" && !installUrl && extension?.installed !== true;
   const skipIsMain = skipClaude || skipSetup;
 
   /** The page's skip beside the forward button, or null (`skipPage` runs it). */

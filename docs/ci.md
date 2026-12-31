@@ -185,7 +185,9 @@ It starts HireLoop the way a new user does (`README.md`):
    `.env.example`.
 2. `docker compose config` checks the Compose file, and `docker compose build`
    builds the api and web images. Before the build it validates both live
-   hosts' Caddyfiles, which no other check reads before a deploy.
+   hosts' Caddyfiles, which no other check reads before a deploy, and the
+   Compose file for a release's own images. The web image is built with no
+   settings, as a release's is; the smoke test checks that they reach the pages.
 3. `docker compose up -d --wait` starts every service and waits for each health
    check. Ollama and the monitoring sit behind Compose profiles, so they are
    left out.

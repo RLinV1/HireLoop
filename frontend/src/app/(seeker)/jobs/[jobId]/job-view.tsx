@@ -224,8 +224,7 @@ export function TailorLink({ jobId, tailored }: { jobId: string; tailored: boole
 }
 
 /** The job card's bare glyphs, at its top right, in the compact card's order:
- *  Ask Scout, then Not Interested on the job's own page (inert, as on the compact
- *  card) and Save. gap-4 clears each glyph's tap area. */
+ *  Ask Scout, then Not Interested on the job's own page and Save. gap-4 clears each glyph's tap area. */
 export function JobCardActions({
   view,
   job,
@@ -238,7 +237,7 @@ export function JobCardActions({
   return (
     <div className="flex items-center gap-4">
       <AskScoutButton id={job.id} title={job.title} company={job.company} quiet />
-      {notInterested && <NotInterestedButton title={job.title} quiet />}
+      {notInterested && <NotInterestedButton jobId={job.id} title={job.title} stage={view.stage} />}
       <SaveJobButton jobId={job.id} title={job.title} stage={view.stage} quiet />
       <JobMoreMenu
         jobId={job.id}

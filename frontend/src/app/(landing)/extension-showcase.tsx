@@ -2,7 +2,6 @@ import { CheckIcon, FileTextIcon } from "@phosphor-icons/react/ssr";
 import Image from "next/image";
 import type { ReactNode } from "react";
 
-import { EXTENSION_INSTALL_URL } from "@/lib/autofill-extension";
 import { cn } from "@/lib/cn";
 
 import { SecondaryButton } from "./buttons";
@@ -32,7 +31,7 @@ export function ExtensionSection() {
           <p className="text-ink-muted mt-4 text-pretty">
             One shortcut fills it. Auto Apply submits the queued ones it can finish.
           </p>
-          <SecondaryButton href={EXTENSION_INSTALL_URL} className="mt-6">
+          <SecondaryButton href="/extension-setup" className="mt-6">
             Add to Chrome
           </SecondaryButton>
         </div>

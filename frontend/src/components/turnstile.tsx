@@ -6,8 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDark } from "@/components/theme-menu";
 import { cn } from "@/lib/cn";
 import { type TurnstileAction } from "@/lib/turnstile-answer";
-
-const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+import { usePublicSetting } from "@/lib/use-public-setting";
 
 /**
  * Cloudflare Turnstile widget. Renders a managed challenge and calls back
@@ -36,15 +35,16 @@ export function Turnstile({
   resetKey?: unknown;
   quiet?: boolean;
 }) {
+  const siteKey = usePublicSetting("NEXT_PUBLIC_TURNSTILE_SITE_KEY");
   const dark = useDark();
   const [shown, setShown] = useState(!quiet);
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
 
   const render = useCallback(() => {
-    if (!SITE_KEY || !containerRef.current || widgetIdRef.current != null) return;
+    if (!siteKey || !containerRef.current || widgetIdRef.current != null) return;
     widgetIdRef.current = window.turnstile.render(containerRef.current, {
-      sitekey: SITE_KEY,
+      sitekey: siteKey,
       action,
       theme: dark ? "dark" : "light",
       size: "flexible",
@@ -60,7 +60,7 @@ export function Turnstile({
         void token;
       },
     });
-  }, [action, dark, form, quiet]);
+  }, [action, dark, form, quiet, siteKey]);
 
   useEffect(() => {
     // If the script loaded before this component mounted.
@@ -82,7 +82,7 @@ export function Turnstile({
     if (widgetIdRef.current != null) window.turnstile.reset(widgetIdRef.current);
   }, [resetKey]);
 
-  if (!SITE_KEY) return null;
+  if (!siteKey) return null;
 
   return (
     <>
