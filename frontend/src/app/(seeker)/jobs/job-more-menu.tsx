@@ -39,9 +39,8 @@ import { useHideCompany } from "./use-hide-company";
  * KAN-818 this one drew larger rows with grey glyphs.
  *
  * Not here yet: Report This Job Posting, which needs somewhere to store a
- * report (a table and an endpoint), and Hide This Job, which waits on
- * Not Interested being stored (NOT_INTERESTED_LIVE). A menu row that does
- * nothing is a dead button.
+ * report (a table and an endpoint). A menu row that does nothing is a dead
+ * button.
  *
  * The trigger is a bare glyph (IconButton's `glyph` look, with its "More
  * actions" tooltip): it sits on a white card or header, and a circle with

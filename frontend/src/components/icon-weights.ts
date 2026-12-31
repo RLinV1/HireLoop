@@ -41,6 +41,7 @@ export const ICON_WEIGHTS = {
     "HandPointing",
     "Heartbeat",
     "Pause",
+    "Prohibit",
     "Pulse",
     "Star",
     "Warning",
