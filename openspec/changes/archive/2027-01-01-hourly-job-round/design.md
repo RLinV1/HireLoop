@@ -10,9 +10,9 @@ Read from a home computer with the scraper's own pacing and no database. Boards 
 | Busy boards on systems with no time cap | 131 | 1,211 | 368 s, one hiring system after another |
 | of which SuccessFactors | 45 | 1,074 | 234 s |
 | Busy Oracle and BrassRing boards | 46 | 363 | 253 s |
-| Busy Workday boards | 36 | not measured | 12 minutes at most (`budget_s`) |
+| Busy Workday boards, asked once | 36 | 375 | 259 s: 11 read, 24 refused, 1 closed to bots |
 
-Without Workday that is about 1,750 requests and 11 minutes; with it, 23 minutes at most.
+Together about 2,100 requests and 15 minutes. Workday may take up to 12 minutes (`budget_s`), so 23 at most. The snapshot reaches only part of Workday, and its 36 busy boards were all early in the alphabet, so a stack that has read more of Workday has more of them.
 
 Three days picks 213 boards, 7 days 298 and 14 days 608, of 5,434.
 
