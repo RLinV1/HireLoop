@@ -301,11 +301,12 @@ Test: "data still on its way when the applicant signs out is never kept".
 - **Secrets:** gitleaks on the commits each pull request or push adds. It
   fails the run.
 - **Python dependencies:** `pip-audit` against the backend's lockfile (the
-  API image's packages). Reports only.
+  API image's packages). Required on `main`.
 - **Node dependencies:** `npm audit --omit=dev --audit-level=high` in
-  `frontend/` and `extension/`. Reports only.
+  `frontend/` and `extension/`, required on `main`, and every package in
+  `desktop/`, which only reports.
 - **Infra config:** `trivy config` on `infra/aws` and `infra/gcp`, plus
-  `terraform fmt` and `validate`. Trivy reports only.
+  `terraform fmt` and `validate`. Trivy is required on `main`.
 - **Extension:** the store zip builds in CI (`scripts/package.mjs`), which
   refuses remote code.
 

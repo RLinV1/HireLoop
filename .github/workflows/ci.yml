@@ -14,11 +14,12 @@ name: CI
 # lists every job and how to run the same check locally.
 #
 # Security jobs: gitleaks fails the run (a leaked secret must never merge).
-# The dependency audits and the Trivy scan only report (continue-on-error),
-# because one advisory published against an existing dependency would
-# otherwise block every pull request, including unrelated ones, until
-# someone upgrades. Their job shows red with the findings; the run stays
-# green.
+# The dependency audits and the Trivy scan keep the run green
+# (continue-on-error), but main requires their jobs (the desktop npm audit
+# aside), so a red one still blocks every merge. One new advisory with no fix
+# can do that to unrelated pull requests. The way out is a short skip: each
+# audit's SKIP_UNTIL, or infra/*/.trivyignore for Trivy. docs/ci.md, "Skipping
+# one advisory for a while".
 
 on:
   pull_request:
@@ -355,7 +356,7 @@ jobs:
     name: Audit Python dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Reports only: see the note at the top of this file.
+    # Required on main: see the note at the top of this file.
     continue-on-error: true
     defaults:
       run:
@@ -404,7 +405,7 @@ jobs:
     name: Audit npm dependencies (${{ matrix.dir }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Reports only: see the note at the top of this file.
+    # Required on main: see the note at the top of this file.
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -432,13 +433,19 @@ jobs:
           node-version-file: .nvmrc
       - name: npm audit
         # Reads package-lock.json; nothing is installed.
-        run: npm audit --audit-level=high ${{ matrix.omit }}
+        #
+        # SKIP_UNTIL: advisories skipped for a while, as GHSA-id=last-day
+        # (UTC), with the same rules as pip-audit's above. Give each one's
+        # reason here. None today.
+        env:
+          SKIP_UNTIL: ""
+        run: node ../.github/scripts/npm-audit.mjs ${{ matrix.omit }}
 
   trivy:
     name: Trivy config scan (infra)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Reports only: see the note at the top of this file. Findings accepted
+    # Required on main: see the note at the top of this file. Findings accepted
     # by design are listed, with reasons, in infra/*/.trivyignore.
     continue-on-error: true
     steps:

@@ -16,7 +16,7 @@ each one yourself.
 | Android | the app's `core` unit tests, a debug APK, kept as the run's artifact, and a release build checked to be one Android can't debug, signed and kept as an artifact on `main` once the key is in the secrets (`.github/workflows/android.yml`, only when `android/` changes) | `android/CLAUDE.md` |
 | Compose stack | both Docker images build, the whole stack starts and is healthy, the smoke test, the extension end to end | below |
 | Terraform | `fmt` and `validate` for `infra/` | `terraform fmt -check -recursive infra`, then in each of `infra/aws`, `infra/aws/bootstrap`, `infra/gcp` and `infra/gcp/bootstrap`: `terraform init -backend=false && terraform validate` |
-| Secrets, audits, Trivy | gitleaks (blocks); dependency audits (`frontend` and `extension` without dev tools, `desktop` with them, since Electron and electron-builder are what its installers are built from; Python) and the Terraform config scan (report only) | the comments in `ci.yml` |
+| Secrets, audits, Trivy | gitleaks (blocks); dependency audits (`frontend` and `extension` without dev tools, `desktop` with them, since Electron and electron-builder are what its installers are built from; Python) and the Terraform config scan (required on `main`, except `desktop`'s audit; see "Skipping one advisory for a while") | the comments in `ci.yml` |
 
 ## Other workflows
 
@@ -259,11 +259,14 @@ them off on a machine that has none.
 
 ## Skipping one advisory for a while
 
-The Python audit (`pip-audit`) is a required check on `main`, so a new
-advisory against a dependency with no fixed release blocks every pull
-request. The pip-audit step's `SKIP_UNTIL` takes `id=last-day` entries: each
-advisory is skipped through that day (UTC) and fails the audit again after
-it, with a warning in the log. The comment above it says why each one is
-there. Add one only on the owner's call, keep it short, and remove it when
+The Python audit (`pip-audit`) and the npm audits of `frontend` and
+`extension` are required checks on `main`, so a new advisory against a
+dependency with no fixed release blocks every pull request. Each audit step's
+`SKIP_UNTIL` in `ci.yml` takes `id=last-day` entries: each advisory is skipped
+through that day (UTC) and fails the audit again after it, with a warning in
+the log. The npm one takes the advisory's GHSA id
+(`.github/scripts/npm-audit.mjs`, since `npm audit` has no such option). Trivy
+is required too; its accepted findings are in `infra/*/.trivyignore`. The
+comment above each list says why each one is there. Add one only on the owner's call, keep it short, and remove it when
 the fix is upgraded in. Today: CVE-2026-137940 in Pillow 13.0.0, until
 2027-01-22 (Raymond, 2026-12-22).
