@@ -58,8 +58,35 @@ Hatch, Lincoln Electric, MIT Lincoln Laboratory and the New York Power Authority
   sites are SuccessFactors' newer careers site, whose list comes from
   `/services/`, which robots.txt disallows. Schaeffler shows a different list
   ("Showing 1 to 100 of N") that the reader does not parse.
-- The terms of the 91 SuccessFactors sites already in `boards.csv` were not read
-  (issue filed).
+- **The 91 SuccessFactors sites already in `boards.csv`**, added on robots.txt
+  alone, had their linked terms read on 2027-01-01 (issue #728):
+  - **15 retired** (row deleted, `rejected` in `discovery-review.json`), each for
+    terms that forbid robots, spiders, scrapers or other automated access: Bausch
+    Lomb, CMS Energy (Consumers Energy's terms), CommScope, Entergy, Farmers
+    Insurance (scraping to build a database), Halliburton, L3Harris, Lear,
+    Mediaocean, Nucor, Qorvo, Sephora (the sephora.com terms its careers site
+    links), United Launch Alliance, XPO and Altice USA (optimum.com's terms).
+  - **43 link no terms of use** (a privacy notice, an application's or a sale's
+    terms, or nothing) and stay.
+  - **28 link terms that name no robots** and stay. 24 of them allow copying
+    only for personal, non-commercial use, or not without written permission:
+    ASSA ABLOY, Sonepar, AGCO, Capgemini, Kodak, Owens Corning (it bars
+    scraping only for its widgets), Paramount (Skydance's terms), PartnerRe,
+    Phillips 66, Qualitest (quality-ai.com), Westinghouse, Corning, Nestlé,
+    BMW Group, Newell Brands, Norfolk Southern, Supermicro, MANN+HUMMEL,
+    Primetals (mhi.com), Heraeus, Mohawk, ExxonMobil, Zurich and Edison (whose
+    terms bar bots only when they load or disrupt the site). HF Sinclair, CMC,
+    PSEG and NASSCO link terms with no copying or robots rule. Whether "personal
+    use only" should retire a board too is Raymond's call; none was retired for it.
+  - **4 could not be read** from the cloud workspace and stay as they are:
+    Gulfstream (its terms page is drawn by script), Huntington Ingalls (its
+    terms page refused the page reader), AMETEK (its terms page shows no text
+    without a script) and Lincoln Financial (the same).
+  - **Dover's site has moved**: `careers.dovercorporation.com` now redirects to
+    Workday (`dover.wd103.myworkdayjobs.com/Dover`), so the reader's cross-origin
+    redirect check refuses it and the board rests. MANN+HUMMEL's old host also
+    redirects, to `careers.mann-hummel.com`. Neither was replaced: the new sites'
+    terms and lists were not checked.
 
 **Other systems**, by what their terms and robots.txt say:
 
