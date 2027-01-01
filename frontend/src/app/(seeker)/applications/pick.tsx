@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { CopyIcon } from "@phosphor-icons/react/ssr";
+import { CopyIcon, FlagIcon, ProhibitIcon } from "@phosphor-icons/react/ssr";
 
 import { TrashIcon } from "@/components/icons";
 import { SelectionAction, SelectionBar, SelectionMenu } from "@/components/selection-bar";
@@ -28,6 +28,8 @@ import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import { useToast } from "@/components/ui/toast";
 import { DUPLICATES_MAX } from "@/lib/duplicates";
 
+import { CloseJobDialog } from "../jobs/close-job";
+import { ReportJob } from "../jobs/report-job";
 import { STAGE_COLOR, STAGE_ICON, STAGE_LABEL } from "../stage-colors";
 import type { Application } from "../tracker";
 import { undoStage } from "./[jobId]/undo";
@@ -101,6 +103,8 @@ export function TrackerSelectionBar() {
   const [pending, start] = useTransition();
   const [deleting, setDeleting] = useState(false);
   const [merging, setMerging] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [closing, setClosing] = useState(false);
   const rows = shown.filter((row) => picked.has(row.id));
   if (rows.length === 0) return null;
   const clear = () => setPicked([]);
@@ -183,6 +187,22 @@ export function TrackerSelectionBar() {
             onClick={() => setMerging(true)}
           />
         )}
+        {rows.length === 1 && (
+          <SelectionAction
+            label="Report Job"
+            icon={<FlagIcon aria-hidden />}
+            disabled={pending}
+            onClick={() => setReporting(true)}
+          />
+        )}
+        {admin && (
+          <SelectionAction
+            label={rows.length === 1 ? "Close Job" : "Close Jobs"}
+            icon={<ProhibitIcon aria-hidden />}
+            disabled={pending}
+            onClick={() => setClosing(true)}
+          />
+        )}
         <SelectionAction
           danger
           iconOnly
@@ -202,6 +222,24 @@ export function TrackerSelectionBar() {
             setMerging(false);
             clear();
           }}
+        />
+      )}
+
+      {rows.length === 1 && (
+        <ReportJob
+          jobId={rows[0].id}
+          title={rows[0].role}
+          company={rows[0].company}
+          open={reporting}
+          onOpenChange={setReporting}
+        />
+      )}
+      {admin && (
+        <CloseJobDialog
+          jobs={rows.map((row) => ({ id: row.id, title: row.role, company: row.company }))}
+          open={closing}
+          onOpenChange={setClosing}
+          onClosed={clear}
         />
       )}
 

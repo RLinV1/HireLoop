@@ -27,6 +27,7 @@ def _no_snapshot(monkeypatch):
     monkeypatch.setattr(job_refresh, "seed_once", no_seed)
     monkeypatch.setattr(job_refresh, "sweep", no_sweep)
     monkeypatch.setattr(job_refresh, "add_missing", no_sweep)
+    monkeypatch.setattr(job_refresh, "close_gone_links", no_sweep)
 
 
 @pytest.fixture(autouse=True)

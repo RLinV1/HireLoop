@@ -390,6 +390,37 @@ class _Reader:
             raise
 
 
+def landed(url: str, *, timeout: float = TIMEOUT_S) -> str:
+    """Where a GET of `url` ends, in `workit_scraper.web.landed`'s shape, sent
+    only to a checked public address. `HTTPError` for an HTTP status or a
+    redirect to another origin, `OSError` when it could not be read."""
+    origin = web_origin(url)
+    with httpx.Client(follow_redirects=False, trust_env=False, timeout=timeout, headers={"User-Agent": USER_AGENT}) as client:
+        reader = _Reader(client)
+        for _ in range(MAX_REDIRECTS + 1):
+            request = reader._pinned(url)
+            if request is None:
+                raise OSError(f"not read: {urlsplit(url).hostname}")
+            try:
+                with contextlib.closing(client.send(request, stream=True)) as answer:
+                    if answer.is_redirect and "location" in answer.headers:
+                        url = urljoin(url, answer.headers["location"])
+                        if web_origin(url) == origin:
+                            continue
+                    if not answer.is_success:
+                        raise urllib.error.HTTPError(url, answer.status_code, "page", None, None)
+                    return url
+            except httpx.HTTPError as error:
+                raise OSError(f"not read: {urlsplit(url).hostname}") from error
+    raise OSError(f"redirected too often: {urlsplit(url).hostname}")
+
+
+def pinned_robots_txt(url: str, timeout: float = TIMEOUT_S) -> bytes:
+    """robots.txt for a `Robots` that outlives one reader."""
+    with httpx.Client(follow_redirects=False, trust_env=False, timeout=timeout, headers={"User-Agent": USER_AGENT}) as client:
+        return _Reader(client).robots_txt(url, timeout)
+
+
 class _TooBig(Exception):
     """An answer longer than its limit."""
 

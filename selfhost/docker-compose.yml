@@ -366,7 +366,8 @@ services:
   # time the stack starts, then again every JOBS_REFRESH_HOURS while it runs.
   # Plain HTTP to each hiring system, honouring robots.txt, and to
   # raw.githubusercontent.com for Simplify's and Jobright's public lists
-  # (JOBS_LISTS=0 turns that off); nothing goes anywhere else. Tailor's keywords come from the local Ollama only, never
+  # (JOBS_LISTS=0 turns that off), and each round up to 1,500 jobs' own pages to
+  # see whether they closed (JOBS_CLOSED_CHECK=0 turns that off); nothing goes anywhere else. Tailor's keywords come from the local Ollama only, never
   # from SCOUT_*: while Local AI is off (the default) or Ollama is down, the
   # step is skipped. JOBS_REFRESH_HOURS=0 runs one round, then idles;
   # `docker compose ... stop jobs` stops refreshing.
@@ -384,6 +385,7 @@ services:
       JOBS_REFRESH_HOURS: ${JOBS_REFRESH_HOURS:-3}
       JOBS_REFRESH_FULL_FIRST: ${JOBS_REFRESH_FULL_FIRST:-0}
       JOBS_LISTS: ${JOBS_LISTS:-1}
+      JOBS_CLOSED_CHECK: ${JOBS_CLOSED_CHECK:-1}
       # Emails about a followed company's new jobs (SES_FROM_EMAIL empty: none).
       WEB_URL: ${SITE_URL:-http://localhost:3000}
       SES_FROM_EMAIL: ${SES_FROM_EMAIL:-}

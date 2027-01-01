@@ -31,7 +31,7 @@ async function admin(path: string, body?: object): Promise<Answer> {
   if (!token) return { error: "You're signed out. Sign in again to continue." };
   try {
     const response = await apiFetch(
-      `/admin/duplicates${path}`,
+      `/admin${path}`,
       { method: "POST", body: body && JSON.stringify(body) },
       token,
     );
@@ -48,13 +48,21 @@ export async function mergeJobs(
   drop: string[],
   reportId: string | null = null,
 ): Promise<Answer> {
-  return admin("/merge", { keep, drop, report_id: reportId });
+  return admin("/duplicates/merge", { keep, drop, report_id: reportId });
 }
 
 export async function dismissReport(id: string): Promise<Answer> {
-  return isId(id) ? admin(`/reports/${id}/dismiss`) : { error: GONE };
+  return isId(id) ? admin(`/duplicates/reports/${id}/dismiss`) : { error: GONE };
 }
 
 export async function restoreJob(id: string): Promise<Answer> {
-  return isId(id) ? admin(`/merges/${id}/restore`) : { error: GONE };
+  return isId(id) ? admin(`/duplicates/merges/${id}/restore`) : { error: GONE };
+}
+
+export async function closeJobs(ids: string[]): Promise<Answer> {
+  return ids.every(isId) ? admin("/jobs/close", { job_ids: ids }) : { error: GONE };
+}
+
+export async function reopenJobs(ids: string[]): Promise<Answer> {
+  return ids.every(isId) ? admin("/jobs/reopen", { job_ids: ids }) : { error: GONE };
 }
