@@ -12,7 +12,7 @@ typed; the in-app view shows one site, the HireLoop website. How to use it:
 
 - `core/`: plain Kotlin on the JVM, no Android. The API client
   (`HireLoopApi`), the address checks (`ServerAddress`, and `WebAddress`
-  for the website), the swipe deck's state (`SwipeDeck`), the
+  for the website), the website's sign-out (`WebSignOut`), the swipe deck's state (`SwipeDeck`), the
   website's filter list (`AppContract`), the statistics (`Stats`) and the card's wording
   (`JobFormat`), the Auto Apply tab's switches (`AutoApplyPanel`), and the
   deck's unsent swipes and Undo kept on the phone (`SavedSwipes`).
@@ -226,8 +226,14 @@ to find by something other than its text has a `testTag` (`swipe-card`,
     app's API session. When the view lands on `/login`, an app signed in on
     the website hands it a session through `/app-session`, at most once a
     minute; a password sign-in is refused there (D28), so its tabs keep the
-    website's own sign-in; Sign out clears those cookies, the web storage and the view's
-    disk cache (`AppViewModel.clearWebCache`), and destroys the view;
+    website's own sign-in; Sign out first sends those cookies to the
+    website's `POST /api/sign-out` in the background (`core/WebSignOut`, 5
+    seconds, no redirect), so that session ends at the server too, as the
+    desktop app's does (#694), and removes the app's downloads still waiting
+    in DownloadManager, which carry the cookies (`WebScreen.download`). It then
+    clears those cookies, the web storage and the view's
+    disk cache (`AppViewModel.clearWebCache`), and destroys the view. A
+    website that is off changes nothing: Sign out never waits for it;
   - has no `addJavascriptInterface`. Saving a file the website builds as a
     `blob:` link (`lib/save-file.ts`) goes through an androidx.webkit web
     message listener and a document-start script, both limited to the
