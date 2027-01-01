@@ -4,6 +4,7 @@ Request and response shapes for the browser form helper's routes
 form asks for, and the drafted answer to a written question.
 """
 
+import datetime
 import uuid
 from typing import Annotated, Literal
 
@@ -29,6 +30,18 @@ class HelperConfig(BaseModel):
     # they have not saved.
     web_url: str
     sign_in: list[str] = ["password"]
+
+
+class AppliedPage(BaseModel):
+    page_url: str = Field(min_length=1, max_length=2000, pattern=r"^[^\x00]*$")
+
+
+class AppliedJob(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    job_id: uuid.UUID
+    stage: str
+    applied_at: datetime.datetime | None
 
 
 class PasswordSignIn(BaseModel):

@@ -74,6 +74,14 @@ GET  /autofill/ai               HelperAI: which model can write this
                                `api_key` names the provider of their own
                                saved key; `hosted` is the live site.
 
+POST /autofill/applied          {"page_url"} -> {"job_id", "stage",
+                               "applied_at"} or null: this applicant's own
+                               application on exactly the job at that address,
+                               once applied, interviewing, offer or rejected
+                               (queries/applications.applied_to_page; never the
+                               bare link, which many postings share). A POST so
+                               the address stays out of URLs and logs.
+
 GET  /autofill/cover-letter    ?page_url=&company=&title=&job_id= -> {"letter",
                                "match"}: the newest ready letter for this job
                                (by posting id, else page address, else the
@@ -122,11 +130,14 @@ from app.models.ai_settings import AI_Key
 from app.models.gmail_connection import GmailConnection
 from app.models.profiles import Applicant_Profile
 from app.queries import cover_letters as letter_queries
+from app.queries.applications import applied_to_page
 from app.queries.autofill import upload_text
 from app.queries.autofill_answers import fetch_bank
 from app.routers.cover_letters import generated, letter_file
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.autofill import (
+    AppliedJob,
+    AppliedPage,
     DraftReading,
     DraftReply,
     DraftRequest,
@@ -459,6 +470,16 @@ async def ai_status(
         api_key=key.provider if key else None,
         hosted=hosted,
     )
+
+
+@router.post("/applied", response_model=AppliedJob | None)
+async def applied(
+    body: AppliedPage,
+    account: AuthenticatedAccount = Depends(get_current_account),
+    session: AsyncSession = Depends(get_session),
+) -> AppliedJob | None:
+    found = await applied_to_page(session, _applicant(account), body.page_url)
+    return None if found is None else AppliedJob.model_validate(found)
 
 
 @router.get("/cover-letter", response_model=Match)

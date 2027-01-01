@@ -1,6 +1,6 @@
 # HireLoop extension privacy policy
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 The HireLoop Chrome extension ("the extension") fills job application forms
 with data from the HireLoop server you connect to. That is the live site,
@@ -21,6 +21,7 @@ receive nothing.
 | Your profile, application answers, experience and resume | Your server | Held in memory while you fill a form, then dropped |
 | The form on the page you choose to fill (field labels, the written questions) | The page, after you click **Fill** or press the shortcut, or in a tab Auto Apply opens | Read in your browser. When you fill a page, its empty written questions go to your server to be drafted. With **Answer Written Questions Automatically** off in Settings, a question goes only when you press **Autofill with HireLoop AI** in its box. |
 | The address and title of the open page | The page in front, only while HireLoop's panel is open there and the address is on a known hiring system or looks like a job | Sent to your server, which looks for that job in HireLoop, picks a resume and works out the ATS score. This happens without a press. After a fill, the job's text goes too, for the score. |
+| The address of a job page on a known hiring system | Any tab that opens one while you are signed in, without a press and with the panel closed too | Sent to your server, which answers whether you already applied to that job. An address with one path part and no query, such as a company's list of jobs, is not sent. |
 | Your saved cover letters | Your server | The letter for the job you are filling is read, put into the form or attached as a file, then dropped. When you press **Write a cover letter**, the page's job text, company and title go to your server to write it. |
 | The job you started or submitted (page address, company, title) | The page you filled, when you press Fill, and when the application is submitted, by you or by Submit for me | The address, company and title go to your server, which adds the job to your tracker as In Progress, then Applied. |
 | The job you save with **Add to Tracker** (page address, company, title, the job's text on the page) | The open page, only when you press the button | Sent to your server, which keeps it on your Tracker for you only. |
@@ -43,7 +44,8 @@ receive nothing.
   tabs Auto Apply opens from your own queue. With **Fill Verification Codes From
   Gmail** on, it also looks for a code box, for up to 15 minutes, in a tab where it
   filled a Create Account form, and when you press the envelope button and your
-  server finds a matching code. With its panel open on a job page,
+  server finds a matching code. On a job page of a known hiring system, it asks
+  your server whether you already applied. With its panel open on a job page,
   it also uses that page's address and title, as the table says.
 - It does not run code downloaded from the internet. All its code ships in
   the package.

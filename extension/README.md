@@ -150,6 +150,7 @@ any update, either kind of install says once "HireLoop was updated to ...".
 | `GET /autofill/config` | Public check that the address is a HireLoop API. |
 | `POST /autofill/session`, `POST /autofill/session/refresh` | Email and password sign-in, and token refresh, through the API to Supabase Auth. |
 | `POST /autofill/session/logout` | Sign out. Ends the session at Auth so the stored refresh token stops working. |
+| `POST /autofill/applied` | Whether you already applied to the job at a page's address, with the stage and date (see "Already applied"). |
 | `GET /autofill/me` | Your profile, Application answers, experience bank, the resume to attach, and whether Fill Verification Codes From Gmail is on. |
 | `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit, unless your own API key wrote it. |
 | `GET /autofill/ai` | Which model can write answers now (your own API key, your Settings > AI Models writer, the local model answering, your Claude connected, drafts left today), for the **Autofill with HireLoop AI** button. Asks no model. |
@@ -163,6 +164,19 @@ any update, either kind of install says once "HireLoop was updated to ...".
 | `POST /applicants/{id}/gmail/code` | Asks your server to look in your Gmail once for the verification code, or on an envelope press the verification link, of the page at an address (see "Verification codes from Gmail"). 409 while the switch is off. |
 | `POST /site-accounts/typed` | The email and password you typed on a Create Account form yourself, sent when you press its button. |
 | `POST /site-accounts/for-page`, `POST /site-accounts/sign-in` | A job site's account for the page's Create Account or Sign In form (below). |
+
+**Already applied.** When a tab opens a job on a hiring system the extension
+knows and you are signed in, the service worker asks your server about that
+address (`noticeApplied` in `src/background.js`), without a press and with the
+panel closed too. If your application is at Applied, Interviewing, Offer or
+Rejected, the page gets a small **You already applied to this job** notice in its
+bottom left corner, with the date or the stage, **View in Tracker** and a close
+button, and the panel says the same. Closing it keeps it closed for that job in
+that tab. A list of jobs (an address with one path part and no query), Auto
+Apply's tabs and the submit you just made get none. The server matches the
+exact link or the hiring system's job id, never the link without its query. A
+server without the route is asked once. A company's own careers page that only
+embeds a form gets no notice.
 
 **Add to Tracker** in the panel saves the open job without filling anything
 (`POST /jobs/added-by-link` with `track_only` and `description`). It shows

@@ -11,7 +11,7 @@ const { compileFile } = require("./helpers.js");
 const src = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 
-async function setup({ tabs, hiring = () => false, own, framed = false, storage, listed = () => false }) {
+async function setup({ tabs, hiring = () => false, own, framed = false, storage, listed = () => false, applied = () => null }) {
   const dom = new JSDOM(src("src/popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { pretendToBeVisual: true });
   const attach = dom.window.Element.prototype.attachShadow;
   dom.window.Element.prototype.attachShadow = function open(init) { return attach.call(this, { ...init, mode: "open" }); };
@@ -49,6 +49,7 @@ async function setup({ tabs, hiring = () => false, own, framed = false, storage,
     say: (m) => calls.say.push(m),
     resetPage() {},
     send: async (message) => {
+      if (message.type === "applied") return { ok: true, data: applied(message.tabId) };
       calls.sent.push(message.type);
       if (message.type === "hiringHost") return { ok: true, data: hiring(message.url) };
       if (message.type === "resumes") return { ok: true, data: { resumes: [], chosen: null, job_posting_id: listed(message.pageUrl) ? "job" : null } };
@@ -231,4 +232,22 @@ test("Add to Tracker stays on the panel after a fill, and waits for access to th
   assert.ok(t.calls.sent.includes("trackPage"));
   const blocked = await setup({ tabs: { 1: { id: 1 } } });
   assert.equal(trackButton(blocked.shadow()), undefined);
+});
+
+test("the panel says when the tab's job was already applied to, and drops the line with the tab", async () => {
+  const tabs = {
+    1: { id: 1, url: "https://boards.greenhouse.io/initech/jobs/1", title: "Backend Intern - Initech" },
+    2: { id: 2, url: "https://boards.greenhouse.io/initech/jobs/2", title: "Data Intern - Initech" },
+  };
+  const t = await setup({
+    tabs, hiring: () => true,
+    applied: (tabId) => (tabId === 1 ? { at: tabs[1].url, jobId: "j", line: "Applied Dec 30, 2026", link: "http://localhost:3000/applications/j" } : null),
+  });
+  const line = document.getElementById("applied");
+  assert.equal(line.hidden, false);
+  assert.match(line.textContent, /You already applied to this job.*Applied Dec 30, 2026/);
+  assert.equal(line.querySelector("a").href, "http://localhost:3000/applications/j");
+  t.switchTo(2);
+  await t.activate(2);
+  assert.equal(line.hidden, true);
 });

@@ -156,8 +156,30 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
     if (area === "session" && changes.queueTabs) drawReason();
   });
 
+  let appliedTurn = 0;
+
+  async function drawApplied() {
+    const turn = ++appliedTurn;
+    const reply = signedIn && active != null ? await send({ type: "applied", tabId: active }) : null;
+    if (turn !== appliedTurn) return;
+    const fact = reply?.ok && reply.data?.line ? reply.data : null;
+    const line = $("applied");
+    line.hidden = !fact;
+    line.textContent = fact ? `You already applied to this job. ${fact.line}. ` : "";
+    if (fact?.link) {
+      const link = Object.assign(document.createElement("a"), { href: fact.link, target: "_blank", rel: "noopener noreferrer", textContent: "View in Tracker" });
+      line.append(link);
+    }
+  }
+
+  function hideApplied() {
+    appliedTurn += 1;
+    $("applied").hidden = true;
+  }
+
   function draw() {
     drawReason();
+    drawApplied();
     // The application alone: of a page's forms, the one with the most fields
     // HireLoop knows. A menu of the others confused people (2026-12-24).
     const selected = [...reviews.values()].filter((r) => r.tabId === active)
@@ -282,6 +304,7 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
   function activate(tabId) {
     active = tabId;
     settings = ownTab === tabId;
+    hideApplied();
     resetPage(tabId);
     draw();
     // This reaches only frames already injected by a user gesture.
@@ -295,6 +318,7 @@ function sidebar({ resetPage, say, send, fill, allow, framed = false }) {
   chrome.tabs.onUpdated.addListener((id, info) => {
     if (info.status === "loading") for (const k of [...filling.keys()]) if (k.startsWith(`${id}:`)) filling.delete(k);
     if (id === active && (info.status === "loading" || info.url)) {
+      hideApplied();
       resetPage(id);
     }
     if (id === active && (info.url || info.title || info.status === "complete")) draw();
