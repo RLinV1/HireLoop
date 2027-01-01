@@ -3,6 +3,7 @@
 import { EyeIcon, TagIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
+import { ExperienceChangesDialog } from "@/components/experience-changes";
 import { FieldFacet, type FacetOption } from "@/components/field-facet";
 import { UploadIcon } from "@/components/icons";
 import {
@@ -22,7 +23,7 @@ import { Radio } from "@/components/ui/radio-row";
 import { SearchField } from "@/components/ui/search-field";
 import { NoMatches } from "@/components/ui/no-matches";
 import { cn } from "@/lib/cn";
-import { headerSummary } from "@/lib/import-summary";
+import { hasChanges, headerSummary } from "@/lib/import-summary";
 import { listBuiltResumes, type BuiltResume } from "@/lib/built-resume-actions";
 import { listResumes, replaceResume, uploadResume, type ResumeItem } from "@/lib/resume-actions";
 import { MAX_UPLOADS } from "@/lib/resume-limits";
@@ -453,6 +454,7 @@ function useUploadButton(upload: PickerUpload | undefined, onSent: () => void) {
   const [replacing, setReplacing] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [read, setRead] = useState<ResumeItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -491,6 +493,7 @@ function useUploadButton(upload: PickerUpload | undefined, onSent: () => void) {
       await onUploaded((resume?.id ?? duplicateOf) as string);
       onSent();
       setWaiting(null);
+      if (resume && hasChanges(resume.bank?.changes)) setRead(resume);
       setNote(
         duplicateOf
           ? `${error} It is picked under Uploaded.`
@@ -522,6 +525,13 @@ function useUploadButton(upload: PickerUpload | undefined, onSent: () => void) {
       </Button>
       <input ref={inputRef} type="file" accept={RESUME_ACCEPT} onChange={pickFile} hidden />
       <ResumeUploadDialog name={uploading} />
+      {read?.bank?.changes && (
+        <ExperienceChangesDialog
+          changes={read.bank.changes}
+          name={read.original_filename ?? "your resume"}
+          onClose={() => setRead(null)}
+        />
+      )}
     </>
   );
 

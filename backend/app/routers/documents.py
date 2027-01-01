@@ -9,7 +9,8 @@ reads its text.
 `GET .../documents` lists the student's documents (`kind`,
 `original_filename`, `created_at`). `PUT .../documents/{kind}` (a file: PDF
 or DOCX, under 5 MB, the resume upload's checks) uploads it or replaces the
-one there; the old file is removed. `GET .../documents/{kind}/bytes` returns
+one there; the old file is removed. A name another of the student's
+documents has gets a number (`services/document_names.py`). `GET .../documents/{kind}/bytes` returns
 the file from this API's own origin, for the Chrome autofiller to attach
 (as `resumes.py`'s `.../bytes`). `DELETE .../documents/{kind}` removes the
 row and its file (204). A row whose `storage_path` is `local:<name>`
@@ -30,7 +31,7 @@ from app.db import get_session, get_supabase
 from app.deps import assert_applicant_owns, get_current_account
 from app.models.documents import Student_Document
 from app.schemas.auth import AuthenticatedAccount
-from app.services import stored_files
+from app.services import document_names, stored_files
 from app.services.stored_files import BUCKET
 from app.services.text_extraction import UploadRejected
 from app.services.text_extraction import read_upload as _read_upload
@@ -93,10 +94,13 @@ async def put_document(
 
     doc = await _get(session, applicant_id, kind)
     old_path = doc.storage_path if doc else None
+    name = await document_names.free_name(
+        session, applicant_id, stored_files.upload_name(file.filename) or f"{kind}{ext}",
+        limit=stored_files.NAME_MAX, file=True, replacing=doc.original_filename if doc else None)
     if doc is None:
         doc = Student_Document(applicant_id=applicant_id, kind=kind)
         session.add(doc)
-    doc.original_filename = stored_files.upload_name(file.filename) or f"{kind}{ext}"
+    doc.original_filename = name
     doc.storage_path = storage_path
     try:
         await session.commit()

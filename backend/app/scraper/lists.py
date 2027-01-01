@@ -100,6 +100,7 @@ from app.scripts.import_jobs import (
     import_feed,
     parse_posted_at,
 )
+from app.services.form_copies import join_form_copies
 from app.services.location_resolver import LocationResolver
 from app.services.same_application import move_applications
 
@@ -452,6 +453,7 @@ async def refresh_lists(
         resolver, role_resolver = await _build_resolvers(conn)
         places = Places(resolver)
         summary["joined"] = await join_copies(conn, places)
+    summary["joined"] += await join_form_copies(engine)
 
     async with engine.begin() as conn:
         rows = (await conn.execute(

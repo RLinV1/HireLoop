@@ -29,7 +29,7 @@ from app.models.tailor_requests import Tailor_Request
 from app.queries import applications
 from app.schemas.built_resume import BuiltResumeResponse
 from app.schemas.tailor import TailorReading, TailorRun, TailorRunResult, TailorSource
-from app.services import built_resumes, keywords, postings, tailor
+from app.services import built_resumes, document_names, keywords, postings, tailor
 from app.services.ai_messages import AIMessages
 from app.services.bank import Bank, NotFound, load_bank
 from app.services.postings import AddedJob
@@ -176,7 +176,9 @@ async def save(
         await tailor.clear_run(session, resume.id)
     else:
         resume = Built_Resume(
-            id=uuid.uuid4(), applicant_id=applicant_id, name=name(full_name, job), template=prep.template,
+            id=uuid.uuid4(), applicant_id=applicant_id, template=prep.template,
+            name=await document_names.free_name(
+                session, applicant_id, name(full_name, job), limit=_NAME_LIMIT),
             page_settings=prep.page_settings, job_posting_id=job.id)
         session.add(resume)
         await session.flush()

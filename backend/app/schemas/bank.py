@@ -379,6 +379,35 @@ class DraftEntry(EntryCreate):
         return self
 
 
+class FieldChange(BaseModel):
+    field: Literal["title", "organization", "location", "dates", "degree", "field_of_study", "gpa", "coursework",
+                   "honors", "tools", "issuer", "link"]
+    before: str | None = None
+    after: str | None = None
+
+
+class BulletChange(BaseModel):
+    before: str | None = None
+    after: str | None = None
+
+
+class EntryChange(BaseModel):
+    kind: Literal["added", "updated", "removed"]
+    section: bank_section
+    section_name: str | None = None
+    title: str
+    organization: str | None = None
+    fields: list[FieldChange] = []
+    bullets: list[BulletChange] = []
+    kept: bool = False
+
+
+class ImportChanges(BaseModel):
+    entries: list[EntryChange] = []
+    skills_added: list[str] = []
+    skills_removed: list[str] = []
+
+
 class ImportResult(BaseModel):
     """What one import wrote into the bank: the upload's own reading, or an
     Import Again, each replacing what the upload owned (ADR 0005)."""
@@ -404,6 +433,7 @@ class ImportResult(BaseModel):
     uses_left: int
     # What the resume's header filled on the profile, and offers (KAN-436)
     header: HeaderFill = HeaderFill()
+    changes: ImportChanges = ImportChanges()
 
 
 class PreviewEntry(DraftEntry):

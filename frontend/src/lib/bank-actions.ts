@@ -261,6 +261,35 @@ export async function orderSkills(
 /** What one import wrote into the bank: an upload's own reading, or Import
  *  Again, each replacing what the upload owned (ADR 0005). `found` is what
  *  the reading found, so 0 means it read nothing. */
+export type ChangedField =
+  | "title"
+  | "organization"
+  | "location"
+  | "dates"
+  | "degree"
+  | "field_of_study"
+  | "gpa"
+  | "coursework"
+  | "honors"
+  | "tools"
+  | "issuer"
+  | "link";
+export type EntryChange = {
+  kind: "added" | "updated" | "removed";
+  section: EntrySection;
+  section_name: string | null;
+  title: string;
+  organization: string | null;
+  fields: { field: ChangedField; before: string | null; after: string | null }[];
+  bullets: { before: string | null; after: string | null }[];
+  kept: boolean;
+};
+export type ImportChanges = {
+  entries: EntryChange[];
+  skills_added: string[];
+  skills_removed: string[];
+};
+
 export type ImportResult = {
   found: number;
   entries_added: number;
@@ -280,6 +309,7 @@ export type ImportResult = {
   /** What the resume's header filled on the profile (KAN-436). Absent
    *  from an API a deploy behind. */
   header?: HeaderFill;
+  changes?: ImportChanges;
 };
 
 /** A resume header's effect on the profile (the API's `HeaderFill`,

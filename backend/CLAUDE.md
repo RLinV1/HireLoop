@@ -524,6 +524,9 @@ Two copies people already work with become one application (`join_copies`): move
 `services/same_application.py`, since `application_events`, `sent_applications` and `written_answers` hang on
 (applicant, job) with no cascade on update. A new table that hangs on an application or names a job for a
 person joins that file, or its rows are deleted with the emptied copy.
+A SmartRecruiters form (`/oneclick-ui/`) names no posting number, so it was tracked beside its own job.
+`services/form_copies.py` merges it into the one listed job of that company and title the same person tracks,
+when it is added and once a round. Never join on the title alone: a city posts many jobs with one title.
 A Jobright job its company's board lists moves to the employer's link and
 becomes the board's: `run_cycle(seen=...)` hands `refresh_lists` what the boards
 listed this round, since no table keeps a dropped title, and only for a company

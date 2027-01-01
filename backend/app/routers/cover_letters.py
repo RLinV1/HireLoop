@@ -52,7 +52,7 @@ from app.queries.applicant_lock import lock_applicant
 from app.schemas.auth import AuthenticatedAccount
 from app.schemas.cover_letters import GenerateIn, Letter, LetterIn, LetterPatch
 from app.services import cover_letters as letters
-from app.services import letter_writer, postings, stored_files
+from app.services import document_names, letter_writer, postings, stored_files
 from app.services.models import get_large_llm
 from app.services.stored_files import BUCKET
 from app.services.text_extraction import UploadRejected
@@ -170,7 +170,9 @@ async def upload_letter(
     filename = file.filename or f"cover letter{ext}"
     stem = filename.rsplit(".", 1)[0] if "." in filename else filename
     row = Cover_Letter(
-        id=letter_id, applicant_id=applicant_id, name=(name or "").strip() or stem[:200] or "Cover letter",
+        id=letter_id, applicant_id=applicant_id,
+        name=await document_names.free_name(
+            db, applicant_id, (name or "").strip() or stem.strip() or "Cover letter", limit=letters.NAME_MAX),
         source="upload", text=text, text_hash=digest, storage_path=storage_path, filename=filename[:300],
         status="ready",
     )
@@ -211,7 +213,8 @@ async def create_letter(
         job = await _attach_job(db, applicant_id, body.job_id)
         company, title = company or job.company_name, title or job.title
     row = Cover_Letter(
-        id=uuid.uuid4(), applicant_id=applicant_id, name=body.name, source="own", text=body.text,
+        id=uuid.uuid4(), applicant_id=applicant_id, source="own", text=body.text,
+        name=await document_names.free_name(db, applicant_id, body.name, limit=letters.NAME_MAX),
         job_id=body.job_id, company=company, title=title, status="ready",
     )
     db.add(row)
