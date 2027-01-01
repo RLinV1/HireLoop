@@ -319,7 +319,7 @@ class _Db:
         self.row, self.commits = row, 0
 
     async def get(self, model, ident):
-        return self.row
+        return self.row if isinstance(self.row, model) else None
 
     async def execute(self, statement):
         return []
