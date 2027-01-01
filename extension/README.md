@@ -113,7 +113,12 @@ opens, with **Get the Update**, which opens your website's Set Up the Extension
 page. It asks your own website (`GET /api/extension-version`), which asks GitHub
 at most every 12 hours (`UPDATE_CHECK`, `../docs/releases.md`), so the extension
 itself never contacts GitHub. It says nothing while **Restart HireLoop** shows, and
-nothing on a Chrome Web Store install.
+does not ask on a Chrome Web Store install.
+
+**A Chrome Web Store install** is updated by Chrome. While the extension is in use Chrome
+holds the update back, and the panel then says it is ready, with **Update Now**, which
+restarts HireLoop on the new version (`onUpdateAvailable`, no request of its own). After
+any update, either kind of install says once "HireLoop was updated to ...".
 
 ## Connect it to your server
 

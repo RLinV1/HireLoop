@@ -1703,6 +1703,11 @@ async function webApp() {
 
 async function newVersion() {
   const { version: mine, update_url: fromStore } = chrome.runtime.getManifest();
+  const { waitingVersion } = await session.get("waitingVersion");
+  if (waitingVersion) return { version: waitingVersion, waiting: true };
+  const { updatedTo } = await local.get("updatedTo");
+  if (updatedTo) await local.remove("updatedTo");
+  if (updatedTo === mine) return { version: mine, updated: true };
   const web = fromStore ? null : await webApp();
   if (!web) return null;
   try {
@@ -1818,7 +1823,13 @@ function countsOf(message) {
 chrome.runtime.onStartup.addListener(() => {
   ensureBridge().catch(() => {});
 });
+chrome.runtime.onUpdateAvailable.addListener(async ({ version }) => {
+  await session.set({ waitingVersion: version });
+  await chrome.runtime.sendMessage({ type: "updateReady" }).catch(() => {});
+});
 chrome.runtime.onInstalled.addListener((details) => {
+  const { version } = chrome.runtime.getManifest();
+  if (details?.reason === "update" && details.previousVersion !== version) local.set({ updatedTo: version }).catch(() => {});
   if (details?.reason !== "chrome_update") installed = saveFingerprint().catch(() => {});
   ensureBridge().catch(() => {});
 });
