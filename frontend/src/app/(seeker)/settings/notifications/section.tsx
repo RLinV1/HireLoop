@@ -1,5 +1,3 @@
-import { Suspense } from "react";
-
 import { Switch } from "@/components/shadcn/switch";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -8,7 +6,8 @@ import { getGmailStatus } from "@/lib/gmail-actions";
 import { getProfile } from "@/lib/profile-actions";
 
 import { FollowUpDays } from "./follow-up-days";
-import { GmailCard } from "./gmail-card";
+import { GmailCodes } from "./gmail-codes";
+import { GmailUpdates } from "./gmail-updates";
 import { JobAlertsSwitch } from "./job-alerts-switch";
 import { NoticeSwitches } from "./notice-switches";
 
@@ -40,29 +39,33 @@ export async function NotificationsSection() {
       <SectionHeading as="h3" id="notifications">
         Notifications
       </SectionHeading>
-      <p className="text-body text-ink-meta">Choose which emails you get.</p>
+      <p className="text-body text-ink-meta">
+        Choose your emails and how HireLoop handles verification codes.
+      </p>
       <ul className="divide-border-subtle flex flex-col divide-y">
-        <li className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-          <div className="min-w-0 flex-1">
-            <p id="new-matches-label" className="text-label text-ink font-semibold">
-              New Matches
-            </p>
-            <p id="new-matches-line" className="text-note text-ink-meta">
-              Email me when new job postings fit my job preferences.
-            </p>
-          </div>
-          <JobAlertsSwitch initialEnabled={profile?.job_alerts_enabled ?? false} />
-        </li>
+        <GmailCodes initial={gmail} />
         <li className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
           <div className="min-w-0 flex-1">
             <p className="text-label text-ink font-semibold">Follow-Up Suggestions</p>
             <p id="follow-up-line" className="text-note text-ink-meta">
-              Suggest a follow-up on Home and the Tracker when an application has no news.
+              Suggest a follow-up when an application has no news.
             </p>
           </div>
           <FollowUpDays initial={profile?.follow_up_days ?? 14} />
         </li>
-        {gmail?.notices_from && <NoticeSwitches initial={profile} />}
+        <NoticeSwitches profile={profile} gmail={gmail}>
+          <li className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+            <div className="min-w-0 flex-1">
+              <p id="new-matches-label" className="text-label text-ink font-semibold">
+                New Matches
+              </p>
+              <p id="new-matches-line" className="text-note text-ink-meta">
+                Email me when new job postings fit my job preferences.
+              </p>
+            </div>
+            <JobAlertsSwitch initialEnabled={profile?.job_alerts_enabled ?? false} />
+          </li>
+        </NoticeSwitches>
         {COMING_SOON.map(({ key, title, line }) => (
           <li key={key} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
             <div className="min-w-0 flex-1">
@@ -85,12 +88,8 @@ export async function NotificationsSection() {
             />
           </li>
         ))}
+        <GmailUpdates initial={gmail} />
       </ul>
-      <div className="border-border-subtle border-t pt-4">
-        <Suspense fallback={null}>
-          <GmailCard initial={gmail} />
-        </Suspense>
-      </div>
     </Card>
   );
 }

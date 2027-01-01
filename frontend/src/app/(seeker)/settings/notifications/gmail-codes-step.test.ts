@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { asksForCodes, needsConnect, showCodes, waitsForGoogle } from "./gmail-codes-step.ts";
+import {
+  asksForCodes,
+  codesConnect,
+  needsConnect,
+  showCodes,
+  waitsForGoogle,
+} from "./gmail-codes-step.ts";
 
 const status = (over = {}) => ({
   oauth_available: true,
@@ -46,4 +52,22 @@ test("codes show Connect until Google lets HireLoop read, then a switch", () => 
 
 test("a permission Google took back shows Connect again", () => {
   assert.equal(needsConnect(status({ read_codes: true })), true);
+});
+
+test("on the live site Gmail's own Connect asks for codes, the one thing that needs it", () => {
+  const live = { connected: false, notices_from: "notices@example.com" };
+  assert.equal(codesConnect({ ...status(), ...live }), "gmail");
+  assert.equal(codesConnect({ ...status({ can_read: true }), ...live, connected: true }), null);
+});
+
+test("a connected Gmail that can't be read asks to allow codes, in the same row", () => {
+  const sends = { ...status(), connected: true, notices_from: null };
+  assert.equal(codesConnect(sends), "allow");
+  assert.equal(codesConnect({ ...sends, notices_from: "notices@example.com" }), "allow");
+  assert.equal(codesConnect({ ...sends, can_read: true }), null);
+  assert.equal(codesConnect({ ...sends, oauth_available: false }), null);
+});
+
+test("a Gmail not connected yet has one Connect, whatever it is used for", () => {
+  assert.equal(codesConnect({ ...status(), connected: false, notices_from: null }), null);
 });

@@ -25,7 +25,7 @@ export function GmailSwitch({
   children?: ReactNode;
 }) {
   return (
-    <li className="flex flex-col gap-2 py-3 last:pb-0">
+    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
           <p id={`${id}-title`} className="text-label text-ink font-semibold">

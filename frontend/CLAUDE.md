@@ -307,7 +307,7 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   with `getCurrentAccount`** (`account-status.tsx`). Otherwise the account chip
   waits on two API calls in a row on every hard load.
 - **The Gmail OAuth finish is a route handler** (`settings/notifications/gmail-finish`).
-  The API's callback has no sign-in, so the browser lands here and the
+  It stays at that address though Gmail is connected in Integrations: the API and the desktop app name it. The API's callback has no sign-in, so the browser lands here and the
   signed-in token completes the flow. Never complete it from the callback
   alone: the state must be checked against the session (login CSRF).
 - **Every read from the API gives up after 10 seconds** (`lib/api-timeout.ts`),
