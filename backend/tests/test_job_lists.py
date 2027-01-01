@@ -15,6 +15,7 @@ from workit_scraper.lists import Listed, ListRead
 from app.db import get_engine
 from app.schemas.jobs import JobListing
 from app.scraper.lists import (
+    history_since,
     link_employers,
     posting_key,
     refresh_lists,
@@ -752,3 +753,33 @@ def test_only_a_new_job_from_before_the_window_is_left_out() -> None:
 
     assert set(without_old(kept, {stored.apply_url}, since)) == {JR + "bbb", JR + "ccc", JR + "ddd"}
     assert without_old(kept, set(), None) == kept
+
+
+def _intern(number: int, days_old: int = 1) -> Listed:
+    day = dt.datetime.now(dt.UTC) - dt.timedelta(days=days_old)
+    return replace(_jobright(f"{JR}{number}", title=f"Intern {number}"), student=True, level=None,
+                   posted_at=day.isoformat())
+
+
+async def test_an_internship_pushed_off_jobrights_short_list_stays_open(database) -> None:
+    interns = [_intern(1), _intern(2, 13), _intern(3, 130)]
+    await refresh_lists(get_engine(), read=_reader(*interns, _jobright(JR + "9")))
+    await refresh_lists(get_engine(), read=_reader(_intern(4)))
+    rows = await _rows()
+    assert [rows[f"{JR}{n}"][1] for n in (1, 2, 3, 4, 9)] == ["published", "published", "closed", "published", "closed"]
+
+
+async def test_an_internship_closed_by_mistake_opens_again(database) -> None:
+    await refresh_lists(get_engine(), read=_reader(_intern(1)))
+    async with get_engine().begin() as conn:
+        await conn.execute(text("UPDATE job_postings SET status = 'closed', closed_reason = 'gone_from_board'"))
+    await refresh_lists(get_engine(), read=_reader(_intern(1)))
+    assert (await _rows())[f"{JR}1"][1] == "published"
+
+
+async def test_the_first_round_reads_two_weeks_back_then_only_the_gap(database, monkeypatch) -> None:
+    now = dt.datetime.now(dt.UTC)
+    assert now - await history_since(get_engine()) > dt.timedelta(days=12)
+    monkeypatch.setattr("app.scraper.lists.ONE_READ", 1)
+    await refresh_lists(get_engine(), read=_reader(_intern(1), _intern(2)))
+    assert dt.timedelta(hours=5) < now - await history_since(get_engine()) < dt.timedelta(hours=7)
