@@ -751,6 +751,13 @@ applications for them. The consent page is in the web app
   server offers only these unless `CONNECTOR_LEGACY_TOOLS` is set (the test
   suite sets it, `tests/conftest.py`); the inherited batch-apply tools read a
   queue no HireLoop part fills.
+- **Rules Claude must follow go in a tool's answer, not only in a prompt.** A
+  user types the phrase in a chat, which never loads an MCP prompt, so the
+  writing rules (`RULES`) are also `get_pending_questions`' `instructions`.
+- **Clean AI text with `services/plain_text.plain`** before saving it, and
+  text copied from a page with `visible` before a model reads it through the
+  connector. Its patterns must stay linear (`tests/test_plain_text.py` times
+  them on hostile text).
 - **A tool name must not repeat a legacy one.** The SDK keeps the first tool
   registered under a name: a HireLoop `save_answers` once shadowed the legacy
   one and broke 41 tests.

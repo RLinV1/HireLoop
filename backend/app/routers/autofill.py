@@ -157,6 +157,7 @@ from app.services.bank import bank_response
 from app.services.built_resumes import file_name as built_file_name
 from app.services.identity import load_identity
 from app.services.models import get_large_llm, large_ready
+from app.services.plain_text import plain
 from app.services.resume_contact import Contact, read_contact
 from app.services.shared_limit import SharedLimit
 from app.services.usage import Feature, count_use, uses_left
@@ -430,7 +431,7 @@ async def draft(
         await session.commit()
         left -= 1
     written, noted = helper.split_missing(reading.answer)
-    answer = helper.trimmed(written, body.max_words)
+    answer = helper.trimmed(plain(written), body.max_words)
     return DraftReply(
         answer=answer,
         missing=list(dict.fromkeys(m.strip() for m in [*reading.missing, *noted] if m.strip())),

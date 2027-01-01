@@ -401,6 +401,8 @@ button and its note are the only other things drawn on the page.
   sends all the form's empty questions (up to 40) in one request and a press
   sends that one; the extension polls for the answers, types each as Claude
   saves it, and the buttons read **Stop waiting**, which ends the request.
+  The note has an **Open Claude** link: a new claude.ai tab with "Answer my
+  HireLoop questions" in its box and nothing about the job or the page.
 - The answer lands in the box only if it is still empty. A box with text
   never shows the button, and your own typing while HireLoop AI writes is
   kept.
