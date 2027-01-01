@@ -14,7 +14,7 @@ const SECONDS_PER_REVIEW = 9;
  */
 export function Reviews() {
   return (
-    <section className="overflow-hidden py-16 sm:py-24">
+    <section className="overflow-hidden pt-10 pb-16 sm:pt-12 sm:pb-24">
       <div className={CONTAINER}>
         <h2 id="reviews-title" className={cn(TYPE.chapter, "text-ink")}>
           What people say
@@ -38,7 +38,7 @@ export function Reviews() {
             >
               {reviews.map((review) => (
                 <li key={review.name} className="flex w-[min(25rem,82vw)] shrink-0">
-                  <figure className="bg-well flex w-full flex-col justify-between gap-10 rounded-3xl p-7 sm:p-9">
+                  <figure className="border-border-surface flex w-full flex-col justify-between gap-10 rounded-3xl border bg-(--mk-quote) p-7 sm:p-9">
                     <blockquote className="font-display text-ink text-xl leading-snug font-medium text-pretty [word-spacing:0.05em] sm:text-2xl">
                       “{review.quote}”
                     </blockquote>

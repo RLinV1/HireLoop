@@ -53,6 +53,23 @@ def _on(host: str, known: tuple[str, ...]) -> str | None:
     return next((k for k in known if host == k or host.endswith(f".{k}")), None)
 
 
+_SMARTRECRUITERS = ("smartrecruiters.com", "smartr.me")
+_ONE_CLICK = re.compile(r"^/oneclick-ui/company/([^/]+)/publication/", re.IGNORECASE)
+
+
+def form_company(url: str | None) -> str | None:
+    parts = _parts(url)
+    named = _ONE_CLICK.match(parts[1]) if parts and _on(parts[0], _SMARTRECRUITERS) else None
+    return named[1].lower() if named else None
+
+
+def posting_company(url: str | None) -> str | None:
+    parts = _parts(url)
+    if not parts or not _on(parts[0], _SMARTRECRUITERS) or posting_name(url) is None:
+        return None
+    return parts[1].split("/")[1].lower()
+
+
 def posting_name(url: str | None) -> str | None:
     parts = _parts(url)
     if parts is None:

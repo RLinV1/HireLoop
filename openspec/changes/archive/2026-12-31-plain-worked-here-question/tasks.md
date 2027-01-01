@@ -1,0 +1,2 @@
+- [x] Reword the question, its choices and its note
+- [x] Test, README, spec and session note

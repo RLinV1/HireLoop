@@ -4,7 +4,12 @@ import pytest
 from sqlalchemy import text
 
 from app.queries.applications import same_job_where
-from app.services.job_links import posting_name, same_page
+from app.services.job_links import (
+    form_company,
+    posting_company,
+    posting_name,
+    same_page,
+)
 from app.services.postings import LISTED
 
 U = "04aec27e-888e-47e5-b23f-a1b3da541b02"
@@ -105,3 +110,11 @@ async def test_a_listed_job_is_found_from_any_of_its_addresses(database, listed,
         await session.commit()
         assert await same_job_where(session, page.format(t=t), LISTED) == job
         assert await same_job_where(session, other.format(t=t), LISTED) is None
+
+
+def test_a_smartrecruiters_form_and_posting_name_their_company():
+    form = "https://jobs.smartrecruiters.com/oneclick-ui/company/CityofNewYork/publication/8b1f6a52-0c1d?dcr_ci=x"
+    posting = "https://jobs.smartrecruiters.com/CityofNewYork/744000101234567-computer-associate"
+    assert form_company(form) == posting_company(posting) == "cityofnewyork"
+    assert form_company(posting) is posting_company(form) is None
+    assert form_company("https://example.com/oneclick-ui/company/CityofNewYork/publication/8") is None
