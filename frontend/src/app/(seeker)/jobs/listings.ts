@@ -20,6 +20,7 @@ import {
   type Sort,
 } from "./filter-query";
 import { DEFAULT_SORT_COOKIE, readDefaultSort } from "./default-sort";
+import type { Opening } from "./openings";
 import { JOBS_VIEW_COOKIE, readJobsView, type JobsView } from "./view";
 
 /**
@@ -97,6 +98,11 @@ export type JobListing = {
    *  link is jobright.ai's page for the job, not the employer's form. */
   source?: "simplify" | "speedyapply" | "coawp" | "careerkernel" | "jobright" | "usajobs" | null;
   site?: string | null;
+  /** Every opening of this job on its board under the same filters, this one
+   *  among them, newest first (at most 20), and how many there are in all
+   *  (#729, ./openings). Null or absent when it is the only one. */
+  openings?: Opening[] | null;
+  openings_total?: number | null;
   /** HireLoop's score against the seeker's resume, 0-100, and why: only on
    *  the Best Match order (`getRecommendedPage`), whose API adds them. The
    *  card's match rail draws its placeholder without them. */

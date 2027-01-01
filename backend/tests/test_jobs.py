@@ -92,6 +92,9 @@ def no_database(monkeypatch):
     # tests.
     kept_options.forget()
     monkeypatch.setattr("app.queries.jobs.kept_options.feed_version", AsyncMock(return_value=None))
+    # A job's other openings are read from the database (queries/jobs/openings.py);
+    # tests/test_openings.py covers them.
+    monkeypatch.setattr("app.routers.jobs.attach_openings", AsyncMock(return_value=None))
     yield
     kept_options.forget()
     app.dependency_overrides.clear()
@@ -132,6 +135,9 @@ def test_row_becomes_the_feed_shape():
         # Worked out from the form: jobs.example is no hiring system auto
         # apply fills (app/auto_apply/hosts.py).
         "form_url": None,
+        # The only opening of its job: GET /jobs fills these (#729).
+        "openings": None,
+        "openings_total": None,
         "auto_apply": False,
     }
 

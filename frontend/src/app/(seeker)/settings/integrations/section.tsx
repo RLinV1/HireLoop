@@ -1,16 +1,17 @@
-import type { ComponentType } from "react";
+import { Suspense, type ComponentType } from "react";
 
-import { GmailIcon, GoogleCalendarIcon, SparkleIcon } from "@/components/icons";
+import { GoogleCalendarIcon, SparkleIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { claudeConnectorLink } from "@/lib/claude-connector";
 import { getClaudeConnected } from "@/lib/connector-actions";
+import { getGmailStatus } from "@/lib/gmail-actions";
 
-import { INBOX_LIVE } from "../../inbox/live";
 import { SettingRow } from "../setting-row";
 import { ClaudeButton } from "./claude-button";
+import { GmailCard } from "./gmail-card";
 import { LinkedInConnections } from "./linkedin-connections";
 
 /** The apps a student can connect, each with what it does for them in one
@@ -22,19 +23,6 @@ const APPS: {
   Icon: ComponentType<{ className?: string }>;
   line: string;
 }[] = [
-  // Archived with the Inbox until HireLoop has a source of emails (KAN-428,
-  // ../../inbox/live.ts): a Gmail row promised a connection that does not
-  // exist.
-  ...(INBOX_LIVE
-    ? [
-        {
-          key: "gmail",
-          name: "Gmail",
-          Icon: GmailIcon,
-          line: "Moves your applications along when employers reply. Read-only.",
-        },
-      ]
-    : []),
   {
     key: "google-calendar",
     name: "Google Calendar",
@@ -54,7 +42,7 @@ const APPS: {
  * Connected, with Disconnect in place of Connect, and what HireLoop reads goes
  * in the Connect flow, not on this page.
  *
- * Claude comes first, the one live row (KAN-571; it sat in Sign-In &
+ * Gmail comes first (./gmail-card.tsx). Claude (KAN-571; it sat in Sign-In &
  * Security's Connected Apps, so a student had two places to look):
  * whether the student's Claude is signed in to HireLoop through the
  * connector, with Disconnect, which revokes its access server-side at once
@@ -62,7 +50,7 @@ const APPS: {
  * Add to Claude when it isn't. A failed read says so and offers neither.
  */
 export async function IntegrationsSection() {
-  const claude = await getClaudeConnected();
+  const [claude, { status: gmail }] = await Promise.all([getClaudeConnected(), getGmailStatus()]);
 
   return (
     <>
@@ -73,42 +61,47 @@ export async function IntegrationsSection() {
           </SectionHeading>
           <p className="text-note text-ink-meta mt-1">Connect the apps that work with HireLoop.</p>
         </div>
-        <ul className="divide-border-subtle flex flex-col divide-y">
-          <SettingRow
-            Icon={SparkleIcon}
-            label="Claude"
-            value={
-              claude.added == null ? (
-                (claude.error ?? "Couldn't check.")
-              ) : claude.added ? (
-                <Badge tone="positive">Connected</Badge>
-              ) : (
-                "Your Claude writes your written answers once you add HireLoop to it"
-              )
-            }
-          >
-            {claude.added != null && (
-              <ClaudeButton connected={claude.added} claudeLink={claudeConnectorLink()} />
-            )}
-          </SettingRow>
-          {APPS.map(({ key, name, Icon, line }) => (
+        <div>
+          <Suspense fallback={null}>
+            <GmailCard initial={gmail} />
+          </Suspense>
+          <ul className="divide-border-subtle flex flex-col divide-y pt-3">
             <SettingRow
-              key={key}
-              Icon={Icon}
-              label={
-                <>
-                  {name}
-                  <Badge tone="inert">Coming Soon</Badge>
-                </>
+              Icon={SparkleIcon}
+              label="Claude"
+              value={
+                claude.added == null ? (
+                  (claude.error ?? "Couldn't check.")
+                ) : claude.added ? (
+                  <Badge tone="positive">Connected</Badge>
+                ) : (
+                  "Your Claude writes your written answers once you add HireLoop to it"
+                )
               }
-              value={line}
             >
-              <Button variant="secondary" size="sm" disabled>
-                Connect
-              </Button>
+              {claude.added != null && (
+                <ClaudeButton connected={claude.added} claudeLink={claudeConnectorLink()} />
+              )}
             </SettingRow>
-          ))}
-        </ul>
+            {APPS.map(({ key, name, Icon, line }) => (
+              <SettingRow
+                key={key}
+                Icon={Icon}
+                label={
+                  <>
+                    {name}
+                    <Badge tone="inert">Coming Soon</Badge>
+                  </>
+                }
+                value={line}
+              >
+                <Button variant="secondary" size="sm" disabled>
+                  Connect
+                </Button>
+              </SettingRow>
+            ))}
+          </ul>
+        </div>
       </Card>
       <LinkedInConnections />
     </>

@@ -7,7 +7,10 @@ plugins {
 val appVersion = Regex("\"(\\d+)\\.(\\d+)\\.(\\d+)\"")
     .find(rootProject.file("../.release-please-manifest.json").readText())!!
     .destructured.toList().map(String::toInt)
-val keystore: String? = System.getenv("HIRELOOP_KEYSTORE")
+// The release key (docs/releases.md, "The Android app"). CI sets these only on
+// main and in the Release workflow; with no keystore the release build is unsigned.
+fun signingEnv(name: String): String? = System.getenv(name)?.takeIf { it.isNotEmpty() }
+val keystore: String? = signingEnv("HIRELOOP_KEYSTORE")
 
 android {
     namespace = "io.github.rlinv1.hireloop.android"
@@ -31,9 +34,9 @@ android {
     signingConfigs {
         if (keystore != null) create("release") {
             storeFile = file(keystore)
-            storePassword = System.getenv("HIRELOOP_KEYSTORE_PASSWORD")
-            keyAlias = "hireloop"
-            keyPassword = System.getenv("HIRELOOP_KEYSTORE_PASSWORD")
+            storePassword = signingEnv("HIRELOOP_KEYSTORE_PASSWORD")
+            keyAlias = signingEnv("HIRELOOP_KEY_ALIAS") ?: "hireloop"
+            keyPassword = signingEnv("HIRELOOP_KEY_PASSWORD") ?: signingEnv("HIRELOOP_KEYSTORE_PASSWORD")
         }
     }
 

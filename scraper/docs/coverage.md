@@ -20,7 +20,8 @@ Checked and not built (2026-12-22):
   not requested.
 - **Eightfold**: the reader exists and each tenant's robots.txt has
   `Allow: /api/pcsx` after `Disallow: /`. The longer rule wins, so
-  `polite.Robots` allows the list. No board is in `boards.csv` yet.
+  `polite.Robots` allows the list. Plexus is in `boards.csv`; Qualcomm and
+  Microsoft are not, for their terms (below, "Followed up 2027-01-01").
 - **JazzHR and Jobvite** had readers and no board only because nobody had run a
   curated-list import for them. 74 and 27 boards are now in `boards.csv`.
   Wyetech is on both JazzHR and Lever; the Lever board is retired
@@ -62,8 +63,35 @@ Hatch, Lincoln Electric, MIT Lincoln Laboratory and the New York Power Authority
   sites are SuccessFactors' newer careers site, whose list comes from
   `/services/`, which robots.txt disallows. Schaeffler shows a different list
   ("Showing 1 to 100 of N") that the reader does not parse.
-- The terms of the 91 SuccessFactors sites already in `boards.csv` were not read
-  (issue filed).
+- **The 91 SuccessFactors sites already in `boards.csv`**, added on robots.txt
+  alone, had their linked terms read on 2027-01-01 (issue #728):
+  - **15 retired** (row deleted, `rejected` in `discovery-review.json`), each for
+    terms that forbid robots, spiders, scrapers or other automated access: Bausch
+    Lomb, CMS Energy (Consumers Energy's terms), CommScope, Entergy, Farmers
+    Insurance (scraping to build a database), Halliburton, L3Harris, Lear,
+    Mediaocean, Nucor, Qorvo, Sephora (the sephora.com terms its careers site
+    links), United Launch Alliance, XPO and Altice USA (optimum.com's terms).
+  - **43 link no terms of use** (a privacy notice, an application's or a sale's
+    terms, or nothing) and stay.
+  - **28 link terms that name no robots** and stay. 24 of them allow copying
+    only for personal, non-commercial use, or not without written permission:
+    ASSA ABLOY, Sonepar, AGCO, Capgemini, Kodak, Owens Corning (it bars
+    scraping only for its widgets), Paramount (Skydance's terms), PartnerRe,
+    Phillips 66, Qualitest (quality-ai.com), Westinghouse, Corning, Nestlé,
+    BMW Group, Newell Brands, Norfolk Southern, Supermicro, MANN+HUMMEL,
+    Primetals (mhi.com), Heraeus, Mohawk, ExxonMobil, Zurich and Edison (whose
+    terms bar bots only when they load or disrupt the site). HF Sinclair, CMC,
+    PSEG and NASSCO link terms with no copying or robots rule. Whether "personal
+    use only" should retire a board too is Raymond's call; none was retired for it.
+  - **4 could not be read** from the cloud workspace and stay as they are:
+    Gulfstream (its terms page is drawn by script), Huntington Ingalls (its
+    terms page refused the page reader), AMETEK (its terms page shows no text
+    without a script) and Lincoln Financial (the same).
+  - **Dover's site has moved**: `careers.dovercorporation.com` now redirects to
+    Workday (`dover.wd103.myworkdayjobs.com/Dover`), so the reader's cross-origin
+    redirect check refuses it and the board rests. MANN+HUMMEL's old host also
+    redirects, to `careers.mann-hummel.com`. Neither was replaced: the new sites'
+    terms and lists were not checked.
 
 **Other systems**, by what their terms and robots.txt say:
 
@@ -83,6 +111,42 @@ Hatch, Lincoln Electric, MIT Lincoln Laboratory and the New York Power Authority
 | Avature | Possible per company, on the company's own host (Two Sigma's allows `/careers`, not `?qtvc=` links). HTML only |
 | Eightfold (Qualcomm, Microsoft) | Reader exists. Whether robots.txt allows `/api/pcsx` on `careers.qualcomm.com` and `apply.careers.microsoft.com` could not be read; check before adding them |
 | ClearCompany, isolved | Unknown: robots.txt could not be read |
+
+### Followed up 2027-01-01: Eightfold, Breezy, Cornerstone, Avature
+
+These answers replace the rows above. Each system's terms were read through a
+page reader; the cloud workspace still cannot reach these hosts, and the page
+reader's own robots.txt check refused every robots.txt below, so none was read.
+
+- **Qualcomm and Microsoft on Eightfold: not added** (issue #727). Both are
+  `rejected` in `discovery-review.json`. Qualcomm's careers site links Qualcomm's
+  terms of use (`qualcomm.com/site/terms-of-use`), which bar extracting the
+  information on its platform and copying ("mirroring") its contents to another
+  server without written permission. `apply.careers.microsoft.com` carries
+  Microsoft's site footer, whose terms of use (`microsoft.com/legal/terms-of-use`)
+  allow the information on its sites for personal, non-commercial use only and
+  forbid republishing it. So the terms do not allow a job feed whatever
+  robots.txt says. The robots.txt of `careers.qualcomm.com`,
+  `qualcomm.eightfold.ai` and `apply.careers.microsoft.com` could not be read
+  from here (2026-12-24 saw `Allow: /api/pcsx` on Qualcomm's). The Eightfold
+  reader also reads only `{tenant}.eightfold.ai`, not a company's own host.
+- **Breezy: not built** (issue #724). Breezy's terms (`breezy.hr/policies/terms`,
+  section 5) apply to anyone who uses the service and forbid accessing or
+  searching it "by any means other than our publicly supported interfaces (for
+  example, "scraping")". Breezy documents no `/json` list: its help center
+  offers the career portal and an embed widget, and its developer API
+  (`api.breezy.hr/v3`) needs a customer's own key. An undocumented address that
+  a page happens to load is not a supported interface, so `/json` is not one.
+- **Cornerstone: not confirmed** (issue #726, left open). Cornerstone's own terms
+  forbid robots, but they cover only `cornerstoneondemand.com`; a careers site on
+  `csod.com` is the customer's, under whatever terms that customer links. The
+  first check found the list behind a careers site needs a token; whether any
+  list address works without one could not be read from here. A reader needs a
+  live read that shows one does, and each company's own terms.
+- **Avature: per company** (issue #726). Each careers site runs on the
+  company's own terms: Baker McKenzie's, for one, forbid data mining, robots and
+  similar gathering tools. A reader would be HTML only and need each company's
+  terms and robots.txt read first; none is built.
 
 ## Employers' own sitemaps
 

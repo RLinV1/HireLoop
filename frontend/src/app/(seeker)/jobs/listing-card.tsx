@@ -29,6 +29,8 @@ import type { JobListing } from "./listings";
 import { JobMoreMenu } from "./job-more-menu";
 import { MatchRail } from "./match-rail";
 import { NotInterestedButton } from "./not-interested-button";
+import { OpeningsButton } from "./openings-button";
+import type { Opening } from "./openings";
 import { SaveJobButton } from "./save-job-button";
 import { jobLogo } from "@/lib/job-logo";
 import { siteLabel } from "@/lib/job-source";
@@ -78,7 +80,9 @@ import { siteLabel } from "@/lib/job-source";
  * KAN-290). Tailor
  * My Resume is the page's own button (KAN-241): it opens Tailor for this
  * role, and reads "Tailored Resume" once the seeker has one for it, with a
- * Tailored chip by the posting's age (KAN-217).
+ * Tailored chip by the posting's age (KAN-217). A card that stands for several
+ * openings of one job on its board shows "4 Openings" by the posting's age
+ * (#729, ./openings-button); its own buttons act on the opening it shows.
  */
 export function ListingCard({
   job,
@@ -86,6 +90,7 @@ export function ListingCard({
   tailored,
   canMarkApplied,
   onApplied,
+  openings,
 }: {
   job: JobListing;
   /** The seeker's application for it, for its Save and Auto Apply buttons;
@@ -98,6 +103,9 @@ export function ListingCard({
   canMarkApplied: boolean;
   /** Takes the card off its list once the job is marked applied. */
   onApplied?: () => void;
+  /** The job's openings still on the feed when this card stands for several
+   *  openings of one job on its board (#729, ./openings): "4 Openings". */
+  openings?: { list: Opening[]; total: number } | null;
 }) {
   const source = siteLabel(job);
   return (
@@ -139,6 +147,9 @@ export function ListingCard({
       // card's own Auto Apply button already says which jobs take it.
       marks={
         <>
+          {openings && (
+            <OpeningsButton openings={openings.list} total={openings.total} shown={job.id} />
+          )}
           {source && (
             <Badge variant="status" tone="inert">
               {source}
