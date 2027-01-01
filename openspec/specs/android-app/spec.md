@@ -37,7 +37,7 @@ A left swipe SHALL save the job as skipped, so the matches never show it again. 
 - **THEN** it stays queued
 
 ### Requirement: Plain http works for a single-word home server name
-The app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
+The app SHALL count a single-word server name, such as "nas", "hireloop", "fdnas" or "my_server", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address. The IPv6 private ranges SHALL count only for an IPv6 address, so a name that starts with "fc" or "fd" is read as a name.
 
 #### Scenario: A home server's name
 - **WHEN** the user enters "nas:8000"
@@ -46,6 +46,14 @@ The app SHALL count a single-word server name, such as "nas" or "hireloop", as a
 #### Scenario: A number that is a public address
 - **WHEN** the user enters "http://134744072", which is 8.8.8.8
 - **THEN** it is refused and `https://` is asked for
+
+#### Scenario: A name that starts with fd
+- **WHEN** the user enters "http://fdnas:8000"
+- **THEN** the address is accepted as "http://fdnas:8000"
+
+#### Scenario: A name with an underscore
+- **WHEN** the user enters "http://my_server:8000"
+- **THEN** the address is accepted as "http://my_server:8000", as on iPhone and desktop
 
 ### Requirement: Undo takes back the last swipe
 
@@ -518,6 +526,28 @@ When the Android app opens again with a saved Undo, it SHALL treat that job as a
 #### Scenario: Swiping while Undo lands
 - **WHEN** the user opens the app again, taps Undo and swipes the next card before the Undo finishes
 - **THEN** the job taken back is on the deck once
+
+### Requirement: Back stays on the website the tab now shows
+When the website's address changes, the Documents and Profile tabs SHALL drop the old site's pages from Back once the new site's first page has loaded.
+
+#### Scenario: Back after a new address
+- **WHEN** the applicant changes the website's address and presses Back on the new site's first page
+- **THEN** the old site is not shown, and Back goes to Swipe
+
+### Requirement: Dark mode and a font size keep the Android website tabs
+When the phone's dark mode or font size changes, the Android app SHALL keep its activity and the website tabs' pages, with what was typed, their history and a file being picked, and SHALL redraw in the new theme and text size. When Android recreates the activity for another change, the app SHALL open each website tab's pages and history again, keeping them only in memory.
+
+#### Scenario: Dark mode while a form is half filled
+- **WHEN** the user has typed in a form in the Documents tab and turns the phone's dark mode on
+- **THEN** the same page shows with what was typed, the website sees `prefers-color-scheme: dark`, and the app's screens and status bar are dark
+
+#### Scenario: A larger font size
+- **WHEN** the user makes the phone's font size larger
+- **THEN** the page is not reloaded and its text grows as in a view opened at that size
+
+#### Scenario: The activity is recreated
+- **WHEN** Android recreates the activity while the Documents tab shows a page
+- **THEN** the tab opens the same page again, with its history
 
 ### Requirement: CI builds a release app that cannot be debugged
 Every Android CI run SHALL build the release app and SHALL fail when Android could debug it. On `main`, when the repository holds the signing key, the run SHALL sign it with that key and keep it as the run's artifact. A pull request SHALL never receive the key, and without it the run SHALL pass with the release build unsigned and say why.

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { InvalidAddress, addressCandidates, isPrivateHost, parseServerAddress } from "../src/core/server-address.ts";
 
 test("https anywhere, with no trailing slash", () => {
@@ -80,4 +81,18 @@ test("a pasted page address is also tried at its origin", () => {
     "http://localhost:3000",
   ]);
   assert.deepEqual(addressCandidates("https://hire.example"), ["https://hire.example"]);
+});
+
+test("the shared address cases the phone apps run give the same answers here", () => {
+  const cases = JSON.parse(readFileSync(new URL("../../shared/parity-cases.json", import.meta.url), "utf8"));
+  for (const c of cases.server_addresses as { why: string; typed: string; parsed: string | null }[]) {
+    let parsed: string | null;
+    try {
+      parsed = parseServerAddress(c.typed);
+    } catch (e) {
+      if (!(e instanceof InvalidAddress)) throw e;
+      parsed = null;
+    }
+    assert.equal(parsed, c.parsed, c.why);
+  }
 });

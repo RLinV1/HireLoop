@@ -200,5 +200,72 @@
       "stage": "rejected",
       "group": "rejected"
     }
+  ],
+  "server_addresses": [
+    {
+      "why": "a home name that starts with fd is a name, not an IPv6 address",
+      "typed": "http://fdnas:8000",
+      "parsed": "http://fdnas:8000"
+    },
+    {
+      "why": "a home name that starts with fc, typed with no scheme, gets http",
+      "typed": "fcserver:8000",
+      "parsed": "http://fcserver:8000"
+    },
+    {
+      "why": "a home name with an underscore",
+      "typed": "http://my_server:8000",
+      "parsed": "http://my_server:8000"
+    },
+    {
+      "why": "a home name with an underscore, typed with no scheme",
+      "typed": "my_server:8000",
+      "parsed": "http://my_server:8000"
+    },
+    {
+      "why": "a public name with an underscore takes https",
+      "typed": "https://my_server.example.com/api/",
+      "parsed": "https://my_server.example.com/api"
+    },
+    {
+      "why": "a public name that starts with fd is still public",
+      "typed": "http://fd.example.com",
+      "parsed": null
+    },
+    {
+      "why": "a private IPv6 address (fc00::/7)",
+      "typed": "http://[fd00::1]:8000",
+      "parsed": "http://[fd00::1]:8000"
+    },
+    {
+      "why": "a link-local IPv6 address",
+      "typed": "http://[fe80::1]:8000",
+      "parsed": "http://[fe80::1]:8000"
+    },
+    {
+      "why": "this device over IPv6",
+      "typed": "http://[::1]:8000",
+      "parsed": "http://[::1]:8000"
+    },
+    {
+      "why": "a public IPv6 address needs https",
+      "typed": "http://[2001:db8::1]:8000",
+      "parsed": null
+    },
+    {
+      "why": "a single-word name",
+      "typed": "http://nas:8000",
+      "parsed": "http://nas:8000"
+    },
+    {
+      "why": "a public address needs https",
+      "typed": "http://8.8.8.8",
+      "parsed": null
+    },
+    {
+      "why": "no user name",
+      "typed": "https://me@hireloop.example.com",
+      "parsed": null
+    }
   ]
 }

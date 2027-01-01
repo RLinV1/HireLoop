@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
@@ -56,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,9 +71,9 @@ import io.github.rlinv1.hireloop.core.PullToReload
 import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.WebSignIn
 import org.json.JSONObject
-import java.net.URI
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.roundToInt
 
 /**
  * The Documents and Profile tabs: the HireLoop website, the same pages as in a
@@ -84,7 +86,10 @@ import java.util.concurrent.atomic.AtomicReference
  * One view per tab lives as long as the signed-in screen ([WebHolder]), so
  * moving to Swipe and back keeps the page where it was.
  */
-class WebHolder {
+class WebHolder(
+    /** The page and history a recreated activity's view left ([keep]), to open in the new view once. */
+    private var kept: KeptPage? = null,
+) {
     var view: WebView? = null
     /** The website the view was last pointed at. */
     var loadedFor: String? = null
@@ -111,6 +116,12 @@ class WebHolder {
     var openedAt = 0L
     /** Bumped when the view's renderer is gone, so the screen builds a new view in its place. */
     var renders by mutableIntStateOf(0)
+    /**
+     * The website whose pages the view's Back history holds. When the address
+     * changes, the first page of the new site to load clears the old site's
+     * history, so Back can't show the old site in the app (#697).
+     */
+    var historyOf: String? = null
 
     /**
      * The web view's renderer crashed or Android reclaimed it: the view is
@@ -128,20 +139,54 @@ class WebHolder {
         view.destroy()
         this.view = null
         loadedFor = null
+        historyOf = null
         canGoBack = false
         progress = 100
         pull = 0f
         renders++
+    }
+
+    /**
+     * The view's pages, back and forward, for the next activity's view, when
+     * Android recreates this one for a change the manifest doesn't list (a
+     * new language, say). It stays in the view model's memory, never in the
+     * activity's saved state, which Android may write to disk: a page's
+     * history can hold a one-time sign-in link.
+     */
+    fun keep(): KeptPage? {
+        val view = view ?: return null
+        val web = loadedFor ?: return null
+        val state = Bundle()
+        return view.saveState(state)?.let { KeptPage(web, state) }
+    }
+
+    /**
+     * Opens the kept pages in [view] in place of the tab's first page, once.
+     * False (the caller opens the tab's page) when nothing was kept for [web],
+     * or the page it would open isn't the website's or is its sign-in hand-off.
+     */
+    fun restore(view: WebView, web: String): Boolean {
+        val page = kept ?: return false
+        kept = null
+        if (page.web != web) return false
+        val url = view.restoreState(page.state)?.currentItem?.url ?: return false
+        return WebAddress.sameSite(url, web) && !url.contains("/app-session")
     }
 }
 
 /** A `blob:` file the app asked the page for: its address, the answer's token and when. */
 class BlobAsk(val url: String, val token: String, val at: Long)
 
+/** One tab's pages as [WebHolder.keep] left them, for the website at [web]. */
+class KeptPage(val web: String, val state: Bundle)
+
 @Composable
 fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
     val address by model.webAddress.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // A web view takes the phone's font size only when it is made, as its text zoom. A new font
+    // size no longer recreates the activity (configChanges, #695), so the views are told here.
+    val zoom = (LocalConfiguration.current.fontScale * 100).roundToInt()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         holder.filePick?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
         holder.filePick = null
@@ -175,6 +220,7 @@ fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
                     view
                 },
                 update = { view ->
+                    if (view.settings.textZoom != zoom) view.settings.textZoom = zoom
                     view.webViewClient = SiteClient(web, holder, context) {
                         model.signWebsiteIn(web, path) { url -> if (view === holder.view) view.loadUrl(url) }
                     }
@@ -192,7 +238,7 @@ fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
                     if (holder.loadedFor != web) {
                         holder.loadedFor = web
                         allowFiles(view, holder, web, context)
-                        view.loadUrl("$web$path")
+                        if (!holder.restore(view, web)) view.loadUrl("$web$path")
                     }
                 },
             )
@@ -336,6 +382,15 @@ private class SiteClient(
         holder.failed = null
     }
 
+    override fun onPageFinished(view: WebView, url: String?) {
+        if (url == null || !WebAddress.sameSite(url, web) || holder.historyOf == web) return
+        // clearHistory keeps the page showing and drops every entry before it, so it
+        // runs once the new site's first page has loaded, not when its load starts.
+        if (holder.historyOf != null) view.clearHistory()
+        holder.historyOf = web
+        holder.canGoBack = view.canGoBack()
+    }
+
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
         holder.canGoBack = view.canGoBack()
         if (WebSignIn.isLogin(url, web)) onLogin()
@@ -386,13 +441,6 @@ private fun openOutside(context: Context, uri: Uri) {
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "No app on this phone opens that link.", Toast.LENGTH_SHORT).show()
     }
-}
-
-/** scheme://host[:port], the form an origin rule takes. */
-private fun origin(web: String): String {
-    val u = URI(web)
-    val port = if (u.port == -1) "" else ":${u.port}"
-    return "${u.scheme}://${u.host}$port"
 }
 
 /**
@@ -457,7 +505,7 @@ private fun allowFiles(view: WebView, holder: WebHolder, web: String, context: C
     ) {
         return
     }
-    val rules = setOf(origin(web))
+    val rules = setOf(WebAddress.origin(web) ?: return)
     WebViewCompat.removeWebMessageListener(view, "HireLoopFiles")
     WebViewCompat.addWebMessageListener(view, "HireLoopFiles", rules) { from, message, _, isMainFrame, _ ->
         if (!isMainFrame) return@addWebMessageListener
@@ -619,7 +667,7 @@ private const val PDF = "application/pdf"
  */
 private fun showBlob(context: Context, view: WebView, holder: WebHolder, web: String, url: String) {
     val page = view.url
-    if (!url.startsWith("blob:${origin(web)}/") || page == null || !WebAddress.sameSite(page, web)) {
+    if (!url.startsWith("blob:${WebAddress.origin(web)}/") || page == null || !WebAddress.sameSite(page, web)) {
         toast(context, "That file can't be shown here.")
         return
     }

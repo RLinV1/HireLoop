@@ -88,7 +88,9 @@ when the screens change.
   by one. Info.plist's ATS allows plain http only for local networking
   (`NSAllowsLocalNetworking`); `ServerAddress` is the gate. `.lan` names are
   not local to ATS (single-word names are), so `ServerAddress` refuses `http://` to one (https or the
-  IP address works).
+  IP address works). The IPv6 ranges (`::1`, `fe80:`, `fc`, `fd`) count only for a
+  host with a `:`, so a home name such as `fdnas` is a single-word name
+  (#697; `shared/parity-cases.json`'s `server_addresses`).
 - **Tokens stay on the phone**: the Keychain,
   `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, not synchronizable.
   The Keychain outlives a delete of the app, so the first launch after an

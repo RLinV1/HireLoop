@@ -265,6 +265,107 @@ class WebTabTest {
         }
     }
 
+    /** Sets the phone's font size, as Settings > Display > Font size would, and waits until the app sees it. */
+    private fun fontScale(scale: Float) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        ParcelFileDescriptor.AutoCloseInputStream(
+            instrumentation.uiAutomation.executeShellCommand("settings put system font_scale $scale"),
+        ).use { it.readBytes() }
+        val until = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < until) {
+            if (instrumentation.targetContext.resources.configuration.fontScale == scale) return
+            Thread.sleep(200)
+        }
+    }
+
+    /** The activity and the in-app view of the moment. */
+    private fun activityAndView(scenario: ActivityScenario<MainActivity>): Pair<MainActivity, WebView?> {
+        var seen: Pair<MainActivity, WebView?>? = null
+        scenario.onActivity { seen = it to findWebView(it.window.decorView) }
+        return seen!!
+    }
+
+    /** Signed out of the website, the Documents tab shows its sign-in page, fully loaded. */
+    private fun openDocuments(scenario: ActivityScenario<MainActivity>) {
+        compose.signIn()
+        compose.onNode(tab("Documents")).performClick()
+        waitForUrl(scenario, "the website's sign-in page") { it.startsWith(E2e.webUrl) && "/login" in it }
+        compose.waitFor("the page to load") { script(scenario, "document.readyState") == "\"complete\"" }
+    }
+
+    @Test
+    fun darkModeAndAFontSizeKeepThePageAndWhatWasTyped() {
+        E2e.launch().use { scenario ->
+            openDocuments(scenario)
+            onWebView().withElement(findElement(Locator.ID, "email")).perform(clearElement()).perform(webKeys("typed@example.com"))
+            script(scenario, "window.samePage = true")
+            val before = activityAndView(scenario)
+            try {
+                night(true)
+                compose.waitForIdle()
+                // The same activity and view, the page not reloaded, the typed address still there (#695).
+                assertEquals(before, activityAndView(scenario))
+                assertEquals("true", script(scenario, "window.samePage === true"))
+                assertEquals("\"typed@example.com\"", script(scenario, "document.getElementById('email').value"))
+                // The website's System theme follows the phone without a reload.
+                compose.waitFor("the website to see dark mode") {
+                    script(scenario, "matchMedia('(prefers-color-scheme: dark)').matches") == "true"
+                }
+                // The app's own screens follow it too.
+                compose.onNode(tab("Auto Apply")).performClick()
+                compose.waitFor("the Auto Apply tab") { compose.exists(hasText("Statistics")) }
+                compose.waitForIdle()
+                val light = lightness(compose.onRoot().captureToImage())
+                assertTrue("The Auto Apply tab should turn dark, but its lightness is $light", light < 0.3)
+                var statusBar = 0
+                scenario.onActivity {
+                    @Suppress("DEPRECATION")
+                    statusBar = it.window.statusBarColor
+                }
+                assertEquals("The status bar should turn dark", 0xFF090A0F.toInt(), statusBar)
+
+                compose.onNode(tab("Documents")).performClick()
+                compose.waitForIdle()
+                fontScale(1.3f)
+                compose.waitForIdle()
+                assertEquals(before, activityAndView(scenario))
+                assertEquals("true", script(scenario, "window.samePage === true"))
+                // The view's text grows as a view made at this font size would have it.
+                var zoom = 0
+                var fresh = 0
+                compose.waitFor("the page's text size to follow the font size") {
+                    scenario.onActivity {
+                        zoom = findWebView(it.window.decorView)!!.settings.textZoom
+                        fresh = WebView(it).run { settings.textZoom.also { destroy() } }
+                    }
+                    zoom == fresh && zoom != 100
+                }
+            } finally {
+                fontScale(1.0f)
+                night(false)
+            }
+        }
+    }
+
+    @Test
+    fun aRecreatedActivityOpensTheSamePagesAgain() {
+        E2e.launch().use { scenario ->
+            openDocuments(scenario)
+            script(scenario, "history.pushState({}, '', location.pathname + '?kept=1')")
+            waitForUrl(scenario, "the page's new history entry") { "kept=1" in it }
+            val (_, viewBefore) = activityAndView(scenario)
+
+            // A change the manifest doesn't list (a new language) makes a new activity and a new view.
+            scenario.recreate()
+            waitForUrl(scenario, "the same page in the new view") { "kept=1" in it }
+            scenario.onActivity {
+                val view = findWebView(it.window.decorView)!!
+                assertTrue("The new activity should have a new view", view !== viewBefore)
+                assertTrue("The page's history should come back too", view.canGoBack())
+            }
+        }
+    }
+
     /** A script's answer in the in-app view, as JSON ("true", "\"text\""). */
     private fun script(scenario: ActivityScenario<MainActivity>, js: String): String? {
         val done = CountDownLatch(1)

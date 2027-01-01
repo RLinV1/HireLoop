@@ -23,12 +23,16 @@ private data class SiteCase(
 private data class StageCase(val stage: String, val group: String)
 
 @Serializable
+private data class AddressCase(val why: String, val typed: String, val parsed: String?)
+
+@Serializable
 private data class ParityCases(
     @SerialName("saved_filters") val savedFilters: List<SavedCase>,
     @SerialName("salary_units") val salaryUnits: List<UnitsCase>,
     @SerialName("start_dates") val startDates: List<Choice>,
     @SerialName("site_names") val siteNames: List<SiteCase>,
     @SerialName("tracker_stages") val trackerStages: List<StageCase>,
+    @SerialName("server_addresses") val serverAddresses: List<AddressCase>,
 )
 
 class ParityTest {
@@ -71,5 +75,15 @@ class ParityTest {
         )
         assertEquals(if (c.group == "applied") emptySet() else setOf(c.group), shown.filterValues { it > 0 }.keys, c.stage)
         assertEquals(if (c.group == "in_progress") 0 else 1, stats.applied, c.stage)
+    }
+
+    @Test
+    fun serverAddresses() = cases.serverAddresses.forEach { c ->
+        val parsed = try {
+            ServerAddress.parse(c.typed)
+        } catch (_: ServerAddress.Invalid) {
+            null
+        }
+        assertEquals(c.parsed, parsed, c.why)
     }
 }
