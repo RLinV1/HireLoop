@@ -719,7 +719,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "setGmailCodes",
+  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes",
   "accountChoice", "setAccountChoice",
 ]);
 
@@ -1018,17 +1018,6 @@ async function setAccountChoice(on) {
   return saved.create_account_for_me === true;
 }
 
-async function setGmailCodes(on) {
-  const route = `/applicants/${await applicantId()}/gmail`;
-  try {
-    const { read_codes: saved } = await api(route, { method: "PATCH", body: { read_codes: on } });
-    return saved ? "on" : "off";
-  } catch (error) {
-    if (on && [404, 409].includes(error.status)) return "google";
-    throw error;
-  }
-}
-
 async function startCodeWait(tabId, url, kept) {
   const said = kept === "on" ? kept : await Promise.race([
     gmailCodes().catch(() => undefined),
@@ -1142,9 +1131,9 @@ async function webAddress(tabId) {
 }
 
 async function codeCheckNow(tabId) {
+  if ((await gmailCodes()) !== "on") throw new ApiError("Fill Verification Codes From Gmail is off.", 409);
   const page = await webAddress(tabId);
   if (!page) throw new ApiError("Open the page that asks for the code, then try again. If it is open, click the HireLoop toolbar icon first.", 0);
-  if ((await gmailCodes()) !== "on") throw new ApiError("Fill Verification Codes From Gmail is off.", 409);
   const asked = Date.now();
   const found = await api(`/applicants/${await applicantId()}/gmail/code`, {
     method: "POST", body: { url: withoutCode(page.href), since: new Date(asked - CODE_WAIT_MS).toISOString(), wide: true },
@@ -2072,8 +2061,6 @@ async function handle(message, sender) {
       return accountChoice();
     case "setAccountChoice":
       return setAccountChoice(message.on === true);
-    case "setGmailCodes":
-      return setGmailCodes(message.on === true);
     case "codeCheckNow":
       return codeCheckNow(tabOf(message, sender));
     case "codeLinkOpen":
