@@ -240,6 +240,13 @@
 
   const oracleStep = () => (ns.submit.emailStep(document) ? "email" : location.pathname);
 
+  async function awaitCode(ctl, results) {
+    const email = ns.submit && ns.submit.emailStep && ns.submit.emailStep(document);
+    if (!email || ctl.stopped || !results.some((r) => ["filled", "review"].includes(r.status) && r.d && r.d.el && email.contains(r.d.el))) return;
+    const reply = await ask({ type: "codeWait" });
+    if (reply.ok && reply.data === true && ns.codeWatch) ns.codeWatch[ctl.stopped ? "stop" : "start"]();
+  }
+
   function followOracle(from) {
     if (ns.stopFollowing) return;
     const stop = ns.workday.followSteps(document, () => run(true), { name: oracleStep, from, busy: () => Boolean(ns.running) });
@@ -479,6 +486,7 @@
       results.push(...(await ns.smartrecruiters.fillEntries(document, data, facts, { stopped })));
       await ns.smartrecruiters.checkResume(document, results, { stopped });
     }
+    if (isTop) await awaitCode(ctl, results);
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);
     if (workday && isTop && !ctl.stopped) followWorkday();

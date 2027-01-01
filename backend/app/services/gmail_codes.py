@@ -12,7 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.gmail_connection import GmailConnection
 from app.services import gmail, gmail_reading
-from app.services.gmail_reading import HIRING_SYSTEMS, Email, Tracked, same_company
+from app.services.gmail_reading import (
+    _LEGAL,
+    HIRING_SYSTEMS,
+    Email,
+    Tracked,
+    _names,
+    same_company,
+)
 
 HOST = re.compile(r"[a-z0-9_-]+(?:\.[a-z0-9_-]+)*")
 
@@ -151,14 +158,59 @@ def site_sends(host: str, sender: str) -> bool:
     return (_own(mail) and _under(page, mail)) or (_own(page) and _under(mail, page))
 
 
+_ORACLE = "oraclecloud.com"
+_ORACLE_SITE = re.compile(r"/sites/([^/]+)")
+
+
+def _posting(url: str) -> tuple[str, str]:
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower().rstrip(".")
+    except ValueError:
+        return "", ""
+    site = _ORACLE_SITE.search(parts.path)
+    return host, site[1] if site else ""
+
+
+def page_jobs(tracked: list[Tracked], url: str) -> list[Tracked]:
+    host, site = _posting(url)
+    if not host.endswith(f".{_ORACLE}"):
+        return []
+    found = []
+    for job in tracked:
+        at, its = _posting(job.url)
+        if at == host and (not site or not its or site == its):
+            found.append(job)
+    return found if len({job.company.strip().casefold() for job in found}) == 1 else []
+
+
+_PUBLIC_MAIL = (
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "icloud.com",
+    "me.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "mail.com", "zoho.com", "yandex.com")
+_GENERIC_WORDS = {"the", "first", "bank", "american", "united", "national", "general", "global", "new"}
+
+
+def _from_company(message: Email, job: Tracked) -> bool:
+    host = _host(message.sender)
+    if not host or any(_under(host, one) for one in (*_SYSTEM_MAIL, *_PUBLIC_MAIL)):
+        return False
+    company = _LEGAL.sub("", job.company).strip()
+    domain = (job.domain or "").lower().removeprefix("www.")
+    words = re.findall(r"[^\W_]+", company.casefold())
+    written = {one for one in ("".join(words), *words[:1]) if len(one) >= 3 and one not in _GENERIC_WORDS}
+    return (_names(company, parseaddr(message.sender)[0]) or (bool(domain) and _under(host, domain))
+            or not written.isdisjoint(host.split(".")[:-1]))
+
+
 def pick(
     messages: list[Email], host: str, since: datetime.datetime, tracked: list[Tracked] | None = None,
+    here: list[Tracked] | None = None,
 ) -> Found | Literal["none", "several"]:
     newest: dict[str, Found | None] = {}
     for message in sorted(messages, key=lambda one: one.at):
         if message.at < since:
             continue
-        for_page = site_sends(host, message.sender)
+        for_page = site_sends(host, message.sender) or any(_from_company(message, job) for job in here or ())
         if not for_page and (tracked is None or not (
                 any(_under(_host(message.sender), one) for one in _SYSTEM_MAIL)
                 or any(same_company(message, job) for job in tracked))):
@@ -262,20 +314,21 @@ def link_for(messages: list[Email], host: str, since: datetime.datetime) -> Link
 
 
 async def look(
-    db: AsyncSession, row: GmailConnection, host: str, since: datetime.datetime, wide: bool,
+    db: AsyncSession, row: GmailConnection, host: str, since: datetime.datetime, wide: bool, page: str = "",
 ) -> Found | Link | Literal["none", "several"]:
     query = "-from:me -in:chats"
-    if not wide:
-        domains = mail_domains(host)
-        if not domains:
-            return "none"
-        query += f" from:({' OR '.join(domains)})"
+    domains = mail_domains(host)
+    if not wide and not domains:
+        return "none"
     refresh = gmail.decrypt(row.secret)
-    tracked = await gmail_reading._tracked(db, row.applicant_id) if wide else None
+    tracked = await gmail_reading._tracked(db, row.applicant_id) if wide or _under(host, _ORACLE) else []
+    here = page_jobs(tracked, page)
+    if not wide and not here:
+        query += f" from:({' OR '.join(domains)})"
     await db.commit()
     messages = [one async for one in gmail_reading._new_messages(
         await gmail.access_token(refresh), since, set(), query=query, most=20)]
-    found = pick(messages, host, since, tracked)
+    found = pick(messages, host, since, tracked if wide else None, here)
     if wide and found == "none":
         return await asyncio.to_thread(link_for, messages, host, since) or found
     return found

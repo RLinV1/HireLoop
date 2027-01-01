@@ -67,7 +67,17 @@
 
   const usable = (el) => textLike(el) && submit.onScreen(el) && !otherKind(el);
 
+  function pinBoxes(el) {
+    const form = el.closest("form.pin-code-verification");
+    const els = form && el.matches("input.pin-code-input__input") ? [...form.querySelectorAll("input.pin-code-input__input")] : [];
+    return els.length === 6 && els.every((one, i) => one.id === `pin-code-${i + 1}`) ? els : null;
+  }
+
+  const isPins = (box) => Boolean(box && pinBoxes(box.els[0]));
+
   function codeEls(el) {
+    const pins = pinBoxes(el);
+    if (pins) return pins;
     if (el.maxLength !== 1) return isCode(submit.boxWords(el)) ? [el] : null;
     const group = groupOf(el);
     const els = group ? [...group.querySelectorAll("input")].filter((i) => i.maxLength === 1 && usable(i) && groupOf(i) === group) : [];
@@ -82,7 +92,8 @@
       const els = codeEls(el);
       if (!els) continue;
       els.forEach((one) => seen.add(one));
-      if (els.length > 1 && [...groupOf(els[0]).querySelectorAll("input")].some((i) => i.maxLength !== 1 && usable(i))) return null;
+      if (pinBoxes(els[0]) && !els.every(usable)) return null;
+      if (els.length > 1 && !pinBoxes(els[0]) && [...groupOf(els[0]).querySelectorAll("input")].some((i) => i.maxLength !== 1 && usable(i))) return null;
       if (els.every(free)) found.push({ els });
     }
     return found.length === 1 ? found[0] : null;
@@ -107,5 +118,5 @@
     return els.every((el, i) => el.isConnected && el.value === code[i]);
   }
 
-  return { find, fill, isCodeBox };
+  return { find, fill, isCodeBox, isPins };
 });

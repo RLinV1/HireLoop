@@ -1018,17 +1018,32 @@ async function setAccountChoice(on) {
   return saved.create_account_for_me === true;
 }
 
-async function startCodeWait(tabId, url, kept) {
+async function startCodeWait(tabId, url, kept, extra = {}) {
   const said = kept === "on" ? kept : await Promise.race([
     gmailCodes().catch(() => undefined),
     new Promise((resolve) => setTimeout(resolve, CODE_SETTING_MS)),
   ]);
   const now = Date.now();
-  const entry = { site: new URL(url).hostname, since: new Date(now).toISOString(), until: now + CODE_WAIT_MS };
+  const entry = { site: new URL(url).hostname, since: new Date(now).toISOString(), until: now + CODE_WAIT_MS, ...extra };
   if (said === "on" || said === undefined) await rememberSignUp(tabId, entry);
   if (said === undefined) return;
   await setForTab("codePending", tabId, said === "on" ? entry : null);
   if (said !== "on") await setForTab("codeStatus", tabId, null);
+}
+
+function oracleSite(url) {
+  const { hostname, pathname } = new URL(url);
+  if (!hostname.endsWith(".oraclecloud.com")) return null;
+  return (/\/sites\/([^/]+)/.exec(pathname) || [])[1] || "";
+}
+
+async function codeWait(sender) {
+  if (!sender.tab || sender.tab.id == null || sender.frameId) throw new ApiError("Not allowed from here.", 0);
+  const url = senderPage(sender);
+  const oracle = oracleSite(url);
+  if (oracle === null) return false;
+  await startCodeWait(sender.tab.id, url, null, { oracle });
+  return true;
 }
 
 function rememberSignUp(tabId, { site, until }) {
@@ -1051,10 +1066,12 @@ async function sharedSystem(tabId, site) {
 }
 
 async function codePendingFor(sender) {
-  const site = new URL(senderPage(sender)).hostname;
+  const page = senderPage(sender);
+  const site = new URL(page).hostname;
   const { codePending = {} } = await session.get("codePending");
   const entry = codePending[sender.tab.id];
-  return entry && entry.site === site && Date.now() < entry.until ? entry : null;
+  if (!entry || entry.site !== site || Date.now() >= entry.until) return null;
+  return entry.oracle === undefined || entry.oracle === oracleSite(page) ? entry : null;
 }
 
 function codeWanted(entry) {
@@ -1209,22 +1226,30 @@ async function fillCode(tabId, site, value, deadline) {
         const { submit, code, fill } = globalThis.__jfh;
         const box = code.find(document);
         if (!box || box.els.some(submit.typed) || Date.now() >= until) return null;
+        globalThis.__jfh.filledBox = box;
         return code.fill(box, text, fill.setText);
       },
       args: [value, deadline],
     });
+    if (done && done.result === true) {
+      await chrome.scripting.executeScript({ target, func: () => {
+        const { code, codeWatch, filledBox } = globalThis.__jfh;
+        return Boolean(codeWatch && filledBox && code.isPins(filledBox)) && codeWatch.pressFilled(filledBox);
+      } }).catch(() => {});
+    }
     if (done && typeof done.result === "boolean") return done.result;
   }
   return false;
 }
 
-async function codePress(sender) {
-  if (!(await codePendingFor(sender))) return "HireLoop made no account on this page";
+async function codePress(sender, pins) {
+  const entry = await codePendingFor(sender);
+  if (!entry) return "HireLoop made no account on this page";
   const { queueTabs = {} } = await session.get("queueTabs");
   const tab = queueTabs[sender.tab.id];
-  if (!tab) return "it presses Verify for you only in Auto Apply's tabs";
-  if (tab.refilled) return "HireLoop restarted while this tab was open";
-  const off = await accountsAreOurs(sender.tab.id, true);
+  if (!tab && !(entry.oracle !== undefined && pins === true)) return "it presses Verify for you only in Auto Apply's tabs";
+  if (tab && tab.refilled) return "HireLoop restarted while this tab was open";
+  const off = await accountsAreOurs(sender.tab.id, Boolean(tab));
   if (off) return off;
   const site = new URL(senderPage(sender)).hostname;
   return locked("codePressed", async () => {
@@ -2065,8 +2090,10 @@ async function handle(message, sender) {
       return codeLook(sender);
     case "codeClose":
       return changeCodePending(sender, (entry) => ({ ...entry, closed: true }));
+    case "codeWait":
+      return codeWait(sender);
     case "codePress":
-      return codePress(sender);
+      return codePress(sender, message.pins);
     case "codeStatus":
       return codeStatus(message, sender);
     case "codeStatusOf":

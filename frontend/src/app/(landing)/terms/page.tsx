@@ -54,11 +54,12 @@ export default function TermsPage() {
         applications you queue. On a page you fill yourself, it presses Create Account or Sign In
         with Create Accounts and Sign In for Me on in the extension (on until you turn it off). In
         the tabs Auto Apply opens, with Submit for Me on, it also presses Verify on a code it
-        filled. It accepts the terms and privacy boxes on the forms it fills. With Submit for Me on
-        in Settings (on until you turn it off), Auto Apply submits the jobs you queue without you
-        reading them first, answers AI wrote included. Turn it off to press Submit yourself. An
-        application can&apos;t be taken back once it is sent. You are responsible for every
-        application you send.
+        filled. On Oracle&apos;s code step it also does so in a tab where you pressed Fill, with
+        Create Accounts and Sign In for Me on. It accepts the terms and privacy boxes on the forms
+        it fills. With Submit for Me on in Settings (on until you turn it off), Auto Apply submits
+        the jobs you queue without you reading them first, answers AI wrote included. Turn it off to
+        press Submit yourself. An application can&apos;t be taken back once it is sent. You are
+        responsible for every application you send.
       </p>
 
       <h2>AI Suggestions</h2>

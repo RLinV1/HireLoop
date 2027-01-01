@@ -47,7 +47,7 @@ You stay in charge of every application.
 - It **never presses** Next, except on Workday in Auto Apply's tabs (below). It presses Create Account and
   Sign In only in Auto Apply's tabs or for **Create Accounts and Sign In for Me** (below), and Submit only for Auto Apply's
   **Submit for me** (below). It never touches
-  CAPTCHAs. It fills an emailed code, and presses Verify in Auto Apply's tabs, only with
+  CAPTCHAs. It fills an emailed code, and presses Verify in Auto Apply's tabs and on Oracle's code step, only with
   **Fill Verification Codes From Gmail** on (below). With **Tick Agreement Boxes for Me** (Settings, on by default) it ticks required
   agreements and boxes that allow messages about your application, answers Yes to
   an agreement asked as a list, and ticks a box that only accepts the
@@ -682,7 +682,7 @@ Google client. With it off, the extension waits for no code
 and asks for none, and you enter it yourself. An emailed link is always
 yours to open: the envelope can only show it to you (below).
 
-Your server reads Gmail for a code at two times only:
+Your server reads Gmail for a code at three times only:
 
 - **After HireLoop fills a Create Account form.** In that tab, on the same host
   name, for 15 minutes, HireLoop watches for one empty code box. While it shows,
@@ -692,6 +692,9 @@ Your server reads Gmail for a code at two times only:
   again. It stops when you type in the box.
   When two tabs sign up on one hiring system within 15 minutes, it
   types no code by itself: their emails look alike. Press the envelope instead.
+- **After HireLoop fills Oracle's email step.** The same wait, for the six boxes
+  of the code step that follows. All Oracle sites are one hiring system, so two
+  Oracle tabs within 15 minutes type no code by themselves: press the envelope.
 - **When you press the envelope** in the panel's top bar: one check of the last
   15 minutes. Use it for a code the first way missed, such as a resent one.
   With the switch off, a press says to turn it on in HireLoop, and **Open
@@ -707,9 +710,13 @@ extension: the sign-in is checked against the website's session
 (`../docs/gmail-notifications.md`).
 
 A code is typed only when its email's sender matches the page: the site's own
-domain, or its hiring system's. The envelope also accepts a sender from any
+domain, or its hiring system's. Oracle's code emails come from the company, so on
+an Oracle page an email from the company of your tracked application for that
+page counts too (the same host and site). The sender must show the company, by
+its name or domain; naming it in the subject is not enough
+(`../docs/email_tracker.md`). The envelope also accepts a sender from any
 known hiring system or a company on your tracker. It shows such a code in the
-panel with its sender and **Copy**, and types nothing. It shows a matching code
+panel with its sender's domain and **Copy**, and types nothing. It shows a matching code
 the same way when it could not fill the box.
 
 Some sites, such as Workday, email a link instead. When the envelope finds no
@@ -726,8 +733,14 @@ the panel closes.
 tab and site, with **Submit for me** on. The
 form must ask for nothing but the code and have one Verify button (it may also
 say Confirm, Continue or Submit Code), no CAPTCHA and no password box, and you must
-not be typing. It is never pressed after the envelope, or in a queue tab that was
-refilled after a restart.
+not be typing. It is never pressed in a queue tab that was refilled after a
+restart.
+
+On Oracle's "Confirm Your Identity" step **Verify** is also pressed in a tab where
+you pressed Fill, after HireLoop or the envelope typed the code: once for each tab
+and site, while **Create Accounts and Sign In for Me** is on (Raymond's call,
+2027-01-01). Keep me signed in is left as it is, and Resend and Cancel are never
+pressed. On other sites the envelope presses nothing.
 
 The extension never saves the code: it is only in the page's box or shown in the
 panel. The panel's "Filled the code from ..." line keeps the sender in session

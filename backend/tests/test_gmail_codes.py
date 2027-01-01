@@ -712,3 +712,133 @@ def test_a_company_that_writes_from_its_own_address_is_read_once_it_is_tracked()
     found = gmail_codes.pick([sent], page, SINCE, [job])
     assert (found.code, found.for_page) == ("482913", False)
     assert gmail_codes.pick([sent], page, SINCE, []) == "none"
+
+
+ORACLE = "eofe.fa.us2.oraclecloud.com"
+ORACLE_PAGE = f"https://{ORACLE}/hcmUI/CandidateExperience/en/sites/CX_1/job/123/apply/email"
+BNY_SENDER = "BNY <noreply@people.bny.com>"
+
+
+def _tracked_at(url: str, company: str = "BNY", domain: str = "bny.com") -> gmail_reading.Tracked:
+    return gmail_reading.Tracked(
+        uuid.uuid4(), company, "Analyst", domain, application_stage.saved, SINCE, url)
+
+
+def _posting(host: str = ORACLE, site: str = "CX_1") -> str:
+    return f"https://{host}/hcmUI/CandidateExperience/en/sites/{site}/job/9"
+
+
+def _read(page: str, jobs: list[gmail_reading.Tracked], sender: str = BNY_SENDER):
+    host = page.split("/")[2]
+    return gmail_codes.pick([_coded("482913", sender)], host, SINCE, None, gmail_codes.page_jobs(jobs, page))
+
+
+def test_oracle_mail_from_the_tracked_company_of_this_page_is_for_the_page():
+    found = _read(ORACLE_PAGE, [_tracked_at(_posting())])
+    assert (found.code, found.for_page) == ("482913", True)
+
+
+def test_a_posting_link_with_no_site_matches_by_host():
+    found = _read(ORACLE_PAGE, [_tracked_at(f"https://{ORACLE}/job/9")])
+    assert found.for_page is True
+
+
+@pytest.mark.parametrize(("page", "jobs"), [
+    (ORACLE_PAGE.replace(ORACLE, "evil.fa.us2.oraclecloud.com"), [_tracked_at(_posting())]),
+    (ORACLE_PAGE.replace(ORACLE, f"{ORACLE}.evil.example"), [_tracked_at(_posting(f"{ORACLE}.evil.example"))]),
+    (ORACLE_PAGE, [_tracked_at(_posting(site="CX_2"))]),
+    (ORACLE_PAGE, [_tracked_at(_posting("other.fa.us2.oraclecloud.com"))]),
+    (ORACLE_PAGE, [_tracked_at(_posting(), "Acme", "acme.com")]),
+    (ORACLE_PAGE, [_tracked_at(_posting()), _tracked_at(_posting(), "Acme", "acme.com")]),
+    (ORACLE_PAGE, [_tracked_at("")]),
+    (ORACLE_PAGE, []),
+])
+def test_oracle_mail_is_not_for_any_other_page_or_company(page, jobs):
+    assert _read(page, jobs) == "none"
+
+
+def test_wide_still_shows_another_tracked_companys_code_without_calling_it_for_the_page():
+    jobs = [_tracked_at(_posting(site="CX_2"))]
+    found = gmail_codes.pick(
+        [_coded("482913", BNY_SENDER)], ORACLE, SINCE, jobs, gmail_codes.page_jobs(jobs, ORACLE_PAGE))
+    assert (found.code, found.for_page) == ("482913", False)
+
+
+@pytest.mark.parametrize(("jobs", "narrowed"), [([_tracked_at(_posting())], False), ([_tracked_at(_posting(site="CX_2"))], True)])
+async def test_the_automatic_look_drops_the_sender_filter_only_for_a_tracked_oracle_page(monkeypatch, key, jobs, narrowed):  # noqa: F811
+    seen = []
+
+    async def tracked(db, applicant_id):
+        return jobs
+
+    async def messages(token, since, known, query="", most=0):
+        seen.append(query)
+        yield _coded("482913", BNY_SENDER)
+
+    async def token(refresh):
+        return "token"
+
+    monkeypatch.setattr(gmail_reading, "_tracked", tracked)
+    monkeypatch.setattr(gmail_reading, "_new_messages", messages)
+    monkeypatch.setattr(gmail, "access_token", token)
+    monkeypatch.setattr(gmail, "decrypt", lambda secret: secret)
+    row = _row(uuid.uuid4())
+    found = await gmail_codes.look(_Db(row), row, ORACLE, SINCE, False, ORACLE_PAGE)
+    assert ("from:(" in seen[0]) is narrowed
+    assert found == "none" if narrowed else found.for_page is True
+
+
+async def test_an_oracle_page_is_matched_by_the_tracked_posting(database, oauth, inbox):  # noqa: F811
+    me = await _seed(database)
+    async with database() as session:
+        job = await session.scalar(text(
+            "INSERT INTO job_postings (id, title, status, company_name, apply_url)"
+            " VALUES (gen_random_uuid(), 'Analyst', 'published', 'BNY', :url) RETURNING id"), {"url": _posting()})
+        await session.execute(
+            text("INSERT INTO job_applications (applicant_id, job_id, stage) VALUES (:a, :j, 'queued')"),
+            {"a": me, "j": job})
+        await session.commit()
+    inbox("m1", "Confirm Your Identity", CODE_BODY, sender=BNY_SENDER, at=_now())
+    async with _client(me) as client:
+        await _connect(client, me, codes=True)
+        here = await _ask(client, me, url=ORACLE_PAGE)
+        elsewhere = await _ask(client, me, url=ORACLE_PAGE.replace("CX_1", "CX_2"))
+    assert (here.json()["code"], here.json()["for_page"]) == ("482913", True)
+    assert elsewhere.json()["code"] is None
+
+
+@pytest.mark.parametrize(("company", "domain", "sender"), [
+    ("BNY", None, "x@people.bny.com"),
+    ("BNY Mellon", None, "x@people.bny.com"),
+    ("BNY Mellon, Inc.", None, "x@bnymellon.com"),
+    ("Acme Widgets", "acmew.example", "x@mail.acmew.example"),
+    ("First Solar", None, "x@firstsolar.example"),
+    ("BNY", None, "BNY Careers <x@other.example>"),
+])
+def test_the_pages_company_is_known_by_its_sender(company, domain, sender):
+    found = _read(ORACLE_PAGE, [_tracked_at(_posting(), company, domain)], sender)
+    assert found.for_page is True
+
+
+@pytest.mark.parametrize(("company", "sender"), [
+    ("First Solar", "x@first.example"),
+    ("New York Life", "x@new.example"),
+    ("BNY", "x@other.example"),
+    ("BNY", "x@bny.greenhouse-mail.io"),
+    ("BNY", "BNY <x@talent.icims.com>"),
+    ("BNY", "BNY <bny@gmail.com>"),
+    ("Outlook", "x@outlook.com"),
+    ("Com", "x@other.com"),
+    ("GE", "x@ge.example"),
+])
+def test_another_senders_mail_is_not_from_the_pages_company(company, sender):
+    assert _read(ORACLE_PAGE, [_tracked_at(_posting(), company, None)], sender) == "none"
+
+
+def test_a_company_named_only_in_the_subject_is_offered_but_not_for_the_page():
+    jobs = [_tracked_at(_posting(), "BNY", None)]
+    message = _email("Your BNY code", CODE_BODY, "x@other.example")
+    here = gmail_codes.page_jobs(jobs, ORACLE_PAGE)
+    assert gmail_codes.pick([message], ORACLE, SINCE, None, here) == "none"
+    found = gmail_codes.pick([message], ORACLE, SINCE, jobs, here)
+    assert (found.code, found.for_page) == ("482913", False)

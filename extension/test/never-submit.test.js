@@ -75,7 +75,8 @@ test("src/ never submits a form, and clicks only in safeClick and the checked pr
   assert.equal((main.match(/pressCreateAccount\(/g) || []).length, 1);
   const watch = fs.readFileSync(path.join(root, "src/content/code-watch.js"), "utf8");
   assert.equal(sources.reduce((n, f) => n + (fs.readFileSync(f, "utf8").match(/submit\.pressVerify\(/g) || []).length, 0), 1, "Verify is pressed only from the code watch");
-  assert.match(watch, /if \(submit\.verifyBlocked\(document, box\)\) return;\s*const reply = await ask\(\{ type: "codePress" \}\);\s*if \(!live\(\) \|\| !reply\.ok \|\| reply\.data !== ""[^;]*\) return;\s*if \(submit\.pressVerify\(document, box\)\)/);
+  assert.match(watch, /if \(submit\.verifyBlocked\(document, box\)\) return false;\s*const reply = await ask\(\{ type: "codePress", pins: code\.isPins\(box\) \}\);\s*if \(!live\(\) \|\| !reply\.ok \|\| reply\.data !== ""[^;]*\) return false;\s*return submit\.pressVerify\(document, box\);/);
+  assert.equal((watch.match(/codePress/g) || []).length, 1, "every Verify press asks the background first");
   assert.match(main, /data\.auto_apply && data\.auto_apply\.create_account_for_me && !ctl\.stopped/);
   assert.match(main, /const fresh = [^;]*ask\(\{ type: "bundle", fresh: true \}\)[^;]*;/, "the settings are read from the server for each form");
   assert.match(main, /const choice = \(fresh && fresh\.ok && fresh\.data && fresh\.data\.auto_apply\) \|\| \{\};/);
