@@ -350,7 +350,11 @@ class WebTabTest {
                 compose.onNode(tab("Documents")).performClick()
                 waitForUrl(scenario, "the website") { it.startsWith(E2e.webUrl) }
                 compose.waitFor("the page to load") { script(scenario, "document.readyState") == "\"complete\"" }
-                compose.waitFor("the file listener (HireLoopFiles)") { script(scenario, "typeof window.HireLoopFiles") == "\"object\"" }
+                val listenerBy = System.currentTimeMillis() + E2e.WAIT
+                while (script(scenario, "typeof window.HireLoopFiles") != "\"object\"") {
+                    if (System.currentTimeMillis() > listenerBy) throw AssertionError("The page never got the HireLoopFiles listener")
+                    Thread.sleep(500)
+                }
 
                 // A forged answer, with a token the app never gave, is dropped.
                 script(
@@ -381,11 +385,18 @@ class WebTabTest {
                     document.body.append(frame);
                     """.trimIndent(),
                 )
-                try {
-                    compose.waitFor("the PDF in Downloads") { savedFiles("Shown Resume").isNotEmpty() }
-                } catch (e: AssertionError) {
-                    val reads = script(scenario, "window.blobReads")
-                    throw AssertionError("No PDF in Downloads; the app read the blob $reads times (0: the view never handed it over)", e)
+                val until = System.currentTimeMillis() + E2e.WAIT
+                while (savedFiles("Shown Resume").isEmpty()) {
+                    if (System.currentTimeMillis() > until) {
+                        // No cause chained, so the runner's one line is this one.
+                        val reads = script(scenario, "window.blobReads")
+                        val listener = script(scenario, "typeof window.HireLoopFiles")
+                        throw AssertionError(
+                            "No PDF in Downloads after ${E2e.WAIT / 1000} s; the app read the blob $reads times " +
+                                "(0: the view never handed it over); HireLoopFiles is $listener",
+                        )
+                    }
+                    Thread.sleep(500)
                 }
                 assertEquals(emptyList<Uri>(), savedFiles("Forged"))
             }
