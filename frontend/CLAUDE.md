@@ -310,6 +310,8 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   It stays at that address though Gmail is connected in Integrations: the API and the desktop app name it. The API's callback has no sign-in, so the browser lands here and the
   signed-in token completes the flow. Never complete it from the callback
   alone: the state must be checked against the session (login CSRF).
+  Google Calendar's is `settings/integrations/calendar-finish`; both call
+  `finishGoogle` (`lib/google-finish.ts`).
 - **Every read from the API gives up after 10 seconds** (`lib/api-timeout.ts`),
   so a slow API fails the read instead of holding the page.
 - **`apiGet` takes no `revalidate`.** Next keeps no answer between requests

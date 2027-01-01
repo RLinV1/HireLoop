@@ -255,15 +255,15 @@ def _state_key() -> bytes:
     return hashlib.sha256(b"hireloop-gmail-oauth-state:" + get_settings().gmail_encryption_key.encode()).digest()
 
 
-def oauth_url(applicant_id: uuid.UUID, *, send: bool = True, read: bool = False, codes: bool = False) -> str:
+def consent_url(applicant_id: uuid.UUID, scopes: list[str], purpose: str, **claims: bool) -> str:
     """Google's consent page for this applicant. `state` is signed and lasts
-    STATE_MINUTES, so the callback, which has no sign-in, knows whose Gmail it is."""
+    STATE_MINUTES, so the callback, which has no sign-in, knows whose account it is."""
     if not oauth_available():
         raise GmailNotConfigured("Google sign-in is not set up on this server. Use an app password instead.")
     _fernet()  # refuse before Google if the token could not be stored
     now = datetime.datetime.now(datetime.UTC)
     state = jwt.encode(
-        {"sub": str(applicant_id), "purpose": "gmail", "send": send, "read": read, "codes": codes, "exp": now + datetime.timedelta(minutes=STATE_MINUTES)},
+        {"sub": str(applicant_id), "purpose": purpose, **claims, "exp": now + datetime.timedelta(minutes=STATE_MINUTES)},
         _state_key(),
         algorithm="HS256",
     )
@@ -271,7 +271,7 @@ def oauth_url(applicant_id: uuid.UUID, *, send: bool = True, read: bool = False,
         "client_id": get_settings().google_oauth_client_id,
         "redirect_uri": redirect_uri(),
         "response_type": "code",
-        "scope": " ".join(["openid", "email"] + [SEND_SCOPE] * send + [READ_SCOPE] * (read or codes)),
+        "scope": " ".join(["openid", "email", *scopes]),
         "access_type": "offline",
         # Always ask, so Google sends a refresh token even on a second connect.
         "prompt": "consent",
@@ -281,30 +281,42 @@ def oauth_url(applicant_id: uuid.UUID, *, send: bool = True, read: bool = False,
     return f"{GOOGLE_AUTH_URL}?{urlencode(query)}"
 
 
-def _state_claims(state: str) -> dict:
+def oauth_url(applicant_id: uuid.UUID, *, send: bool = True, read: bool = False, codes: bool = False) -> str:
+    return consent_url(
+        applicant_id, [SEND_SCOPE] * send + [READ_SCOPE] * (read or codes), "gmail", send=send, read=read, codes=codes)
+
+
+def state_claims(state: str, purpose: str = "gmail") -> dict:
     try:
         claims = jwt.decode(state, _state_key(), algorithms=["HS256"])
     except jwt.PyJWTError as exc:
         raise GmailRefused("The Google sign-in link expired. Try Connect again.") from exc
-    if claims.get("purpose") != "gmail":
+    if claims.get("purpose") != purpose:
         raise GmailRefused("The Google sign-in link is not valid. Try Connect again.")
     return claims
 
 
+def state_purpose(state: str) -> str | None:
+    try:
+        return jwt.decode(state, options={"verify_signature": False}).get("purpose")
+    except jwt.PyJWTError:
+        return None
+
+
 def read_state(state: str) -> uuid.UUID:
-    return uuid.UUID(_state_claims(state)["sub"])
+    return uuid.UUID(state_claims(state)["sub"])
 
 
 def asks_to_send(state: str) -> bool:
-    return bool(_state_claims(state).get("send", True))
+    return bool(state_claims(state).get("send", True))
 
 
 def asks_to_read(state: str) -> bool:
-    return bool(_state_claims(state).get("read"))
+    return bool(state_claims(state).get("read"))
 
 
 def asks_for_codes(state: str) -> bool:
-    return bool(_state_claims(state).get("codes"))
+    return bool(state_claims(state).get("codes"))
 
 
 def _http() -> httpx.AsyncClient:
@@ -312,8 +324,8 @@ def _http() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=20)
 
 
-async def exchange_code(code: str, *, send: bool = True, read: bool = False) -> tuple[str, str]:
-    """Trades the callback's code for (refresh_token, address). The id token
+async def trade_code(code: str) -> tuple[str, str, set[str]]:
+    """Trades the callback's code for (refresh_token, address, scopes). The id token
     comes straight from Google's token endpoint over TLS, so its claims are
     read without a signature check (OpenID Connect Core 3.1.3.7)."""
     s = get_settings()
@@ -342,10 +354,6 @@ async def exchange_code(code: str, *, send: bool = True, read: bool = False) -> 
     refresh, id_token = data.get("refresh_token"), data.get("id_token")
     if not refresh or not id_token:
         raise GmailRefused("Google sent no lasting sign-in. Remove HireLoop at myaccount.google.com/permissions and connect again.")
-    if send and "gmail.send" not in data.get("scope", ""):
-        raise GmailRefused("Allow HireLoop to send email when Google asks, then try again.")
-    if read and READ_SCOPE not in data.get("scope", "").split():
-        raise GmailRefused("Allow HireLoop to read email when Google asks, then try again.")
     try:
         claims = jwt.decode(id_token, options={"verify_signature": False, "verify_aud": False, "verify_exp": False})
     except jwt.PyJWTError:
@@ -355,10 +363,19 @@ async def exchange_code(code: str, *, send: bool = True, read: bool = False) -> 
     address = claims.get("email")
     if not address or not claims.get("email_verified", False):
         raise GmailRefused("Google did not confirm the account's email address.")
+    return refresh, address, set(str(data.get("scope", "")).split())
+
+
+async def exchange_code(code: str, *, send: bool = True, read: bool = False) -> tuple[str, str]:
+    refresh, address, scopes = await trade_code(code)
+    if send and not any("gmail.send" in scope for scope in scopes):
+        raise GmailRefused("Allow HireLoop to send email when Google asks, then try again.")
+    if read and READ_SCOPE not in scopes:
+        raise GmailRefused("Allow HireLoop to read email when Google asks, then try again.")
     return refresh, address
 
 
-async def _access_token(refresh_token: str) -> str:
+async def access_token(refresh_token: str) -> str:
     s = get_settings()
     try:
         async with _http() as client:
@@ -386,7 +403,7 @@ async def _access_token(refresh_token: str) -> str:
 
 
 async def _api_send(refresh_token: str, msg: EmailMessage) -> None:
-    access = await _access_token(refresh_token)
+    access = await access_token(refresh_token)
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     async with _http() as client:
         resp = await client.post(GMAIL_SEND_URL, json={"raw": raw}, headers={"Authorization": f"Bearer {access}"})

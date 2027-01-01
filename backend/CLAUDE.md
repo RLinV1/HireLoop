@@ -678,6 +678,12 @@ filtered out.
   instead. Replace the body of `send_email` and its settings; no caller
   changes. Update `tests/test_email.py` and `tests/conftest.py`, which
   still set an SES sender.
+- **Google Calendar** (`../docs/google-calendar.md`; `routers/google_calendar.py`
+  over `services/google_calendar.py`, table `calendar_connections`, migration
+  `d4a8c1e7f352`). A timer compares and sends; no route that changes a date
+  calls Google. Never revoke a Google token while the other connection (Gmail or
+  Calendar) uses the same account: Google ends both. Off unless
+  `GOOGLE_CALENDAR_ENABLED=true`.
 - **Gmail notifications** (`../docs/gmail-notifications.md`;
   `routers/gmail.py` over `services/gmail.py`, table `gmail_connections`,
   migration `b3e9d1f04a27`). Each applicant connects their own Gmail (an app

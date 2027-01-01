@@ -322,6 +322,8 @@ of its files. When you learn something the hard way, write it into the nearest
   live site (`HIRELOOP_HOSTED`).
 - `docs/gmail-notifications.md`: notification emails from each user's own
   Gmail.
+- `docs/google-calendar.md`: the HireLoop calendar in each user's own Google
+  account, what goes on it and its setup.
 - `docs/email_tracker.md`: application stages, events and the planned Gmail
   reading.
 - `docs/releases.md`: version numbers, the changelog and GitHub Releases.

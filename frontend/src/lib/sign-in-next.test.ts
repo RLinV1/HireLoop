@@ -14,6 +14,11 @@ test("a sign-in goes back only to the pages that send one there", () => {
     signInNext("/settings/notifications/gmail-finish?state=s&code=c"),
     "/settings/notifications/gmail-finish?state=s&code=c",
   );
+  assert.equal(
+    signInNext("/settings/integrations/calendar-finish?state=s&code=c"),
+    "/settings/integrations/calendar-finish?state=s&code=c",
+  );
+  assert.equal(signInNext("/settings/integrations/calendar-finish"), null);
   assert.equal(signInNext("/settings/notifications/gmail-finish"), null);
   assert.equal(signInNext("/settings/notifications/gmail-finish?next=//evil.example"), null);
   assert.equal(signInNext("/home"), null);

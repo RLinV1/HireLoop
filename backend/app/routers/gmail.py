@@ -67,7 +67,13 @@ from app.schemas.gmail import (
     OAuthStart,
     TestResult,
 )
-from app.services import gmail, gmail_codes, gmail_reading, site_secrets
+from app.services import (
+    gmail,
+    gmail_codes,
+    gmail_reading,
+    google_calendar,
+    site_secrets,
+)
 from app.services.daily_caps import Capped, OverDailyCap, take_daily
 from app.services.shared_limit import SharedLimit
 
@@ -122,7 +128,7 @@ async def _save(
 ) -> GmailConnection:
     """Upserts the row, keeping the applicant's kind switches on a reconnect."""
     row = await session.get(GmailConnection, applicant_id)
-    old_method, old_secret = (row.method, row.secret) if row else (None, None)
+    old_method, old_secret, old_address = (row.method, row.secret, row.address) if row else (None, None, None)
     if row is not None and row.address != address:
         row.read_through = None
     same_grant = row is not None and method == "oauth" and row.address == address
@@ -139,7 +145,10 @@ async def _save(
     await session.commit()
     await session.refresh(row)
     # Google ends the whole grant with any of its tokens, the new one too.
-    if old_method == "oauth" and old_secret and not same_grant:
+    if (
+        old_method == "oauth" and old_secret and not same_grant
+        and not await google_calendar.uses_account(session, applicant_id, old_address)
+    ):
         try:
             await gmail.revoke(gmail.decrypt(old_secret))
         except gmail.GmailRefused:
@@ -220,7 +229,8 @@ async def oauth_callback(
     state names who started the flow, so a link finished in another user's
     browser is refused there (login CSRF)."""
     query = {"state": state} | ({"code": code} if code else {}) | ({"error": error} if error else {})
-    url = f"{get_settings().web_url.rstrip('/')}/settings/notifications/gmail-finish?{urlencode(query)}"
+    page = "integrations/calendar-finish" if gmail.state_purpose(state) == "calendar" else "notifications/gmail-finish"
+    url = f"{get_settings().web_url.rstrip('/')}/settings/{page}?{urlencode(query)}"
     return RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -365,11 +375,11 @@ async def disconnect(
     row = await session.get(GmailConnection, applicant_id)
     if row is None:
         return
-    method, secret = row.method, row.secret
+    method, secret, address = row.method, row.secret, row.address
     await session.delete(row)
     await gmail_reading.forget(session, applicant_id)
     await session.commit()
-    if method == "oauth":
+    if method == "oauth" and not await google_calendar.uses_account(session, applicant_id, address):
         try:
             await gmail.revoke(gmail.decrypt(secret))
         except (gmail.GmailRefused, gmail.GmailNotConfigured):

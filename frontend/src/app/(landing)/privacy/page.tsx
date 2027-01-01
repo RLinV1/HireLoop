@@ -51,8 +51,8 @@ export default function PrivacyPage() {
           you delete your account.
         </li>
         <li>
-          If you connect them: your Gmail sign-in, the job-site passwords in the password manager,
-          your own Anthropic or OpenAI API key, and a Claude token.
+          If you connect them: your Gmail and Google Calendar sign-ins, the job-site passwords in
+          the password manager, your own Anthropic or OpenAI API key, and a Claude token.
         </li>
         <li>
           If an admin of this server changes or deletes your account, or answers your waitlist
@@ -79,8 +79,8 @@ export default function PrivacyPage() {
       <h2>How Secrets Are Protected</h2>
       <ul>
         <li>
-          Your Gmail app password or Google sign-in token is encrypted with a key kept in the stack.
-          No page or API answer shows it again.
+          Your Gmail app password or Google sign-in tokens are encrypted with a key kept in the
+          stack. No page or API answer shows them again.
         </li>
         <li>
           Job-site passwords in the password manager are encrypted with their own key in the stack,
@@ -154,6 +154,16 @@ export default function PrivacyPage() {
           the link itself, and never stores or logs the code, the link, the subject or the text.
         </li>
       </ul>
+
+      <h2 id="calendar">Google Calendar</h2>
+      <p>
+        You can connect Google Calendar in Settings &gt; Integrations, where the operator has set it
+        up. HireLoop then makes its own calendar, named HireLoop, in your Google account. It sends
+        Google the interviews, assessments and follow-ups you add, with their job title, company,
+        notes and meeting link, the day to apply by until you apply, and the day to answer an offer
+        by. HireLoop can see and change only that calendar, never your others. Disconnect deletes
+        that calendar and the saved sign-in.
+      </p>
 
       <h2>The Chrome Extension</h2>
       <p>
@@ -233,10 +243,10 @@ export default function PrivacyPage() {
 
       <h2>Your Choices</h2>
       <p>
-        You can edit or delete your data in the app at any time, disconnect Gmail, and revoke your
-        Claude token. To delete your account or get a copy of everything stored, ask the operator.
-        If you run HireLoop yourself, you have full control of the database and can back it up or
-        erase it.
+        You can edit or delete your data in the app at any time, disconnect Gmail or Google
+        Calendar, and revoke your Claude token. To delete your account or get a copy of everything
+        stored, ask the operator. If you run HireLoop yourself, you have full control of the
+        database and can back it up or erase it.
       </p>
 
       <h2>Changes</h2>

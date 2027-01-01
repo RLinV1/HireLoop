@@ -6,6 +6,7 @@ import { EXTENSION_STEP_PATH } from "../app/onboarding/applicant/steps.ts";
  *  Google's code and state. The API still refuses a state started from
  *  another account. */
 export const GMAIL_FINISH_PATH = "/settings/notifications/gmail-finish";
+export const CALENDAR_FINISH_PATH = "/settings/integrations/calendar-finish";
 
 /**
  * Where a sign-in started from another page goes back to: `/login?next=`, and
@@ -20,6 +21,7 @@ export function signInNext(next: unknown): string | null {
   return next.startsWith("/connect/claude?") ||
     next.startsWith("/app-sign-in?") ||
     next.startsWith(GMAIL_FINISH_PATH + "?") ||
+    next.startsWith(CALENDAR_FINISH_PATH + "?") ||
     next === EXTENSION_STEP_PATH
     ? next
     : null;

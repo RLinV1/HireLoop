@@ -55,6 +55,7 @@ from app.routers.feedback import router as feedback_router
 from app.routers.fill_events import router as fill_events_router
 from app.routers.fill_reports import router as fill_reports_router
 from app.routers.gmail import router as gmail_router
+from app.routers.google_calendar import router as google_calendar_router
 from app.routers.intake import router as intake_router
 from app.routers.interview_prep import router as interview_prep_router
 from app.routers.job_system_requests import router as job_system_requests_router
@@ -79,7 +80,13 @@ from app.routers.uninstall_answers import router as uninstall_answers_router
 from app.routers.waitlist import router as waitlist_router
 from app.routers.writing_samples import router as writing_samples_router
 from app.schemas.extension_config import version_key
-from app.services import daily_caps, gmail_reading, local_models, shared_limit
+from app.services import (
+    daily_caps,
+    gmail_reading,
+    google_calendar,
+    local_models,
+    shared_limit,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +110,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await _load_local_model()
     # The connector's MCP server (KAN-377) answers only while this runs.
     with serving(get_settings().metrics_port):
-        async with connector.running(), gmail_reading.running(), shared_limit.running():
+        async with connector.running(), gmail_reading.running(), google_calendar.running(), shared_limit.running():
             yield
 
 
@@ -178,6 +185,7 @@ app.include_router(site_accounts_router)
 app.include_router(claude_requests_router)
 app.include_router(notifications_router)
 app.include_router(gmail_router)
+app.include_router(google_calendar_router)
 app.include_router(ai_settings_router)
 app.include_router(connector_router)
 app.include_router(connector_added_router)

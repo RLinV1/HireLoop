@@ -319,6 +319,7 @@ services:
       GMAIL_ENCRYPTION_KEY: ${GMAIL_ENCRYPTION_KEY:-}
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      GOOGLE_CALENDAR_ENABLED: ${GOOGLE_CALENDAR_ENABLED:-false}
       # The model (selfhost/README.md, "The AI model"). Unset: the bundled
       # Ollama (the `ollama` service) with qwen3.5:4b, once Local AI is on.
       SCOUT_BASE_URL: ${SCOUT_BASE_URL:-http://ollama:11434/v1}

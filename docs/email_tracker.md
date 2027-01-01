@@ -316,6 +316,5 @@ need a public endpoint, so they do not suit a stack on a home network.
    has could create the application. One it does not have would need a new kind
    of application with no `job_id`. Added jobs (`adr/0008-unlisted-job-postings.md`)
    may cover it.
-3. **Google Calendar.** Writing interviews to the user's own calendar needs a
-   second Google scope. A subscribe link needs no Google sign-in but refreshes
-   about daily. Settings has a row for it, marked coming soon.
+3. **Google Calendar.** Built (2027-01-01): `google-calendar.md`. An interview
+   found in an email has no time of its own yet, so it stays out.
