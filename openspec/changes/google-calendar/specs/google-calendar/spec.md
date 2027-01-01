@@ -7,6 +7,10 @@ When the operator turned Google Calendar on, Settings > Integrations SHALL offer
 - **WHEN** a person presses Connect and allows it at Google
 - **THEN** Integrations shows the Google account and a calendar named HireLoop appears in it
 
+#### Scenario: Google opens outside the app
+- **WHEN** a phone or desktop app opens Google in the system browser and the person allows it there
+- **THEN** the app's own row shows the account within a few seconds
+
 #### Scenario: The server has it off
 - **WHEN** the operator did not turn Google Calendar on
 - **THEN** the row says Not Set Up and Connect cannot be pressed

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmButtons } from "@/components/ui/confirm-buttons";
 import {
   disconnectCalendar,
+  getCalendarStatus,
   startCalendarOAuth,
   type CalendarStatus,
 } from "@/lib/calendar-actions";
@@ -16,9 +17,11 @@ import { gmailErrorSentence } from "@/lib/gmail-connect-errors";
 
 import { SettingRow } from "../setting-row";
 import { useLeaveGuard } from "../unsaved-changes";
+import { calendarReady } from "./calendar-ready";
 
 const FAILED = "Google sign-in failed. Try Connect again.";
 const WENT_WRONG = "Something went wrong. Please try again.";
+const REFRESH_MS = 5000;
 
 type Said = { ok: boolean; text: string };
 
@@ -39,6 +42,7 @@ export function CalendarCard({ initial }: { initial: CalendarStatus | null }) {
     returned(params.get("calendar"), params.get("calendar_error")),
   );
   const [asking, setAsking] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [pending, startTransition] = useTransition();
   const keep = useRef<HTMLButtonElement>(null);
   const leave = useLeaveGuard();
@@ -55,6 +59,23 @@ export function CalendarCard({ initial }: { initial: CalendarStatus | null }) {
     if (asking) keep.current?.focus();
   }, [asking]);
 
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const { data } = await getCalendarStatus().catch(() => ({ data: null }));
+      if (!live || !data || !calendarReady(data)) return;
+      setStatus(data);
+      setSaid(returned("connected", null));
+      setWaiting(false);
+    }, REFRESH_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [waiting]);
+
   if (!status) {
     return (
       <p role="alert" className="text-note text-danger py-3">
@@ -69,6 +90,7 @@ export function CalendarCard({ initial }: { initial: CalendarStatus | null }) {
       startTransition(async () => {
         const { data, error } = await startCalendarOAuth();
         if (!data?.url) return setSaid({ ok: false, text: error ?? WENT_WRONG });
+        setWaiting(true);
         window.location.assign(data.url);
       }),
     );
@@ -76,6 +98,7 @@ export function CalendarCard({ initial }: { initial: CalendarStatus | null }) {
 
   function disconnect() {
     setSaid(null);
+    setWaiting(false);
     startTransition(async () => {
       const { data, error } = await disconnectCalendar();
       setAsking(false);
@@ -117,7 +140,7 @@ export function CalendarCard({ initial }: { initial: CalendarStatus | null }) {
               <span className="block">
                 {connected
                   ? "Your interviews and deadlines are on a calendar named HireLoop."
-                  : "Puts your interviews and deadlines on a calendar of their own."}
+                  : "Puts your interviews and deadlines in Google Calendar."}
               </span>
               {available && !connected && (
                 <span className="block">HireLoop can&apos;t see your other calendars.</span>

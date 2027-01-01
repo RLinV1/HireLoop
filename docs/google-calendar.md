@@ -51,4 +51,8 @@ sign-in that ends every 7 days while the app is in Testing.
   `purpose` names the connection, and the website finishes it at
   `/settings/integrations/calendar-finish` with the signed-in person's token.
   `/settings/notifications/gmail-finish` is Gmail's.
+- The phone and desktop apps open Google in the system browser, so
+  `?calendar=connected` comes back there, not in the app. After Connect, the
+  row (`calendar-card.tsx`) asks for the status every 5 seconds until it is
+  connected, so the app's own page catches up, as the Gmail card does.
 - Tests: `backend/tests/test_google_calendar.py` (Google is faked).
