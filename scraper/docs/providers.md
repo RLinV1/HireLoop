@@ -147,7 +147,11 @@ Tests: `tests/test_more_providers.py`.
   run a little over what the site serves, so a read that reached an empty page with
   no overlap is whole within about 1 in 500 of the count (at least 1). Further
   short, or no row at all under a count, is `Incomplete`: an empty page once passed
-  25 of 938 as whole would close the 913 it never served. Its
+  25 of 938 as whole would close the 913 it never served. A site draws its
+  list as table rows or as tiles ("Showing 1 to 25 of N Jobs"); both are read, and
+  a tile with no place takes the posting's own page's. A page with no count
+  is an empty board only when it says it has no results: without that check, ten
+  tile sites and three that list by script passed as empty. Its
   robots.txt disallows the RSS feed, so the search page is the only list. A
   posting's id is its path.
 

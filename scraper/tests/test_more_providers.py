@@ -201,6 +201,67 @@ class TestSuccessFactors:
         monkeypatch.setattr(providers.fetch, "_get_text", lambda url: self.pages(0, count=0)[0])
         assert providers.successfactors("jobs.grainger.com", "Grainger") == []
 
+    def tiles(self, *tiles: str, count: int) -> str:
+        return f'<ul id="job-tile-list">{"".join(tiles)}</ul> jobRecordsFound: parseInt("{count}")'
+
+    def tile(self, number: int, path: str, title: str, **fields: str) -> str:
+        shown = "".join(
+            f'<span id="job-{number}-desktop-section-{name}-label"'
+            f' aria-describedby="job-{number}-desktop-section-{name}-value">{name}</span>'
+            f'<div id="job-{number}-desktop-section-{name}-value">{value}\n</div>'
+            for name, value in fields.items()
+        )
+        link = f'<a class="jobTitle-link font1" href="{path}">\n  {title}\n</a>'
+        return f'<li class="job-tile job-id-{number}" data-url="{path}">{link}{shown}{link}</li>'
+
+    def test_a_site_that_draws_tiles_is_read_page_by_page(self, monkeypatch) -> None:
+        pages = {
+            "0": self.tiles(
+                self.tile(1, "/job/Milwaukee-Benefits-&amp;-Leave/1/", "Benefits &amp; Leave",
+                          location="Milwaukee, WI, US, 53203", date="Dec 28, 2026"),
+                self.tile(2, "/job/2/", "Grower",
+                          multilocation="Mayfield, KY, US • Urbana, OH, US"),
+                count=4,
+            ),
+            "2": self.tiles(
+                self.tile(3, "/job/3/", "Sales", city="Hanover Park", country="US"),
+                self.tile(4, "/job/4/", "Associate"),
+                count=4,
+            ),
+        }  # fmt: skip
+        monkeypatch.setattr(
+            providers.fetch, "_get_text", lambda url: pages[url.rsplit("startrow=", 1)[1]]
+        )
+        jobs = providers.successfactors("jobs.pseg.com", "PSEG")
+        assert [(job.external_id, job.title, job.location) for job in jobs] == [
+            ("/job/Milwaukee-Benefits-&-Leave/1/", "Benefits & Leave", "Milwaukee, WI, US, 53203"),
+            ("/job/2/", "Grower", "Mayfield, KY, US; Urbana, OH, US"),
+            ("/job/3/", "Sales", "Hanover Park, US"),
+            ("/job/4/", "Associate", None),
+        ]
+        assert jobs[0].posted_at == "2026-12-28T00:00:00+00:00"
+
+    def test_a_page_that_counts_nothing_is_empty_only_when_it_says_so(self, monkeypatch) -> None:
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: '<div id="xweb-widgets">')
+        with pytest.raises(Incomplete):
+            providers.successfactors("jobs.bmwgroup.com", "BMW Group")
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: '<div id="noresults">')
+        assert providers.successfactors("jobs.pseg.com", "PSEG") == []
+
+    def test_its_own_page_names_the_place_a_tile_left_out(self, monkeypatch) -> None:
+        page = (
+            '<meta itemprop="addressLocality" content="Rosemead">'
+            '<meta itemprop="addressRegion" content="CA">'
+            '<meta itemprop="postalCode" content="91770">'
+            '<meta itemprop="addressCountry" content="US">'
+        ) + fixture("successfactors-job.html")
+        monkeypatch.setattr(providers.fetch, "_get_text", lambda url: page)
+        job = providers.Job(
+            ats="successfactors", token="apply.edisoncareers.com", company="Edison",
+            external_id="/job/1/", title="Associate", apply_url="https://apply.edisoncareers.com/job/1/",
+        )  # fmt: skip
+        assert providers.describe(job).page.offices == ("Rosemead, CA, US, 91770",)
+
     def test_a_missing_later_page_is_incomplete(self, monkeypatch) -> None:
         answers = iter(self.pages(2, count=4))
 

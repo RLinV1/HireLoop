@@ -56,8 +56,7 @@ Hatch, Lincoln Electric, MIT Lincoln Laboratory and the New York Power Authority
 - **Left out because their search lists nothing without a script**: Skyworks,
   CRH, CNH Industrial, Nutrien, Colgate-Palmolive, Komatsu and Herc Rentals. These
   sites are SuccessFactors' newer careers site, whose list comes from
-  `/services/`, which robots.txt disallows. Schaeffler shows a different list
-  ("Showing 1 to 100 of N") that the reader does not parse.
+  `/services/`, which robots.txt disallows.
 - **The 91 SuccessFactors sites already in `boards.csv`**, added on robots.txt
   alone, had their linked terms read on 2027-01-01 (issue #728):
   - **15 retired** (row deleted, `rejected` in `discovery-review.json`), each for
@@ -78,15 +77,22 @@ Hatch, Lincoln Electric, MIT Lincoln Laboratory and the New York Power Authority
     terms bar bots only when they load or disrupt the site). HF Sinclair, CMC,
     PSEG and NASSCO link terms with no copying or robots rule. Whether "personal
     use only" should retire a board too is Raymond's call; none was retired for it.
-  - **4 could not be read** from the cloud workspace and stay as they are:
-    Gulfstream (its terms page is drawn by script), Huntington Ingalls (its
-    terms page refused the page reader), AMETEK (its terms page shows no text
-    without a script) and Lincoln Financial (the same).
-  - **Dover's site has moved**: `careers.dovercorporation.com` now redirects to
-    Workday (`dover.wd103.myworkdayjobs.com/Dover`), so the reader's cross-origin
-    redirect check refuses it and the board rests. MANN+HUMMEL's old host also
-    redirects, to `careers.mann-hummel.com`. Neither was replaced: the new sites'
-    terms and lists were not checked.
+  - **The last four were read in a browser the same day.** Gulfstream and
+    Lincoln Financial were retired: both sites' terms forbid robots and data
+    mining. AMETEK's terms name no robots but allow personal, non-commercial
+    use only, so it joins the 24 above. Huntington Ingalls stays: its terms page
+    answers 403 and its site links no other copy, so its terms are still unread.
+  - **Two had moved.** `careers.dovercorporation.com` redirects to Workday, so
+    its row is now `workday,dover.wd103/dover`. MANN+HUMMEL's is now
+    `careers.mann-hummel.com`, whose legal notice names no robots.
+  - **Ten sites draw their list as tiles** ("Showing 1 to 25 of N Jobs"), which
+    the reader took for an empty board until 2027-01-01: Edison, AGCO, Mohawk,
+    Paramount, WEC Energy, Advanced Energy, Norfolk Southern, PSEG, Primetals and
+    MANN+HUMMEL, 2,110 postings together. They are read now. Schaeffler draws the
+    same tiles; its terms are not read, so it is not added.
+  - **Three list by script and cannot be read**: Aramark, BMW Group and Seagate.
+    They used to pass as empty boards and now report why. Qualitest's host no
+    longer exists.
 
 **Other systems**, by what their terms and robots.txt say:
 
@@ -102,8 +108,8 @@ Hatch, Lincoln Electric, MIT Lincoln Laboratory and the New York Power Authority
 | Dayforce | Not read: its job feed works only where each company turns it on, and its terms ask the company's consent |
 | USAJOBS | Never: Raymond ruled it out as a source (2026-12-31), even as an option with a self-hoster's own key. Do not propose it again |
 | Breezy | Best next reader: `https://<company>.breezy.hr/json` lists a board with no sign-in and robots.txt allows it. Its terms forbid access other than its public interfaces, so confirm with a live read that `/json` is one before building |
-| Cornerstone | Possible: robots.txt asks `Crawl-delay: 10` and disallows nothing; its terms cover Cornerstone's own site. The list endpoint behind a careers site needs a token and was not confirmed |
-| Avature | Possible per company, on the company's own host (Two Sigma's allows `/careers`, not `?qtvc=` links). HTML only |
+| Cornerstone | Not read: the list behind a careers site answers only with a token (below) |
+| Avature | Not read: possible per company, 6 postings a page (below) |
 | Eightfold (Qualcomm, Microsoft) | Reader exists. Whether robots.txt allows `/api/pcsx` on `careers.qualcomm.com` and `apply.careers.microsoft.com` could not be read; check before adding them |
 | ClearCompany, isolved | Unknown: robots.txt could not be read |
 
@@ -132,16 +138,20 @@ reader's own robots.txt check refused every robots.txt below, so none was read.
   offers the career portal and an embed widget, and its developer API
   (`api.breezy.hr/v3`) needs a customer's own key. An undocumented address that
   a page happens to load is not a supported interface, so `/json` is not one.
-- **Cornerstone: not confirmed** (issue #726, left open). Cornerstone's own terms
-  forbid robots, but they cover only `cornerstoneondemand.com`; a careers site on
-  `csod.com` is the customer's, under whatever terms that customer links. The
-  first check found the list behind a careers site needs a token; whether any
-  list address works without one could not be read from here. A reader needs a
-  live read that shows one does, and each company's own terms.
-- **Avature: per company** (issue #726). Each careers site runs on the
-  company's own terms: Baker McKenzie's, for one, forbid data mining, robots and
-  similar gathering tools. A reader would be HTML only and need each company's
-  terms and robots.txt read first; none is built.
+- **Cornerstone: not built** (issue #726, read live 2027-01-01). A careers site's
+  page (`arizona`, `imec` and `macomtech` on `csod.com`) holds no postings, only a
+  script and a token made for that page. The list it loads
+  (`us.api.csod.com/rec-job-search/external/jobs`) answers 401 "no Authorization
+  header found" without that token. Cornerstone documents no open list, and
+  using a token meant for its own page would go around that, so it is not read.
+- **Avature: not built** (issue #726, read live 2027-01-01). It can be read: most
+  customers' robots.txt allows `/careers` (Jack Henry's disallows everything), and
+  the search page lists postings in HTML (ManTech 785, Synopsys 724). But a page
+  holds 6, so ManTech alone is about 130 requests; each company draws its own
+  page and has its own terms (Koch's allow personal, non-commercial use only); and
+  two of six addresses tried had no search page there. Simplify's list named only
+  about 50 Avature links that day, and those jobs are on the Jobs page already.
+  Look again if one Avature employer is worth a reader of its own.
 
 ## Employers' own sitemaps
 

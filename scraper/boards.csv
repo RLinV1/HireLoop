@@ -3103,15 +3103,14 @@ successfactors,careers.celestica.com,Celestica
 successfactors,careers.chsinc.com,CHS
 successfactors,careers.cintas.com,Cintas
 successfactors,careers.dominionenergy.com,Dominion Energy
-successfactors,careers.dovercorporation.com,Dover
 successfactors,careers.duke.edu,Duke University
-successfactors,careers.gulfstream.com,Gulfstream
 successfactors,careers.hfsinclair.com,HF Sinclair
 successfactors,careers.huntingtoningalls.com,Huntington Ingalls Industries
 successfactors,careers.jetblue.com,JetBlue
 successfactors,careers.kodak.com,Kodak
 successfactors,careers.leggett.com,Leggett & Platt
 successfactors,careers.ll.mit.edu,MIT Lincoln Laboratory
+successfactors,careers.mann-hummel.com,MANN+HUMMEL
 successfactors,careers.mohawkind.com,Mohawk
 successfactors,careers.northeastgrocery.com,Price Chopper Supermarkets-Market 32
 successfactors,careers.nrgenergy.com,NRG Energy
@@ -3148,7 +3147,6 @@ successfactors,jobs.grainger.com,W.W. Grainger
 successfactors,jobs.gxo.com,GXO Logistics
 successfactors,jobs.hatch.com,Hatch
 successfactors,jobs.lincolnelectric.com,Lincoln Electric
-successfactors,jobs.lincolnfinancial.com,Lincoln Financial
 successfactors,jobs.mcdonalds.com,McDonald's
 successfactors,jobs.nassco.com,General Dynamics
 successfactors,jobs.netapp.com,NetApp
@@ -3161,7 +3159,6 @@ successfactors,jobs.royalcaribbeangroup.com,Royal Caribbean Group
 successfactors,jobs.supermicro.com,Super Micro Computer
 successfactors,jobs.teradyne.com,Teradyne
 successfactors,kiewitcareers.kiewit.com,Kiewit
-successfactors,mann-hummel-careers.com,MANN+HUMMEL
 successfactors,mhicareers.com,Primetals Technologies
 successfactors,mycareer.heraeus.com,Heraeus Group
 successfactors,recruiting.southernglazers.com,Southern Glazer's Wine & Spirits
@@ -3914,6 +3911,7 @@ workday,dmainc.wd5/dma,"DuCharme, McMillen & Associates"
 workday,dollartree.wd5/dollartreeus,Dollar Tree
 workday,donaldson.wd115/donaldsoncareers,Donaldson Company
 workday,doterra.wd1/doterracareers,doTERRA
+workday,dover.wd103/dover,Dover
 workday,dow.wd1/externalcareers,Dow Chemical Company
 workday,dowjones.wd1/dow_jones_career,Dow Jones
 workday,dowjones.wd1/new_york_post_careers,New York Post Holdings
