@@ -225,7 +225,7 @@ async def test_scrape_health_reports_boards_the_hourly_round_could_not_read(data
     assert [(e["reason"], e["reads"]) for e in answer["errors"]] == [("HTTP 500", 1)]
     assert sum(r["failed"] for r in answer["days"]) == 1
     assert {b["token"]: b["last_error"] for b in answer["failing"]} == {
-        "w1": None, "w2": "HTTP 500", "o": None, "late": None, "since-read": None, "stale": None,
+        "w1": None, "w2": "HTTP 500", "o": None, "late": None, "since-read": None,
     }
     unread = {system["ats"]: system["unread"] for system in answer["systems"]}
     assert unread == {"workday": [], "oracle": []}
