@@ -180,6 +180,8 @@ from Suggest Stage Changes From Gmail: neither switch turns the other on.
      429 ends it.
   2. The user presses the envelope in the extension's top bar: one check of the
      last 15 minutes (`wide`).
+- **Oracle** sends its codes from the company's own address, not Oracle's, so only the envelope finds one, and only
+  while that company is on the tracker.
 - **What it asks Gmail for.** The first way: mail from the page's own domain or
   its hiring system's mail domains (`MAIL_OF`), since a minute before the form was
   filled. A shared ending such as `co.uk` is never searched: it would open other
