@@ -829,7 +829,7 @@ storage. The code box finder is `src/content/code.js`, the wait is
   and a criminal record Yes is left to you. Arrests and pending charges are
   not convictions, so those questions are left to you too.
 - Experience with "the tech stack for this role" and work in an enterprise
-  software environment are answered only from Software Work on My Profile,
+  software environment are answered only from Software Jobs on My Profile,
   which shows when your roles are software ones. A Yes is marked to check.
 - Working weekends, weeknights or overtime, and contacting your current
   employer, are answered from Availability on My Profile, only when a question

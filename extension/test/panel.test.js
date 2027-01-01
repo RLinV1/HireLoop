@@ -78,7 +78,7 @@ test("each answer to a question links to where it is changed in HireLoop", () =>
   const web = join(__dirname, "../../frontend/src");
   const page = readFileSync(join(web, "app/(seeker)/profile/application-answers.tsx"), "utf8");
   const sites = readFileSync(join(web, "lib/autofill-answers.ts"), "utf8");
-  const slugs = [...page.matchAll(/<Group title="([^"]+)"/g), ...sites.matchAll(/site: "([^"]+)"/g)].map((m) => m[1].toLowerCase().replaceAll(" ", "-"));
+  const slugs = [...page.matchAll(/<Group title="([^"]+)"/g), ...page.matchAll(/id="section-answers-([^"]+)"/g), ...sites.matchAll(/site: "([^"]+)"/g)].map((m) => m[1].toLowerCase().replaceAll(" ", "-"));
   for (const place of new Set(Object.values(EDIT_AT))) {
     const group = place.split("#section-answers-")[1];
     if (group) assert.ok(slugs.includes(group), place);
