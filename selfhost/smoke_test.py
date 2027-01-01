@@ -98,7 +98,7 @@ def check(name, fn):
         results.append(True)
         print(f"PASS  {name}" + (f"  ({detail})" if detail else ""))
         return True
-    except Exception as exc:  # noqa: BLE001 - report every failure kind
+    except Exception as exc:
         results.append(False)
         print(f"FAIL  {name}  ({exc})")
         return False
@@ -273,6 +273,7 @@ def main():
     check("GET resumes", lambda: get_ok(f"{api}/applicants/{aid}/resumes", auth) and "")
     check("GET documents", lambda: get_ok(f"{api}/applicants/{aid}/documents", auth) and "")
     check("GET jobs search", lambda: get_ok(api + "/jobs?q=engineer&limit=5", auth) and "")
+    check("GET jobs near a city", lambda: get_ok(api + "/jobs/count?near=New+York,+NY&miles=200", auth) and "")
     check("GET site accounts", lambda: get_ok(api + "/site-accounts", auth) and "")
 
     def mcp():

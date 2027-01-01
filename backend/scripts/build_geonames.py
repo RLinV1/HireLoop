@@ -1,8 +1,10 @@
 """
 Build data/places.tsv, the gazetteer app/services/location_resolver.py reads,
+and data/us_city_points.tsv, where app/services/near_city.py finds each US city,
 from three GeoNames dumps:
 
     cities15000.zip       every city of 15,000+ people, with alternate names
+    cities1000.zip        every town of 1,000+ people, for the US points
     countryInfo.txt       countries: ISO2, ISO3, name
     admin1CodesASCII.txt  first-level subdivisions worldwide (states, provinces)
 
@@ -27,8 +29,10 @@ import zipfile
 from pathlib import Path
 
 BASE_URL = "https://download.geonames.org/export/dump/"
-FILES = ("cities15000.zip", "countryInfo.txt", "admin1CodesASCII.txt")
+FILES = ("cities15000.zip", "cities1000.zip", "countryInfo.txt", "admin1CodesASCII.txt")
 OUT = Path(__file__).resolve().parents[1] / "data" / "places.tsv"
+POINTS_OUT = OUT.with_name("us_city_points.tsv")
+_LABEL_NAME = {"New York City": "New York"}
 
 # An alternate name is kept only if, accent-folded, it is plain Latin letters:
 # the resolver reads English-language job boards, and the other scripts and
@@ -97,18 +101,43 @@ def build(src: Path, out: Path) -> None:
     out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
+def build_points(src: Path, out: Path) -> None:
+    built = datetime.datetime.now(datetime.UTC).date().isoformat()
+    largest: dict[str, tuple[int, str, str]] = {}
+    with zipfile.ZipFile(src / "cities1000.zip") as zf:
+        for row in io.TextIOWrapper(zf.open("cities1000.txt"), encoding="utf-8"):
+            cols = row.rstrip("\n").split("\t")
+            if cols[8] != "US":
+                continue
+            name = _clean(cols[1])
+            label = f"{_LABEL_NAME.get(name, name)}, {cols[10]}"
+            people = int(cols[14] or 0)
+            if label not in largest or people > largest[label][0]:
+                largest[label] = (people, cols[4], cols[5])
+    lines = [
+        "# Derived from GeoNames (https://www.geonames.org), licensed CC BY 4.0.",
+        f"# Built by scripts/build_geonames.py on {built} from cities1000.",
+        "# label<TAB>latitude<TAB>longitude",
+        *(f"{label}\t{lat}\t{lon}" for label, (_, lat, lon) in sorted(largest.items())),
+    ]
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--src", type=Path, help="folder holding the GeoNames files; downloads them if omitted")
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
+    points = args.out.with_name(POINTS_OUT.name)
     if args.src:
         build(args.src, args.out)
+        build_points(args.src, points)
     else:
         with tempfile.TemporaryDirectory() as tmp:
             _download(Path(tmp))
             build(Path(tmp), args.out)
-    print(f"wrote {args.out}")
+            build_points(Path(tmp), points)
+    print(f"wrote {args.out} and {points}")
 
 
 if __name__ == "__main__":

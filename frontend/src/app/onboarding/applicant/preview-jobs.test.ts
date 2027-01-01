@@ -7,6 +7,8 @@ import { ANY_ROLES, previewJobs } from "./preview-jobs.ts";
 
 const NONE: FeedFilters = {
   places: [],
+  near: [],
+  miles: 25,
   workStyles: [],
   roles: [],
   customRoles: [],

@@ -25,6 +25,8 @@ import {
   roleValues,
   splitRoleValues,
   WORKPLACE_OPTIONS,
+  pickCities,
+  pickPlaces,
   type FeedFilters,
   SORT_OPTIONS,
   sortHref,
@@ -36,6 +38,7 @@ import { AllFiltersPanel } from "./all-filters";
 import { useFeedTransition } from "./feed-transition";
 import { SavedSearches } from "./saved-searches";
 import type { JobFacets, JobLocationOption } from "./listings";
+import { NearCity } from "./near-city";
 
 /**
  * The filter row on /jobs and on /search, built from the filter parts every
@@ -152,11 +155,19 @@ function LocationFacet({
   locations,
   values,
   onChange,
+  near,
+  miles,
+  onCities,
+  onMiles,
   className,
 }: {
   locations: Promise<JobLocationOption[]>;
   values: string[];
   onChange: (values: string[]) => void;
+  near: string[];
+  miles: number;
+  onCities: (near: string[], miles: number) => void;
+  onMiles: (miles: number) => void;
   className?: string;
 }) {
   const options = use(locations);
@@ -166,7 +177,8 @@ function LocationFacet({
   const [picked, setPicked] = useState<string | null>(null);
 
   const ticks = ticksFrom(values);
-  const active = values.length > 0 && !open;
+  const count = values.length + near.length;
+  const active = count > 0 && !open;
   const countries = options.filter(({ code }) => !isState(code));
   const statesOf = (country: string) =>
     options.filter(({ code }) => isState(code) && countryOf(code) === country);
@@ -198,54 +210,60 @@ function LocationFacet({
       <PopoverTrigger disabled={options.length === 0} className={facetClasses(active, className)}>
         {/* The URL's places, not the ticks: picking California ticks the
             United States too, and should still say 1. */}
-        <FacetLabel Icon={PinIcon} label="Location" active={active} count={values.length} />
+        <FacetLabel Icon={PinIcon} label="Location" active={active} count={count} />
         <ChevronDownIcon className="text-ink-meta size-4" />
       </PopoverTrigger>
       <PopoverContent
         align="start"
         aria-label="Location"
-        className="w-auto max-w-[calc(100vw-2rem)] flex-col gap-0 p-1 sm:flex-row"
+        className="w-auto max-w-[calc(100vw-2rem)] gap-0 p-1"
       >
-        <div role="group" aria-label="Countries" className="flex min-w-40 flex-col">
-          <PanelHeading>Country</PanelHeading>
-          {countries.map(({ code, label }) => (
-            <CheckRow
-              key={code}
-              label={label}
-              checked={ticks.includes(code)}
-              current={code === shown}
-              onToggle={() => toggleCountry(code)}
-            />
-          ))}
+        <div className="p-2">
+          <NearCity near={near} miles={miles} onCities={onCities} onMiles={onMiles} />
         </div>
+        <div className="bg-border my-1 h-px" />
+        <div className="flex flex-col sm:flex-row">
+          <div role="group" aria-label="Countries" className="flex min-w-40 flex-col">
+            <PanelHeading>Country</PanelHeading>
+            {countries.map(({ code, label }) => (
+              <CheckRow
+                key={code}
+                label={label}
+                checked={ticks.includes(code)}
+                current={code === shown}
+                onToggle={() => toggleCountry(code)}
+              />
+            ))}
+          </div>
 
-        <div className="bg-border my-1 h-px sm:mx-1 sm:my-0 sm:h-auto sm:w-px" />
+          <div className="bg-border my-1 h-px sm:mx-1 sm:my-0 sm:h-auto sm:w-px" />
 
-        {/* Fixed width, so the popup keeps its size as countries are ticked
+          {/* Fixed width, so the popup keeps its size as countries are ticked
             and the states come and go. overscroll-none: a fling past the
             end of the states stops here instead of scrolling the page. */}
-        <div className="flex w-full flex-col sm:w-56">
-          <PanelHeading>State</PanelHeading>
-          {shown == null ? (
-            <p className="text-body text-ink-meta px-2 pb-2">
-              Tick a country to narrow it by state.
-            </p>
-          ) : (
-            <div
-              role="group"
-              aria-label={`States in ${countries.find(({ code }) => code === shown)?.label}`}
-              className="flex max-h-72 flex-col overflow-y-auto overscroll-none"
-            >
-              {statesOf(shown).map(({ code, label }) => (
-                <CheckRow
-                  key={code}
-                  label={label}
-                  checked={ticks.includes(code)}
-                  onToggle={() => toggleState(code)}
-                />
-              ))}
-            </div>
-          )}
+          <div className="flex w-full flex-col sm:w-56">
+            <PanelHeading>State</PanelHeading>
+            {shown == null ? (
+              <p className="text-body text-ink-meta px-2 pb-2">
+                Tick a country to narrow it by state.
+              </p>
+            ) : (
+              <div
+                role="group"
+                aria-label={`States in ${countries.find(({ code }) => code === shown)?.label}`}
+                className="flex max-h-72 flex-col overflow-y-auto overscroll-none"
+              >
+                {statesOf(shown).map(({ code, label }) => (
+                  <CheckRow
+                    key={code}
+                    label={label}
+                    checked={ticks.includes(code)}
+                    onToggle={() => toggleState(code)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </PopoverContent>
     </Popover>
@@ -255,12 +273,13 @@ function LocationFacet({
 /** Location's facet, standing disabled in its own place until the options
  *  arrive, so the row paints at once and nothing moves when they land. */
 function Location(props: Parameters<typeof LocationFacet>[0]) {
-  const active = props.values.length > 0;
+  const count = props.values.length + props.near.length;
+  const active = count > 0;
   return (
     <Suspense
       fallback={
         <button type="button" disabled className={facetClasses(active, props.className)}>
-          <FacetLabel Icon={PinIcon} label="Location" active={active} count={props.values.length} />
+          <FacetLabel Icon={PinIcon} label="Location" active={active} count={count} />
           <ChevronDownIcon className="text-ink-meta size-4" />
         </button>
       }
@@ -466,7 +485,11 @@ export function JobFilters({
       <Location
         locations={locations}
         values={shown.places}
-        onChange={(places) => set({ places })}
+        onChange={(places) => set(pickPlaces(shown, places))}
+        near={shown.near}
+        miles={shown.miles}
+        onCities={(near, miles) => set({ ...pickCities(shown, near), miles })}
+        onMiles={(miles) => set({ miles })}
         className={className}
       />
     ),

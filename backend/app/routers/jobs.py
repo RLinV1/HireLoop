@@ -42,7 +42,8 @@ rules below in full); the pure word and season parsing in app/services/
 
 ?location= narrows the feed to jobs offered in any of the places named, by
 their job_locations rows: a country code ("US") matches every job in that
-country, a state code ("US-CA") its state. GET /jobs/locations lists the
+country, a state code ("US-CA") its state. ?near=New York, NY&miles=50 adds the
+jobs within that many miles of US cities (services/near_city.py). GET /jobs/locations lists the
 places that have jobs, with names, for the job board's Location filter (kept
 in the process until the job postings change, as GET /jobs/facets is:
 queries/jobs/kept_options.py, KAN-916). A job
@@ -141,6 +142,7 @@ from app.schemas.requirements import JobRequirement
 from app.services import postings, requirements
 from app.services.bank import load_bank
 from app.services.job_sites import SITE_KEYS, JobSiteKey
+from app.services.near_city import MAX_CITIES, MAX_MILES, UsCity
 from app.services.role_resolver import raw_words
 from app.services.search_facts import without_words
 
@@ -153,6 +155,8 @@ async def read_filters(
     # Repeated for several: ?location=US-CA&location=US-NY. Capped so a URL
     # can't turn into a thousand-clause query.
     location: list[PlaceCode] = Query([], max_length=60),
+    near: list[UsCity] = Query([], max_length=MAX_CITIES),
+    miles: int = Query(25, ge=0, le=MAX_MILES),
     # The rest of the filter row; each repeated for several, any of them.
     work_style: list[dto.work_style] = Query([], max_length=3),
     # job_roles slugs: "software_engineer" (KAN-155). Capped like ?location=.
@@ -209,6 +213,8 @@ async def read_filters(
         sites=job_site,
         hidden_sites=hidden_sites,
         places=location,
+        near=near,
+        miles=miles,
         work_styles=work_style,
         roles=role,
         # Their words, as a title is read; one with none matches nothing.
@@ -434,6 +440,8 @@ async def preferred_filters(db: AsyncSession, applicant_id: uuid.UUID) -> JobFil
         job_types = [*job_types, "internship"]
     return await read_filters(
         location=saved.location,
+        near=[],
+        miles=0,
         work_style=saved.work_style,
         role=saved.role,
         custom_role=saved.custom_role,

@@ -5,11 +5,14 @@ import { FILTER_KEYS } from "../app/(seeker)/jobs/filter-query.ts";
 import contract from "./app-contract.ts";
 import { contractFilter, filterOptions } from "./contract-options.ts";
 
-test("the contract lists every filter the Jobs page writes, but the one the deck always has on", () => {
+test("the contract lists every filter the Jobs page writes, but the one the deck always has on and the city the phones lack", () => {
   const params = contract.filters.flatMap((f) =>
     f.kind === "pay" ? [f.param, f.max_param, f.unit_param] : [f.param],
   );
-  assert.deepEqual([...new Set(params), "auto_apply"].sort(), [...FILTER_KEYS].sort());
+  assert.deepEqual(
+    [...new Set(params), "auto_apply", "near", "miles"].sort(),
+    [...FILTER_KEYS].sort(),
+  );
 });
 
 test("hands out a filter's choices in the contract's order", () => {

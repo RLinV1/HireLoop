@@ -49,9 +49,12 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from sqlalchemy import (
+    ARRAY,
     ColumnElement,
+    Text,
     and_,
     case,
+    cast,
     exists,
     func,
     literal_column,
@@ -83,6 +86,7 @@ from app.services.job_sites import (
     SOURCE_KEYS,
 )
 from app.services.location_resolver import Place
+from app.services.near_city import cities_near
 from app.services.postings import LISTED, OPEN  # noqa: F401 (re-export)
 from app.services.role_resolver import title_pattern
 
@@ -175,6 +179,38 @@ def offered_in(places: Iterable[str]):
     )
 
 
+CITY_TRAILER = r"([^,;]+, [A-Z]{2})\M[^;]*"
+
+
+def offered_near(cities: Sequence[str], miles: int) -> ColumnElement[bool]:
+    '''
+    true for a job whose location names a town within `miles` of one of these
+    cities (services/near_city.py), for one in a picked city's state that
+    names no city there, which can't be measured, and
+    for a remote one that names no place (unplaced_remote)
+    '''
+    towns = sorted({town for city in cities for town in cities_near(city, miles)})
+    states = sorted({city.rpartition(", ")[2] for city in cities})
+    where = func.regexp_replace(
+        func.coalesce(Job_Post.location_label, Job_Post.location_raw, ""), CITY_TRAILER, r"\1", "g"
+    )
+    return or_(
+        func.string_to_array(where, "; ").bool_op("&&")(cast(towns, ARRAY(Text))),
+        *(
+            and_(
+                exists().where(
+                    Job_Location.job_id == Job_Post.id,
+                    Job_Location.country == "US",
+                    Job_Location.state == f"US-{state}",
+                ),
+                not_(where.op("~")(f", {state}(;|$)")),
+            )
+            for state in states
+        ),
+        unplaced_remote(),
+    )
+
+
 # A full-time year: the factor that turns each pay period into a yearly figure.
 # Whole numbers, so a threshold and a posting's pay compare exactly.
 YEARLY = {
@@ -240,6 +276,8 @@ class JobFilters:
     several values in one field mean any of them
     '''
     places: Sequence[str] = ()
+    near: Sequence[str] = ()
+    miles: int = 0
     work_styles: Sequence[dto.work_style] = ()
     # The job_roles slugs the Role filter asked for; none means every role. A
     # job matches when it is tagged with any of them (job_role_tags).
@@ -429,8 +467,11 @@ def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
     doesn't state it is kept too (the user's call, 2026-12-24)
     '''
     clauses: list[ColumnElement[bool]] = []
-    if filters.places:
-        clauses.append(offered_in(filters.places))
+    where = [offered_in(filters.places)] if filters.places else []
+    if filters.near:
+        where.append(offered_near(filters.near, filters.miles))
+    if where:
+        clauses.append(or_(*where))
     if filters.work_styles and not EVERY_WORKPLACE <= set(filters.work_styles):
         clauses.append(Job_Post.work_style.in_(filters.work_styles))
     # One Role filter, any of: a picked role's tag, or a custom role's words

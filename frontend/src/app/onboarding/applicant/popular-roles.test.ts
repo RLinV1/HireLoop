@@ -39,6 +39,8 @@ test("a role picked from the second set opens it", () => {
 test("every tile's preview has employers of its own", () => {
   const none = {
     places: [],
+    near: [],
+    miles: 25,
     workStyles: [],
     customRoles: [],
     levels: [],
