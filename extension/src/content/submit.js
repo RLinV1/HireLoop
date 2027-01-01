@@ -283,13 +283,20 @@
   const NEXT = /^(save and continue|save & continue|continue|next)$/i;
   const pressedSteps = (globalThis.__jfhPressedSteps = globalThis.__jfhPressedSteps || new WeakMap());
 
+  function emailStep(doc) {
+    const cancel = doc.querySelector("form [data-qa='emailVerificationCancelButton']");
+    return cancel ? cancel.closest("form") : null;
+  }
+
   function nextButton(doc) {
-    const found = [...doc.querySelectorAll("[data-automation-id='pageFooterNextButton'], [data-automation-id='bottom-navigation-next-button']")]
+    const email = emailStep(doc);
+    const found = [...(email ? email.querySelectorAll("button[type='submit']") : doc.querySelectorAll("[data-automation-id='pageFooterNextButton'], [data-automation-id='bottom-navigation-next-button']"))]
       .filter((el) => NEXT.test(wordsOf(el)) && !disabled(el) && shown(el));
     return found.length === 1 ? found[0] : null;
   }
 
   function stepOf(doc) {
+    if (emailStep(doc)) return "email";
     const n = doc.querySelector("[data-automation-id='progressBarActiveStep'], [data-automation-id='pageHeader']");
     return n ? wordsOf(n) : "";
   }
@@ -323,7 +330,7 @@
 
   function watchTyping(doc, trusted = (e) => e.isTrusted) {
     doc.addEventListener("input", (e) => {
-      if (trusted(e) && e.target) typedAt.set(e.target, Date.now());
+      if (!globalThis.__jfhOwnClick && trusted(e) && e.target) typedAt.set(e.target, Date.now());
     }, true);
     for (const type of ["click", "keydown"]) {
       doc.addEventListener(type, (e) => {
@@ -470,5 +477,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, agreementBox, agreementQuestion, asksTerms, bare: (label) => BARE.test(label), textsAnswer, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, typed, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
+  return { emailStep, termsBox, agreementBox, agreementQuestion, asksTerms, bare: (label) => BARE.test(label), textsAnswer, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, typed, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
 });

@@ -22,7 +22,7 @@ function modules() {
   return ns;
 }
 
-async function queueTab(press) {
+async function queueTab(press, url = URL_AT) {
   const kept = {};
   const tabs = new Map();
   const q = create({
@@ -33,15 +33,17 @@ async function queueTab(press) {
     store: { get: async (k) => kept[k], set: async (v) => Object.assign(kept, v) },
     tabs: { get: async (id) => tabs.get(id) },
   });
-  kept.queueTabs = { 5: { jobId: JOB, url: URL_AT, state: "filling", synced: true, frames: {}, landed: true } };
+  kept.queueTabs = { 5: { jobId: JOB, url, state: "filling", synced: true, frames: {}, landed: true } };
   return q;
 }
 
-async function apply({ settings, cached = settings, answer = "I like careful billing work.", extra = "", answers = {}, cachedProfile = {}, refuse = false, again = false, until = (_, states) => states.includes("ready") }) {
-  const dom = load("workday-short.html", { url: URL_AT }).window;
+async function apply({ page = "workday-short.html", url = URL_AT, setUp = () => {}, tickAgreements = true, settings, cached = settings, answer = "I like careful billing work.", extra = "", answers = {}, cachedProfile = {}, refuse = false, again = false, until = (_, states) => states.includes("ready") }) {
+  const dom = load(page, { url }).window;
+  const W = dom.__workday || dom.__oracle;
   Object.defineProperty(dom.Element.prototype, "checkVisibility", { value() { return !this.closest("[hidden]"); } });
-  if (refuse) dom.__workday.refuse = true;
-  if (extra) dom.document.querySelector("[data-automation-id=applyFlowPage]").insertAdjacentHTML("beforeend", extra);
+  if (refuse) W.refuse = true;
+  setUp(W);
+  if (extra) dom.document.querySelector("[data-automation-id=applyFlowPage], #email-step").insertAdjacentHTML("beforeend", extra);
   const saved = sampleData();
   const data = { ...saved, answers: { ...saved.answers, ...answers }, auto_apply: { submit_for_me: true, create_account_for_me: false, ...settings } };
   const states = [];
@@ -49,14 +51,14 @@ async function apply({ settings, cached = settings, answer = "I like careful bil
   const worked = dom.document.querySelectorAll("[name=worked]");
   const ns = modules();
   ns.review = { show() {} };
-  const q = await queueTab(async () => ns.autoSubmit());
+  const q = await queueTab(async () => ns.autoSubmit(), url);
   const replies = {
     bundle: async (m) => (m.fresh ? data : { ...data, profile: { ...data.profile, ...cachedProfile }, auto_apply: { ...data.auto_apply, ...cached } }),
-    fillChoices: async () => ({ tickAgreements: true, workdaySkills: true }),
+    fillChoices: async () => ({ tickAgreements, workdaySkills: true }),
     aiStatus: async () => ({ writer: "local", local: true, claude: false, drafts_left: 20, auto: true }),
     draft: async () => ({ answer, missing: [], placeholders: [] }),
     queueFill: async (m) => {
-      const state = await q.filled(5, m.counts, 0, URL_AT);
+      const state = await q.filled(5, m.counts, 0, url);
       states.push(state);
       return state;
     },
@@ -73,12 +75,11 @@ async function apply({ settings, cached = settings, answer = "I like careful bil
   inject();
   // Alt+Shift+F loads the page script again while the first fill still runs.
   if (again) inject();
-  const W = dom.__workday;
   const end = Date.now() + 90000;
   while (Date.now() < end && !W.submitted && !until(W, states)) await tick(50);
   await tick(1500);
   ns.stopFill();
-  const out = { jobs: (await q.status()).jobs, submitted: W.submitted && { ...W.submitted }, states, presses: [...W.presses], worked: [...worked].map((el) => el.checked), first: firstName && firstName.value };
+  const out = { jobs: (await q.status()).jobs, submitted: W.submitted && { ...W.submitted }, states, presses: [...W.presses], worked: [...worked].map((el) => el.checked), first: firstName && firstName.value, sent: W.sent, section: [...dom.document.querySelectorAll("#section input")].map((el) => el.value), pin: [...dom.document.querySelectorAll("#pin input")].map((el) => el.value) };
   if (ns.stopWatchingSubmit) ns.stopWatchingSubmit();
   dom.close();
   return out;
@@ -172,6 +173,59 @@ describe("Submit Without Review", { concurrency: 6 }, () => {
   test("a step the site refuses is handed over, and not pressed again", async () => {
     const r = await apply({ settings: ON, refuse: true, until: (_, states) => states.at(-1) === "needs_you" });
     assert.deepEqual(r.presses, ["My Information"]);
+    assert.equal(r.states.at(-1), "needs_you");
+  });
+});
+
+const ORACLE = { page: "oracle-email.html", url: "https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/1/apply/email" };
+
+describe("Oracle's email step", { concurrency: 6 }, () => {
+  test("Auto Apply presses its Next once, then fills the form after it and leaves that Next alone", async () => {
+    const r = await apply({ ...ORACLE, settings: ON, until: (W, states) => W.step === 2 && states.length > 1 });
+    assert.deepEqual(r.presses, ["email"]);
+    assert.deepEqual({ ...r.sent }, { mail: sampleData().profile.email, terms: true });
+    assert.deepEqual(r.section, ["Sam", "Seeker"]);
+  });
+
+  test("a page that asks for the emailed code is handed over, its boxes empty", async () => {
+    const r = await apply({ ...ORACLE, settings: ON, setUp: (W) => { W.code = true; }, until: (W, states) => states.at(-1) === "needs_you" });
+    assert.deepEqual(r.presses, ["email"]);
+    assert.deepEqual(r.pin, ["", "", "", "", "", ""]);
+    assert.equal(r.jobs[0].state, "needs_you");
+  });
+
+  test("once the person enters that code, the form after it fills", async () => {
+    let entered = false;
+    const r = await apply({ ...ORACLE, settings: ON, setUp: (W) => { W.code = true; }, until: (W, states) => {
+      if (!entered && states.at(-1) === "needs_you") {
+        entered = true;
+        W.enterCode();
+      }
+      return entered && states.at(-1) === "ready";
+    } });
+    assert.deepEqual(r.section, ["Sam", "Seeker"]);
+  });
+
+  for (const [name, options] of [
+    ["without Auto Apply's permission", { settings: {} }],
+    ["with Submit for Me off", { settings: { ...ON, submit_for_me: false } }],
+    ["with a CAPTCHA on it", { settings: ON, extra: '<div class="g-recaptcha"></div>' }],
+  ]) {
+    test(`${name}, Next is the person's`, async () => {
+      const r = await apply({ ...ORACLE, ...options });
+      assert.deepEqual(r.presses, []);
+      assert.ok(r.states.includes("ready"), "the step itself was filled");
+    });
+  }
+
+  test("with its terms box left unticked, Next is the person's", async () => {
+    const r = await apply({ ...ORACLE, settings: ON, tickAgreements: false, until: (_, states) => states.includes("needs_you") });
+    assert.deepEqual(r.presses, []);
+  });
+
+  test("a step Oracle refuses is handed over, and not pressed again", async () => {
+    const r = await apply({ ...ORACLE, settings: ON, refuse: true, until: (_, states) => states.at(-1) === "needs_you" });
+    assert.deepEqual(r.presses, ["email"]);
     assert.equal(r.states.at(-1), "needs_you");
   });
 });

@@ -802,13 +802,13 @@
    * Calls `onStep` each time the applicant reaches another step (the step's
    * name changes once Workday has drawn it). Answers a function that stops.
    */
-  function followSteps(doc, onStep, { settle = 700, busy = () => false, from = stepName(doc) } = {}) {
+  function followSteps(doc, onStep, { settle = 700, busy = () => false, name = stepName, from = name(doc) } = {}) {
     const W = doc.defaultView;
     let last = from;
     let timer = null;
     const check = () => {
       timer = null;
-      const now = stepName(doc);
+      const now = name(doc);
       if (!now || now === last) return;
       if (busy()) {
         timer = W.setTimeout(check, settle);

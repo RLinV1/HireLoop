@@ -461,6 +461,24 @@ test("Submit Without Review moves a Workday step on, once, and never on a page t
   assert.equal(submit.canContinue(page("<form><button>Next</button></form>")), false, "only Workday's own button");
 });
 
+const EMAIL = (next, more = "") => `<form><label>Email Address <input type="email" value="sam@example.com"></label>${more}<footer><button type="button" data-qa="emailVerificationCancelButton">Cancel</button>${next}</footer></form>`;
+
+test("Oracle's email step is moved on once, and never on a page that needs the person", () => {
+  const doc = page(EMAIL('<button type="submit">Next</button>'));
+  let clicks = 0;
+  doc.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); clicks++; });
+  assert.equal(submit.pressNext(doc), true);
+  assert.equal(submit.pressNext(doc), false, "never pressed twice");
+  assert.equal(clicks, 1);
+  for (const more of ['<div class="h-captcha"></div>', '<input type="password">', '<input autocomplete="one-time-code">']) {
+    assert.equal(submit.canContinue(page(EMAIL('<button type="submit">Next</button>', more))), false, more);
+  }
+  for (const next of ['<button type="submit" disabled>Next</button>', '<button type="submit">Submit</button>', '<button type="button">Next</button>', '<button type="submit">Next</button><button type="submit">Next</button>']) {
+    assert.equal(submit.canContinue(page(EMAIL(next))), false, next);
+  }
+  assert.equal(submit.canContinue(page('<form><button type="submit">Next</button></form>')), false, "a later step has no email form");
+});
+
 test("a Workday Submit is pressed only with Submit Without Review", () => {
   const doc = page(STEP("Submit"));
   let clicks = 0;
@@ -483,4 +501,24 @@ test("a Needs you tab whose last answer arrives later is submitted once", async 
   assert.deepEqual(w.presses, []);
   assert.equal(await w.q.filled(tab, { total: 9, needs: 0, questions: 0, account: false, submit: true }, 0, at), "ready");
   assert.equal(w.presses.length, 1);
+});
+
+test("a box HireLoop ticked is not taken for the person typing", async () => {
+  const doc = page('<form><label>First name <input id="first" name="first_name" required></label><label><input type="checkbox" id="box" required> I agree to the privacy policy</label><button type="submit">Submit application</button></form>');
+  const trusted = [];
+  doc.addEventListener("input", (e) => trusted.push(e.isTrusted), true);
+  submit.watchTyping(doc);
+  await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  assert.equal(doc.getElementById("box").checked, true);
+  assert.ok(trusted.includes(true), "a scripted click's own input event says a person made it");
+  assert.equal(submit.typed(doc.getElementById("box")), false);
+  assert.equal(submit.canSubmit(doc, true), true);
+});
+
+test("a box the person ticks still counts as theirs", () => {
+  const doc = page('<form><label><input type="checkbox" id="box"> I agree to the privacy policy</label><button type="submit">Submit application</button></form>');
+  submit.watchTyping(doc);
+  doc.getElementById("box").click();
+  assert.equal(submit.typed(doc.getElementById("box")), true);
+  assert.equal(submit.canSubmit(doc, true), false);
 });
