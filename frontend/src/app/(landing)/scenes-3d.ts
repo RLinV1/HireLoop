@@ -19,7 +19,6 @@ import {
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
-  Vector3,
   WebGLRenderer,
 } from "three";
 
@@ -310,56 +309,34 @@ export function serverScene(canvas: HTMLCanvasElement): Scene3D {
   };
 }
 
-const SILK_DETAIL = 0.5;
-
-const SILK = `
+const DOTS = `
   uniform vec2 size;
   uniform vec2 lean;
+  uniform float unit;
   uniform float time;
   uniform float dark;
-  uniform vec3 stops[5];
-
-  float fold(vec2 p) {
-    p += lean * 0.35;
-    float sway = 0.2 * sin(p.x * 1.5 + time * 0.2) + 0.06 * sin(p.x * 3.4 - time * 0.26 + p.y * 2.0);
-    float run = p.y + p.x * 0.62 + sway;
-    float wide = sin(run * 7.0 + time * 0.22);
-    float fine = sin(run * 15.0 - p.x * 3.0 + wide * 1.5 - time * 0.18);
-    return wide * 0.5 + fine * 0.24;
-  }
-
-  vec3 blend(float at) {
-    float place = fract(at) * 5.0;
-    vec3 color = vec3(0.0);
-    for (int i = 0; i < 5; i++) {
-      float gap = abs(place - float(i));
-      gap = min(gap, 5.0 - gap);
-      color += stops[i] * (1.0 - smoothstep(0.0, 1.0, gap));
-    }
-    return color;
-  }
 
   void main() {
     vec2 at = gl_FragCoord.xy / size;
-    vec2 p = gl_FragCoord.xy / size.y;
-    float h = fold(p);
-    vec2 slope = vec2(fold(p + vec2(0.004, 0.0)) - h, fold(p + vec2(0.0, 0.004)) - h) / 0.004;
-    vec3 normal = normalize(vec3(-slope * 0.15, 1.0));
-    float lit = dot(normal, normalize(vec3(-0.3, 0.7, 0.65)));
-    float shade = 1.0 - clamp(lit, 0.0, 1.0);
-    float gleam = pow(max(lit, 0.0), 10.0);
-    vec3 tint = blend(p.x * 0.3 - p.y * 0.26 + h * 0.05 + time * 0.008);
-    vec3 day = mix(vec3(1.0), tint - 0.1 * shade * shade, 0.34 + 0.62 * shade - 0.24 * gleam);
-    float aside = abs(p.x - 0.5 * size.x / size.y);
-    float words = (1.0 - smoothstep(0.3, 0.62, aside)) * smoothstep(0.5, 0.64, at.y);
-    day = mix(day, vec3(1.0), words * 0.76);
-    vec3 night = pow(tint, vec3(2.6)) * (0.08 + 0.3 * gleam + 0.14 * lit);
-    float fade = (1.0 - smoothstep(0.6, 1.0, at.y)) * smoothstep(0.0, 0.2, at.y);
-    gl_FragColor = vec4(mix(day, night, dark) * fade, fade);
+    vec2 p = vec2(gl_FragCoord.x - 0.5 * size.x, size.y - gl_FragCoord.y) / unit;
+    vec2 cell = floor(p / 24.0);
+    vec2 spot = cell * 0.024 + lean * 0.5;
+    float wave = sin(spot.x * 3.1 + spot.y * 2.2 + time * 0.32)
+      + sin(spot.x * 1.7 - spot.y * 3.6 - time * 0.24 + 1.3);
+    float rise = smoothstep(-0.6, 1.9, wave);
+    float gap = length(p - (cell + 0.5) * 24.0);
+    float dot = 1.0 - smoothstep(-0.5, 0.5, (gap - 1.0 - 0.9 * rise) * unit);
+    vec3 day = mix(vec3(0.58, 0.62, 0.70), vec3(0.42, 0.40, 0.86), rise);
+    vec3 night = mix(vec3(0.42, 0.45, 0.54), vec3(0.58, 0.57, 0.98), rise);
+    float aside = abs(at.x - 0.5) * size.x / unit;
+    float words = (1.0 - smoothstep(330.0, 640.0, aside)) * smoothstep(0.5, 0.64, at.y);
+    float fade = (1.0 - smoothstep(0.8, 1.0, at.y)) * smoothstep(0.0, 0.14, at.y) * (1.0 - 0.85 * words);
+    float ink = dot * fade * mix(0.4, 0.75, rise) * mix(1.0, 0.7, dark);
+    gl_FragColor = vec4(mix(day, night, dark) * ink, ink);
   }
 `;
 
-export function silkScene(canvas: HTMLCanvasElement): Scene3D {
+export function dotsScene(canvas: HTMLCanvasElement): Scene3D {
   const renderer = new WebGLRenderer({
     canvas,
     alpha: true,
@@ -371,16 +348,12 @@ export function silkScene(canvas: HTMLCanvasElement): Scene3D {
     lean: { value: new Vector2() },
     time: { value: 0 },
     dark: { value: 0 },
-    stops: {
-      value: [0xa5c8fb, 0xc7baf8, 0xefb4e0, 0xfbd0bd, 0xb2e6d3].map((hex) =>
-        new Vector3(hex >> 16, (hex >> 8) & 255, hex & 255).divideScalar(255),
-      ),
-    },
+    unit: { value: 1 },
   };
   const skin = new ShaderMaterial({
     uniforms: values,
     vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: SILK,
+    fragmentShader: DOTS,
     depthTest: false,
   });
   const sheet = new Mesh(new PlaneGeometry(2, 2), skin);
@@ -389,12 +362,13 @@ export function silkScene(canvas: HTMLCanvasElement): Scene3D {
   const camera = new PerspectiveCamera();
   return {
     size(width, height, pixelRatio) {
-      renderer.setPixelRatio(pixelRatio * SILK_DETAIL);
+      renderer.setPixelRatio(pixelRatio);
       renderer.setSize(width, height, false);
       renderer.getDrawingBufferSize(values.size.value);
+      values.unit.value = pixelRatio;
     },
     draw(seconds, leanX, leanY) {
-      values.time.value = seconds * 1.6;
+      values.time.value = seconds;
       values.lean.value.set(leanY, leanX);
       values.dark.value = document.documentElement.classList.contains("dark") ? 1 : 0;
       renderer.render(scene, camera);

@@ -53,7 +53,7 @@ export default function LandingPage() {
   return (
     <main id="main" className="flex-1">
       {/* Hero (redrawn 2026-11-21; its figure since the Orbit revamp,
-          2026-12-13): the first screen, on moving folds of silk, in
+          2026-12-13): the first screen, on a quiet moving field of dots, in
           the drafting grid's frame, the page's first, so its side lines
           start the rail every section below continues. The headline, its
           line and the sign-up pair are centred, and the loop runs under
@@ -61,7 +61,7 @@ export default function LandingPage() {
           header's foot line (header.tsx draws it), so the section has no
           padding above. */}
       <section data-hero-panel className="@container relative flex flex-col pb-10 sm:pb-16">
-        <Stage3D name="silk" className="hero-silk" />
+        <Stage3D name="dots" className="hero-dots" />
         <div className={cn(CONTAINER, "flex flex-1 flex-col")}>
           <div className="relative flex flex-1 flex-col">
             <DraftLines gap="1.5rem" first />

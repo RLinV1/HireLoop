@@ -1487,24 +1487,20 @@ html:has(.landing) {
 .stage-3d[data-live] .stage-3d-flat {
   opacity: 0;
 }
-.hero-silk {
+.hero-dots {
   position: absolute;
   inset: 0;
   overflow: clip;
 }
-.hero-silk > .stage-3d-flat {
-  background:
-    radial-gradient(46% 40% at 88% 34%, #c7baf8, transparent 74%),
-    radial-gradient(44% 38% at 8% 44%, #a5c8fb, transparent 74%),
-    radial-gradient(52% 34% at 78% 78%, #fbd0bd, transparent 72%),
-    radial-gradient(48% 32% at 22% 82%, #efb4e0, transparent 72%);
-  opacity: 0.55;
-  mask-image: linear-gradient(transparent, #000 38%, #000 80%, transparent);
+.hero-dots > .stage-3d-flat {
+  background: radial-gradient(#949eb3 1.2px, transparent 1.7px) 50% 0 / 24px 24px;
+  opacity: 0.4;
+  mask-image: linear-gradient(transparent, #000 50%, #000 86%, transparent);
 }
-:root.dark .hero-silk > .stage-3d-flat {
-  opacity: 0.16;
+:root.dark .hero-dots > .stage-3d-flat {
+  opacity: 0.28;
 }
-.hero-silk[data-live] > .stage-3d-flat {
+.hero-dots[data-live] > .stage-3d-flat {
   opacity: 0;
 }
 @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
@@ -1575,7 +1571,7 @@ html:has(.landing) {
   position: absolute;
   inset: 24px;
   border-radius: 92px;
-  background: color-mix(in srgb, var(--mk-page) 82%, transparent);
+  background: var(--mk-page);
 }
 .loop-stage[data-live] .loop-ring {
   opacity: 1;
