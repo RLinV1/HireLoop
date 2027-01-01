@@ -37,7 +37,7 @@ A left swipe SHALL save the job as skipped, so the matches never show it again. 
 - **THEN** it stays queued
 
 ### Requirement: Plain http works for a single-word home server name
-The app SHALL count a single-word server name, such as "nas" or "hireloop", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address.
+The app SHALL count a single-word server name, such as "nas", "hireloop", "fdnas" or "my_server", as a private network: `http://` to it is accepted, and the name typed with no scheme gets `http://`. A single word that is only a number, or a hexadecimal one, SHALL NOT count, since it can be a public address. The IPv6 private ranges SHALL count only for an IPv6 address, so a name that starts with "fc" or "fd" is read as a name.
 
 #### Scenario: A home server's name
 - **WHEN** the user enters "nas:8000"
@@ -46,6 +46,14 @@ The app SHALL count a single-word server name, such as "nas" or "hireloop", as a
 #### Scenario: A number that is a public address
 - **WHEN** the user enters "http://134744072", which is 8.8.8.8
 - **THEN** it is refused and `https://` is asked for
+
+#### Scenario: A name that starts with fd
+- **WHEN** the user enters "http://fdnas:8000"
+- **THEN** the address is accepted as "http://fdnas:8000"
+
+#### Scenario: A name with an underscore
+- **WHEN** the user enters "http://my_server:8000"
+- **THEN** the address is accepted as "http://my_server:8000", as on iPhone and desktop
 
 ### Requirement: Undo takes back the last swipe
 
@@ -508,3 +516,10 @@ When the Android app opens again with a saved Undo, it SHALL treat that job as a
 #### Scenario: Swiping while Undo lands
 - **WHEN** the user opens the app again, taps Undo and swipes the next card before the Undo finishes
 - **THEN** the job taken back is on the deck once
+
+### Requirement: Back stays on the website the tab now shows
+When the website's address changes, the Documents and Profile tabs SHALL drop the old site's pages from Back once the new site's first page has loaded.
+
+#### Scenario: Back after a new address
+- **WHEN** the applicant changes the website's address and presses Back on the new site's first page
+- **THEN** the old site is not shown, and Back goes to Swipe
