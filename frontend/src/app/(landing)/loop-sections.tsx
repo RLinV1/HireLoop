@@ -52,7 +52,7 @@ export function SelfHostSection() {
       <Arrive
         className={cn(
           PANEL,
-          "relative isolate overflow-hidden bg-[#0e1320] py-16 text-white sm:py-24 dark:ring-1 dark:ring-white/10",
+          "relative isolate overflow-hidden bg-[#0e1320] py-10 text-white sm:py-14 dark:ring-1 dark:ring-white/10",
         )}
       >
         <div className={cn(CONTAINER, "grid gap-10 lg:grid-cols-2 lg:items-center")}>
@@ -103,14 +103,14 @@ export function SelfHostSection() {
               }
             />
           </div>
-          <ul className="grid gap-4">
+          <ul className="grid gap-3">
             {FACTS.map(([icon, title, body], i) => (
               <li
                 key={title}
-                className="scene-lift rounded-[18px] border border-[#262c3d] bg-[#141a29] p-5 hover:border-[#34405a]"
+                className="scene-lift flex gap-4 rounded-[18px] border border-[#262c3d] bg-[#141a29] p-4 hover:border-[#34405a]"
               >
                 {/* Each fact's mark glows in turn (a `Scene` of its own). */}
-                <Scene loop={6} className="inline-block">
+                <Scene loop={6} className="flex-none">
                   <span
                     className="sc sc-glow text-mint grid size-9 place-items-center rounded-xl bg-[#1d2436] [--glow:rgb(122_240_200/.25)] [--glyph-accent:var(--color-mint)]"
                     style={at(0.4 + i * 0.9)}
@@ -118,8 +118,10 @@ export function SelfHostSection() {
                     {icon}
                   </span>
                 </Scene>
-                <h3 className="mt-3.5 text-[17px] font-semibold text-white">{title}</h3>
-                <p className="mt-1.5 text-sm text-[#9aa2b5]">{body}</p>
+                <div>
+                  <h3 className="text-base font-semibold text-white">{title}</h3>
+                  <p className="mt-1 text-sm text-[#9aa2b5]">{body}</p>
+                </div>
               </li>
             ))}
           </ul>
