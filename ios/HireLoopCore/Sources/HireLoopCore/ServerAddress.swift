@@ -54,8 +54,10 @@ public enum ServerAddress {
     /// http to one would fail on every request; the user is asked for https or the IP.
     public static func isPrivate(_ host: String) -> Bool {
         let h = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        // The IPv6 ranges count only for an IPv6 literal (one with a ":"), so a
+        // name that merely starts with "fc" or "fd" (`fdnas`) is read as a name (#697).
+        if h.contains(":") { return h == "::1" || h.hasPrefix("fe80:") || h.hasPrefix("fc") || h.hasPrefix("fd") }
         if h == "localhost" || h.hasSuffix(".localhost") || h.hasSuffix(".local") { return true }
-        if h == "::1" || h.hasPrefix("fe80:") || h.hasPrefix("fc") || h.hasPrefix("fd") { return h.contains(":") }
         if h.range(of: "^(?!0x)[a-z0-9_-]*[a-z][a-z0-9_-]*$", options: .regularExpression) != nil { return true }
         let parts = h.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 4 else { return false }

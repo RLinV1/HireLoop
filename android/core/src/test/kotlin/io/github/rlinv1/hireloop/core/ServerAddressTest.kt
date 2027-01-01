@@ -66,4 +66,34 @@ class ServerAddressTest {
         assertFalse(ServerAddress.isPrivate("fd.example.com"))
         assertFalse(ServerAddress.isPrivate("192.169.0.1"))
     }
+
+    @Test
+    fun aNameThatStartsWithFcOrFdIsANameNotIpv6() {
+        assertEquals("http://fdnas:8000", ServerAddress.parse("http://fdnas:8000"))
+        assertEquals("http://fcserver:8000", ServerAddress.parse("fcserver:8000"))
+        assertTrue(ServerAddress.isPrivate("fdnas"))
+        assertTrue(ServerAddress.isPrivate("fd00::1"))
+        assertTrue(ServerAddress.isPrivate("[fc00::5]"))
+        assertTrue(ServerAddress.isPrivate("fe80::1"))
+        assertFalse(ServerAddress.isPrivate("2001:db8::1"))
+        assertFalse(ServerAddress.isPrivate("fc.example.com"))
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("http://[2001:db8::1]:8000") }
+    }
+
+    @Test
+    fun aNameWithAnUnderscoreWorksAsInBrowsers() {
+        assertEquals("http://my_server:8000", ServerAddress.parse("http://my_server:8000"))
+        assertEquals("http://my_server:8000", ServerAddress.parse("my_server:8000/"))
+        assertEquals("https://my_server.example.com", ServerAddress.parse("my_server.example.com"))
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("http://my_server.example.com") }
+    }
+
+    @Test
+    fun anEmptyQueryOrFragmentIsStillRefused() {
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("https://api.example.com/?") }
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("https://api.example.com#") }
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("https://@api.example.com") }
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("https://api.example.com:99999") }
+        assertFailsWith<ServerAddress.Invalid> { ServerAddress.parse("https://") }
+    }
 }

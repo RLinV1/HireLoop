@@ -48,4 +48,22 @@ class WebAddressTest {
         assertTrue(WebAddress.sameSite("https://jobs.example.com/home", "https://jobs.example.com"))
         assertTrue(WebAddress.sameSite("https://jobs.example.com:443/home", "https://jobs.example.com"))
     }
+
+    @Test
+    fun aHomeNameWithAnUnderscoreIsTheWebsiteToo() {
+        val web = "http://my_server:3000"
+        assertEquals(web, WebAddress.guess("http://localhost:3000", "http://my_server:8000"))
+        assertTrue(WebAddress.sameSite("http://my_server:3000/resumes", web))
+        assertFalse(WebAddress.sameSite("http://my_server:8000/resumes", web))
+        assertFalse(WebAddress.sameSite("http://other_server:3000/", web))
+        assertTrue(WebSignIn.isLogin("$web/login", web))
+    }
+
+    @Test
+    fun originIsSchemeHostAndPort() {
+        assertEquals("http://my_server:3000", WebAddress.origin("http://my_server:3000/hireloop"))
+        assertEquals("https://jobs.example.com", WebAddress.origin("https://jobs.example.com"))
+        assertEquals("http://[fd00::1]:3000", WebAddress.origin("http://[fd00::1]:3000"))
+        assertNull(WebAddress.origin("not an address"))
+    }
 }
