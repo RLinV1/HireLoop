@@ -166,7 +166,8 @@ so there until the person connects with Google (`waitsForGoogle`; known issue
 [#520](https://github.com/RLinV1/HireLoop/issues/520)). The setting is a
 Connect button until Google allows reading (`gmail_connections.can_read`), then
 a switch that never opens Google. A refusal from Google during a check brings
-Connect back. It is separate
+Connect back and unticks the extension's box; a rate limit or an outage does
+not. It is separate
 from Suggest Stage Changes From Gmail: neither switch turns the other on.
 
 - **When Gmail is read.** No timer. Only when the extension calls

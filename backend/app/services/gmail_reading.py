@@ -187,7 +187,7 @@ async def _get(client: httpx.AsyncClient, url: str, access: str, params: dict) -
         answer = await client.get(url, params=params, headers={"Authorization": f"Bearer {access}"})
     except httpx.HTTPError:
         raise gmail.GmailRefused("Gmail could not be reached.") from None
-    if answer.status_code in (401, 403):
+    if answer.status_code == 401 or (answer.status_code == 403 and "LimitExceeded" not in answer.text):
         raise gmail.GmailPermissionLost(
             "Gmail no longer lets HireLoop read. Turn it on again in Settings > Notifications.")
     if answer.status_code != 200:

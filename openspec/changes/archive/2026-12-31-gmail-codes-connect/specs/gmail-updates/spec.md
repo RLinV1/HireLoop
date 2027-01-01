@@ -14,3 +14,11 @@ Fill Verification Codes From Gmail SHALL show a Connect button until Google lets
 #### Scenario: Google took the permission back
 - **WHEN** a code check fails because Google no longer accepts the sign-in
 - **THEN** the setting shows Connect again
+
+#### Scenario: The extension after Google took it back
+- **WHEN** Google no longer accepts the permission and the extension's Settings are open
+- **THEN** its Fill Verification Codes From Gmail box is not ticked, and ticking it opens Google
+
+#### Scenario: Google is only busy
+- **WHEN** Google refuses a code check because of too many requests or an outage
+- **THEN** codes stay on

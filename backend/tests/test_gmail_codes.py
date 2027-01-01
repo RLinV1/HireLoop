@@ -437,6 +437,7 @@ async def test_no_row_switch_or_permission_reads_nothing(oauth, inbox, monkeypat
     ({}, False, "on"),
     ({"read_replies": True}, False, "on"),
     ({"read_codes": False, "read_replies": True}, False, "off"),
+    ({"can_read": False}, False, "off"),
     ({"method": "smtp"}, False, "off"),
     (None, False, "off"),
     ({}, True, "on"),
@@ -542,6 +543,7 @@ async def test_the_read_permission_follows_the_newest_sign_in(
 @pytest.mark.parametrize(("token", "search", "after"), [
     (httpx.Response(400), 200, False),
     (httpx.Response(200, json={"access_token": "at"}), 403, False),
+    (httpx.Response(200, json={"access_token": "at"}), (403, "userRateLimitExceeded"), True),
     (httpx.Response(503), 200, True),
     (httpx.Response(200, json={"access_token": "at"}), 500, True),
 ])
@@ -550,11 +552,14 @@ async def test_only_a_lost_permission_asks_for_google_again(
 ):
     me = uuid.uuid4()
     row = _row(me)
+    code, reason = search if isinstance(search, tuple) else (search, "")
+    refusal = {"error": {"errors": [{"reason": reason}]}}
     monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(
-        lambda request: token if str(request.url) == gmail.GOOGLE_TOKEN_URL else httpx.Response(search))))
+        lambda request: token if str(request.url) == gmail.GOOGLE_TOKEN_URL else httpx.Response(code, json=refusal))))
     async with _fake(me, row) as client:
         assert (await _ask(client, me)).status_code == 502
     assert row.can_read is after
+    assert gmail_codes.setting(row) == ("on" if after else "off")
 
 
 def test_asking_for_codes_asks_to_read(oauth):  # noqa: F811
