@@ -45,6 +45,7 @@ const DISCONNECTED: Omit<
   read_error: null,
   read_codes: false,
   can_send: true,
+  can_read: false,
 };
 
 /** What Google's callback says on the way back (`?gmail=connected`, or

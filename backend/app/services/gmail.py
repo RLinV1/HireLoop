@@ -87,6 +87,10 @@ class GmailRefused(Exception):
     show the applicant: it never holds a secret."""
 
 
+class GmailPermissionLost(GmailRefused):
+    """The applicant must sign in with Google again before HireLoop can read."""
+
+
 # ---------------------------------------------------------------- secrets
 
 
@@ -370,7 +374,8 @@ async def _access_token(refresh_token: str) -> str:
     except httpx.HTTPError:
         raise GmailRefused(_GOOGLE_UNREACHABLE) from None
     if resp.status_code != 200:
-        raise GmailRefused("Google no longer accepts HireLoop's sign-in. Connect Gmail again.")
+        lost = GmailPermissionLost if resp.status_code in (400, 401) else GmailRefused
+        raise lost("Google no longer accepts HireLoop's sign-in. Connect Gmail again.")
     try:
         token = resp.json()["access_token"]
     except (ValueError, KeyError, TypeError):
