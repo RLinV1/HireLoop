@@ -21,6 +21,7 @@ function world({ queued = 3, signedIn = true, permitted = () => true, inject = a
     job: { id: job(i + 1), title: `Role ${i + 1}`, company: `Co ${i + 1}`, apply_url: `https://boards.example.test/jobs/${i + 1}` },
     stage: "queued",
   }));
+  const kept = {};
   const store = {};
   const tabs = new Map();
   let nextTab = 100;
@@ -64,6 +65,7 @@ function world({ queued = 3, signedIn = true, permitted = () => true, inject = a
       remove: async (id) => tabs.delete(id),
     },
     windows: { update: async () => ({}) },
+    kept: { get: async (k) => kept[k], set: async (v) => Object.assign(kept, v) },
     store: { get: async (k) => store[k], set: async (v) => Object.assign(store, v) },
     badge: (tabId, text, title) => badges.push({ tabId, text, title }),
   };

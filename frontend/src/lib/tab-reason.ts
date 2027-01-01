@@ -35,6 +35,11 @@ const REASONS = {
     label: "Check Boxes, Then Submit",
     title: "This page filled in some answers by itself. Check them, then press Submit yourself.",
   },
+  submit_unsure: {
+    label: "Check If It Went In",
+    title:
+      "HireLoop pressed Submit for this job, but the site didn't clearly say it went in. Look for a confirmation on the page or in your email before you submit it again.",
+  },
 };
 
 export type TabReason = keyof typeof REASONS;
