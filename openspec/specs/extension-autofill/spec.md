@@ -1492,6 +1492,13 @@ On a Workday step, a date asked only as "Date", "Today's Date", "Current Date", 
 - **WHEN** a Workday date is labelled "Date of Birth" or "Available start date"
 - **THEN** its boxes stay empty
 
+### Requirement: A pass code is a verification code
+HireLoop SHALL read a code an email calls a "pass code", in one word or two, and SHALL know a box with that label as a code box.
+
+#### Scenario: Oracle's identity check
+- **WHEN** a tracked company's email says "using the one-time pass code: 482913" and the person presses the envelope
+- **THEN** the code is found
+
 ### Requirement: The closest option is picked when none matches
 When no option says the saved school, degree, major, location, graduation date or "how did you hear" answer, the extension SHALL pick the closest option and mark it for the applicant to check, naming the saved answer. It SHALL leave the field when no option is alike. It SHALL NOT do this for work authorization, sponsorship, country or self-identification answers.
 

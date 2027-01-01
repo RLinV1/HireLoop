@@ -332,7 +332,7 @@
   const CREATE = /^(create (an |my |your )?account|create account and continue|register( now)?|sign up( now)?)$/i;
   const CODE = /one[- ]time|\botp\b|passcode|\b(verification|security|confirmation|access|activation) code\b|\benter (the |your )?code\b|^code\b/i;
 
-  const PHRASE = /\b(verification|security|confirmation|access|activation|one time) code\b|\bdigit code\b|passcode|\botp\b|\bone time (password|pin)\b|\benter (the |your )?code\b/;
+  const PHRASE = /\b(verification|security|confirmation|access|activation|one time) code\b|\bdigit code\b|pass ?code|\botp\b|\bone time (password|pin)\b|\benter (the |your )?code\b/;
 
   function createButton(scope) {
     const found = [...scope.querySelectorAll("button, input[type='submit'], input[type='button'], [role='button']")]

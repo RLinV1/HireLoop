@@ -15,6 +15,7 @@ const values = (box) => box.els.map((el) => el.value);
 
 const SINGLE = {
   "a Verification code label": LABELLED,
+  "a one-time pass code": '<label for="c">One-time pass code</label><input id="c">',
   "autocomplete one-time-code": '<input autocomplete="one-time-code">',
   "a camelCase name": '<input name="verificationCode" type="tel">',
   "an underscored id": '<input id="otp_input" type="number">',

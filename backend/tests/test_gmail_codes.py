@@ -46,6 +46,9 @@ def _coded(code: str, sender: str = WORKDAY, minutes: int = 1) -> gmail_reading.
     ("Verify", "Job 20261187: your verification code is 4821.", "4821"),
     ("Verify", "Reference 998877 - verification code is 4821.", "4821"),
     ("Verify", "Your one-time passcode: 4821 and it expires 2026-12-28.", "4821"),
+    ("Confirm Your Identity", "You must confirm your identity using the one-time pass code: 482913\n\nNote: This code will expire in 10 minutes.", "482913"),
+    ("Confirm Your Identity", "Your pass code is 482913.", "482913"),
+    ("Parking", "Collect your parking pass. Code of conduct 482913 applies.", None),
     ("Verify", "Copyright 2026. Please verify your account with the link.", None),
     ("Verify", "Your verification code is on its way.\n\n\u00a9 2026 Acme", None),
     ("Verify", "Your VERIFICATION CODE is on its way.", None),
@@ -696,3 +699,16 @@ async def test_a_server_with_no_google_client_never_reads_codes(oauth, inbox, mo
         assert (await _ask(client, me)).status_code == 409
         assert (await client.get(f"/applicants/{me}/gmail/oauth/start?codes=true")).status_code == 503
     assert not inbox.seen
+
+
+def test_a_company_that_writes_from_its_own_address_is_read_once_it_is_tracked():
+    job = gmail_reading.Tracked(
+        job_id=uuid.uuid4(), company="Acme", title="Analyst", domain="acme.com",
+        stage=application_stage.saved, since=SINCE)
+    sent = _email(
+        "Acme Careers - Confirm Your Identity", "You must confirm your identity using the one-time pass code: 482913",
+        "acmecareers@people.acme.com <noreply@people.acme.com>")
+    page = "abcd.fa.us2.oraclecloud.com"
+    found = gmail_codes.pick([sent], page, SINCE, [job])
+    assert (found.code, found.for_page) == ("482913", False)
+    assert gmail_codes.pick([sent], page, SINCE, []) == "none"
