@@ -6,8 +6,8 @@ import { cn } from "@/lib/cn";
 /**
  * Every marketing button is one of three roles, in one shape and two
  * heights (KAN-581; colours since KAN-923, frontend/docs/marketing-design-system.md):
- * primary (`PrimaryButton`, solid ink), secondary (`SecondaryButton`, a
- * soft grey fill with no border) and on a fill (`OnFillButton`, white over
+ * primary (`PrimaryButton`, solid ink), secondary (`SecondaryButton`,
+ * white with the app's edge) and on a fill (`OnFillButton`, white over
  * a coloured panel). A page may change a role's colours for a tier
  * (Pricing's Plus), never its shape or height. The social sign-up buttons
  * keep their brands' marks and take the same shape and height
@@ -80,9 +80,9 @@ export function PrimaryButton({
   );
 }
 
-/** The second action beside a primary one: a soft grey fill, no border,
- *  so it reads over white and over the tinted heroes alike. It replaced an
- *  outline with a dark violet edge. */
+/** The second action beside a primary one: white with the edge of the app's
+ *  own secondary button (shared-ui/button.tsx). It was a soft grey fill with
+ *  no border, which Raymond could barely see on white (2026-12-31). */
 export function SecondaryButton({ href, size = "md", prefetch, className, children }: ButtonProps) {
   return (
     <Link
@@ -91,7 +91,7 @@ export function SecondaryButton({ href, size = "md", prefetch, className, childr
       className={cn(
         BUTTON_SHAPE,
         BUTTON_SIZES[size],
-        "text-ink bg-slate-900/[0.06] transition-colors hover:bg-slate-900/[0.1]",
+        "border-border-surface text-ink bg-panel hover:bg-hover border transition-colors",
         className,
       )}
     >
