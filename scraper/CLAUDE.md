@@ -177,6 +177,9 @@ Each reader's test is built from real responses, trimmed (recorded responses in
   import know a posting only by its URL.
 - **A Workday job on two careers sites is one role** (`shortlist.pick` merges the
   same company, tenant and requisition number). Only Workday. `docs/workday.md`.
+  The stack's worker imports each board on its own, so there the backend's
+  `board_copies.py` joins such copies, and a job on two of a company's boards, after
+  the round (`../docs/job-pipeline.md`).
 - **The company name comes from `boards.csv`**, not the provider. Greenhouse's
   `company_name` carries internal labels that split one company into several.
 

@@ -55,6 +55,8 @@ async def _locked(db: AsyncSession, *ids: uuid.UUID) -> dict[uuid.UUID, Job_Post
 
 
 async def merge_jobs(db: AsyncSession, keep: uuid.UUID, drop: uuid.UUID, admin: uuid.UUID | None) -> int:
+    """Keep one job and close `drop` into it. `admin` is None for the board
+    copies pass (`scraper/board_copies.py`)."""
     if keep == drop:
         raise CantMerge("Pick two different jobs.")
     jobs = await _locked(db, keep, drop)

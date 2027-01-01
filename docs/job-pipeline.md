@@ -169,6 +169,19 @@ Jobright's links are never opened.
   events, one set of sent answers. It cannot be undone, so it asks more than a link does: a place
   read on both sides, dates within 30 days, one posting that fits. An application in progress or
   queued waits, since the extension holds its job id, unless the other copy was already sent.
+- **One job on two of a company's boards becomes one** (`backend/app/scraper/board_copies.py`),
+  each round after the boards and the snapshot, before the lists (`JOBS_JOIN_COPIES=0` turns it
+  off). A company can list a job on its main board and its campus board (BGE, Astera Labs), on two
+  Workday sites of one tenant, or on an old and a new hiring system. Two open board postings are one
+  job when they share a posting number on one site (a Workday requisition), or when they are on two
+  boards of one company with the same title (as the lists compare them), the same place and dates
+  within 3 days. Two numbers on one Workday site stay two jobs (BMO's `external` and `campus`), and
+  a group where one board holds two of the postings is several openings and stays whole. The copy
+  with a description is kept, else the one stored first. The join is an admin merge with no admin,
+  at most 300 a round: applications move, the copy stays closed, and an admin can Restore it from
+  Admin > Duplicates for 90 days. A restored pair, or one an admin marked Not Duplicates, is never
+  joined again. On the 2026-12-31 snapshot it joins 28 copies, none wrong, and leaves 6 pairs
+  apart (`backend/app/scripts/measure_copies.py` measures a feed file).
 - **An admin merges what the rules miss** (`services/merge_jobs.py`), from a person's report
   (Report Job on a job, or Report Duplicates on rows picked in the Tracker), in Admin > Job Reports,
   or on two rows an admin picks in the Tracker. A report changes no job, whatever its reason. The deleted copy keeps its row, closed, with `merged_into` naming the kept job: imports
@@ -234,7 +247,7 @@ Quirks per system: `scraper/docs/providers.md`.
 | 3. Keep postings | A title must be **early career** (intern, co-op, new grad, junior, trainee, campus...). Senior, staff, principal and managers are out. A title with no stage word is kept when its description asks for 0 or 1 years. A posting must also be from the last 14 days (`shortlist.recent`): the employer's date, else when the scraper first saw it, and one with neither counts as new. An older one stays in `jobs.json`, leaves the feed and gets no page read |
 | 4. Fetch pages | Systems whose lists lack the description, pay or exact date have each *kept* posting from the last two weeks read once |
 | 5. Read facts | Pay, job type, work style, start term, years and visa sponsorship from the posting (`scraper/docs/card-facts.md`) |
-| 6. Merge duplicates | Postings sharing one apply link become one with all their places. A Workday job on several careers sites is one role |
+| 6. Merge duplicates | Postings sharing one apply link become one with all their places. A Workday job on several careers sites is one role. In the stack, copies on two of a company's boards join after the round (`board_copies.py`) |
 | 7. Write | The worker writes in batches of 50 boards. The CLI writes `jobs.json` and `feed.json` |
 
 ### Which postings are kept

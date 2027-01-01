@@ -91,6 +91,7 @@ from app.scraper.same_job import (
     Posting,
     Title,
     company_key,
+    posting_key,
 )
 from app.scraper.worker import _build_resolvers
 from app.scripts.import_jobs import (
@@ -117,51 +118,6 @@ _PART_TIME = re.compile(r"\bpart[- ]?time\b", re.IGNORECASE)
 WINDOW_SLACK_DAYS = 3
 CLOSE_FLOOR = 50
 SAME_JOB_DAYS = 30
-_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
-_NUMBER = re.compile(r"(?<![0-9a-z])(?:[a-z]{0,3}[-_]?)?(\d{5,}[0-9a-z]*)", re.IGNORECASE)
-# Hosts where a posting number is only unique within one company's site.
-_PER_SITE = ("myworkdayjobs.com", "oraclecloud.com", "icims.com", "ultipro.com", "bamboohr.com", "csod.com",
-             "avature.net", "jibeapply.com", "taleo.net")
-_CASED = ("applytojob.com", "jobvite.com")
-_WORKDAY = r"_((?:[a-z]{0,3}(?:\d\d|\d{5,})_)?[^/_?#]+?)(?:(?<=\d)(?<!\D\d\d)(?<!\D20\d\d)-\d)?(?:/apply(?:/[^?#]*)?)?/?(?:[?#]|$)"
-_NAMED = {
-    system: re.compile(pattern, re.IGNORECASE)
-    for system, pattern in {
-        "adp.com": r"(?:[?&](?:jobId|reqId)=|/job/)(\d+_\d+|\d{10,})",
-        "applytojob.com": r"/apply/(?:jobs/details/)?([a-z0-9]{10})(?![a-z0-9])",
-        "bamboohr.com": r"/careers/(\d+)",
-        "csod.com": r"/requisition/(\d+)",
-        "dayforcehcm.com": r"/([^/]+)/[^/]+/jobs/(\d+)",
-        "icims.com": r"/jobs/(\d+)",
-        "jobvite.com": r"/job/([a-z0-9]+)",
-        "myworkdayjobs.com": _WORKDAY,
-        "oraclecloud.com": r"/job/([a-z0-9_-]+)",
-        "workable.com": r"/j/([a-z0-9]+)",
-    }.items()
-}
-_WORKDAY_SITE = re.compile(r"(wd\d+)\.myworkdaysite\.com(?:/[a-z]{2}-[a-z]{2})?/recruiting/([^/]+)", re.IGNORECASE)
-
-
-def posting_key(url: str) -> tuple[str, str] | None:
-    """(site, posting number) from a link, or None when it names none. The
-    same posting behind two link shapes (Ashby's `/application`, Greenhouse's
-    two hosts) gets one key."""
-    match = re.match(r"https?://([^/?#]+)(.*)", _WORKDAY_SITE.sub(r"\2.\1.myworkdayjobs.com", url), re.IGNORECASE)
-    if not match:
-        return None
-    host, rest = match.group(1).lower().removeprefix("www."), match.group(2)
-    system = ".".join(host.split(".")[-2:])
-    site = host if system in _PER_SITE else system
-    if system in _NAMED:
-        if not (named := _NAMED[system].search(rest)):
-            return None
-        number = "/".join(named.groups())
-        return (site, number if system in _CASED else number.lower())
-    found = _UUID.findall(rest)
-    if found:
-        return (site, found[-1].lower())
-    numbers = _NUMBER.findall(rest)
-    return (site, numbers[-1].lower()) if numbers else None
 
 
 def _level(job: lists.Listed) -> str | None:
