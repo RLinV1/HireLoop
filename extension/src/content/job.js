@@ -37,6 +37,7 @@
     { name: "Ashby", host: /(^|\.)ashbyhq\.com$/, company: (u) => u.pathname.split("/")[1] },
     { name: "Workday", host: /\.myworkdayjobs\.com$|\.myworkdaysite\.com$/, company: (u) => u.hostname.split(".")[0] },
     { name: "SmartRecruiters", host: /(^|\.)(smartrecruiters\.com|smartr\.me)$/, company: (u) => (u.pathname.match(/^\/oneclick-ui\/company\/([^/]+)/) || u.pathname.split("/"))[1] },
+    { name: "Eightfold", host: /\.eightfold\.ai$/, company: (u) => u.hostname.split(".")[0] },
   ];
 
   function systemOf(url) {
@@ -57,7 +58,7 @@
   function titleFrom(pageTitle, company) {
     if (!pageTitle) return "";
     // "Backend Intern - Initech", "Job Application for Backend Intern at Initech", "Initech | Backend Intern"
-    let t = pageTitle.replace(/^job application for\s+/i, "");
+    let t = pageTitle.replace(/^(job|submit) application for\s+/i, "");
     const at = t.match(/^(.*?)\s+at\s+(.+)$/i);
     if (at) t = at[1];
     const lowerCompany = (company || "").toLowerCase();

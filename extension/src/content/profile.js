@@ -372,7 +372,8 @@
     "/profile#section-answers-more-about-you": ["citizenship_countries", "x_url", "how_heard", "how_heard_detail"],
     "/profile#section-answers-screener-facts": SCREENERS,
     "/profile#section-answers-text-messages": ["text_messages"],
-    "/profile#section-answers-workday": ["worked_here", "workday_fill_skills"],
+    "/profile#section-answers-every-site": ["worked_here"],
+    "/profile#section-answers-workday": ["workday_fill_skills"],
     "/experiences#section-skills": ["skills"],
   }).flatMap(([place, keys]) => keys.map((key) => [key, place])));
 

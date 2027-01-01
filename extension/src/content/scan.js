@@ -696,10 +696,12 @@
         if (el.getAttribute("aria-hidden") === "true" && el.getAttribute("tabindex") === "-1") continue;
         // Lever's location box (input.location-input) searches as you type and
         // empties itself unless a suggestion is picked: a search list, too.
+        const picker = el.getAttribute("role") === "combobox" && el.getAttribute("aria-haspopup") === "dialog" && /\bdate\b/i.test(`${el.placeholder} ${el.getAttribute("aria-label") || ""}`);
         const combo = el.getAttribute("role") === "combobox" || /list|both/.test(el.getAttribute("aria-autocomplete") || "") || el.classList.contains("location-input");
-        const kind = type === "password" ? "password" : combo ? "combobox" : ["email", "tel", "url", "number", "date", "month"].includes(type) ? type : "text";
+        const kind = type === "password" ? "password" : picker ? "text" : combo ? "combobox" : ["email", "tel", "url", "number", "date", "month"].includes(type) ? type : "text";
         const d = base(el, kind, labelFor(el));
         d.filled = kind === "combobox" ? comboFilled(el) : Boolean(el.value && el.value.trim());
+        if (picker) d.picker = true;
         out.push(d);
       } else if (tag === "SELECT") {
         if (!usable(el)) continue;
@@ -781,7 +783,7 @@
   }
 
   /** Frames on the page that look like an embedded application form. */
-  const JOB_SYSTEM_HOSTS = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs\.com|myworkdaysite\.com|smartrecruiters\.com|jobvite\.com|icims\.com|workable\.com)$/;
+  const JOB_SYSTEM_HOSTS = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs\.com|myworkdaysite\.com|smartrecruiters\.com|jobvite\.com|icims\.com|workable\.com|eightfold\.ai)$/;
 
   /** Frames on the page that look like an embedded application form: http(s) only, by host name. `shown`: not those the page hides. */
   function embeddedForms(doc, shown = false) {

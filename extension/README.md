@@ -57,7 +57,7 @@ You stay in charge of every application.
   opt out, decline), signs you up for messages or says something about your
   past (never worked for, convicted) is left for you, as is a very long one. A bare "I agree" is ticked only when the
   words around it, or the question above it, are about terms, privacy or the site's own
-  policy. An agreement to arbitrate, to use no AI, or that your answers are correct
+  policy. A nondisclosure agreement is ticked only when the form requires it (Raymond's call, 2027-01-01). An agreement to arbitrate, to use no AI, or that your answers are correct
   is left for you. Workday's terms boxes are known by their own names
   (`acceptTermsAndAgreements`, `agreementCheckbox`, `createAccountCheckbox`), and a
   sworn one is still left. It also presses
@@ -220,8 +220,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    field that still needs an answer, in page order (change the key at
    `chrome://extensions/shortcuts`).
    Answers that apply to one site only are in HireLoop, on My Profile >
-   Application Answers > **By Site**. Workday has two. "Have you worked here
-   before?" is left for you, under **Needs you**, until you pick **No**
+   Application Answers > **By Site**. "Have you worked here
+   before?" applies on every site. It is left for you, under **Needs you**, until you pick **No**
    there, and always when the company is in your experience. A question whether the
    company ever gave you an employee ID (Cisco's wording) follows the same answer.
    Workday's own field for it (`candidateIsPreviousWorker`) is known by name,

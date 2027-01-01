@@ -863,9 +863,41 @@
     return said === "yes" && r.status === "filled" ? { ...r, status: "review", reason: "From your saved Yes: check that it fits this question" } : r;
   }
 
+  async function fillWider(d, m, facts, ctx) {
+    const saved = (facts.screeners || {})[m.key];
+    if (saved !== "no" && !(Array.isArray(saved) && !saved.length)) return fillOne(d, { key: null, via: "none" }, facts, ctx);
+    const r = await fillOne(d, { ...m, via: "saved" }, { ...facts, [m.key]: "no" }, ctx);
+    return r.status === "filled" ? { ...r, status: "review", reason: "From your saved No: this asks a little more than your answer covers, so check it" } : r;
+  }
+
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  async function fillPicker(d, value, ctx) {
+    const [iso, year, month, day] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value)) || [];
+    if (!iso) return { status: "needs", reason: "This box needs a full date; pick it yourself" };
+    for (const words of [`${day} ${MONTHS[month - 1]} ${year}`, `${month}/${day}/${year}`]) {
+      d.el.focus();
+      pointerClick(d.el);
+      setNativeValue(d.el, words);
+      fire(d.el, "input", "InputEvent", { inputType: "insertText", data: words });
+      await (ctx.wait || wait)(300);
+      const cell = Array.from(d.el.ownerDocument.querySelectorAll(`[role='gridcell'][title='${iso}']`)).find(shown);
+      if (!cell) continue;
+      pointerClick(cell.firstElementChild || cell);
+      await (ctx.wait || wait)(300);
+      d.el.blur();
+      if (d.el.value) return { status: "filled", value: d.el.value };
+    }
+    setNativeValue(d.el, "");
+    fire(d.el, "input", "InputEvent", { inputType: "deleteContentBackward" });
+    d.el.blur();
+    return { status: "needs", reason: "This date box wouldn't keep the date; pick it yourself" };
+  }
+
   async function fillOne(d, m, facts, ctx) {
     const key = m.key;
     if (m.via === "screener") return fillScreener(d, m, facts, ctx);
+    if (m.via === "screener-no") return fillWider(d, m, facts, ctx);
     if (facts.text_messages && m.via !== "texts" && m.via !== "saved" && (key === null || key === "consent") && (d.kind === "checkbox" || LIST_ANSWERS.has(d.kind))) {
       const texts = await answerTexts(d, m, facts, ctx);
       if (texts) return texts;
@@ -1009,6 +1041,7 @@
     if (TEXT_KINDS.has(d.kind)) {
       const now = typedIn(d);
       if (now && now !== ctx.replacing) return { status: "kept" };
+      if (d.picker) return fillPicker(d, value, ctx);
       // A phone box the page started with its own "+44": the code belongs in it.
       const own = options.textFor(key, facts, d);
       const otherCode = coded && facts.phone_country && String(d.el.value).trim() !== facts.phone_country;

@@ -2993,11 +2993,11 @@ When Workday picks an option itself after a search, the extension SHALL go on to
 - **THEN** the question is filled and the extension does not wait for another list
 
 ### Requirement: Workday follows the answers saved for it
-On Workday, a fill SHALL follow the two answers saved on My Profile. It SHALL answer No to "Have you worked here before?", marked to check, only when the applicant picked No there; otherwise it SHALL stay blank and be listed under Needs You. Skills SHALL be filled in until the applicant picks No. The panel's Settings SHALL link to these answers and hold no switch for them.
+A fill on any site SHALL answer No to "Have you worked here before?", marked to check, only when the applicant picked No on My Profile; otherwise it SHALL stay blank. On Workday, skills SHALL be filled in until the applicant picks No. The panel's Settings SHALL link to these answers and hold no switch for them.
 
 #### Scenario: Another site
-- **WHEN** the applicant fills a form that is not on Workday
-- **THEN** neither answer is used
+- **WHEN** the applicant picked No and an Eightfold form asks "Are you a previous Employee of PayPal or any of its subsidiaries?"
+- **THEN** it is answered No and marked to check
 
 #### Scenario: Worked here before, never answered
 - **WHEN** a Workday form asks "Have you worked here before?" and the applicant saved no choice
@@ -3062,3 +3062,35 @@ Fill SHALL judge a box whose own words only accept, or only say Yes, by the ques
 
 - **WHEN** a required box says "Accept" under an agreement to binding arbitration
 - **THEN** it stays unticked and is listed for the applicant
+
+### Requirement: A conflict question wider than the saved fact takes only a No
+
+When a question asks about more people or cases than the applicant's saved screener fact, such as their spouse's business interests or a close friend in government, Fill SHALL answer No when the saved fact is No or none, and mark it to check. It SHALL leave the question when the saved fact is Yes or unanswered.
+
+#### Scenario: Saved No
+
+- **WHEN** Outside Work is No and the form asks whether the applicant or their spouse has a business interest in a competitor
+- **THEN** No is picked and marked to check
+
+#### Scenario: Saved Yes
+
+- **WHEN** Outside Work is Yes and the same question is asked
+- **THEN** it is left for the applicant
+
+### Requirement: A required nondisclosure agreement is accepted
+
+With Tick Agreement Boxes for Me on, Fill SHALL tick a nondisclosure agreement the form requires and mark it to check. It SHALL leave an optional one, and any box that also asks for a non-compete or arbitration.
+
+#### Scenario: PayPal's box
+
+- **WHEN** a required box says "Yes, I acknowledge and agree to abide by the terms of this Nondisclosure Agreement."
+- **THEN** it is ticked and marked to check
+
+### Requirement: An Eightfold application is a job
+
+The panel SHALL show the job's title on an Eightfold application page, and Fill SHALL pick a date in a box with its own calendar by clicking that day, never by pressing a key, and leave the box for the applicant when the date does not stay.
+
+#### Scenario: PayPal's application page
+
+- **WHEN** the applicant opens PayPal's Eightfold application for Software Engineer, iOS
+- **THEN** the panel shows that title, not "Open a job to fill it."

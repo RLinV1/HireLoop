@@ -21,7 +21,7 @@ import { getAutoApplySettings, saveAutoApplySetting } from "@/lib/auto-apply-set
 const ALLOWS = [
   "Create accounts on job sites, with your email and a password kept in your Password Manager",
   "Sign in to those accounts",
-  "Agree to a site's terms, privacy policy and application messages",
+  "Agree to a site's terms, privacy policy, nondisclosure agreement and application messages",
   "Write answers with HireLoop AI when you have none saved",
   "Submit applications without you reading them first",
 ];

@@ -59,7 +59,7 @@
     "\\bbackground (check|screen|investigation)", "\\bcriminal\\b", "\\bdrug\\b", "\\bcredit (check|report)", "\\breference check",
     "\\bveteran", "\\bdisabilit", "\\bself[- ]?identif", "\\bgender\\b", "\\brace\\b", "\\bethnic", "\\bhispanic\\b", "\\beeo\\b",
     "\\bsignature\\b", "\\bsign(ing|ed)?\\b", "\\be-?sign", "\\bdeclar", "\\bswear\\b", "\\boath\\b", "\\bunder penalty\\b",
-    "\\bnon[- ]?compete\\b", "\\bnon[- ]?disclosure\\b", "\\barbitration\\b", "\\bwaive",
+    "\\bnon[- ]?compete\\b", "\\barbitration\\b", "\\bwaive",
     "\\brelocat", "\\btravel\\b", "\\bshift", "\\bonsite\\b", "\\bin[- ]office\\b",
   ].join("|"), "i");
 
@@ -117,7 +117,8 @@
   const namedTerms = (el) => Boolean(el) && [el.id, el.getAttribute("name"), el.getAttribute("data-automation-id")].some((name) => NAMED_TERMS.test(name || ""));
   const CAN_STOP = /\b(reply|text|send|you (may|can)|to)\b[^.;]*\b(stop|opt[- ]?out|unsubscribe)\b[^.;]*|\b(consent|this) is not (a |an )?(condition|require)[^.;]*/gi;
   const RELATED = /\brelated to (my|your|this|the) (job |employment )?(application|candidacy)\b/gi;
-  const SWORN = /\bcertif|\battest|\bunder penalty\b|\bsignature\b|\barbitrat|\bwaive|\bbackground (check|screen|investigation)|\bnon[- ]?(compete|disclosure)\b/i;
+  const SWORN = /\bcertif|\battest|\bunder penalty\b|\bsignature\b|\barbitrat|\bwaive|\bbackground (check|screen|investigation)|\bnon[- ]?compete\b/i;
+  const SECRET = /\bnon[- ]?disclosure\b/i;
 
   const OWN_AI = /\b(your|my) own words\b|\b(rules|guidelines?|policy) (for|on|about) (using|the use of) (ai|artificial)|\buse of (ai|artificial)\b.{0,80}\b(disqualif|prohibit|reject)|\b(your|my) (own )?(ai\b|use of (generative |gen )?(ai|artificial|llm|chatgpt)\b)|\b(ai|llm|chatgpt)[- ](generated|written|assisted)\b|\b(without|not|never|avoid|minimi[sz]e|refrain|no)\b[^.]{0,60}\b(ai|llms?|chatgpt|artificial intelligence)\b/i;
 
@@ -130,6 +131,7 @@
   function agreementBox(label, el, required, asked = "") {
     const said = String(label || "").replace(/\s+/g, " ").trim();
     const above = String(asked || "").replace(/\s+/g, " ").trim();
+    if (SECRET.test(`${said} ${above}`) && !required) return false;
     if (OWN_AI.test(said) || [SWORN, OWN_AI].some((no) => no.test(above))) return false;
     const bare = BARE.test(said);
     if (bare && above && (termsBox(above) || (required && SAYS_AGREE.test(said) && SITE_RULE.test(above) && onlyAgrees(`${above} ${AGREES.test(said) ? said : "I accept"}`)))) return true;
@@ -193,7 +195,7 @@
       const all = String(text.textContent || "").replace(/\s+/g, " ").trim();
       const from = all.search(/by (clicking|selecting|pressing|choosing|accepting|agreeing|continuing)\b/i);
       const said = from >= 0 ? all.slice(from) : title;
-      if (!TERMS.test(said) || SWORN.test(all) || COOKIES.test(`${title} ${said}`) || REFUSAL.test(said)) continue;
+      if (!TERMS.test(said) || SWORN.test(all) || SECRET.test(all) || COOKIES.test(`${title} ${said}`) || REFUSAL.test(said)) continue;
       if ([FACT, OPT_IN, HISTORY].some((no) => no.test(said))) continue;
       return { el: buttons[0], box, title: title || "Privacy notice", said };
     }
