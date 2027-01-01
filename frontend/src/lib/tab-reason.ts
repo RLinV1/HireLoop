@@ -17,6 +17,10 @@ const REASONS = {
     label: "Site Not Answering",
     title: "This site isn't answering. Try again later.",
   },
+  press_next: {
+    label: "Press Next",
+    title: "This step is filled, and more steps follow. Check it, then press Next on the page.",
+  },
   submit_captcha: {
     label: "CAPTCHA: Press Submit",
     title:

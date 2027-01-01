@@ -118,9 +118,11 @@
 
   const READ_AND_ACCEPT = /\bi (hereby )?(certify|attest|declare|confirm) (that )?i have (carefully |fully )?(read|reviewed)\b,?( and)?( (fully |completely )?(understand|understood)\b,?)?( and)? (accept|agree)\b/i;
 
+  const DECLARES_READ = /\byou (will )?declare that you (have )?read and understand\b/i;
+
   /** Whether a consent box only accepts the site's terms, privacy policy or data processing. */
   function termsBox(label, el) {
-    const said = String(label || "").replace(/\s+/g, " ").trim().replace(READ_AND_ACCEPT, "I accept");
+    const said = String(label || "").replace(/\s+/g, " ").trim().replace(READ_AND_ACCEPT, "I accept").replace(DECLARES_READ, "I accept");
     const words = BARE.test(said) ? around(el) : said;
     return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, HISTORY].some((no) => no.test(words)) && !statesFact(words) && !REFUSAL.test(words.replace(RIGHTS, " "));
   }
@@ -297,6 +299,14 @@
   }
 
   const NEXT = /^(save and continue|save & continue|continue|next)$/i;
+
+  function moreSteps(doc) {
+    const said = scan.allElements(doc)
+      .filter((el) => el.matches("button, input[type='submit'], [role='button']") && shown(el))
+      .map((el) => wordsOf(el) || (el.getRootNode().host ? wordsOf(el.getRootNode().host) : ""));
+    return said.some((words) => NEXT.test(words)) && !said.some((words) => FINAL.test(words) && !OPENS_FORM.test(words));
+  }
+
   const pressedSteps = (globalThis.__jfhPressedSteps = globalThis.__jfhPressedSteps || new WeakMap());
 
   function emailStep(doc) {
@@ -493,5 +503,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { emailStep, termsBox, agreementBox, agreementQuestion, asksTerms, bare: (label) => BARE.test(label), textsAnswer, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, typed, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
+  return { emailStep, moreSteps, termsBox, agreementBox, agreementQuestion, asksTerms, bare: (label) => BARE.test(label), textsAnswer, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, typed, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
 });

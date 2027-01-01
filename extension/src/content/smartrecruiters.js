@@ -51,6 +51,8 @@
     return /(^|\.)(smartrecruiters\.com|smartr\.me)$/.test(at.hostname || "") && /^\/oneclick-ui\//.test(at.pathname || "");
   }
 
+  const stepName = (doc) => (doc.querySelector("sr-screening-questions-form") ? "questions" : null);
+
   const named = (el) => el.getAttribute("data-test") || "";
   const every = (doc, name) => scan.allElements(doc).filter((el) => named(el) === name);
   const one = (doc, name) => every(doc, name)[0] || null;
@@ -266,5 +268,5 @@
     return results;
   }
 
-  return { isSmartRecruiters, fillSmartRecruiters, fillEntries, checkResume, inPanel };
+  return { isSmartRecruiters, stepName, fillSmartRecruiters, fillEntries, checkResume, inPanel };
 });
