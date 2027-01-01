@@ -203,7 +203,7 @@ Visa and Auto Apply are one switch each, so they stay strict. The card says
 city. `near` repeats, up to 10 cities, with one distance for all. It is one
 Location filter with `?location=`: a job matching either is kept. On the website
 the specific pick wins: picking a city takes off its state and the United States,
-and ticking a state takes off its cities (`pickCities`, `pickPlaces` in
+and ticking a state takes off its cities (`pickLocations` in
 `jobs/filter-query.ts`).
 
 - **No column and no migration.** The API works out which cities are within the

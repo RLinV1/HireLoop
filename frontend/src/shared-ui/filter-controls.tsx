@@ -73,6 +73,7 @@ export function OptionChip({
 const LIST_MAX = 240;
 const LIST_MIN = 120;
 const LIST_GAP = 8;
+const SUGGEST_WAIT_MS = 150;
 /** The lg list's full height: six and a half 44px rows and the list's
  *  padding, so the half row says there is more (onboarding's pickers). */
 const LIST_MAX_LG = 296;
@@ -83,6 +84,7 @@ export type PickOption = {
   /** Drawn indented under the option before it (a state under its country, a
    *  specialty under its category) while nothing is typed. */
   nested?: boolean;
+  note?: string;
 };
 
 /** A search field that opens a dropdown checklist, and what is ticked as
@@ -115,6 +117,7 @@ export function SearchPicker({
   create,
   inline = false,
   summary,
+  suggest,
 }: {
   /** The list's accessible name, and the picks' ("Picked Places"). */
   label: string;
@@ -140,6 +143,7 @@ export function SearchPicker({
    *  shows them), and Escape is the dialog's. */
   inline?: boolean;
   summary?: string;
+  suggest?: (typed: string) => Promise<PickOption[]>;
 }) {
   const lg = size === "lg";
   const id = useId();
@@ -189,7 +193,27 @@ export function SearchPicker({
   const input = useRef<HTMLInputElement>(null);
   const needle = search.trim().toLowerCase();
   const byValue = new Map(options.map((o) => [o.value, o]));
-  const shown = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
+  const listed = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
+  const [found, setFound] = useState<{ needle: string; options: PickOption[] }>({
+    needle: "",
+    options: [],
+  });
+  const asks = suggest != null && needle.length >= 2;
+  const searching = asks && found.needle !== needle;
+  const shown = asks && !searching ? [...listed, ...found.options] : listed;
+  useEffect(() => {
+    if (!suggest || needle.length < 2) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      const options = await suggest(needle).catch(() => []);
+      if (!stale) setFound({ needle, options });
+    }, SUGGEST_WAIT_MS);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needle]);
   // The "Add" row: only for two or more characters holding a letter or
   // digit (the API's own rule) that no option is already named.
   const typed = search.trim();
@@ -346,7 +370,7 @@ export function SearchPicker({
           >
             {shown.length === 0 && !canCreate ? (
               <p className={cn("text-note text-ink-meta px-2 py-1.5", lg && "text-body")}>
-                {empty}
+                {searching ? "Searching…" : empty}
               </p>
             ) : (
               <>
@@ -382,6 +406,9 @@ export function SearchPicker({
                       <span className={cn("min-w-0 flex-1 truncate", !nested && "font-medium")}>
                         {o.label}
                       </span>
+                      {needle && o.note && (
+                        <span className="text-note text-ink-meta shrink-0">{o.note}</span>
+                      )}
                     </div>
                   );
                 })}

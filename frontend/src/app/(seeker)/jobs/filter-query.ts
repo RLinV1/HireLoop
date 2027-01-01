@@ -150,6 +150,19 @@ export function pickPlaces(
   return { places, near: filters.near.filter((city) => !added.has(stateOf(city))) };
 }
 
+export function pickLocations(
+  filters: Pick<FeedFilters, "places" | "near">,
+  picked: string[],
+): Pick<FeedFilters, "places" | "near"> {
+  const near = picked.filter(isNearCity);
+  return near.length > filters.near.length
+    ? pickCities(filters, near)
+    : pickPlaces(
+        { ...filters, near },
+        picked.filter((place) => !isNearCity(place)),
+      );
+}
+
 /** How each job type is usually paid: internships and part-time jobs by the
  *  hour, full-time jobs by the year, contracts either way. */
 const PAID_BY: Record<JobTypeKey, readonly PayPer[]> = contractFilter("salary").units_by.values;

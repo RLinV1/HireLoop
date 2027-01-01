@@ -25,8 +25,6 @@ import {
 } from "@/components/all-filters-dialog";
 import { OptionChip as Chip, SalaryPicker, SearchPicker } from "@/components/filter-controls";
 import { Button } from "@/components/ui/button";
-import { FIELD_LABEL } from "@/components/ui/text-field";
-import { cn } from "@/lib/cn";
 import { SITE_OPTIONS } from "@/lib/job-source";
 
 import { countJobs } from "./actions";
@@ -40,8 +38,6 @@ import {
   NO_FILTERS,
   PAY_OPTIONS,
   payUnits,
-  pickCities,
-  pickPlaces,
   roleOptions,
   roleValues,
   seasonLabel,
@@ -53,7 +49,7 @@ import {
   type FeedFilters,
   type Sort,
 } from "./filter-query";
-import { NearCity } from "./near-city";
+import { LocationSearch } from "./location-search";
 import type { JobFacets, JobLocationOption } from "./listings";
 
 /**
@@ -166,28 +162,13 @@ function PanelBody({
       }
     >
       <FilterSection Icon={PinIcon} label="Location" first>
-        <p aria-hidden className={cn(FIELD_LABEL, "-mb-1")}>
-          State or Country
-        </p>
-        <SearchPicker
+        <LocationSearch
           key={`places-${cleared}`}
-          label="Places"
-          placeholder="Search a state or country"
-          empty="No place by that name has jobs."
-          options={places.map((p) => ({
-            value: p.code,
-            label: p.label,
-            nested: p.code.includes("-"),
-          }))}
-          values={draft.places}
-          onChange={(next) => set(pickPlaces(draft, next))}
-        />
-        <NearCity
-          key={`near-${cleared}`}
+          locations={places}
+          places={draft.places}
           near={draft.near}
           miles={draft.miles}
-          onCities={(near, miles) => set({ ...pickCities(draft, near), miles })}
-          onMiles={(miles) => set({ miles })}
+          onChange={set}
         />
       </FilterSection>
 
