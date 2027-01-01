@@ -56,7 +56,7 @@ test("refuses to turn every source off", () => {
   assert.equal(hiddenSourcesError([]), null);
   assert.equal(hiddenSourcesError(["boards", "simplify"]), null);
   assert.equal(
-    hiddenSourcesError(["boards", "simplify", "speedyapply", "coawp", "careerkernel", "jobright"]),
+    hiddenSourcesError(["boards", "simplify", "speedyapply", "coawp", "careerkernel", "jobright", "usajobs"]),
     "Keep at least one job source on.",
   );
 });

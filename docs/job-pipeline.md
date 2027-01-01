@@ -95,6 +95,17 @@ postings on company sites (Amazon, Apple, Microsoft) and boards HireLoop does no
 read yet. Each becomes a posting with `job_postings.source` set to `simplify`,
 `speedyapply`, `coawp`, `careerkernel` or `jobright` and the list's facts.
 
+**USAJOBS, with your own key.** A self-hosted stack can also read USAJOBS, the US
+government's job site: set `USAJOBS_API_KEY` to a key from developer.usajobs.gov and
+`USAJOBS_EMAIL` to the email it was issued to (the API wants it as the User-Agent).
+Each round then reads its search API (`data.usajobs.gov/api/Search`) for the Pathways
+hiring paths, students (internships) and recent graduates, behind robots.txt like every
+read, and adds each job with `source` `usajobs`, its own usajobs.gov page as the link,
+the agency as the company and the pay it states. Unset, nothing is sent. USAJOBS' terms
+forbid sharing a key, so the live site never reads it, whatever is set
+(`usajobs_credentials`). No description is read: the job's page is not on a hiring
+system the scraper reads.
+
 **Early career or experienced.** Every list but CareerKernel's full-time one holds only
 early-career jobs. That one also names nurses, store staff and some later-career jobs, and
 Raymond chose to add all of it (2026-12-28), with the two kept apart. So its jobs get a
@@ -132,7 +143,7 @@ Jobright's links are never opened.
   as words, without season, year, length ("4 Months"), work style and "new grad" synonyms, and
   without the posting's own place at the end ("(NY)"); any other word
   that differs makes two jobs. Between lists, Simplify's wins, then SpeedyApply's,
-  coawp's, CareerKernel's, then Jobright's. Jobright is last because the others' link is the employer's form and Jobright's is jobright.ai's page for the job (its public
+  coawp's, CareerKernel's, USAJOBS', then Jobright's. Jobright is last because the others' link is the employer's form and Jobright's is jobright.ai's page for the job (its public
   page does not name the employer's link: it needs a sign-in, checked 2026-12-31).
 - A Jobright job the company's own board lists gets the employer's link and the board's
   date, and becomes that board's job (`source` empty). The round's board cycle hands over

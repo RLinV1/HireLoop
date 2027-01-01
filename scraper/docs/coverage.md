@@ -26,6 +26,11 @@ Checked and not built (2026-12-22):
   Wyetech is on both JazzHR and Lever; the Lever board is retired
   (`discovery-review.json`), since the lists' open links are JazzHR's.
 - **Pinpoint** has a reader, and two boards since 2026-12-31.
+- **USAJOBS** is read as a list since 2027-01-01, only with a stack's own key
+  (`USAJOBS_API_KEY`, `USAJOBS_EMAIL`; `docs/job-pipeline.md`). Its API terms
+  allow reusing its public data and forbid sharing a key. Its robots.txt could not
+  be read from the cloud workspace; the check runs on every read, so a file that
+  disallows the API leaves USAJOBS unread ("robots.txt" in the round's log).
 
 ## Checked 2027-01-01: what the lists link to that no reader reads
 

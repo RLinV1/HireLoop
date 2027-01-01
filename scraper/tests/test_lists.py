@@ -336,3 +336,139 @@ class TestEveryMajor:
             "Teller - Chicago, IL", "Entry Level Account Executive - Chapel-en-le-Frith",
         ]
         assert titles(*english) == english
+
+
+class TestUsajobs:
+    """USAJOBS' search API. The fixture follows the shape its API reference
+    documents (developer.usajobs.gov, GET /api/Search), not a recorded answer:
+    reading one needs a key, which the cloud workspace does not hold."""
+
+    def _page(self, student=True):
+        data = json.loads((FIXTURES / "usajobs.json").read_text())
+        return lists.parse_usajobs(data, student=student, now=NOW)
+
+    def test_reads_each_federal_job_with_its_own_page(self):
+        jobs, pages = self._page()
+        assert pages == 1
+        assert [job.apply_url for job in jobs] == [
+            "https://www.usajobs.gov/job/812345600", "https://www.usajobs.gov/job/812345601"]
+        first = jobs[0]
+        assert (first.source, first.company, first.student) == (
+            "usajobs", "Naval Sea Systems Command", True)
+        assert first.locations == ("Norfolk, Virginia", "Bremerton, Washington")
+        assert first.posted_at == "2026-12-08T00:00:00+00:00"
+        assert (first.pay.period, first.pay.low, first.pay.high) == ("year", 41966.0, 67890.0)
+
+    def test_a_remote_job_and_its_department(self):
+        remote = self._page()[0][1]
+        assert remote.company == "Department of Veterans Affairs"
+        assert remote.locations == () and remote.work_style == "remote"
+        assert remote.pay.period == "hour"
+
+    def test_a_recent_graduates_job_is_new_grad(self):
+        job = self._page(student=False)[0][0]
+        assert not job.student and job.level == "new_grad"
+
+    def test_no_search_result_is_an_error(self):
+        with pytest.raises(ValueError):
+            lists.parse_usajobs({"SearchResult": None}, student=True, now=NOW)
+
+    @pytest.mark.parametrize("url", [
+        "http://www.usajobs.gov/job/1", "https://usajobs.gov.example.com/job/1",
+        "https://www.usajobs.gov:8443/job/1", "https://user@www.usajobs.gov/job/1",
+        "https://www.usajobs.gov:x/job/1", None,
+    ])
+    def test_a_link_off_usajobs_is_left_out(self, url):
+        assert lists._usajobs_link(url) is None
+
+    @pytest.mark.parametrize(("key", "email"), [
+        ("", "me@example.com"), ("abc", ""), ("abc", "not-an-email"),
+        ("abc\r\nX-Evil: 1", "me@example.com"), ("abc", "me@example.com\r\nX: 1"),
+    ])
+    def test_a_key_or_email_that_could_break_a_header_is_refused(self, key, email):
+        with pytest.raises(ValueError):
+            lists.usajobs_headers(key, email)
+
+
+class TestReadUsajobs:
+    class _Robots:
+        def __init__(self, allowed=True):
+            self.allowed = allowed
+
+        def allows(self, url):
+            return self.allowed or "usajobs" not in url
+
+        def pace(self, url):
+            pass
+
+    @staticmethod
+    def _get(calls, page=None):
+        page = page or (FIXTURES / "usajobs.json").read_bytes()
+
+        def get(url, *, timeout, headers=None, user_agent=None):
+            if "usajobs" in url:
+                calls.append((url, headers, user_agent))
+                return page
+            return b""
+
+        return get
+
+    def test_not_read_without_a_key(self, monkeypatch):
+        calls = []
+        monkeypatch.setattr(lists.web, "get", self._get(calls))
+        found = lists.read(now=NOW, robots=self._Robots())
+        assert calls == [] and "usajobs" not in found.complete
+        assert not any(job.source == "usajobs" for job in found.jobs)
+
+    def test_reads_both_pathways_with_the_stacks_own_key(self, monkeypatch):
+        calls = []
+        monkeypatch.setattr(lists.web, "get", self._get(calls))
+        found = lists.read(now=NOW, robots=self._Robots(), usajobs=("k3y", "me@example.com"))
+        assert "usajobs" in found.complete
+        assert [url.split("?")[1].split("&")[0] for url, _, _ in calls] == [
+            "HiringPath=student", "HiringPath=graduates"]
+        url, headers, agent = calls[0]
+        assert url.startswith("https://data.usajobs.gov/api/Search?")
+        assert headers["Authorization-Key"] == "k3y" and agent == "me@example.com"
+        usajobs = [job for job in found.jobs if job.source == "usajobs"]
+        assert {job.student for job in usajobs} == {True, False} and len(usajobs) == 4
+
+    def test_reads_every_page(self, monkeypatch):
+        data = json.loads((FIXTURES / "usajobs.json").read_text())
+        data["SearchResult"]["UserArea"]["NumberOfPages"] = "3"
+        calls = []
+        monkeypatch.setattr(lists.web, "get", self._get(calls, json.dumps(data).encode()))
+        lists.read(now=NOW, robots=self._Robots(), usajobs=("k3y", "me@example.com"))
+        assert [url.rsplit("Page=", 1)[1] for url, _, _ in calls] == ["1", "2", "3"] * 2
+
+    def test_too_many_pages_is_not_complete(self, monkeypatch):
+        data = json.loads((FIXTURES / "usajobs.json").read_text())
+        data["SearchResult"]["UserArea"]["NumberOfPages"] = str(lists.USAJOBS_MAX_PAGES + 1)
+        calls = []
+        monkeypatch.setattr(lists.web, "get", self._get(calls, json.dumps(data).encode()))
+        found = lists.read(now=NOW, robots=self._Robots(), usajobs=("k3y", "me@example.com"))
+        assert "usajobs" not in found.complete
+        assert not any(job.source == "usajobs" for job in found.jobs)
+
+    def test_robots_txt_decides(self, monkeypatch):
+        calls = []
+        monkeypatch.setattr(lists.web, "get", self._get(calls))
+        found = lists.read(now=NOW, robots=self._Robots(allowed=False),
+                           usajobs=("k3y", "me@example.com"))
+        assert calls == [] and "usajobs" not in found.complete
+        assert all("robots.txt" in why for url, why in found.failed.items() if "usajobs" in url)
+
+    def test_a_bad_key_is_a_failed_read_not_a_crash(self, monkeypatch):
+        calls = []
+        monkeypatch.setattr(lists.web, "get", self._get(calls))
+        found = lists.read(now=NOW, robots=self._Robots(), usajobs=("k\ney", "me@example.com"))
+        assert calls == [] and "usajobs" not in found.complete
+        assert lists.USAJOBS in found.failed
+
+    def test_an_empty_path_proves_nothing(self, monkeypatch):
+        data = json.loads((FIXTURES / "usajobs.json").read_text())
+        data["SearchResult"]["SearchResultItems"] = []
+        calls = []
+        monkeypatch.setattr(lists.web, "get", self._get(calls, json.dumps(data).encode()))
+        found = lists.read(now=NOW, robots=self._Robots(), usajobs=("k3y", "me@example.com"))
+        assert "usajobs" not in found.complete

@@ -1,5 +1,5 @@
 """Job postings from Simplify's, SpeedyApply's, coawp's, CareerKernel's and
-Jobright's public GitHub lists.
+Jobright's public GitHub lists, and from USAJOBS with a stack's own key.
 
 The board worker (`run_cycle`) reads only companies in `scraper/boards.csv`
 on a hiring system HireLoop can read. These lists also name postings on
@@ -17,9 +17,12 @@ Rules, each against a silent failure:
   site are two jobs, whatever their titles. A board that later finds a
   list's job by the same link claims it (`import_feed` writes source NULL), and
   the next round closes the list's copy that matches otherwise as `replaced`.
-- **Simplify, then SpeedyApply, coawp, CareerKernel, then Jobright.** A job two lists name, by link,
+- **Simplify, then SpeedyApply, coawp, CareerKernel, USAJOBS, then Jobright.** A job two lists name, by link,
   posting number, or company, title and place, is kept once, from the first of
   them. Jobright is last: its links go to jobright.ai, not the employer.
+- **USAJOBS only with the stack's own key** (`USAJOBS_API_KEY` and
+  `USAJOBS_EMAIL`, `usajobs_credentials`). Its terms forbid sharing a key, so
+  the live site (`HIRELOOP_HOSTED`) never reads it, whatever is set.
 - **A Jobright job found on its company's board becomes that board's job.**
   `seen` is all that company's boards listed this round, titles the shortlist
   drops too, and holds no company with a board left unread. One posting there
@@ -80,6 +83,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from workit_scraper import lists
 from workit_scraper.shortlist import _REPOST_DAYS
 
+from app.config import get_settings
 from app.models import dto
 from app.models.job_roles import Job_Role_Tag
 from app.models.jobs import Job_Location, Job_Post
@@ -108,7 +112,7 @@ from app.services.same_application import move_applications
 logger = logging.getLogger(__name__)
 
 _jobs = Job_Post.__table__
-ORDER = ("simplify", "speedyapply", "coawp", "careerkernel", "jobright")
+ORDER = ("simplify", "speedyapply", "coawp", "careerkernel", "usajobs", "jobright")
 EARLY = frozenset({"student", "new_grad"})
 _FACTS = (
     *_FEED_COLUMNS, *_KEPT_COLUMNS, "location_label", "first_listed_at", "relisted_at", "keywords", "keywords_hash",
@@ -395,8 +399,21 @@ async def link_employers(
     return linked
 
 
+def usajobs_credentials() -> tuple[str, str] | None:
+    """This stack's own USAJOBS key and email, or None: unset, or the live site."""
+    settings = get_settings()
+    key, email = (settings.usajobs_api_key or "").strip(), (settings.usajobs_email or "").strip()
+    if settings.hireloop_hosted or not key or not email:
+        return None
+    return key, email
+
+
+def read_lists() -> lists.ListRead:
+    return lists.read(usajobs=usajobs_credentials())
+
+
 async def refresh_lists(
-    engine: AsyncEngine, *, read: Callable[[], lists.ListRead] = lists.read,
+    engine: AsyncEngine, *, read: Callable[[], lists.ListRead] = read_lists,
     seen: dict[str, BoardPostings] | None = None,
 ) -> dict:
     found = await asyncio.to_thread(read)

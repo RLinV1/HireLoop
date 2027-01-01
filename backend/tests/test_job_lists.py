@@ -146,6 +146,18 @@ async def test_lists_add_jobs_marked_with_their_source(database) -> None:
         "jobright", "published", None, "new_grad")
 
 
+async def test_a_usajobs_job_is_kept_with_its_source(database) -> None:
+    url = "https://www.usajobs.gov/job/812345600"
+    summary = await refresh_lists(get_engine(), read=_reader(
+        Listed(source="usajobs", title="Student Trainee (Engineering)", company="Naval Sea Systems Command",
+               apply_url=url, student=True, locations=("Norfolk, VA",),
+               posted_at="2026-12-08T00:00:00+00:00", pay=Pay("USD", 41966, 67890, "year")),
+        complete=("usajobs",),
+    ))
+    assert summary["kept"] == 1
+    assert (await _rows())[url] == ("usajobs", "published", None, "student")
+
+
 async def test_a_board_job_wins_by_link_number_or_title(database) -> None:
     await _board(ASHBY)
     await _board("https://boards.greenhouse.io/initech/jobs/555555", title="Data Intern", company="Initech")

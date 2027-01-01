@@ -514,7 +514,9 @@ catalog of boards is `../scraper/boards.csv`.
 **Simplify's, SpeedyApply's, coawp's, CareerKernel's and Jobright's lists** (`app/scraper/lists.py`, reader
 `../scraper/workit_scraper/lists.py`) add the software postings those public
 GitHub lists name, after each round's board cycle, with
-`job_postings.source` set (migrations `a7c3e9f1b250`, `b4d9e2a7f613`, `d7b3f0c8a915`). A board's job always
+`job_postings.source` set (migrations `a7c3e9f1b250`, `b4d9e2a7f613`, `d7b3f0c8a915`, `f2d8b6a4c917`). USAJOBS is
+read the same way, only with the stack's own `USAJOBS_API_KEY` and `USAJOBS_EMAIL`, never on the live site
+(`usajobs_credentials`: its terms forbid sharing a key). A board's job always
 wins (same link, posting number, or company, title and place by
 `app/scraper/same_job.py`: a new noise word there needs a pair of real titles in
 `tests/test_same_job.py`, since a wrong match puts a wrong apply link on a job).

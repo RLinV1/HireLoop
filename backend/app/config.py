@@ -197,6 +197,12 @@ class Settings(BaseSettings):
     # or ChatGPT through the MCP server, or from their own API key when they
     # add one (docs/ai-models.md). Self-hosted stacks leave it off.
     hireloop_hosted: bool = False
+    # USAJOBS' search API (app/scraper/lists.py, selfhost/NO-PHONE-HOME.md):
+    # a self-hoster's own key from developer.usajobs.gov and the email it was
+    # issued to. Both unset: USAJOBS is not read. Its terms forbid sharing a
+    # key, so the live site (hireloop_hosted) never reads it, set or not.
+    usajobs_api_key: str | None = None
+    usajobs_email: str | None = None
     # The models an applicant's own API key drafts written answers with
     # (services/ai_keys.py). The applicant's account pays for each answer.
     ai_key_anthropic_model: str = "claude-opus-5-5"

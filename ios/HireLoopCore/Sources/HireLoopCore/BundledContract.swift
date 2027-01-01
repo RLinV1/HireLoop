@@ -138,6 +138,10 @@ let bundledContract = #"""
           "label": "Jobright"
         },
         {
+          "value": "usajobs",
+          "label": "USAJOBS"
+        },
+        {
           "value": "ashby",
           "label": "Ashby"
         },

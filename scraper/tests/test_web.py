@@ -45,6 +45,19 @@ def test_stats_count_failed_requests_but_not_their_bytes(monkeypatch):
     assert after["received_bytes"] - before["received_bytes"] == 3
 
 
+def test_requests_carry_our_user_agent_unless_an_api_asks_for_another(monkeypatch):
+    sent = []
+
+    def keep(request, *, timeout):
+        sent.append(request.get_header("User-agent"))
+        return _Response()
+
+    monkeypatch.setattr(web._OPENER, "open", keep)
+    web.get("https://boards.example.com/a", timeout=3, headers={"User-Agent": "someone else"})
+    web.get("https://data.example.gov/api", timeout=3, user_agent="me@example.com")
+    assert sent == [web.USER_AGENT, "me@example.com"]
+
+
 def test_body_over_max_raises(monkeypatch):
     monkeypatch.setattr(web, "MAX_BODY", 100)
     monkeypatch.setattr(web._OPENER, "open", lambda req, *, timeout: _Response(b"x" * 101))

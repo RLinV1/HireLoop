@@ -7,9 +7,9 @@ JobSiteKey = Literal[
     "ashby", "bamboohr", "brassring", "dayforce", "eightfold", "greenhouse", "icims", "jazzhr", "jobvite",
     "lever", "oracle", "paylocity", "phenom", "pinpoint", "recruitee", "rippling", "smartrecruiters",
     "successfactors", "tiktok", "ukg", "workable", "workday", "company", "boards", "simplify", "speedyapply",
-    "coawp", "careerkernel", "jobright",
+    "coawp", "careerkernel", "jobright", "usajobs",
 ]
-JobSourceKey = Literal["boards", "simplify", "speedyapply", "coawp", "careerkernel", "jobright"]
+JobSourceKey = Literal["boards", "simplify", "speedyapply", "coawp", "careerkernel", "jobright", "usajobs"]
 SITE_KEYS: tuple[str, ...] = get_args(JobSiteKey)
 SOURCE_KEYS: tuple[str, ...] = get_args(JobSourceKey)
 FOLDED = {"jibe": "icims", "amazon": "company", "talentbrew": "company", "directapply": "company"}
@@ -28,6 +28,7 @@ HOSTS = SYSTEM_HOSTS | {
     "pinpoint": ("pinpointhq.com",),
     "recruitee": ("recruitee.com",),
     "ukg": ("ultipro.com", "ultipro.ca"),
+    "usajobs": ("usajobs.gov",),
 }
 HOST_SITE = {host: site for site, hosts in HOSTS.items() for host in hosts}
 HOST_PATTERN = (

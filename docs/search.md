@@ -213,12 +213,13 @@ time (`SITE`, `queries/jobs/filters.py`), never stored:
 A link that two systems' company job boards list takes the first key in the
 alphabet (`min(ats)`), not the newest read.
 
-`job_postings.source` adds where it was found (`simplify`, `speedyapply`, `coawp`, `careerkernel`, `jobright`).
+`job_postings.source` adds where it was found (`simplify`, `speedyapply`, `coawp`, `careerkernel`, `jobright`,
+`usajobs`).
 `GET /jobs` sends both; the frontend names them (`lib/job-source.ts`,
 "Simplify · Paylocity", or "Company Job Board · Greenhouse" with no source).
 
 - **`?job_site=`** (repeatable) is the one Job Site filter: Simplify,
-  SpeedyApply, coawp, CareerKernel and Jobright beside the hiring systems and `company`, any of the picks. The
+  SpeedyApply, coawp, CareerKernel, Jobright and USAJOBS beside the hiring systems and `company`, any of the picks. The
   separate Source filter went the day it came (the user's call, 2026-12-24).
   `boards` still works in the address but is not offered. Unknown keys are 422.
 - **Settings > Job Preferences > Job Sources** stores what the user turned *off*

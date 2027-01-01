@@ -32,4 +32,4 @@ it with `--allow-mass-close`.
 
 Board slugs live in `boards.csv`. Postings are read from the employer's own
 board, except the ones the backend's `jobs` service takes from Simplify's,
-SpeedyApply's, coawp's, CareerKernel's and Jobright's lists (`lists.py`). Design and rules: [`CLAUDE.md`](CLAUDE.md).
+SpeedyApply's, coawp's, CareerKernel's and Jobright's lists, and USAJOBS with a stack's own key (`lists.py`). Design and rules: [`CLAUDE.md`](CLAUDE.md).

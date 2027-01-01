@@ -112,9 +112,12 @@ def get(
     timeout: float,
     headers: dict[str, str] | None = None,
     opener: urllib.request.OpenerDirector | None = None,
+    user_agent: str = USER_AGENT,
 ) -> bytes:
-    """GET `url` and return the body. HTTP errors propagate as `HTTPError`."""
-    request = urllib.request.Request(url, headers={**(headers or {}), "User-Agent": USER_AGENT})
+    """GET `url` and return the body. HTTP errors propagate as `HTTPError`.
+    `user_agent` is ours unless an API asks for another (USAJOBS wants the
+    key holder's email, `lists.usajobs_headers`)."""
+    request = urllib.request.Request(url, headers={**(headers or {}), "User-Agent": user_agent})
     return _send(request, timeout, opener)
 
 

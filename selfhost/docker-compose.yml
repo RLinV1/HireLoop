@@ -383,6 +383,9 @@ services:
       JOBS_REFRESH_HOURS: ${JOBS_REFRESH_HOURS:-3}
       JOBS_REFRESH_FULL_FIRST: ${JOBS_REFRESH_FULL_FIRST:-0}
       JOBS_LISTS: ${JOBS_LISTS:-1}
+      # USAJOBS' search API, with your own key (empty: not read).
+      USAJOBS_API_KEY: ${USAJOBS_API_KEY:-}
+      USAJOBS_EMAIL: ${USAJOBS_EMAIL:-}
       # Emails about a followed company's new jobs (SES_FROM_EMAIL empty: none).
       WEB_URL: ${SITE_URL:-http://localhost:3000}
       SES_FROM_EMAIL: ${SES_FROM_EMAIL:-}

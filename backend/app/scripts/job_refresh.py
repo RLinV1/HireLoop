@@ -45,7 +45,8 @@ Settings (environment): JOBS_REFRESH_HOURS (default 3, the quiet-board
 stagger's slot; 0 runs one round, then idles until stopped), JOBS_REFRESH_FULL_FIRST (default off:
 "1" makes the first round a --full read), JOBS_KEYWORDS_PER_ROUND (default
 100; 0 skips keywords), JOBS_OLLAMA_URL, JOBS_OLLAMA_MODEL. With
-JOBS_LISTS (default on; "0" skips the Simplify, SpeedyApply, coawp, CareerKernel and Jobright lists). With
+JOBS_LISTS (default on; "0" skips the Simplify, SpeedyApply, coawp, CareerKernel and Jobright lists, and USAJOBS,
+which is read only with USAJOBS_API_KEY and USAJOBS_EMAIL set, never on the live site). With
 JOBS_OLLAMA_MODEL unset, the model picked in Settings > AI Models
 (`ai_settings`) is used, then qwen3.5:4b.
 Keywords run only while Local AI is turned on in Settings > AI Models

@@ -144,6 +144,12 @@ let parityCases = #"""
       "label": "Jobright"
     },
     {
+      "site": "usajobs",
+      "source": "usajobs",
+      "apply_url": "https://www.usajobs.gov/job/812345600",
+      "label": "USAJOBS"
+    },
+    {
       "site": "paylocity",
       "source": null,
       "apply_url": "https://recruiting.paylocity.com/1",

@@ -31,6 +31,13 @@ a link on every job (`frontend/src/lib/job-source.ts`).
 All are read from raw.githubusercontent.com through `web.get`, behind
 robots.txt, once per round. Nothing is copied into the repo. The internship
 lists are renamed each season: update the URLs below when a new repo starts.
+
+- **USAJOBS** (the US government's job site) is read only with the stack's own
+  key: its terms forbid sharing one, so the live site never holds one (the
+  backend passes `usajobs` only off the live site, `backend/app/scraper/lists.py`).
+  Its search API (`USAJOBS`) answers with each federal job's own page as the
+  link. Only the Pathways hiring paths are read: students (internships) and
+  recent graduates. The API wants the key holder's email as the User-Agent.
 """
 
 from __future__ import annotations
@@ -75,6 +82,17 @@ CAREERKERNEL = (
     (f"{RAW}/Careerkernel-io/Summer-2027-Internships/HEAD/", True),
     (f"{RAW}/Careerkernel-io/2027-New-Grad-Jobs/HEAD/", False),
 )
+USAJOBS = "https://data.usajobs.gov/api/Search"
+# (HiringPath, is an internship): Pathways students and recent graduates.
+USAJOBS_PATHS = (("student", True), ("graduates", False))
+USAJOBS_PAGE = 500  # the API's most per page
+USAJOBS_MAX_PAGES = 20
+# RateIntervalCode, as `details.Pay.from_interval` spells the period.
+_USAJOBS_PERIOD = {"PA": "year", "PH": "hour", "PM": "month", "PW": "week", "BW": "2 WEEK"}
+_USAJOBS_HOST = re.compile(r"(?:[a-z0-9-]+\.)*usajobs\.gov", re.IGNORECASE)
+_HEADER_UNSAFE = re.compile(r"[\x00-\x20\x7f]")
+_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+MAX_PLACES = 50
 # Simplify keeps a listing active until someone reports it closed, so very old
 # ones are often gone. Older than this is left out.
 MAX_AGE_DAYS = 120
@@ -362,8 +380,126 @@ def parse_careerkernel(markdown: str, *, student: bool, now: dt.datetime) -> lis
     return out
 
 
-def read(now: dt.datetime | None = None, robots: polite.Robots | None = None) -> ListRead:
-    """Read every list once. Never raises for one list: it lands in `failed`."""
+def usajobs_headers(key: str, email: str) -> dict[str, str]:
+    """The headers USAJOBS asks for: its key, and the email it was issued to as
+    the User-Agent. A value that could break a header is refused, not sent."""
+    key, email = key.strip(), email.strip()
+    if not key or _HEADER_UNSAFE.search(key) or len(key) > 200:
+        raise ValueError("USAJOBS_API_KEY is not a key")
+    if not _EMAIL.fullmatch(email) or _HEADER_UNSAFE.search(email) or len(email) > 254:
+        raise ValueError("USAJOBS_EMAIL is not an email address")
+    return {"Authorization-Key": key, "User-Agent": email}
+
+
+def _usajobs_amount(value: object) -> float | None:
+    try:
+        amount = float(str(value).replace(",", "").replace("$", "").strip())
+    except ValueError:
+        return None
+    return amount if amount > 0 else None
+
+
+def _usajobs_link(value: object) -> str | None:
+    """The job's own page on usajobs.gov, without the `:443` the API writes."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parts = urlsplit(value.strip())
+        port = parts.port
+    except ValueError:
+        return None
+    host = parts.hostname
+    if parts.scheme != "https" or not host or not _USAJOBS_HOST.fullmatch(host):
+        return None
+    if port not in (None, 443) or parts.username or parts.password:
+        return None
+    return urlunsplit(("https", host.lower(), parts.path, parts.query, ""))
+
+
+def parse_usajobs(data: object, *, student: bool, now: dt.datetime) -> tuple[list[Listed], int]:
+    """One page of USAJOBS' search: its postings and how many pages there are."""
+    result = data.get("SearchResult") if isinstance(data, dict) else None
+    if not isinstance(result, dict) or not isinstance(result.get("SearchResultItems"), list):
+        raise ValueError("USAJOBS answered no SearchResult")
+    try:
+        pages = int((result.get("UserArea") or {}).get("NumberOfPages") or 0)
+    except (TypeError, ValueError, AttributeError):
+        pages = 0
+    oldest = now - dt.timedelta(days=MAX_AGE_DAYS)
+    out = []
+    for item in result["SearchResultItems"]:
+        job = item.get("MatchedObjectDescriptor") if isinstance(item, dict) else None
+        if not isinstance(job, dict):
+            continue
+        title = " ".join(str(job.get("PositionTitle") or "").split())
+        agency = job.get("OrganizationName") or job.get("DepartmentName") or ""
+        company = " ".join(str(agency).split())
+        url = _usajobs_link(job.get("PositionURI"))
+        if not (title and company and url) or not in_english(title):
+            continue
+        try:
+            day = dt.date.fromisoformat(str(job.get("PublicationStartDate") or "")[:10])
+        except ValueError:
+            continue
+        posted = dt.datetime.combine(day, dt.time(), dt.UTC)
+        if posted < oldest:
+            continue
+        places, remote = [], False
+        for spot in job.get("PositionLocation") or ():
+            if not isinstance(spot, dict):
+                continue
+            name = " ".join(str(spot.get("LocationName") or spot.get("CityName") or "").split())
+            if "remote job" in name.lower():
+                remote = True
+            elif name and name not in places:
+                places.append(name)
+        pay = None
+        for stated in job.get("PositionRemuneration") or ():
+            if isinstance(stated, dict):
+                pay = Pay.from_interval(
+                    "USD", _usajobs_amount(stated.get("MinimumRange")),
+                    _usajobs_amount(stated.get("MaximumRange")),
+                    _USAJOBS_PERIOD.get(str(stated.get("RateIntervalCode") or "").upper()),
+                )
+                break
+        out.append(Listed(
+            source="usajobs",
+            title=title,
+            company=company,
+            apply_url=url,
+            student=student,
+            locations=tuple(places[:MAX_PLACES]),
+            posted_at=posted.isoformat(),
+            work_style="remote" if remote and not places else None,
+            pay=pay,
+        ))
+    return out, pages
+
+
+def _read_usajobs(
+    headers: dict[str, str], fetch, *, student: bool, path: str, now: dt.datetime
+) -> list[Listed]:
+    """Every page of one hiring path. A short or broken page fails the path."""
+    jobs: list[Listed] = []
+    page, pages = 1, 1
+    while page <= pages:
+        if page > USAJOBS_MAX_PAGES:
+            raise ValueError(f"more than {USAJOBS_MAX_PAGES} pages")
+        query = urlencode({"HiringPath": path, "ResultsPerPage": USAJOBS_PAGE, "Page": page})
+        found, pages = parse_usajobs(
+            json.loads(fetch(f"{USAJOBS}?{query}", headers)), student=student, now=now)
+        jobs += found
+        page += 1
+    return jobs
+
+
+def read(
+    now: dt.datetime | None = None,
+    robots: polite.Robots | None = None,
+    usajobs: tuple[str, str] | None = None,
+) -> ListRead:
+    """Read every list once. Never raises for one list: it lands in `failed`.
+    `usajobs` is the stack's own (key, email); without it USAJOBS is not read."""
     now = now or dt.datetime.now(dt.UTC)
     robots = robots or polite.Robots()
     result = ListRead()
@@ -379,6 +515,13 @@ def read(now: dt.datetime | None = None, robots: polite.Robots | None = None) ->
             raise PermissionError("robots.txt disallows it")
         robots.pace(url)
         return web.get(url, timeout=60)
+
+    def fetch_usajobs(url: str, headers: dict[str, str]) -> bytes:
+        if not robots.allows(url):
+            raise PermissionError("robots.txt disallows it")
+        robots.pace(url)
+        agent = headers["User-Agent"]
+        return web.get(url, timeout=60, headers=headers, user_agent=agent)
 
     def parsed(source: str, url: str, student: bool) -> list[Listed]:
         body = fetch(url)
@@ -415,5 +558,21 @@ def read(now: dt.datetime | None = None, robots: polite.Robots | None = None) ->
                 result.jobs.extend(jobs)
             except (OSError, ValueError) as error:
                 failed(source, url, error)
+    if usajobs is not None:
+        ok["usajobs"] = True
+        try:
+            headers = usajobs_headers(*usajobs)
+        except ValueError as error:
+            failed("usajobs", USAJOBS, error)
+        else:
+            for path, student in USAJOBS_PATHS:
+                try:
+                    jobs = _read_usajobs(
+                        headers, fetch_usajobs, student=student, path=path, now=now)
+                    if not jobs:
+                        raise ValueError("listed no postings")
+                    result.jobs.extend(jobs)
+                except (OSError, ValueError) as error:
+                    failed("usajobs", f"{USAJOBS}?HiringPath={path}", error)
     result.complete = {source for source, whole in ok.items() if whole}
     return result

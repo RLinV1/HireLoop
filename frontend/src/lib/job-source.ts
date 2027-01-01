@@ -7,6 +7,7 @@ export const SOURCE_OPTIONS: { value: string; label: string }[] = [
   { value: "coawp", label: "coawp" },
   { value: "careerkernel", label: "CareerKernel" },
   { value: "jobright", label: "Jobright" },
+  { value: "usajobs", label: "USAJOBS" },
 ];
 
 export const SITE_OPTIONS = filterOptions<string>("job_site");

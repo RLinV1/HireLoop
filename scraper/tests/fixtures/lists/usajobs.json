@@ -1,0 +1,66 @@
+{
+  "LanguageCode": "EN",
+  "SearchParameters": {},
+  "SearchResult": {
+    "SearchResultCount": 4,
+    "SearchResultCountAll": 4,
+    "SearchResultItems": [
+      {
+        "MatchedObjectId": "812345600",
+        "MatchedObjectDescriptor": {
+          "PositionID": "NAVSEA-26-12345600",
+          "PositionTitle": "Student Trainee (Engineering)",
+          "PositionURI": "https://www.usajobs.gov:443/job/812345600",
+          "ApplyURI": ["https://www.usajobs.gov:443/job/812345600/apply"],
+          "PositionLocation": [
+            {"LocationName": "Norfolk, Virginia", "CountryCode": "United States", "CountrySubDivisionCode": "Virginia", "CityName": "Norfolk, Virginia"},
+            {"LocationName": "Bremerton, Washington", "CountryCode": "United States", "CountrySubDivisionCode": "Washington", "CityName": "Bremerton, Washington"},
+            {"LocationName": "Norfolk, Virginia", "CountryCode": "United States", "CountrySubDivisionCode": "Virginia", "CityName": "Norfolk, Virginia"}
+          ],
+          "OrganizationName": "Naval Sea Systems Command",
+          "DepartmentName": "Department of the Navy",
+          "JobCategory": [{"Name": "Engineering And Architecture Student Trainee", "Code": "0899"}],
+          "PositionSchedule": [{"Name": "Full-time", "Code": "1"}],
+          "PositionOfferingType": [{"Name": "Internships", "Code": "15328"}],
+          "QualificationSummary": "Enrolled in an accredited engineering program.",
+          "PositionRemuneration": [{"MinimumRange": "41966.0", "MaximumRange": "67890.0", "RateIntervalCode": "PA", "Description": "Per Year"}],
+          "PublicationStartDate": "2026-12-08T00:00:00.0000",
+          "ApplicationCloseDate": "2026-12-22T23:59:59.9970",
+          "UserArea": {"Details": {"JobSummary": "Pathways internship.", "LowGrade": "4", "HighGrade": "5"}}
+        },
+        "RelevanceRank": 0
+      },
+      {
+        "MatchedObjectId": "812345601",
+        "MatchedObjectDescriptor": {
+          "PositionTitle": "Student Trainee (Information Technology)",
+          "PositionURI": "https://www.usajobs.gov:443/job/812345601",
+          "PositionLocation": [{"LocationName": "Anywhere in the U.S. (remote job)", "CountryCode": "United States"}],
+          "OrganizationName": "",
+          "DepartmentName": "Department of Veterans Affairs",
+          "PositionRemuneration": [{"MinimumRange": "21.50", "MaximumRange": "27.95", "RateIntervalCode": "PH", "Description": "Per Hour"}],
+          "PublicationStartDate": "2026-12-10T00:00:00.0000"
+        }
+      },
+      {
+        "MatchedObjectId": "712345602",
+        "MatchedObjectDescriptor": {
+          "PositionTitle": "Student Trainee (Biology)",
+          "PositionURI": "https://www.usajobs.gov:443/job/712345602",
+          "OrganizationName": "Forest Service",
+          "PublicationStartDate": "2026-06-01T00:00:00.0000"
+        }
+      },
+      {
+        "MatchedObjectId": "812345603",
+        "MatchedObjectDescriptor": {
+          "PositionTitle": "Student Trainee (Accounting)",
+          "PositionURI": "https://usajobs.gov.example.com/job/812345603",
+          "OrganizationName": "Internal Revenue Service",
+          "PublicationStartDate": "2026-12-09T00:00:00.0000"
+        }
+      }
+    ],
+    "UserArea": {"NumberOfPages": "1", "IsRadialSearch": false}
+  }
+}

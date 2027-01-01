@@ -509,6 +509,11 @@ swaps in the employer's link when the company's own board lists the job. The
 first 8 hex digits of a Jobright job id are the time it was first added; it
 lists old jobs again as new, so the earlier of that and the listed day is the
 date.
+**USAJOBS is read the same way, but only with the stack's own key** (`USAJOBS_API_KEY`,
+`USAJOBS_EMAIL`; `lists.read(usajobs=...)`, which the backend passes only off the live site).
+Its terms forbid sharing a key. Its API wants the key holder's email as the User-Agent,
+the one request that does not carry `web.USER_AGENT` (`web.get(user_agent=...)`); its
+robots.txt is still checked under our own name.
 Its repos are named `2026-...` and renamed some seasons; update `SIMPLIFY`,
 `SPEEDYAPPLY`, `COAWP`, `CAREERKERNEL` and `JOBRIGHT` with `SOURCES`. CareerKernel's
 files are found through each README, so a new category needs no change here.
