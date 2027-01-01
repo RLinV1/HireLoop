@@ -399,6 +399,22 @@ async def _job_by_link(db: AsyncSession, url: str, where) -> uuid.UUID | None:
     return bare[0] if len(bare) == 1 else None
 
 
+async def applied_to_page(db: AsyncSession, applicant_id: uuid.UUID, url: str):
+    mine = (Job_Application.applicant_id == applicant_id, Job_Application.stage.not_in(BEFORE_APPLIED))
+    where = Job_Post.id.in_(select(Job_Application.job_id).where(*mine))
+    job_id = (
+        await db.scalar(select(Job_Post.id).where(Job_Post.apply_url == url, where).limit(1))
+        or await same_job_where(db, url, where)
+        or await kept_job_by_link(db, url, where)
+    )
+    if job_id is None:
+        return None
+    return (await db.execute(
+        select(Job_Application.job_id, Job_Application.stage, Job_Application.applied_at)
+        .where(*mine, Job_Application.job_id == job_id)
+    )).one()
+
+
 async def listed_job_by_link(db: AsyncSession, url: str) -> uuid.UUID | None:
     '''
     the feed's job whose apply link is the page at `url` (the toolbar popup's

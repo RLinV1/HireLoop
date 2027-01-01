@@ -92,7 +92,11 @@ Python tooling.
   it or the tab closes, and says whether the server recorded it (Raymond asked
   for it, 2026-12-30, and for it at once, 2026-12-31; `saySubmitted` in
   `background.js`). Keep its shadow root closed: its words would otherwise read
-  as the page's own confirmation. A box with text never gets one, nor do cover letter fields or
+  as the page's own confirmation. One more (Raymond asked for it,
+  2027-01-01): a hiring system's page for a job already applied to gets a small
+  closable **You already applied to this job** notice in its bottom left
+  corner, and the panel says the same (`noticeApplied`; `POST /autofill/applied`,
+  which never matches by the bare link). Its shadow root is closed too. A box with text never gets one, nor do cover letter fields or
   questions that check for a bot. With **Answer Written Questions
   Automatically** (Settings, on by default, Raymond's call, 2026-12-26) Fill
   also drafts every empty one by itself, except a follow-up ("If yes, ..."); off, nothing is drafted until the

@@ -5,7 +5,7 @@
 /* global importScripts, jfhServer, jfhQueue, __jfh */
 "use strict";
 
-const WORKER_FILES = ["shared/server.js", "content/text.js", "content/submitted.js", "content/answers.js", "queue.js"];
+const WORKER_FILES = ["shared/server.js", "content/text.js", "content/submitted.js", "content/answers.js", "content/job.js", "queue.js"];
 importScripts(...WORKER_FILES);
 
 const CONTENT_FILES = [
@@ -253,10 +253,11 @@ async function clearSession() {
   // off, and the next person's queue starts empty.
   const { queueTabs = {} } = await session.get("queueTabs");
   const { fieldsLeft = {} } = await session.get("fieldsLeft");
+  appliedAsked.clear();
   for (const id of new Set([...Object.keys(queueTabs), ...Object.keys(fieldsLeft)])) badge(Number(id), "", "HireLoop");
   await session.remove([
     "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
-    "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
+    "pendingSubmits", "appliedClosed", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
     "fieldsLeft", "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", "codeSignUps", ...CODE_KEYS,
     // Workday tabs a fill follows from step to step: signed out, a reload
     // there would only show a Sign in error.
@@ -720,7 +721,7 @@ const POPUP_ONLY = new Set([
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
   "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes",
-  "accountChoice", "setAccountChoice",
+  "accountChoice", "setAccountChoice", "applied",
 ]);
 
 const LETTER_FORMATS = new Set(["pdf", "docx", "txt"]);
@@ -1299,6 +1300,7 @@ async function trackPage(tabId, frameId) {
     method: "POST",
     body: { ...__jfh.submitted.trackedJob(page.job, withoutCode(await postingOf(tabId, frameId, form.url))), description: page.text, track_only: true },
   });
+  appliedAsked.clear();
   return added.stage;
 }
 
@@ -1309,6 +1311,7 @@ async function trackApplied(job) {
     body: { url: job.url, company: job.company, title: job.title, track_only: true },
   });
   await api(`/jobs/${added.job_id}/applied`, { method: "POST" });
+  appliedAsked.clear();
   return added.job_id;
 }
 
@@ -1376,6 +1379,7 @@ const sentAnything = (note) => Boolean(note && ((note.answers && note.answers.le
 function drawSubmitted(said) {
   const { key, job, appearance } = said;
   const kept = globalThis.__jfhSubmitted;
+  document.getElementById("jfh-applied-host")?.remove();
   if (kept && kept.key === key) return kept.say(said);
   if (!document.documentElement) return document.addEventListener("DOMContentLoaded", () => drawSubmitted(said), { once: true });
   const ID = "jfh-submitted-host";
@@ -1495,6 +1499,122 @@ async function showSubmittedAgain(tabId) {
   else if ((await tabSite(tabId)) === shown.site) await injectSubmitted(tabId, shown.said);
 }
 
+const APPLIED_TTL_MS = 15 * 1000;
+const APPLIED_STAGE_NAMES = { interviewing: "Interviewing", offer: "Offer", rejected: "Rejected" };
+const appliedAsked = new Map();
+let appliedMissingOn = null;
+
+function onHiringSystem(url) {
+  return isHiringUrl(url) || Boolean(__jfh.job.systemOf(url));
+}
+
+function namesOneJob(url) {
+  const { pathname, search } = new URL(url);
+  return search !== "" || pathname.split("/").filter(Boolean).length >= 2;
+}
+
+function askApplied(page) {
+  const kept = appliedAsked.get(page);
+  if (kept && Date.now() - kept.at < APPLIED_TTL_MS) return kept.answer;
+  if (appliedAsked.size > 100) appliedAsked.clear();
+  const answer = (async () => {
+    const base = await serverBase();
+    if (base === appliedMissingOn) return null;
+    try {
+      return await api("/autofill/applied", { method: "POST", body: { page_url: page } });
+    } catch (err) {
+      if (err.status !== 404 && err.status !== 405) throw err;
+      appliedMissingOn = base;
+      return null;
+    }
+  })().catch(() => {
+    appliedAsked.delete(page);
+    return null;
+  });
+  appliedAsked.set(page, { at: Date.now(), answer });
+  return answer;
+}
+
+async function appliedFact(tabId) {
+  const tab = await chrome.tabs.get(tabId);
+  if (!tab.url || !onHiringSystem(tab.url) || !namesOneJob(tab.url)) return null;
+  if (await queue.isQueueTab(tabId, tab.url)) return null;
+  const page = __jfh.submitted.postingUrl(withoutCode(await postingOf(tabId, 0, tab.url))).slice(0, 2000);
+  if ((await pendingSubmits())[tabId]?.job?.url === page) return null;
+  const found = await askApplied(page);
+  if (!found || !REQUEST_ID.test(String(found.job_id || ""))) return null;
+  const submitted = submittedShown.get(tabId);
+  if (submitted && (submitted.said.link ? submitted.said.link.endsWith(`/${found.job_id}`) : Date.now() < submitted.until)) return null;
+  if ((await chrome.tabs.get(tabId)).url !== tab.url) return null;
+  const web = await webApp();
+  const date = found.applied_at
+    ? new Date(found.applied_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : "";
+  return {
+    at: tab.url,
+    jobId: found.job_id,
+    line: APPLIED_STAGE_NAMES[found.stage] || (date ? `Applied ${date}` : "Applied"),
+    link: web ? `${web.base}/applications/${found.job_id}` : null,
+  };
+}
+
+function drawApplied(said) {
+  const ID = "jfh-applied-host";
+  if (said && said.at !== location.href) return;
+  document.getElementById(ID)?.remove();
+  if (!said) return;
+  const host = document.createElement("div");
+  host.id = ID;
+  const shadow = host.attachShadow({ mode: "closed" });
+  const add = (parent, tag, text, attrs = {}) => {
+    const el = document.createElement(tag);
+    if (text) el.textContent = text;
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+    parent.append(el);
+    return el;
+  };
+  add(shadow, "style", `
+    div { --panel: #fff; --ink: #0e1320; --muted: #4a5163; --line: #e7e9ee; --link: #4b3df5;
+      position: fixed; left: 16px; bottom: 16px; z-index: 2147483647; box-sizing: border-box; width: max-content; max-width: min(320px, calc(100vw - 32px));
+      display: grid; gap: 2px; padding: 12px 40px 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink);
+      color-scheme: light; text-align: left; overflow-wrap: anywhere; font: 13px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      box-shadow: 0 12px 32px -12px rgb(14 19 32 / .35); }
+    div.dark { color-scheme: dark; --panel: #191c26; --ink: #f8f9fc; --muted: #c0c7d4; --line: #3a4152; --link: #b0a9ff; }
+    strong { font-weight: 700; }
+    span { color: var(--muted); }
+    a { color: var(--link); font-weight: 600; }
+    button { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+      background: transparent; color: var(--muted); font: 18px/1 system-ui, sans-serif; cursor: pointer; }
+    button:hover { color: var(--ink); }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+    @media print { div { display: none; } }
+  `);
+  const dark = said.appearance === "dark" || (said.appearance !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const box = add(shadow, "div", "", { class: dark ? "dark" : "light", role: "status" });
+  add(box, "strong", "You already applied to this job");
+  add(box, "span", said.line);
+  if (said.link) add(box, "a", "View in Tracker", { href: said.link, target: "_blank", rel: "noopener noreferrer" });
+  const close = add(box, "button", "\u00d7", { type: "button", "aria-label": "Close" });
+  close.addEventListener("click", () => {
+    host.remove();
+    globalThis.chrome?.runtime?.sendMessage({ type: "appliedClosed", jobId: said.jobId })?.catch(() => {});
+  });
+  document.documentElement.append(host);
+}
+
+async function noticeApplied(tabId, moved) {
+  const tab = await chrome.tabs.get(tabId);
+  if (!tab.url || !onHiringSystem(tab.url)) return;
+  const draw = (said) => chrome.scripting.executeScript({ target: { tabId }, func: drawApplied, args: [said], injectImmediately: true });
+  if (moved) await draw(null);
+  const fact = await appliedFact(tabId);
+  if (!fact) return;
+  const { appliedClosed = {} } = await session.get("appliedClosed");
+  if ((appliedClosed[tabId] || []).includes(fact.jobId)) return;
+  const { appearance = "system" } = await local.get("appearance");
+  await draw({ ...fact, appearance });
+}
+
 /** One submit, tracked once: the first sign that it went in wins. */
 async function confirmSubmit(tabId, fallback) {
   // A queue tab: the server's own application finishes as submitted, which
@@ -1508,6 +1628,7 @@ async function confirmSubmit(tabId, fallback) {
     await setPending(tabId, null);
     await dropDraft(tabId);
     const done = await queue.submitted(tabId);
+    appliedAsked.clear();
     const jobId = await queue.appliedJob(tabId);
     const saved = !(jobId && sentAnything(noted)) || (await sendAnswers(tabId, jobId, kept, { resume: noted.resume, letter: noted.letter }));
     const closes = Boolean(jobId && noted.job && saved);
@@ -1632,6 +1753,7 @@ async function fillReloaded(tabId) {
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.status) showSubmittedAgain(tabId).catch(() => {});
+  if (info.url || info.status === "complete") restored.then(() => noticeApplied(tabId, Boolean(info.url))).catch(() => {});
   if (info.status !== "complete") return;
   restored.then(() => {
     checkTab(tabId).catch(() => {});
@@ -1649,7 +1771,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   queue.removed(tabId).catch(() => {});
   noteBusy(tabId, false).catch(() => {});
   setPagePanel(tabId, null).catch(() => {});
-  for (const key of [...CODE_KEYS, "fieldsLeft"]) setForTab(key, tabId, null).catch(() => {});
+  for (const key of [...CODE_KEYS, "fieldsLeft", "appliedClosed"]) setForTab(key, tabId, null).catch(() => {});
   setFollowed(tabId, null).catch(() => {});
 });
 
@@ -2172,6 +2294,14 @@ async function handle(message, sender) {
     case "submittedClosed": {
       const shown = sender.tab && submittedShown.get(sender.tab.id);
       if (shown) shown.closed = true;
+      return true;
+    }
+    case "applied":
+      return appliedFact(tabOf(message, sender));
+    case "appliedClosed": {
+      if (!sender.tab || sender.tab.id == null || !REQUEST_ID.test(String(message.jobId || ""))) throw new ApiError("Not allowed from here.", 0);
+      const { appliedClosed = {} } = await session.get("appliedClosed");
+      await setForTab("appliedClosed", sender.tab.id, [...(appliedClosed[sender.tab.id] || []), message.jobId]);
       return true;
     }
     case "submitConfirmed":

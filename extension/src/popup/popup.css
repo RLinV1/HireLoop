@@ -67,6 +67,7 @@ button.link { min-height: 24px; border: none; background: none; color: var(--lin
 button.link:hover { background: none; text-decoration: underline; }
 button:disabled { opacity: .6; cursor: default; }
 .hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
+#applied { padding: 0 16px; }
 .who { margin: 0 0 4px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 a { color: var(--link); margin-right: 8px; }

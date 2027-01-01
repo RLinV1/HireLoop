@@ -191,6 +191,10 @@ export default function PrivacyPage() {
         in, it marks the job as Applied in your tracker.
       </p>
       <p>
+        When you are signed in and open a job on a hiring system it knows, it sends that page&apos;s
+        address to this server, without a press, to say whether you already applied.
+      </p>
+      <p>
         While its panel is open on a job page, it sends that page&apos;s address and title to this
         server, to find the job, pick a resume and work out its ATS score. After a fill it also
         sends the job&apos;s text and any written questions, and saves your answers as you type so
