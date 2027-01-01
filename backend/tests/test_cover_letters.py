@@ -437,3 +437,42 @@ async def test_the_extension_writes_a_letter_and_fetches_its_file(student, use_m
     assert "Hello there." in txt.text
     assert (await client.get(f"/autofill/cover-letter/{uuid.uuid4()}/file", params={"format": "txt"})).status_code == 404
     assert (await client.get(f"/autofill/cover-letter/{letter['id']}/file", params={"format": "original"})).status_code == 422
+
+
+async def test_typed_letters_stop_at_their_cap(student, monkeypatch):
+    """Fault (2026-12-31 audit): POST /letters had no cap, each letter up to 10,000 characters."""
+    monkeypatch.setattr(letters, "MAX_OWN", 2)
+    client, me = student
+    codes = [(await client.post(f"{me}/letters", json={"name": f"L{i}", "text": LETTER})).status_code
+             for i in range(3)]
+    assert codes == [201, 201, 409]
+
+
+async def test_letters_sent_at_once_never_pass_the_cap(student, monkeypatch):
+    """The count and the insert are serialized by the applicant's lock."""
+    import asyncio
+
+    monkeypatch.setattr(letters, "MAX_OWN", 3)
+    client, me = student
+    answers = await asyncio.gather(*(client.post(f"{me}/letters", json={"name": f"L{i}", "text": LETTER})
+                                     for i in range(8)))
+    codes = sorted(res.status_code for res in answers)
+    assert codes.count(201) == 3, codes
+
+
+async def test_two_letters_made_default_at_once_leave_one_default(student, database):
+    """Fault (2026-12-31 audit): both cleared the other default, then the second commit broke the one-default index (500)."""
+    import asyncio
+
+    client, me = student
+    ids = [(await client.post(f"{me}/letters", json={"name": f"L{i}", "text": LETTER})).json()["id"] for i in range(2)]
+    answers = await asyncio.gather(*(client.patch(f"{me}/letters/{i}", json={"is_default": True}) for i in ids))
+    assert sorted(res.status_code for res in answers) == [200, 200]
+    async with database() as session:
+        assert await session.scalar(text("SELECT count(*) FROM cover_letters WHERE is_default")) == 1
+
+
+@pytest.mark.parametrize("body", [{"name": "a\u0000b", "text": LETTER}, {"name": "General", "text": "a\u0000b"}])
+async def test_a_nul_byte_is_a_422_not_a_500(student, body):
+    client, me = student
+    assert (await client.post(f"{me}/letters", json=body)).status_code == 422

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowsDownUpIcon } from "@phosphor-icons/react/ssr";
+import { ArrowsDownUpIcon, RobotIcon } from "@phosphor-icons/react/ssr";
 import { LightningRoundedIcon } from "@/components/custom-icons";
 import { useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useState } from "react";
@@ -82,6 +82,7 @@ export function AllFiltersPanel({
   locations,
   facets,
   sorted,
+  gigsHidden,
   onApply,
 }: {
   open: boolean;
@@ -90,6 +91,7 @@ export function AllFiltersPanel({
   locations: Promise<JobLocationOption[]>;
   facets: Promise<JobFacets>;
   sorted: boolean;
+  gigsHidden: boolean;
   onApply: (filters: FeedFilters, order?: Sort) => void;
 }) {
   return (
@@ -101,6 +103,7 @@ export function AllFiltersPanel({
           locations={locations}
           facets={facets}
           sorted={sorted}
+          gigsHidden={gigsHidden}
           onApply={(next, order) => {
             onApply(next, order);
             onOpenChange(false);
@@ -116,12 +119,14 @@ function PanelBody({
   locations,
   facets,
   sorted,
+  gigsHidden,
   onApply,
 }: {
   filters: FeedFilters;
   locations: Promise<JobLocationOption[]>;
   facets: Promise<JobFacets>;
   sorted: boolean;
+  gigsHidden: boolean;
   onApply: (filters: FeedFilters, order?: Sort) => void;
 }) {
   const places = use(locations);
@@ -328,6 +333,17 @@ function PanelBody({
           Auto Apply Supported
         </Chip>
       </FilterSection>
+
+      {gigsHidden && (
+        <FilterSection Icon={RobotIcon} label="AI Training Gigs">
+          <Chip pressed={draft.aiTraining} onClick={() => set({ aiTraining: !draft.aiTraining })}>
+            Show AI Training Gigs
+          </Chip>
+          <p className="text-note text-ink-meta w-full">
+            Hidden unless this is on: paid tasks such as AI trainer, rater and survey work.
+          </p>
+        </FilterSection>
+      )}
 
       {sorted && (
         <FilterSection Icon={ArrowsDownUpIcon} label="Default Sort">

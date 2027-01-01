@@ -203,6 +203,7 @@ async def test_an_upload_writes_its_reading_into_the_bank(student, upload):
         "read_by": "parser", "read_model": None, "read_reason": "model_unavailable", "uses_left": 1,
         # No header above the first heading: nothing for the profile
         "header": {"added": {}, "offers": [], "overflow": False},
+        "changes": body["bank"]["changes"],
     }
 
     saved = (await client.get(bank)).json()
@@ -888,6 +889,7 @@ async def test_a_confirmed_preview_replaces_matching_entries_instead_of_adding_c
         "found": 4, "entries_added": 2, "skills_added": 2, "entries_replaced": 1, "skills_replaced": 1,
         "read_by": "parser", "read_model": None, "read_reason": "model_unavailable", "uses_left": 1,
         "header": {"added": {}, "offers": [], "overflow": False},
+        "changes": res.json()["bank"]["changes"],
     }
 
     held = _held((await client.get(bank)).json())
@@ -1030,6 +1032,7 @@ async def test_an_upload_is_read_by_the_model_and_checked_against_its_text(stude
         "found": 5, "entries_added": 3, "skills_added": 2, "entries_replaced": 0, "skills_replaced": 0,
         "read_by": "model", "read_model": "model-0", "read_reason": None, "uses_left": 0,
         "header": {"added": {}, "offers": [], "overflow": False},
+        "changes": res.json()["bank"]["changes"],
     }
 
     saved = (await client.get(bank)).json()

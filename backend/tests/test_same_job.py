@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.scraper.lists import _can_be
-from app.scraper.same_job import Places, company_key, read_title
+from app.scraper.lists import _can_be, _Employers
+from app.scraper.same_job import BoardPostings, Places, Posting, company_key, read_title
 from app.scraper.schedules import BOARDS_CSV, _load_csv
 from app.services.location_resolver import LocationResolver
 
@@ -105,6 +105,8 @@ def test_company_key_ignores_spaces_and_punctuation(one, other):
     ("BMO", "bmo.com", "Bank of Montreal"),
     ("PNC", "pnc.com", "PNC Financial Services"),
     ("The TJX Companies, Inc.", "tjx.com", "TJX"),
+    ("DISH TV", "dish.com", "EchoStar"),
+    ("Boost Mobile", "boostmobile.com", "EchoStar"),
     ("Cable One/Sparklight Careers", "cableone.biz", "Cable One"),
     ("Albertsons Companies", "albertsonscompanies.com", "Albertsons"),
     ("Intermountain Health", "intermountainhealthcare.org", "Intermountain Healthcare"),
@@ -246,3 +248,30 @@ def test_a_job_near_the_windows_edge_may_be_an_unseen_older_posting(days, can):
     either = SimpleNamespace(posted_at=first)
     assert _can_be(either, either.posted_at, True, now) is can
     assert _can_be(either, either.posted_at, False, now)
+
+
+@pytest.mark.parametrize(("listed", "on_board", "link"), [
+    ("Roma, TX, United States", ["Roma, TX, US", "Port Lavaca, TX, US", "Corpus Christi, TX, US"], "0"),
+    ("Roma, Texas, United States", ["Port Lavaca, TX, US", "Roma, TX, US"], "1"),
+    ("Roma, TX, United States", ["Roma, TX, US", "Roma, TX, US"], None),
+    ("Roma, TX, United States", ["Roma, TX, US", "Texas, US"], None),
+    ("Roma, TX, United States", ["Roma, TX, US", None], None),
+    ("Roma, TX, United States", ["Port Lavaca, TX, US", "Falfurrias, TX, US"], None),
+    ("St. Hedwig, TX, United States", ["Roma, TX, US", "Saint Hedwig, TX, US"], "1"),
+    ("Roma, TX, United States", ["Port Lavaca, TX, US"], None),
+    ("Roma, TX, United States", ["Port Lavaca, TX, US", "Texas, US"], "1"),
+    ("Roma, TX, United States", ["Port Lavaca, TX, US; Roma, TX, US"], "0"),
+    ("Roma, TX, United States", ["United States, Texas, Roma"], "0"),
+    ("Linden, TX, United States", ["Lebanon, TX, US", "Linden, TX, US"], "1"),
+    ("Toronto, ON, Canada", ["Canada, Ontario, Toronto"], "0"),
+    ("Roma, TX, United States", ["Remote, TX, US"], "0"),
+    ("Austin, TX, United States", ["HQ, Austin, TX"], "0"),
+    ("Texas, United States", ["Roma, TX, US", "Port Lavaca, TX, US"], None),
+])
+def test_a_posting_that_names_another_town_is_another_job(places, listed, on_board, link):
+    postings = [Posting(f"https://jobs.acme.com/{'abc'[n]}", "Field Technician", place, None)
+                for n, place in enumerate(on_board)]
+    found = _Employers(places, {"acme": BoardPostings(postings, False)}).posting(
+        "acme", read_title("Field Technician"), listed, "https://jobright.ai/jobs/info/1", None
+    )
+    assert found == (postings[int(link)] if link else None)

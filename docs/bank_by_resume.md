@@ -71,6 +71,21 @@ That is accepted.
 - Every reading of an upload asks the model first, with the parser behind it
   (ADR 0006).
 
+### What an upload says it changed
+
+`import_upload` reads the bank before and after its writes and answers
+`changes` (`backend/app/services/experience_changes.py`), so every path in the
+table says it the same way.
+
+- When the upload held entries or skills before, they are the old side.
+  Otherwise the old side is all the student's entries, the primary resume's
+  first and then the newest, because the student sees copies as one row.
+- `removed` means the row left the bank. A plain upload removes nothing.
+- `kept` on an updated entry means its earlier version is still in the bank,
+  under the resume it came from.
+- Entries pair by section, title and organization, then by section,
+  organization and start month, so a new job title is an update.
+
 ## The API
 
 `GET /applicants/{id}/bank` returns `resume_ids` on each entry and skill, and

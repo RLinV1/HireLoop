@@ -408,7 +408,18 @@ async def listed_job_by_link(db: AsyncSession, url: str) -> uuid.UUID | None:
     the same page without its scheme, www., query, fragment or trailing slash, in any
     case (KAN-542), but only when exactly one listed job has it; None otherwise
     '''
-    return await _job_by_link(db, url, LISTED)
+    return await _job_by_link(db, url, LISTED) or await kept_job_by_link(db, url, LISTED)
+
+
+async def kept_job_by_link(db: AsyncSession, url: str, where) -> uuid.UUID | None:
+    merged = Job_Post.merged_into.is_not(None)
+    job_id = await db.scalar(select(Job_Post.id).where(Job_Post.apply_url == url, merged)) or await same_job_where(
+        db, url, merged)
+    if job_id is None:
+        return None
+    while into := await db.scalar(select(Job_Post.merged_into).where(Job_Post.id == job_id)):
+        job_id = into
+    return await db.scalar(select(Job_Post.id).where(Job_Post.id == job_id, where))
 
 
 # A scraped job no feed lists now: one a student added (KAN-515), or one the feed closed or paused
@@ -422,7 +433,7 @@ async def job_with_link(db: AsyncSession, url: str) -> tuple[uuid.UUID, bool] | 
     (KAN-515), or one the feed import closed. With whether it is open (OPEN).
     None when there is none
     '''
-    job_id = await _job_by_link(db, url, _NOT_LISTED)
+    job_id = await kept_job_by_link(db, url, _NOT_LISTED) or await _job_by_link(db, url, _NOT_LISTED)
     if job_id is None:
         return None
     return job_id, bool(await db.scalar(select(OPEN.label("open")).where(Job_Post.id == job_id)))

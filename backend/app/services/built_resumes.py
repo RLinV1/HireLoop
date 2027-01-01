@@ -14,7 +14,9 @@ resume answers `NotFound`), and flushes but never commits.
   setting one clears the other, and a check constraint backs it. A student
   with exactly one resume has it as the default (`default_if_only`).
 - **Names and edits** (KAN-258): a resume made with no name is "Resume #N"
-  (`next_name`), and `rename` changes it. A resume's `updated_at` is when it
+  (`next_name`), and `rename` changes it. A new resume, copies included,
+  whose name another document of the student has is numbered
+  (`services/document_names.py`): "SWE", then "SWE_2". A resume's `updated_at` is when it
   last changed itself (`touch`): its choice rows have their own, which the
   list would have to read row by row.
 - **Duplicates** (KAN-267): Generate with `refuse_duplicate` raises
@@ -57,6 +59,7 @@ from app.models.built_resume import (
 from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.models.resume import Resume
+from app.queries.applicant_lock import lock_applicant
 from app.schemas.autofill_answers import answers_from_bank
 from app.schemas.built_resume import (
     BulletChoiceResponse,
@@ -76,6 +79,7 @@ from app.services.bank import (
     load_bank,
     skill_key,
 )
+from app.services.document_names import free_name
 from app.services.fit_page import Cut
 from app.services.postings import LISTED
 from app.services.resume_render import (
@@ -95,6 +99,7 @@ from app.services.resume_view import (
 )
 
 MAX_RESUMES = 5
+NAME_MAX = 80
 DEFAULT_TEMPLATE = "jakes"
 
 
@@ -209,7 +214,10 @@ async def generate_steps(
             raise DuplicateResume(same)
 
     yield "saving"
-    name = name or next_name(r.name for r in resumes)
+    # Locked before the names are read, so two at once never take one name
+    await lock_applicant(session, applicant_id)
+    name = name or next_name(r.name for r in await list_resumes(session, applicant_id))
+    name = await free_name(session, applicant_id, name, limit=NAME_MAX)
     resume = Built_Resume(id=uuid.uuid4(), applicant_id=applicant_id, name=name, template=DEFAULT_TEMPLATE)
     session.add(resume)
     # No relationship() orders the inserts (models/CLAUDE.md): the resume
@@ -241,21 +249,6 @@ class EmptyUpload(Exception):
     resume would print the header alone."""
 
 
-def copy_name(name: str, names: Iterable[str]) -> str:
-    """"<name> (Copy)", or "(Copy 2)" and up while the student has one by
-    that name, so the list tells the new resume from its source."""
-    taken = {n.strip().lower() for n in names}
-    # Room for " (Copy 99)" inside a name's 80 characters (schemas `Name`),
-    # so Rename takes the copy's name back as it is.
-    base = name.strip()[:70].rstrip()
-    candidate = f"{base} (Copy)"
-    n = 2
-    while candidate.lower() in taken:
-        candidate = f"{base} (Copy {n})"
-        n += 1
-    return candidate
-
-
 def _cloned(row, **changes):
     """A new row of `row`'s model with its columns, `changes` over them and
     a new id."""
@@ -278,9 +271,8 @@ async def copy_resume(session: AsyncSession, applicant_id: uuid.UUID, source_id:
     keeps its wording and leaves the posting. No duplicate check: the
     student asked for a copy. NotFound for a resume not theirs."""
     source = await get_resume(session, applicant_id, source_id)
-    resumes = await list_resumes(session, applicant_id)
     resume = Built_Resume(
-        id=uuid.uuid4(), applicant_id=applicant_id, name=copy_name(source.name, (r.name for r in resumes)),
+        id=uuid.uuid4(), applicant_id=applicant_id, name=await free_name(session, applicant_id, source.name, limit=NAME_MAX),
         template=source.template, page_settings=dict(source.page_settings or {}),
     )
     session.add(resume)
@@ -318,7 +310,7 @@ async def from_upload(session: AsyncSession, applicant_id: uuid.UUID, upload_id:
     Resume You Have on an upload, 2026-11-11): each upload owns what its
     import wrote (ADR 0005), so this is Generate's `base_choices` over that
     part of the bank, every copy hidden as Generate hides one. Named
-    "<file name> (Copy)". NotFound for an upload not theirs; EmptyUpload
+    "<file name>_2". NotFound for an upload not theirs; EmptyUpload
     for one whose import wrote nothing."""
     upload = await session.scalar(select(Resume).where(Resume.id == upload_id, Resume.applicant_id == applicant_id))
     if upload is None:
@@ -331,10 +323,9 @@ async def from_upload(session: AsyncSession, applicant_id: uuid.UUID, upload_id:
     )
     if not own.entries and not own.skills:
         raise EmptyUpload
-    resumes = await list_resumes(session, applicant_id)
     stem = re.sub(r"\.[A-Za-z0-9]+$", "", upload.original_filename or "") or "Uploaded Resume"
     resume = Built_Resume(
-        id=uuid.uuid4(), applicant_id=applicant_id, name=copy_name(stem, (r.name for r in resumes)),
+        id=uuid.uuid4(), applicant_id=applicant_id, name=await free_name(session, applicant_id, stem, limit=NAME_MAX, also=[stem]),
         template=DEFAULT_TEMPLATE,
     )
     session.add(resume)

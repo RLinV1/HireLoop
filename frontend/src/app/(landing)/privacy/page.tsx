@@ -59,6 +59,11 @@ export default function PrivacyPage() {
           request: your email address, what they did and when. The main admin can see this, and it
           is removed after a year.
         </li>
+        <li>
+          If you report duplicate jobs: the jobs and your note. Admins see them with your name and
+          email. When an admin merges two jobs, your applications to them as they were, kept for 90
+          days so the merge can be undone.
+        </li>
       </ul>
       <p>
         All of it lives in the database and file storage of this server&apos;s own Docker Compose

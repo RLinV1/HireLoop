@@ -244,6 +244,14 @@ test("service worker: the page saying it went in after Submit is tracked once", 
   assert.equal(t.applied(), 1);
 });
 
+test("service worker: a confirmation the page draws after loading is looked for every second", async () => {
+  const waits = [];
+  const send = worker(recording().fetchImpl, { setTimeout: (fn, ms) => { waits.push(ms); return 0; } });
+  await send({ type: "submitAttempt", job: { company: "Initech", title: "Backend Intern" } });
+  for (let s = 1; s <= 10; s++) assert.ok(waits.includes(s * 1000), `${s} s`);
+  assert.ok(waits.includes(15000));
+});
+
 test("a resume sent with no answers to keep is still recorded with the application", async () => {
   const { seen, fetchImpl } = recording();
   const send = worker(fetchImpl);
@@ -259,6 +267,6 @@ test("a resume sent with no answers to keep is still recorded with the applicati
 
 test("the fill is told the panel's choices, on unless turned off", async () => {
   const { fetchImpl } = recording();
-  assert.deepEqual({ ...(await worker(fetchImpl)({ type: "fillChoices" })).data }, { overwriteSite: true, tickAgreements: true, neverWorkedHere: true, workdaySkills: true });
-  assert.deepEqual({ ...(await worker(fetchImpl, { local: { overwriteSite: false, tickAgreements: false, workdaySkills: false } })({ type: "fillChoices" })).data }, { overwriteSite: false, tickAgreements: false, neverWorkedHere: true, workdaySkills: false });
+  assert.deepEqual({ ...(await worker(fetchImpl)({ type: "fillChoices" })).data }, { overwriteSite: true, tickAgreements: true, workdaySkills: true });
+  assert.deepEqual({ ...(await worker(fetchImpl, { local: { overwriteSite: false, tickAgreements: false, workdaySkills: false } })({ type: "fillChoices" })).data }, { overwriteSite: false, tickAgreements: false, workdaySkills: false });
 });

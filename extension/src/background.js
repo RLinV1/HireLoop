@@ -719,7 +719,7 @@ const POPUP_ONLY = new Set([
   "status", "connect", "signIn", "browserSignIn", "signOut", "disconnect", "fillTab", "hiringHost", "autoApplyAllowed",
   // The personal Claude token is shown and made only in the side panel, never to a page.
   "claudeToken", "claudeNewToken", "claudeRevokeToken",
-  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "emailNotifications", "turnOnEmails",
+  "resumeFile", "stale", "restart", "trackPage", "codeCheckNow", "codeLinkOpen", "codeStatusOf", "gmailCodes", "setGmailCodes",
   "accountChoice", "setAccountChoice",
 ]);
 
@@ -1018,27 +1018,15 @@ async function setAccountChoice(on) {
   return saved.create_account_for_me === true;
 }
 
-async function emailNotifications() {
-  const asked = sessionsEnded;
-  const id = await applicantId();
-  const gmail = await api(`/applicants/${id}/gmail`);
-  const kinds = gmail.notices_from ? await api(`/applicants/${id}/profile`) : gmail;
-  if (asked !== sessionsEnded) throw new ApiError("Sign in from the HireLoop side panel first.", 401);
-  return {
-    connected: gmail.connected,
-    address: gmail.address,
-    canSend: gmail.can_send !== false,
-    error: gmail.last_error,
-    from: gmail.notices_from || null,
-    on: Boolean(kinds.notify_submitted || kinds.notify_needs_input || kinds.notify_errors),
-  };
-}
-
-async function turnOnEmails() {
-  await api(`/applicants/${await applicantId()}/profile`, {
-    method: "PATCH",
-    body: { notify_submitted: true, notify_needs_input: true, notify_errors: true },
-  });
+async function setGmailCodes(on) {
+  const route = `/applicants/${await applicantId()}/gmail`;
+  try {
+    const { read_codes: saved } = await api(route, { method: "PATCH", body: { read_codes: on } });
+    return saved ? "on" : "off";
+  } catch (error) {
+    if (on && [404, 409].includes(error.status)) return "google";
+    throw error;
+  }
 }
 
 async function startCodeWait(tabId, url, kept) {
@@ -1396,7 +1384,11 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
 
 const sentAnything = (note) => Boolean(note && ((note.answers && note.answers.length) || note.resume || note.letter));
 
-function drawSubmitted({ job, closes, link, appearance }) {
+function drawSubmitted(said) {
+  const { key, job, appearance } = said;
+  const kept = globalThis.__jfhSubmitted;
+  if (kept && kept.key === key) return kept.say(said);
+  if (!document.documentElement) return document.addEventListener("DOMContentLoaded", () => drawSubmitted(said), { once: true });
   const ID = "jfh-submitted-host";
   document.getElementById(ID)?.remove();
   const host = document.createElement("div");
@@ -1450,31 +1442,68 @@ function drawSubmitted({ job, closes, link, appearance }) {
   draw(add(body, "div", "", { class: "mark", "aria-hidden": "true" }), "0 0 24 24", "m5 12.5 4.5 4.5L19 7.5", "2.5");
   add(body, "h2", "Application Submitted", { id: "title" });
   if (job) add(body, "p", job, { class: "job" });
-  add(body, "p", `HireLoop recorded it in your Tracker.${closes ? " This tab closes by itself." : ""}`, { id: "said" });
+  const line = add(body, "p", "", { id: "said", role: "status" });
   const actions = add(body, "div", "", { class: "actions" });
-  if (link) add(actions, "a", "View in Tracker", { href: link, target: "_blank", rel: "noopener noreferrer" });
+  const say = ({ state, closes, link }) => {
+    if (state === "saving" && line.textContent) return;
+    line.textContent = {
+      saving: "Saving it to your Tracker...",
+      saved: `HireLoop recorded it in your Tracker.${closes ? " This tab closes by itself." : ""}`,
+      failed: "HireLoop couldn't save it to your Tracker. Check it there.",
+    }[state];
+    if (link && !actions.querySelector("a")) actions.prepend(add(actions, "a", "View in Tracker", { href: link, target: "_blank", rel: "noopener noreferrer" }));
+  };
+  say(said);
+  globalThis.__jfhSubmitted = { key, say };
   const done = add(actions, "button", "Done", { type: "button", autofocus: "" });
   done.addEventListener("click", () => box.close());
-  box.addEventListener("close", () => host.remove());
+  box.addEventListener("close", () => {
+    host.remove();
+    globalThis.chrome?.runtime?.sendMessage({ type: "submittedClosed" })?.catch(() => {});
+  });
   document.documentElement.append(host);
   box.showModal();
 }
 
-async function saySubmitted(tabId, jobId, job, closes) {
+const SHOWN_MS = 60 * 1000;
+const submittedShown = new Map();
+
+async function tabSite(tabId) {
+  const { url } = await chrome.tabs.get(tabId);
+  return url ? new URL(url).hostname : "";
+}
+
+const injectSubmitted = (tabId, said) => chrome.scripting.executeScript({ target: { tabId }, func: drawSubmitted, args: [said], injectImmediately: true });
+
+async function saySubmitted(tabId, key, job, state, { jobId, closes = false } = {}) {
   try {
     const web = await webApp();
     const { title, company } = job || {};
     const { appearance = "system" } = await local.get("appearance");
     const said = {
+      key,
+      state,
       job: [title, company].filter(Boolean).map((words) => String(words).slice(0, 200)).join(" at "),
       closes,
       link: web && REQUEST_ID.test(String(jobId || "")) ? `${web.base}/applications/${jobId}` : null,
       appearance,
     };
-    await chrome.scripting.executeScript({ target: { tabId }, func: drawSubmitted, args: [said] });
+    const site = await tabSite(tabId);
+    const before = submittedShown.get(tabId);
+    const same = before && before.said.key === key;
+    if (same && (before.closed || before.site !== site)) return;
+    submittedShown.set(tabId, { said, site, until: Date.now() + SHOWN_MS });
+    await injectSubmitted(tabId, said);
   } catch {
     return;
   }
+}
+
+async function showSubmittedAgain(tabId) {
+  const shown = submittedShown.get(tabId);
+  if (!shown || shown.closed) return;
+  if (Date.now() > shown.until) submittedShown.delete(tabId);
+  else if ((await tabSite(tabId)) === shown.site) await injectSubmitted(tabId, shown.said);
 }
 
 /** One submit, tracked once: the first sign that it went in wins. */
@@ -1484,6 +1513,8 @@ async function confirmSubmit(tabId, fallback) {
   const noted = (tabId != null && (await pendingSubmits())[tabId]) || {};
   if (tabId != null && (await queue.isQueueTab(tabId, (noted.job || fallback || {}).page))) {
     const kept = noted.answers;
+    const queued = await queue.openJob(tabId, (noted.job || fallback || {}).page);
+    const shown = saySubmitted(tabId, queued, noted.job || fallback, "saving");
     const from = ((await chrome.tabs.get(tabId).catch(() => null)) || {}).url;
     await setPending(tabId, null);
     await dropDraft(tabId);
@@ -1491,7 +1522,7 @@ async function confirmSubmit(tabId, fallback) {
     const jobId = await queue.appliedJob(tabId);
     const saved = !(jobId && sentAnything(noted)) || (await sendAnswers(tabId, jobId, kept, { resume: noted.resume, letter: noted.letter }));
     const closes = Boolean(jobId && noted.job && saved);
-    if (jobId) saySubmitted(tabId, jobId, noted.job || fallback, closes);
+    shown.then(() => saySubmitted(tabId, queued, noted.job || fallback, jobId ? "saved" : "failed", { jobId, closes }));
     if (closes) queue.closeApplied(tabId, from).catch(() => {});
     return done;
   }
@@ -1505,17 +1536,19 @@ async function confirmSubmit(tabId, fallback) {
   const from = tabId == null ? null : ((await chrome.tabs.get(tabId).catch(() => null)) || {}).url;
   // The page and this worker can both see one confirmation: count it once.
   if (!(await markTracked(job.url))) return false;
+  const shown = saySubmitted(tabId, job.url, job, "saving");
   try {
     const jobId = await trackApplied(job);
     badge(tabId, "✓", `HireLoop: tracked ${job.title} at ${job.company} as Applied`);
     const saved = !sentAnything(pending) || (await sendAnswers(tabId, jobId, kept, { resume: pending.resume, letter: pending.letter }));
     const closes = Boolean(pending && saved && (await queue.inGroup(tabId)));
-    saySubmitted(tabId, jobId, job, closes);
+    shown.then(() => saySubmitted(tabId, job.url, job, "saved", { jobId, closes }));
     if (closes) queue.closeGrouped(tabId, from).catch(() => {});
     await notifySubmitted(job);
     return true;
   } catch (err) {
     await unmarkTracked(job.url);
+    shown.then(() => saySubmitted(tabId, job.url, job, "failed"));
     // Keep the submit pending, so the next page load (checkTab) tries again
     // with the same answers, unless a newer submit took its place or the
     // person signed out meanwhile (the next person's tracker never gets it).
@@ -1548,6 +1581,8 @@ async function notifySubmitted(job) {
   }
 }
 
+const LOOK_AGAIN_MS = [...Array.from({ length: 10 }, (_, i) => (i + 1) * 1000), 15000, 25000];
+
 /** Reads the tab (each frame Chrome still lets this extension in) for a
  *  confirmation, after a full-page submit took the content script away. */
 async function checkTab(tabId) {
@@ -1564,7 +1599,9 @@ async function checkTab(tabId) {
   // Words the pressed page already had (help text, an FAQ), and other
   // sites' frames, never count: a Submit that failed validation is not an
   // application (submitted.js frameConfirms).
-  const { attempt } = (await pendingSubmits())[tabId] || {};
+  const noted = (await pendingSubmits())[tabId];
+  if (!noted) return;
+  const { attempt } = noted;
   const seen = (frames || []).map((f) => f && f.result && { ...f.result, url: withoutCode(f.result.url), frameId: f.frameId });
   if (seen.some((f) => __jfh.submitted.frameConfirms(f, attempt))) await confirmSubmit(tabId, null);
 }
@@ -1604,6 +1641,7 @@ async function fillReloaded(tabId) {
 }
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status) showSubmittedAgain(tabId).catch(() => {});
   if (info.status !== "complete") return;
   restored.then(() => {
     checkTab(tabId).catch(() => {});
@@ -1615,6 +1653,7 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
   });
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
+  submittedShown.delete(tabId);
   setPending(tabId, null).catch(() => {});
   dropDraft(tabId).catch(() => {});
   queue.removed(tabId).catch(() => {});
@@ -1965,7 +2004,7 @@ async function handle(message, sender) {
       return { ...data, auto_apply: await choicesFor(tabId, data) };
     }
     case "fillChoices": {
-      const names = ["overwriteSite", "tickAgreements", "neverWorkedHere", "workdaySkills"];
+      const names = ["overwriteSite", "tickAgreements", "workdaySkills"];
       const kept = await local.get(names);
       return Object.fromEntries(names.map((name) => [name, kept[name] !== false]));
     }
@@ -2033,10 +2072,8 @@ async function handle(message, sender) {
       return accountChoice();
     case "setAccountChoice":
       return setAccountChoice(message.on === true);
-    case "emailNotifications":
-      return emailNotifications();
-    case "turnOnEmails":
-      return turnOnEmails();
+    case "setGmailCodes":
+      return setGmailCodes(message.on === true);
     case "codeCheckNow":
       return codeCheckNow(tabOf(message, sender));
     case "codeLinkOpen":
@@ -2119,7 +2156,7 @@ async function handle(message, sender) {
       };
       await notePending(sender.tab.id, job, message.answers, message.attached, attempt);
       // A form in a frame can move on without the tab loading again.
-      for (const ms of [5000, 15000]) setTimeout(() => checkTab(sender.tab.id).catch(() => {}), ms);
+      for (const ms of LOOK_AGAIN_MS) setTimeout(() => checkTab(sender.tab.id).catch(() => {}), ms);
       return true;
     }
     case "draftGet":
@@ -2128,6 +2165,11 @@ async function handle(message, sender) {
       return saveDraft(sender.tab.id, await submittedJob(message, sender), message.answers, message.emptied);
     case "formStarted":
       return startForm(sender.tab && sender.tab.id, await submittedJob(message, sender));
+    case "submittedClosed": {
+      const shown = sender.tab && submittedShown.get(sender.tab.id);
+      if (shown) shown.closed = true;
+      return true;
+    }
     case "submitConfirmed":
       return confirmSubmit(sender.tab && sender.tab.id, await submittedJob(message, sender));
     default:

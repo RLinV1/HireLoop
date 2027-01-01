@@ -135,12 +135,22 @@ page's text.
 
 ### Requirement: A star hidden from screen readers still marks a field required
 
-The extension SHALL treat a field as required when any of its labels holds a required star (`*` or `✱`) or an `abbr` titled "required", including a star marked `aria-hidden`.
+The extension SHALL treat a field as required when any of its labels holds a required star (`*` or `✱`) or an `abbr` titled "required", including a star marked `aria-hidden`. A radio or checkbox question SHALL be required when the words of its question hold such a star, when a star stands on its own between the question and its choices, or when an element that holds only that question is marked `aria-required`.
 
 #### Scenario: Workday's required listbox with a hidden star
 
 - **WHEN** a listbox's label reads "How Did You Hear About Us?" followed by `<abbr title="required" aria-hidden="true">*</abbr>` and the saved data has no answer for it
 - **THEN** the extension flags it "needs you" rather than listing it among optional fields left blank
+
+#### Scenario: A required Yes/No question with a hidden star
+
+- **WHEN** a question with Yes and No radio buttons is followed by a star marked `aria-hidden` and the saved data has no answer for it
+- **THEN** the extension flags it "needs you" rather than listing it among optional fields left blank
+
+#### Scenario: Another question's star
+
+- **WHEN** a question with choices has no star and the question above it has one
+- **THEN** the question with choices stays optional
 
 ### Requirement: A saved "how did you hear" answer fills that question
 
@@ -229,7 +239,7 @@ to the server, signing in, the review with its Fill button, and Settings.
 
 #### Scenario: What Settings offers
 - **WHEN** the user opens Settings in the panel
-- **THEN** it offers Connect Your AI, Email Notifications, the fill choices, the appearance, where HireLoop opens and the account links
+- **THEN** it offers Connect Your AI, the fill choices, Fill Verification Codes From Gmail where the server offers it, the appearance, where HireLoop opens and the account links
 
 #### Scenario: Open from the toolbar
 - **WHEN** the user clicks the HireLoop toolbar icon and never changed where it opens
@@ -1892,7 +1902,11 @@ It SHALL close even as the only tab in its window.
 - **THEN** the tab stays open
 
 ### Requirement: The page says the application was submitted
-Once the server has recorded a submit, the extension SHALL open an Application Submitted pop-up on that tab's page. It SHALL name the job, say HireLoop recorded it, and link to the job in the Tracker when the server names its website. It SHALL follow the panel's Appearance setting. It SHALL stay until the person closes it or the tab closes. It SHALL NOT open when the server did not record the submit.
+As soon as the page confirms a submit, the extension SHALL open an Application Submitted pop-up there, without waiting for the server or the page's loading. It SHALL name the job and say it is being saved. Once the server has recorded it, the same pop-up SHALL say so and link to the job in the Tracker when the server names its website. It SHALL follow the panel's Appearance setting.
+
+#### Scenario: A slow server
+- **WHEN** the page confirms a submit and the server has not answered yet
+- **THEN** the pop-up is open and says the job is being saved to the Tracker
 
 #### Scenario: An Auto Apply tab
 - **WHEN** a queue tab's submit is recorded and the tab is about to close
@@ -1904,11 +1918,11 @@ Once the server has recorded a submit, the extension SHALL open an Application S
 
 #### Scenario: The person closes it
 - **WHEN** the person presses Done or Esc
-- **THEN** the pop-up goes and the page can be used
+- **THEN** the pop-up goes, the page can be used, and it does not open again for that job
 
 #### Scenario: The server is down
 - **WHEN** the server can't be told about the submit
-- **THEN** no pop-up opens
+- **THEN** the pop-up says HireLoop couldn't save it to the Tracker, and has no link
 
 ### Requirement: Rippling's confirmation address is known
 The extension SHALL count a Rippling application address with `step=confirmation` as a confirmation, so a recorded queue tab there closes even when the address gained the job's id.
@@ -2393,23 +2407,43 @@ When a tracked application goes in, the extension SHALL record the resume it att
 - **THEN** the Tracker shows that resume for the application
 
 ### Requirement: Workday has its own settings
-On Workday, a fill SHALL follow the two Workday answers saved on My Profile, each done until the applicant picks No. The first SHALL answer No to "Have you worked here before?", marked to check, unless the company is in the applicant's experience. With the second off, the Skills box SHALL be left alone. With no answer saved, a switch turned off in an older version's panel SHALL still count. The panel's Settings SHALL link to these answers and hold no switch for them.
+On Workday, a fill SHALL follow the two answers saved on My Profile. It SHALL answer No to "Have you worked here before?", marked to check, only when the applicant picked Answer No there; otherwise it SHALL stay blank and be listed under Needs You. Skills SHALL be filled in until the applicant picks No. The panel's Settings SHALL link to these answers and hold no switch for them.
 
 #### Scenario: Another site
 - **WHEN** the applicant fills a form that is not on Workday
 - **THEN** neither answer is used
 
+#### Scenario: Worked here before, never answered
+- **WHEN** a Workday form asks "Have you worked here before?" and the applicant saved no choice
+- **THEN** nothing is picked, the panel lists the question under Needs You as needing their input, and Auto Apply does not submit the form
+
+#### Scenario: Leave It for Me picked, or only an older panel's switch
+- **WHEN** the applicant picked Leave It for Me, or saved no choice and an older version's panel kept its switch on
+- **THEN** the question is left blank and listed under Needs You, required or not
+
+#### Scenario: Answer No picked
+- **WHEN** the applicant picked Answer No on My Profile and the company is not in their experience
+- **THEN** the question is answered No and marked to check
+
+#### Scenario: Work done as a contractor or temporary worker
+- **WHEN** the question asks whether they did work for the company before as a contractor or temporary worker
+- **THEN** it follows the same choice
+
 #### Scenario: A company the applicant worked for
 - **WHEN** the question names a company in the applicant's experience
 - **THEN** it is left for the applicant
+
+#### Scenario: Skills never answered
+- **WHEN** no answer to filling in skills is saved and the applicant presses Fill on Workday
+- **THEN** the saved skills are filled in
 
 #### Scenario: Skills turned off
 - **WHEN** the saved answer to filling in skills is No and the applicant presses Fill on Workday
 - **THEN** nothing is searched or added in the Skills box
 
 #### Scenario: Turned off before the switches moved
-- **WHEN** a switch was off in the panel and no answer is saved on My Profile
-- **THEN** it stays off until the applicant picks Yes there
+- **WHEN** the skills switch was off in the panel and no answer is saved on My Profile
+- **THEN** skills stay off until the applicant picks Yes there
 
 ### Requirement: The panel links each answer to where it is changed
 After a fill, each question the panel lists that has a saved answer on the website SHALL show an Edit link that opens, in a new tab, the part of the website where that answer is changed. Contact details and written questions SHALL NOT have one.
@@ -2852,53 +2886,6 @@ A fill SHALL wait about three seconds more for the first list button on a page t
 - **WHEN** "Are you at least 18 years old?" opens its options two seconds after the press
 - **THEN** the saved answer is picked
 
-### Requirement: Settings shows and opens email notifications
-The side panel's Settings SHALL show whether HireLoop's notification emails are connected, from which address, and any reason they cannot be sent. Turn On Emails SHALL turn on all three kinds in the panel. Connect Gmail SHALL open Settings > Notifications on the user's HireLoop website in a small window, where the connection finishes, and Manage SHALL open it in a tab. The extension SHALL NOT ask for an app password or start Google's sign-in.
-
-#### Scenario: Coming back to Settings
-- **WHEN** the user opens Settings or comes back to the panel
-- **THEN** the state is read again
-
-#### Scenario: A switch turned on beside the open panel
-- **WHEN** Settings is open in the panel and the user turns on an email on the website
-- **THEN** the card shows it within a few seconds, without a click in the panel
-
-#### Scenario: A page asks
-- **WHEN** a web page's script asks the extension for the state
-- **THEN** it is refused; only the side panel gets it
-
-#### Scenario: Not connected
-- **WHEN** the server sends from the user's own Gmail and none is connected
-- **THEN** the card says what HireLoop can email about and offers Connect Gmail
-
-#### Scenario: Connected
-- **WHEN** a Gmail is connected
-- **THEN** the card names its address and offers Manage, and says so when it cannot send, its last send failed or every email is off
-
-#### Scenario: The server sends the emails
-- **WHEN** the server sends notification emails from its own address
-- **THEN** the card says whether they are on and does not ask for Gmail
-
-#### Scenario: Turning the emails on
-- **WHEN** the server sends the emails, every email is off and the user presses Turn On Emails
-- **THEN** all three kinds are turned on without leaving the panel, and a refused save shows its reason and leaves them off
-
-#### Scenario: Gmail connected only for codes
-- **WHEN** the server sends the emails, every email is off and a Gmail is connected
-- **THEN** the card says every email is off and that the Gmail is only for verification codes
-
-#### Scenario: The state cannot be read
-- **WHEN** the server does not answer
-- **THEN** the card says it could not check, and does not say Gmail is not connected
-
-#### Scenario: No website address
-- **WHEN** the server names no http or https website
-- **THEN** the card shows no Connect Gmail or Manage button and names Settings > Notifications in HireLoop
-
-#### Scenario: Sign out while it is read
-- **WHEN** the user signs out before the answer arrives
-- **THEN** the answer is dropped
-
 ### Requirement: Saved entries replace what Workday read into their panels
 In a Workday Work Experience or Education panel that matches a saved entry, the extension SHALL replace a title, company, location, date, description, degree, major or GPA that differs from the saved one, mark it to check and name what was there. It SHALL NOT replace text the applicant typed, a list or search box they opened, or anything when Replace What the Site Filled In is off. When the applicant returns to a step already filled, the automatic fill SHALL replace nothing.
 
@@ -2961,6 +2948,35 @@ The extension SHALL hide the Autofill with HireLoop AI button and its note while
 - **WHEN** a written question's box scrolls under a page's fixed footer
 - **THEN** the button is hidden, and it shows again once the box is clear of the footer
 
+### Requirement: One student's closed report never closes a job for everyone
+When the extension tells the server that a queued job is closed, the server SHALL skip only that student's application. It SHALL close the shared job posting only once two different students have reported it closed. A second report from the same student SHALL NOT count again.
+
+#### Scenario: One report
+- **WHEN** one student's batch tab reports a job closed
+- **THEN** that student's application is skipped, and the job stays on the Jobs page and in other students' queues
+
+#### Scenario: Two students
+- **WHEN** a second student's batch tab also reports the job closed
+- **THEN** the job posting is closed
+
+#### Scenario: The same student again
+- **WHEN** the same student reports the job closed twice
+- **THEN** it counts as one report and the posting stays open
+
+### Requirement: The submitted pop-up survives a page change
+The Application Submitted pop-up SHALL stay until the person closes it or the tab closes. When the tab moves to another page of the same site within a minute, it SHALL open there again unless the person closed it. It SHALL NOT open on another site.
+
+#### Scenario: The site moves to another page
+- **WHEN** Workday moves to Candidate Home while the pop-up is open
+- **THEN** the pop-up opens there too
+
+### Requirement: The confirmation is looked for every second after a submit
+After the applicant's or Auto Apply's Submit press, the extension SHALL read the tab for a confirmation every second for 10 seconds, then at 15 and 25 seconds, until it finds one.
+
+#### Scenario: The confirmation is drawn after the page loads
+- **WHEN** a full-page submit loads a page that shows its confirmation two seconds later
+- **THEN** the extension finds it within about a second
+
 ### Requirement: Workday's misread jobs become saved jobs
 
 With Replace What the Site Filled In on, the extension SHALL turn each Work Experience panel that matches no saved job into the next saved job that has no panel. It SHALL clear the title, company, location and description Workday put there first, set "I currently work here" from the saved job, mark each box to check and name the job Workday had there. It SHALL leave alone a panel the applicant typed in, and a panel left over when every saved job has one.
@@ -3003,3 +3019,22 @@ The extension SHALL read the posting's number from SmartRecruiters' application 
 #### Scenario: A listed job's application page
 - **WHEN** the open application page belongs to a job HireLoop lists or the user tracks
 - **THEN** the panel shows no Add to Tracker
+
+### Requirement: The panel's Settings turns verification codes on
+The side panel's Settings SHALL show Fill Verification Codes From Gmail with the state the server gives, where the server offers it. Turning it on SHALL open Google's sign-in through the user's HireLoop website in a small window when Google's consent is needed, and the box SHALL be on only once the server says so. Turning it off SHALL save in the panel. Only the side panel SHALL change it. The extension SHALL NOT ask for a password or start Google's sign-in itself.
+
+#### Scenario: Turning it on
+- **WHEN** the switch is off and the user ticks the box
+- **THEN** a small window opens Google's sign-in, and the box is ticked within a few seconds of the user agreeing
+
+#### Scenario: Turned on beside the open panel
+- **WHEN** the user changes the switch on the website while the panel's Settings is open
+- **THEN** the box follows within a few seconds
+
+#### Scenario: Not offered or not readable
+- **WHEN** the server has no Google client or does not answer
+- **THEN** the setting is not shown
+
+#### Scenario: A refused change
+- **WHEN** the server refuses the change
+- **THEN** the box goes back and the panel says why

@@ -12,6 +12,7 @@ import { LoadFailed } from "@/components/ui/load-failed";
 import { Section } from "@/components/ui/section";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { hasConnections } from "@/lib/connections";
 import { getInterviewPrep } from "@/lib/interview-prep-actions";
 import { getApplicantSession } from "@/lib/session";
 
@@ -33,7 +34,9 @@ import {
   type KnownApplication,
 } from "../../jobs/[jobId]/job-view";
 import { getCompany, getConnections } from "../../jobs/[jobId]/company-tab";
+import { ConnectionsSection } from "../../jobs/[jobId]/connections";
 import { getJobListing } from "../../jobs/listings";
+import { MatchRail } from "../../jobs/match-rail";
 import type { Application } from "../../tracker";
 import { ApplicationLink } from "../application-link";
 import { getNow, getTracker } from "../data";
@@ -43,7 +46,14 @@ import { InterviewPrepTab } from "./interview-prep";
 import { splitAnswers } from "./key-answers";
 import { noDescription } from "./no-description";
 import { ApplicationTabs, TabPanes } from "./tab-panes";
-import { AnswerList, YourApplication, type SentAnswer, type SentAnswers } from "./your-application";
+import {
+  AnswerList,
+  AnswersTab,
+  EventsTab,
+  ProgressTab,
+  type SentAnswer,
+  type SentAnswers,
+} from "./your-application";
 
 /**
  * The tab's title, "<role> at <company>", from the job posting's own read,
@@ -101,30 +111,19 @@ async function getSentAnswers(jobId: string): Promise<SentAnswers> {
  * row or card on /applications. It replaced the side panel there: the panel
  * had room for a timeline but not for the job itself.
  *
- * THE JOB'S OWN PAGE, WITH TWO TABS. The action bar, the header and the
- * Overview tab are the job page's own parts (../../jobs/[jobId]/job-view),
+ * THE JOB'S OWN PAGE, WITH TABS. The action bar, the header and the Job
+ * Description tab are the job page's own parts (../../jobs/[jobId]/job-view),
  * so the role looks exactly as it does on /jobs/[jobId]; only Back goes to
- * Applications. No match rail, as on the job page. Two tabs, a URL each
- * (`?tab=job` for the second), so a tab can be linked to and survives a
- * reload. Both panes are drawn here once and the tab moves in place
- * (./tab-panes.tsx), with no trip to the server:
+ * Applications. The tabs sit under the header, a URL each, and move in
+ * place (./tab-panes.tsx). Progress is the home: it shows the others in
+ * short (./your-application.tsx). Job Description is About the Role alone
+ * (`descriptionOnly`): the job page's sent and applied notes and its Key
+ * Requirements card stay off.
  *
- *   Your Application  the default: the analytics, what was sent, the timing
- *                     and the timeline (./your-application.tsx)
- *   Overview          About the Role alone (`descriptionOnly`): the job
- *                     page's sent and applied notes and its Key
- *                     Requirements card stay off, so the description reads as the
- *                     posting, not as the seeker's record. The job page's
- *                     name for its tab, open or closed (KAN-824): it was
- *                     Job Description, and About the Role for a closed one
- *
- * THE TABS SIT BESIDE BACK, AS THE JOB PAGE'S DO (KAN-824), for every
- * stage. A saved job with an open posting keeps the job page's actions at
- * the bar's right end; an applied job has no use for
- * Apply, Tailor, Save or Ask Scout, so that end holds Open Application, the
- * link back to the employer's form. The tabs moved
- * by stage until then: into the bar's right end for an applied job, under
- * the header for a saved one.
+ * A saved job with an open posting keeps the job page's actions at the
+ * bar's right end; an applied job has no use for Apply, Tailor, Save or Ask
+ * Scout, so that end holds Open Application, the link back to the
+ * employer's form.
  *
  * The application comes from the tracker's own read (`getTracker`, cached per
  * request), so the score, the resume and the stage match the list's row
@@ -134,8 +133,8 @@ async function getSentAnswers(jobId: string): Promise<SentAnswers> {
  *
  * A CLOSED POSTING HAS NO JOB PAGE: `GET /jobs/{id}` answers 404 once it
  * closes. The header then says what the tracker knows (role, company, logo)
- * marked Closed, the description tab says it is gone, and Your Application
- * still works.
+ * marked Closed, the description tab says it is gone, and the other tabs
+ * still work.
  */
 export default async function ApplicationPage({ params }: PageProps<"/applications/[jobId]">) {
   const { jobId } = await params;
@@ -197,10 +196,7 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
 
   return (
     <div className={cn(JOB_PAGE_WIDTH, SEEKER_GUTTER)}>
-      <JobActionBar
-        back={<BackToApplications className="group/back" />}
-        tabs={<ApplicationTabs base={base} prep={interviewing} />}
-      >
+      <JobActionBar back={<BackToApplications className="group/back" />}>
         {actionable && <JobViewActions view={view} job={job} />}
         {added && !hasApplied(app.storedStage) && (
           <TailorLink jobId={jobId} tailored={view.tailored} />
@@ -244,18 +240,39 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
         />
       )}
 
-      {/* Both panes, drawn once; the tab shows one (./tab-panes.tsx). */}
+      <ApplicationTabs base={base} prep={interviewing} />
+
+      {/* Every pane, drawn once; the tab shows one (./tab-panes.tsx). */}
       <TabPanes
-        application={
-          <YourApplication
+        progress={
+          <ProgressTab
             app={app}
             job={job}
             sent={view.sent}
             answers={answers}
             connections={connections}
             now={getNow()}
-            matchAbove={job != null && view.match != null}
+            base={base}
           />
+        }
+        events={<EventsTab app={app} sent={view.sent} now={getNow()} />}
+        answers={<AnswersTab app={app} sent={view.sent} answers={answers} />}
+        connections={
+          connections == null ? (
+            <LoadFailed title="Your Connections Aren't Loading Right Now">
+              We couldn&apos;t reach them. Try again in a few minutes.
+            </LoadFailed>
+          ) : hasConnections(connections) ? (
+            <ConnectionsSection
+              target={{ jobId: app.id }}
+              connections={connections}
+              canDraft
+              heading="h2"
+              className="mt-5"
+            />
+          ) : (
+            <p className="text-body text-ink-meta mt-5">No connections for this job.</p>
+          )
         }
         prep={
           interviewing ? (
@@ -292,7 +309,15 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
             </JobPanel>
           ) : (
             <>
-              <Section title="Overview">
+              {app.match != null && (
+                <MatchRail
+                  score={app.match}
+                  highlights={app.highlights ?? []}
+                  standalone
+                  className="mt-5"
+                />
+              )}
+              <Section title="Job Description">
                 {description ? (
                   <p className="text-body text-ink mt-3 wrap-anywhere whitespace-pre-line">
                     {description}

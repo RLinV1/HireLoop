@@ -73,6 +73,7 @@ from app.models.job_roles import Job_Role_Tag
 from app.models.jobs import Job_Location, Job_Post
 from app.models.scraper import Job_Source, Scraper_Schedule
 from app.scraper.constants import RECENT_DAYS
+from app.services import ai_training
 from app.services.job_sites import (
     BYTEDANCE_URL_PATTERN,
     FOLDED,
@@ -216,6 +217,18 @@ def on_jobs_page(now: datetime.datetime | None = None) -> ColumnElement[bool]:
     return and_(LISTED, dated_since(window_start(now)))
 
 
+AI_TRAINING_GIG = or_(
+    func.lower(func.coalesce(Job_Post.company_name, "")).in_(ai_training.COMPANIES),
+    and_(
+        Job_Post.title.op("~*")(f"{ai_training.GIGS}|{ai_training.TASKS}"),
+        or_(
+            Job_Post.title.op("~*")(ai_training.GIGS),
+            not_(Job_Post.title.op("~*")(ai_training.BUILDERS)),
+        ),
+    ),
+)
+
+
 # Date Posted's choices, in days; the frontend's DATE_POSTED_OPTIONS match.
 POSTED_WITHIN_DAYS = (1, 3, 7, RECENT_DAYS)
 
@@ -307,6 +320,7 @@ class JobFilters:
     sites: Sequence[str] = ()
     hidden_sites: Sequence[str] = ()
     hidden_companies: Sequence[str] = ()
+    hide_ai_training: bool = False
 
 
 def job_type_matches(job_types: Sequence[str]) -> ColumnElement[bool]:
@@ -457,6 +471,8 @@ def matching(filters: JobFilters) -> list[ColumnElement[bool]]:
         clauses.append(or_(
             Job_Post.company_name.is_(None), Job_Post.company_name.not_in(list(filters.hidden_companies)),
         ))
+    if filters.hide_ai_training:
+        clauses.append(not_(AI_TRAINING_GIG))
     if filters.query_companies:
         clauses.append(Job_Post.company_name.in_(filters.query_companies))
     # Each role a search names narrows on its own: "ml software" is jobs

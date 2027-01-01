@@ -116,19 +116,33 @@ test("dark: a card, a row and an edge can be told from what is behind them", () 
     ["--color-border-subtle", "--color-panel", 1.6],
     ["--color-border-surface", "--color-panel", 2],
     ["--color-border-strong", "--color-well", 1.6],
-    ["--color-streak-1", "--color-border-subtle", 1.15],
+    ["--color-streak-1", "--color-streak-0", 1.15],
   ];
   assert.deepEqual(short(floors), []);
 });
 
-test("light: a card's edge and a rule can be seen on the page and the card", () => {
-  const floors: [string, string, number][] = [
-    ["--color-border", "--color-panel", 1.4],
-    ["--color-border-subtle", "--color-panel", 1.4],
-    ["--color-border-surface", "--color-panel", 1.65],
-    ["--color-border-surface", "--color-app", 1.65],
+test("light: a card's edge and a rule can be seen, and stay soft", () => {
+  const ranges: [string, string, number, number][] = [
+    ["--color-border", "--color-panel", 1.45, 1.6],
+    ["--color-border-subtle", "--color-panel", 1.45, 1.6],
+    ["--color-border-surface", "--color-panel", 1.8, 2],
+    ["--color-border-surface", "--color-app", 1.75, 2],
+    ["--color-border-surface", "--color-well", 1.65, 2],
   ];
-  assert.deepEqual(short(floors, light), []);
+  assert.deepEqual(
+    short(
+      ranges.map(([mark, ground, least]) => [mark, ground, least]),
+      light,
+    ),
+    [],
+  );
+  for (const [mark, ground, , most] of ranges)
+    assert.ok(contrast(hex(light, mark), hex(light, ground)) <= most, `${mark} on ${ground}`);
+});
+
+test("light: a day with no application stays fainter than a rule", () => {
+  const empty = contrast(hex(light, "--color-streak-0"), hex(light, "--color-panel"));
+  assert.ok(empty < contrast(hex(light, "--color-border-subtle"), hex(light, "--color-panel")));
 });
 
 test("both themes draw an edge around Home's tiles", () => {

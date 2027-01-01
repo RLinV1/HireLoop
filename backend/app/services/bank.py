@@ -66,9 +66,10 @@ from app.schemas.bank import (
     EntryCreate,
     EntryFields,
     EntryResponse,
+    ImportChanges,
     SkillResponse,
 )
-from app.services import skill_catalog
+from app.services import experience_changes, skill_catalog
 
 
 class NotFound(Exception):
@@ -771,6 +772,7 @@ class Imported:
     skills_added: int = 0
     entries_replaced: int = 0
     skills_replaced: int = 0
+    changes: ImportChanges = field(default_factory=ImportChanges)
 
 
 def _entry_key(section, title: str, organization: str | None) -> tuple:
@@ -850,7 +852,12 @@ async def import_upload(
     A draft for a heading the bank has no section for (`section_name`,
     KAN-498) goes into a Lines section of that name, made as the upload's
     own; at most `MAX_CUSTOM_SECTIONS`, the rest are left out. A confirmed
-    preview also replaces the other uploads' sections of those names."""
+    preview also replaces the other uploads' sections of those names.
+
+    `changes` compares the bank before and after
+    (`services/experience_changes.py`): with what this upload held when it
+    held anything, else with every entry the student has."""
+    before = experience_changes.held(await load_bank(session, applicant_id))
     for table in (Bank_Entry, Bank_Skill, Bank_Custom_Section):
         await session.execute(
             delete(table).where(table.applicant_id == applicant_id, table.resume_id == resume_id)
@@ -904,7 +911,11 @@ async def import_upload(
             await add_skill(session, applicant_id, name, group, resume_id=resume_id)
     await clear_embedding(session, applicant_id)
     await session.flush()
+    after = experience_changes.held(await load_bank(session, applicant_id))
+    primary = await session.scalar(
+        select(Applicant_Profile.default_resume_id).where(Applicant_Profile.id == applicant_id))
     return Imported(
+        changes=experience_changes.changes(before, after, resume_id, primary),
         entries_added=written,
         skills_added=len(names),
         entries_replaced=len(replaced_entries),

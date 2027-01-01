@@ -33,7 +33,7 @@ The signed-in web app's sidebar SHALL show Home, Jobs, Auto Apply, Tracker, Docu
 
 ### Requirement: Home shows the profile
 
-Home SHALL show the applicant's photo, name, headline, email, phone, location and links, their newest school, latest experience, skills, starred resume and work authorization, with an Edit button that opens the profile. A missing one SHALL show as a link to add it. While a phone, a location, a link, work authorization or visa sponsorship is missing, the card SHALL say Unfinished with how many are left.
+Home SHALL show the applicant's photo, name, headline, email, phone, location, newest school, LinkedIn and latest experience, and no other profile details, with an Edit button that opens the profile. A missing one SHALL show as a link to add it. While a phone, a location, a link, work authorization or visa sponsorship is missing, the card SHALL say Unfinished with how many are left, linked to the first of them.
 
 #### Scenario: Editing from Home
 
@@ -54,6 +54,11 @@ Home SHALL show the applicant's photo, name, headline, email, phone, location an
 
 - **WHEN** the user's experiences fail to load
 - **THEN** the card leaves those lines out and never calls them missing
+
+#### Scenario: Only work authorization is missing
+
+- **WHEN** a user who has answered everything but work authorization presses the count beside Unfinished
+- **THEN** the profile opens at Work Authorization
 
 ### Requirement: Home reminds the user to finish their profile
 
@@ -154,7 +159,7 @@ English, each a title and what it does, then its bug fixes.
 
 ### Requirement: Home puts matches beside the profile and activity below
 
-On a computer, Home SHALL show its numbers, then top matches beside a profile card of the same height, then activity across the full width. It SHALL show five top matches, and up to eight where the window is tall enough to show them and activity without scrolling.
+On a computer, Home SHALL show its numbers, then top matches beside a profile card of the same height, then activity across the full width. It SHALL show five top matches, and up to eight where the window is tall enough to show them and activity without scrolling. Beside the profile, a match row SHALL be at least 96 pixels tall.
 
 #### Scenario: A computer window
 - **WHEN** an applicant with five matches opens Home in a page area 1280 pixels wide
@@ -197,3 +202,18 @@ Not Interested on a job card SHALL take the job off the Jobs page, search and th
 #### Scenario: Undo
 - **WHEN** the user presses Undo
 - **THEN** the job is back on the Jobs page
+
+### Requirement: A change in Settings is saved or discarded
+A switch or a pick in the website's Settings SHALL change nothing on the server until the user presses Save Changes. While one is unsaved, Settings SHALL show Save Changes and Discard. Closing Settings with unsaved changes SHALL ask whether to save them, with Save Changes, Discard and a way to keep editing. An action that asks for its own confirmation, such as Auto Apply's permission or Google sign-in, MAY act at once.
+
+#### Scenario: Discarding a switch
+- **WHEN** the user turns on New Matches and presses Discard
+- **THEN** the switch goes back and nothing was sent
+
+#### Scenario: Closing with a change
+- **WHEN** the user changes a switch and closes Settings
+- **THEN** "Save Your Changes?" shows, and Settings closes only after Save Changes or Discard
+
+#### Scenario: A save that fails
+- **WHEN** the user presses Save Changes and the server refuses
+- **THEN** Settings stays open, says why and keeps the change

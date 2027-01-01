@@ -169,6 +169,14 @@ Jobright's links are never opened.
   events, one set of sent answers. It cannot be undone, so it asks more than a link does: a place
   read on both sides, dates within 30 days, one posting that fits. An application in progress or
   queued waits, since the extension holds its job id, unless the other copy was already sent.
+- **An admin merges what the rules miss** (`services/merge_jobs.py`), from a person's report
+  (Report as Duplicate in a job's menu), in Admin > Duplicates, or on two rows picked in the
+  Tracker. The deleted copy keeps its row, closed, with `merged_into` naming the kept job: imports
+  and lists skip such a row, so a scrape never reopens it, and its link leads to the kept job
+  (`kept_job_by_link`, which follows a chain of merges). Unlike `join_copies` it can be undone for
+  90 days (`job_merges`, `job_merge_people`): Restore gives each person their own two applications
+  again and keeps anything they changed since. A merge waits while someone else is filling the
+  copy (an application started, or answers saved, in the last hour).
 - "Engineer" and "Engineer, New Grad" are one job only when both are known to be early
   career. A job with no level, or an experienced one, needs the same title.
 - CareerKernel drops every job after 14 days, open or not, so a job it stops naming closes
@@ -389,7 +397,7 @@ them; different filters combine with and. `location` (a place row, or a remote
 posting naming none), `work_style`, `experience` (`new_grad` also matches every
 internship), `job_type`, `role`, `custom_role` (a typed role matched in titles),
 `posted_within`, `min_pay`/`max_pay`/`pay_per`
-(compared as yearly US dollars), `start_term`, `visa`, `auto_apply`, `q` (search,
+(compared as yearly US dollars), `start_term`, `visa`, `auto_apply`, `ai_training`, `q` (search,
 `docs/search.md`), `limit`, `offset`.
 
 **The Jobs page shows only the last two weeks** (`in_window` in
@@ -401,6 +409,25 @@ Tracker, auto apply, one job's page) does not. `posted_within` takes 1 to 14
 days and only narrows it (the page offers 24 hours, 3 days, a week, 2 weeks).
 The board worker drops a posting its list dates before the window
 (`worker.read_board_listing`), so it is never described or imported.
+
+**AI training gigs are hidden unless `ai_training=true`** (Raymond's call, 2026-12-31:
+HireLoop is for full-time jobs and internships). These are paid tasks: AI trainer, AI
+tutor, rater and survey work. `backend/app/services/ai_training.py` tells them by title,
+or by company for Prolific, whose postings are all studies or AI training. They are left
+out of the list, the count, Best Match, Home, similar jobs, job alerts, followed
+companies' alerts and auto apply's matches. A job read by id (the Tracker, its own page)
+and a company's own page still show them.
+
+- `GIGS` always counts as a gig. `TASKS` counts only when the title names no builder
+  (`BUILDERS`), so "Software Engineer - AI Training" stays. Take new words from real
+  titles, and add each to `backend/tests/test_ai_training.py` beside a real job that
+  must stay.
+- Staff annotators ("Data Annotator" at Torc Robotics) and data collection jobs stay:
+  they are ordinary jobs with an employer.
+- The patterns run in Postgres and in Python's `re`. Never use `\b`: in Postgres it is a
+  backspace.
+- `JobFilters.hide_ai_training` is off by default, so a query that names its jobs by id
+  hides nothing. A new list of jobs must set it (`read_filters` does).
 
 **A filter hides postings that do not state that fact.** A salary range hides the
 roughly 40% that give no pay. That is deliberate: a posting cannot be shown as

@@ -35,9 +35,13 @@ test("a column on the board is selected and deleted", async ({ page, problems, a
   const column = board
     .locator("section")
     .filter({ has: page.locator("h2", { hasText: "Applied" }) });
-  const others = async () =>
-    (await account.mine("GET", "/applications")).filter((one) => one.stage !== "applied").length;
-  const kept = await others();
+  const stages = async () => {
+    const all = await account.mine("GET", "/applications");
+    return Object.groupBy(all, (one) =>
+      one.stage === "applied" || one.stage === "skipped" ? one.stage : "kept",
+    );
+  };
+  const before = await stages();
   await expect(column.locator("li").first()).toBeVisible();
   await column.getByRole("checkbox", { name: "Select All in Applied" }).click();
   await page.getByRole("toolbar").getByRole("button", { name: "Delete" }).click();
@@ -46,7 +50,10 @@ test("a column on the board is selected and deleted", async ({ page, problems, a
     .getByRole("button", { name: /^Delete/ })
     .click();
   await expect(column.locator("li")).toHaveCount(0);
-  expect(await others()).toBe(kept);
+  const after = await stages();
+  expect(after.applied ?? []).toEqual([]);
+  expect(after.kept.length).toBe(before.kept.length);
+  expect(after.skipped.map((one) => one.job.id)).toEqual(before.applied.map((one) => one.job.id));
   expect(problems).toEqual([]);
 });
 
@@ -659,5 +666,30 @@ test("What's New and Help open from the bar, and from the phone's menu", async (
   await page.getByRole("button", { name: "Open Menu" }).click();
   await page.getByRole("link", { name: "Help" }).click();
   await expect(page).toHaveURL(/\/help$/);
+  expect(problems).toEqual([]);
+});
+
+test("a newer resume says what it changed", async ({ page, problems, account, browser }) => {
+  const maker = await browser.newPage();
+  await maker.setContent(`<h1>Riley Tester</h1><p>riley@example.com | 631-555-0100</p>
+<h2>Education</h2><p><b>Stony Brook University</b> B.S. in Computer Science, Sep 2021 - May 2025</p>
+<h2>Experience</h2><p><b>Software Engineer</b>, Northwind Labs, Jun 2025 - Present</p>
+<ul><li>Built Python services on PostgreSQL</li><li>Cut deploy time by 95% with Docker</li></ul>
+<p><b>Teaching Assistant</b>, Stony Brook University, Sep 2024 - May 2025</p>
+<ul><li>Taught 40 students to write tests</li></ul>
+<h2>Skills</h2><p>Python, Kotlin, PostgreSQL, Docker, Terraform</p>`);
+  const newer = await maker.pdf();
+  await maker.close();
+  await signIn(page, account);
+  await page.goto("/resumes");
+  await page.locator("input[type=file]").first().setInputFiles(pdf("Riley Tester 2027.pdf", newer));
+  const dialog = page.getByRole("dialog", { name: "What Changed in Your Experiences" });
+  await expect(dialog).toBeVisible({ timeout: 60_000 });
+  await expect(dialog).toContainText("Cut deploy time by 80% with Docker");
+  await expect(dialog).toContainText("Cut deploy time by 95% with Docker");
+  await expect(dialog).toContainText("Terraform");
+  await expect(dialog.getByRole("heading", { name: /^Removed/ })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toHaveCount(0);
   expect(problems).toEqual([]);
 });

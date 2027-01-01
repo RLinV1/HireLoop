@@ -565,6 +565,7 @@ export function JobFilters({
         locations={locations}
         facets={facets}
         sorted={sort != null}
+        gigsHidden={!pathname.startsWith("/companies/")}
         onApply={apply}
       />
     </>

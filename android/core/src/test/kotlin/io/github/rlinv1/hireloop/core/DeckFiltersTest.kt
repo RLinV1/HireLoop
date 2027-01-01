@@ -13,7 +13,7 @@ class DeckFiltersTest {
         assertEquals(
             listOf(
                 "Location", "Role", "Other Roles", "Job Type", "Workplace", "Experience Level",
-                "Job Site", "Salary", "Start Date", "Visa",
+                "Job Site", "Salary", "Start Date", "Visa", "AI Training Gigs",
             ),
             list.deckFilters.map { it.title },
         )

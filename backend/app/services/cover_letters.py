@@ -41,6 +41,10 @@ def _defused(text: str) -> str:
 
 # Uploaded files one applicant keeps; typed, written and Claude's letters are not counted.
 MAX_UPLOADS = 20
+# Letters typed or pasted (POST /letters): each holds up to 10,000 characters, so one
+# account in a loop could otherwise fill the table. Far past what anyone keeps.
+MAX_OWN = 200
+NAME_MAX = 200
 # The posting text the model reads, and the letter it is asked to start from.
 BASE_LIMIT = 6_000
 # The local letter's body, in words: a full page, as career offices' templates

@@ -68,6 +68,7 @@ POST   /applicants/{id}/bank/import              ImportRequest -> ImportResponse
        ADR 0007) and writes it into the bank with `import_upload`, as upload
        does: the reading replaces the entries and skills the upload owns
        (ADR 0005). Answers what it wrote (`entries_added`, `skills_added`),
+       what changed (`changes`),
        who read it (`read_by`, "model" or "parser") and `uses_left`. A model
        reading counts one parsing use (cap 1, 10% of the pool), committed
        with the bank writes, as is its row in the reading log (KAN-898); a
@@ -489,6 +490,7 @@ async def import_resume(
         found=len(reading.entries) + len(reading.skills),
         entries_added=imported.entries_added,
         skills_added=imported.skills_added,
+        changes=imported.changes,
         read_by=reading.read_by,
         read_model=reading.model if reading.read_by == "model" else None,
         read_reason=reading.reason,

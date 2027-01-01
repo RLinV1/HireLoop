@@ -89,7 +89,13 @@ export function PersonalDetails({
   const changedNames = NAME_FIELDS.filter(({ key }) => names[key].trim() !== savedNames[key]);
   const headlineChanged = (headline.trim() || null) !== (saved.headline || null);
   const changed = changedNames.length > 0 || headlineChanged;
-  useUnsavedChanges(changed);
+  useUnsavedChanges(changed, { save, reset });
+
+  function reset() {
+    setNames(namesOf(saved));
+    setHeadline(saved.headline ?? "");
+    setError(null);
+  }
 
   async function pickPhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -170,9 +176,15 @@ export function PersonalDetails({
     router.refresh();
   }
 
-  async function save(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (!changed || saving) return;
+    if (changed && !saving) void save();
+  }
+
+  async function save(): Promise<string | null> {
+    if (!names.first_name.trim() || !names.last_name.trim()) {
+      return "Add your first and last name to save.";
+    }
     setError(null);
     setSaving(true);
     try {
@@ -184,16 +196,19 @@ export function PersonalDetails({
       if (headlineChanged) fields.headline = headline.trim() || null;
       const { profile: updated, error: saveError } = await updateProfile(fields);
       if (saveError || !updated) {
-        setError(saveError ?? "Something went wrong. Please try again.");
-        return;
+        const text = saveError ?? "Something went wrong. Please try again.";
+        setError(text);
+        return text;
       }
       setSaved(updated);
       setNames(namesOf(updated));
       setHeadline(updated.headline ?? "");
       toast.show({ message: "Your details are saved." });
       router.refresh();
+      return null;
     } catch {
       setError("Could not reach the server.");
+      return "Could not reach the server.";
     } finally {
       setSaving(false);
     }
@@ -245,7 +260,7 @@ export function PersonalDetails({
         />
       </div>
 
-      <form onSubmit={save} className="flex flex-col gap-4">
+      <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="grid grid-cols-1 gap-4 @xl/main:grid-cols-3">
           {NAME_FIELDS.map(({ key, id, label, autoComplete }) => (
             <TextField
@@ -287,15 +302,7 @@ export function PersonalDetails({
               {saving ? "Saving…" : "Save"}
             </Button>
             {changed && !saving && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setNames(namesOf(saved));
-                  setHeadline(saved.headline ?? "");
-                  setError(null);
-                }}
-              >
+              <Button type="button" variant="secondary" onClick={reset}>
                 Discard
               </Button>
             )}

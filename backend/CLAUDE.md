@@ -212,6 +212,11 @@ Layers, from the outside in. Keep them apart.
   `CLOSED_REPORTS` (2) different students have said so
   (`auto_apply/queries.py`, `close_posting`). Before this, any student with
   the job queued could hide it from every Jobs page.
+- **A posting with `merged_into` was deleted as a duplicate by an admin.** Nothing may
+  reopen, re-import or list it: a new writer of `job_postings` filters it out, and a lookup by
+  link goes through `kept_job_by_link` (`queries/applications.py`). A new table that hangs on an
+  application or names a job for a person joins `services/merge_jobs.py` as well as
+  `same_application.py`, or Restore leaves its rows on the kept job.
 - **Identity fields load through `services/identity.py`.** A resume header
   prints them as display; they never become model input there.
 - **No identity data reaches a model.** Prompts get placeholders. Tests
@@ -523,6 +528,8 @@ A Jobright job its company's board lists moves to the employer's link and
 becomes the board's: `run_cycle(seen=...)` hands `refresh_lists` what the boards
 listed this round, since no table keeps a dropped title, and only for a company
 whose boards were all read (one unread board could hold the real posting).
+A posting that names another town never fits (`Places.other_town`): the resolver
+knows only the state of a small town, so Roma, TX once agreed with Port Lavaca, TX.
 Stored jobs move sooner: `_writer` calls `link_employers` after each batch, on its own
 connection, so it never races a board import. Only a list read whole
 closes its own jobs; `import_feed`'s close step never touches a job with a

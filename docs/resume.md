@@ -105,6 +105,17 @@ Awards included.
 - **Each upload creates a new row.** The default resume is a pointer on
   `applicant_profiles`, not a flag on `resumes`.
 
+## Document names
+
+A new document never takes a name another document of the same user has:
+`Resume.pdf`, then `Resume_2.pdf`, `Resume_3.pdf`. One rule
+(`backend/app/services/document_names.py`, `free_name`) covers uploaded,
+generated, tailored and copied resumes, cover letters and the transcript, and
+compares names across all of them, ignoring case. It takes the applicant's lock
+before it reads the names, so uploads sent at once never share one: call it
+last, after a model call. Only one or two digits count as a number, so
+`Resume_2026` becomes `Resume_2026_2`. Rename takes the name as typed.
+
 ## Built resumes
 
 A built resume is a choice over the bank, never a copy of it (ADR 0001):
@@ -130,7 +141,8 @@ applicant_profiles
   at most one tailored resume per user. Deleting the posting deletes its
   tailored resume. Sent resumes keep their own record.
 - **A name and a last-edited time.** An unnamed resume is "Resume #N", one past
-  the highest number the user's resumes carry. `updated_at` is the resume's last
+  the highest number the user's resumes carry. A name in use gets a number
+  ("Document names" above). `updated_at` is the resume's last
   edit (its choices or name). A write to a choice row does not touch the
   resume's own row, so the service marks it (`touch`). A fix in the bank does not
   count as an edit to one resume.

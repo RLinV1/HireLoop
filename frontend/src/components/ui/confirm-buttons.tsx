@@ -64,7 +64,7 @@ export function ConfirmButtons({
   className?: string;
 }) {
   return (
-    <div className={cn("flex shrink-0 justify-end gap-2", className)}>
+    <div className={cn("flex shrink-0 justify-end", size === "sm" ? "gap-2" : "gap-3", className)}>
       <Button ref={keepRef} size={size} variant="secondary" onClick={onKeep} disabled={busy}>
         {keep}
       </Button>

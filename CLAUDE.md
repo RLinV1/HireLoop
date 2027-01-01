@@ -87,9 +87,10 @@ Python tooling.
   question's empty box gets a small **Autofill with HireLoop AI** button in
   its top right corner, and a note under it. One real press drafts that one
   answer into the box for the user to edit (`GET /autofill/ai` picks the
-  writer). The other exception is the **Application Submitted** pop-up: once the
-  server has recorded a submit, it opens over the page until the person closes
-  it or the tab closes (Raymond asked for it, 2026-12-30; `saySubmitted` in
+  writer). The other exception is the **Application Submitted** pop-up: as soon as
+  the page confirms a submit, it opens over the page until the person closes
+  it or the tab closes, and says whether the server recorded it (Raymond asked
+  for it, 2026-12-30, and for it at once, 2026-12-31; `saySubmitted` in
   `background.js`). Keep its shadow root closed: its words would otherwise read
   as the page's own confirmation. A box with text never gets one, nor do cover letter fields or
   questions that check for a bot. With **Answer Written Questions

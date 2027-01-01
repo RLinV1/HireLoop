@@ -972,3 +972,26 @@ async def test_replies_are_empty_until_a_job_is_applied_to(student, database):
     assert (await client.post(f"/jobs/{job}/saved")).status_code == 200
 
     assert (await client.get(f"/applicants/{me}/resume-replies")).json() == {"rows": []}
+
+
+async def test_an_accept_and_a_dismiss_sent_at_once_decide_it_once(student, database):
+    """Fault (2026-12-31 audit): the event was read without a lock, so both could see it proposed."""
+    import asyncio
+
+    client, me = student
+    job = await _applied(client, database)
+    event = await _propose(database, me, job)
+    answers = await asyncio.gather(
+        client.post(f"/applicants/{me}/events/{event}/accept"),
+        client.post(f"/applicants/{me}/events/{event}/dismiss"),
+    )
+    codes = sorted(res.status_code for res in answers)
+    assert codes[1] == 409 and codes[0] in (200, 204), codes
+
+
+@pytest.mark.parametrize("field", ["title", "note"])
+async def test_a_nul_byte_in_an_event_is_a_422_not_a_500(student, database, field):
+    client, me = student
+    job = await _applied(client, database)
+    body = {**INTERVIEW, field: "a\u0000b"}
+    assert (await client.post(f"/applicants/{me}/applications/{job}/events", json=body)).status_code == 422

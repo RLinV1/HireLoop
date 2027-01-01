@@ -51,9 +51,17 @@ export function PreferencesForm({
     answers.roles.length + answers.customRoles.length > 0 &&
     answers.jobTypes.length > 0 &&
     answers.workStyles.length > 0;
-  useUnsavedChanges(changed);
+  useUnsavedChanges(changed, { save, reset });
 
-  async function save() {
+  function reset() {
+    setAnswers(saved);
+    setHidden(savedHidden);
+    setError(null);
+  }
+
+  async function save(): Promise<string | null> {
+    if (!complete) return "Pick a role, a job type and a workplace to save.";
+    if (siteError) return siteError;
     setError(null);
     setSaving(true);
     try {
@@ -61,14 +69,16 @@ export function PreferencesForm({
       const { error: saveError } = await savePreferences(next, hidden);
       if (saveError) {
         setError(saveError);
-        return;
+        return saveError;
       }
       setSaved(next);
       setAnswers(next);
       setSavedHidden(hidden);
       toast.show({ message: "Your job preferences are saved." });
+      return null;
     } catch {
       setError("Could not reach the server.");
+      return "Could not reach the server.";
     } finally {
       setSaving(false);
     }
@@ -126,14 +136,7 @@ export function PreferencesForm({
             {saving ? "Saving…" : "Save"}
           </Button>
           {changed && !saving && (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setAnswers(saved);
-                setHidden(savedHidden);
-                setError(null);
-              }}
-            >
+            <Button variant="secondary" onClick={reset}>
               Discard
             </Button>
           )}

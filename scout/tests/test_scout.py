@@ -833,3 +833,53 @@ def test_sampling_is_sent_only_to_an_endpoint_that_sets_it():
     ask_json(model)
     reply(collect(model, "hello"))
     assert [(b["temperature"], b["presence_penalty"]) for b in sent] == [(0.2, 1.5), (0.2, 1.5)]
+
+
+class _DropsMidStream(httpx.AsyncByteStream):
+    """A stream that sends `pieces`, then loses its connection."""
+
+    def __init__(self, pieces: list[str]):
+        self.pieces = pieces
+
+    async def __aiter__(self):
+        for piece in self.pieces:
+            chunk = {"choices": [{"index": 0, "delta": {"content": piece}}]}
+            yield f"data: {json.dumps(chunk)}\n\n".encode()
+        raise httpx.RemoteProtocolError("peer closed connection")
+
+
+def _dropping(pieces: list[str]):
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, stream=_DropsMidStream(pieces), headers={"content-type": "text/event-stream"}
+        )
+
+    model = LLM([Endpoint("http://only.test/v1", "m")])
+    model._endpoints = [
+        (
+            endpoint,
+            AsyncOpenAI(
+                base_url=endpoint.base_url,
+                api_key="k",
+                max_retries=0,
+                http_client=httpx.AsyncClient(transport=httpx.MockTransport(answer)),
+            ),
+        )
+        for endpoint, _ in model._endpoints
+    ]
+    return model
+
+
+def test_a_connection_lost_mid_reply_is_cut_off_not_a_crash():
+    """The SDK turns a connection lost mid-stream into APIConnectionError, so
+    stream() ends the reply with CUT_OFF. Kept as a test: the 2026-12-31 audit
+    expected httpx's own error to escape, which would answer 500."""
+    events = collect(_dropping(["Half a"]), "hello")
+    assert reply(events) == "Half a"
+    assert events[-1] == ErrorEvent(message=llm_module.CUT_OFF)
+
+
+def test_a_connection_lost_before_any_text_says_offline():
+    events = collect(_dropping([]), "hello")
+    assert reply(events) == ""
+    assert isinstance(events[-1], ErrorEvent)

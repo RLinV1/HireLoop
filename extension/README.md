@@ -150,7 +150,7 @@ nothing on a Chrome Web Store install.
 | `GET /autofill/resumes`, `GET /autofill/resumes/{kind}/{id}/file` | Your resumes, the one this page's form gets (tailored for this job, else starred), and its file, for the form and for **View**. A built resume comes as a PDF. |
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
 | `GET /applicants/{id}/applications/next`, `PUT .../{job_id}/fill`, `POST .../{job_id}/finish` | Auto Apply's queue: the next jobs to open, each tab's fill state, and how a run ended (`src/queue.js`). |
-| `GET /applicants/{id}/gmail`, `GET`/`PATCH /applicants/{id}/profile` | Email Notifications in Settings: whether the emails are connected, from which address, and whether any kind is on. The profile is read only when your server sends the emails itself, and changed only by **Turn On Emails**, which sets the three email switches. The panel gets only what the card shows. |
+| `PATCH /applicants/{id}/gmail` | **Fill Verification Codes From Gmail** in Settings, sent only when you change it. Your server answers 404 or 409 when Google has to ask you first, and the panel then opens your HireLoop website for that. |
 | `POST /applicants/{id}/gmail/notify` | Asks your server to email you from your own Gmail about a tab that needs you or failed. Quietly not sent when Gmail is not connected or past `GMAIL_NOTICE_DAILY_CAP`. |
 | `POST /applicants/{id}/gmail/code` | Asks your server to look in your Gmail once for the verification code, or on an envelope press the verification link, of the page at an address (see "Verification codes from Gmail"). 409 while the switch is off. |
 | `POST /site-accounts/typed` | The email and password you typed on a Create Account form yourself, sent when you press its button. |
@@ -212,10 +212,11 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    field that still needs an answer, in page order (change the key at
    `chrome://extensions/shortcuts`).
    Answers that apply to one site only are in HireLoop, on My Profile >
-   Application Answers > **By Site**. Workday has two, both on until you pick
-   No: answer No to "Have you worked here before?" and fill in your skills. An
-   answer saved there wins over the switch an older version of the extension
-   kept in this panel. Each answer to a question has an **Edit** link in the
+   Application Answers > **By Site**. Workday has two. "Have you worked here
+   before?" is left for you, under **Needs you**, until you pick **Answer No**
+   there, and always when the company is in your experience. Your skills are
+   filled in until you pick No; a skills switch turned off in an older version
+   of this panel still counts until you save an answer. Each answer to a question has an **Edit** link in the
    panel that opens the place in HireLoop where you change it. A field marked
    red turns green as soon as you answer it.
    With the panel closed, the toolbar icon shows how many fields and written
@@ -503,6 +504,12 @@ page:
 A box you typed in, or a list, radio button, checkbox or Yes/No button you
 chose while a fill was running, is left as you set it.
 
+A radio or checkbox question counts as required when its question, or the
+element around it, carries a star (one hidden from screen readers too) or
+`aria-required` (`requiredGroup` in `src/content/scan.js`). Without that,
+Workday's required Yes/No questions were listed under **Optional fields left
+blank**. The search stops at another question's box, so its star never counts.
+
 Filling a tab yourself (**Fill**) never moves it to another page.
 
 Workday's sign-in page (`/login?redirect=...`) counts as the job page it leads
@@ -515,10 +522,12 @@ extension doesn't add its own for a queue job). The tab closes by itself two
 seconds later, and its window with it when it is the only tab there, unless
 your server didn't record the submit or you went to another site in it. Any
 other tab in the **HireLoop** tab group closes the same way after its submit,
-such as one a job's Apply link opened there. A tab outside the group stays. Once
-your server has it, an **Application Submitted** pop-up names the job and links
-to it in your Tracker, on a form you filled yourself too (`saySubmitted` in
-`src/background.js`). It follows
+such as one a job's Apply link opened there. A tab outside the group stays. As soon as
+the page confirms your submit, an **Application Submitted** pop-up names the job,
+on a form you filled yourself too (`saySubmitted` in `src/background.js`). It
+says when your server has it and then links to it in your Tracker, or says it
+couldn't be saved. If the site moves to another of its pages within a minute, it
+opens there again unless you closed it. It follows
 the panel's Appearance setting. Done, Esc or a press outside it closes it. A
 queue tab is never set to In Progress, but its answers are saved as you type and at your own submit, as above. A tab you close without
 submitting shows as **Tab Closed** on the Auto Apply page; Remove there
@@ -643,18 +652,6 @@ Routes (`backend/app/routers/site_accounts.py`):
 | `POST /site-accounts/sign-in` | the site's saved accounts, for its Sign In form |
 | `GET /site-accounts`, `POST /site-accounts`, `GET /site-accounts/{id}/password`, `PATCH`, `DELETE` | the Password Manager's list, Add, Show, Change and Remove |
 
-## Email notifications
-
-**Email Notifications** in the panel's Settings shows whether HireLoop can email
-you, and from which address. When your server sends the emails itself, **Turn On
-Emails** turns on all three kinds in the panel. **Connect Gmail** opens Settings >
-Notifications on your HireLoop website in a small window, where you connect, and
-**Manage** opens it in a tab. Never add an app password box here or call
-the Google sign-in route from the extension: the sign-in is checked against the
-website's session (`../docs/gmail-notifications.md`). The card reads the state
-again when you open Settings or come back to the panel, and every 5 seconds
-while Settings is open, so a switch turned on in the website beside it shows.
-
 ## Verification codes from Gmail
 
 Some sites email you a code while you create an account. HireLoop can fill it
@@ -682,6 +679,14 @@ Your server reads Gmail for a code at two times only:
 
 The extension learns the switch from `gmail_codes` in `GET /autofill/me`: `on`,
 `off`, or null when the server does not offer it. That read never checks Gmail.
+
+The panel's Settings has the same switch. Turning it on opens
+`/settings/notifications?turn_on=codes` on your HireLoop website in a small
+window, which goes straight to Google. The box is on once you agree. Turning it
+off saves in the panel. While Settings is open the panel reads the switch
+every 5 seconds, so a change on the website shows. Never call the Google sign-in
+route from the extension: the sign-in is checked against the website's session
+(`../docs/gmail-notifications.md`).
 
 A code is typed only when its email's sender matches the page: the site's own
 domain, or its hiring system's. The envelope also accepts a sender from any
@@ -853,8 +858,8 @@ storage. The code box finder is `src/content/code.js`, the wait is
   computer to check a real one (below). On Workday, "How did you hear about
   us" gets your saved answer when Workday's search has it (on Adobe's
   Workday, Enter lists LinkedIn twice; the first is picked, 2026-12-12);
-  "previously worked here" is left for you, and so are
-  felony, relatives, earlier employment, confidentiality and salary range
+  "previously worked here" is left for you unless you picked **Answer No**
+  (above), and so are felony, relatives, earlier employment, confidentiality and salary range
   questions. "18 or older" is Yes when you saved no answer, to check, and
   "16 or older" (14 and 15 too) is always Yes.
   Sponsorship asked as "I do not need any sponsorship" is answered from your

@@ -38,8 +38,9 @@ test("the panel's own facets count too", () => {
       startTerms: ["summer-2027"],
       visa: "sponsors",
       autoApply: true,
+      aiTraining: true,
     }),
-    4,
+    5,
   );
 });
 
@@ -145,6 +146,7 @@ test("a saved search brings back the same filters", () => {
     payPer: "hour" as const,
     postedWithin: 7,
     autoApply: true,
+    aiTraining: true,
   };
   const kept = filtersQuery(filters).slice(1);
   assert.deepEqual(readFilters(queryParams(kept)), filters);

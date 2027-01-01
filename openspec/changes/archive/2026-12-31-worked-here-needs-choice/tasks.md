@@ -1,0 +1,4 @@
+- [x] Failing tests: no choice, both choices, a company in experience, Auto Apply
+- [x] Leave the question for the user in the extension without a saved Answer No
+- [x] Reword the choices and show the skills default on My Profile
+- [x] README, spec and session note

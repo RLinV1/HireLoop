@@ -69,6 +69,7 @@ async def similar_jobs(db: AsyncSession, job_id: uuid.UUID, applicant_id: uuid.U
         tracked_by=applicant_id,
         hidden_sites=await fetch_hidden_sites(db, applicant_id) if applicant_id else (),
         hidden_companies=await fetch_hidden_companies(db, applicant_id) if applicant_id else (),
+        hide_ai_training=True,
     )
     roles = select(Job_Role_Tag.role_slug).where(Job_Role_Tag.job_id == job_id)
     same_role = Job_Post.id.in_(select(Job_Role_Tag.job_id).where(Job_Role_Tag.role_slug.in_(roles)))

@@ -41,6 +41,9 @@ file says what is built and what is planned. Code: `backend/app/routers/cover_le
 
 ## Built: the cover-letter library
 
+A new letter whose name another document of the user has is numbered
+(`resume.md`, "Document names").
+
 The backend part is built (migration `d5a8f2c1e703`, table `cover_letters`).
 The frontend and extension parts are built against the contract below.
 
@@ -58,7 +61,10 @@ The frontend and extension parts are built against the contract below.
   file in the `Resume` bucket under `<applicant_id>/cover-letters/<uuid><ext>`
   (so Delete Account removes it). The same text twice is 409 (`text_hash`, the
   resume rule; a PDF with no text layer is matched by file hash). At most 20
-  uploads (409); typed, written and Claude's letters do not count.
+  uploads (409); typed, written and Claude's letters do not count. Typed or
+  pasted letters (`POST .../letters`) stop at 200 (`MAX_OWN`, 409). Both caps
+  take the applicant's lock before they count (`queries/applicant_lock.py`),
+  so requests sent at once can't pass them.
 - **Write a Cover Letter's job list.** "A Saved Job" lists every posting the
   user saved or applied to, open ones first and closed ones marked
   "(closed)": the API still writes from a tracked closed posting. The list is

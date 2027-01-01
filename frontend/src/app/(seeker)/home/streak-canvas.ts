@@ -29,7 +29,7 @@ import {
  * bars rise (or settle) in a wave from the oldest week to the newest.
  *
  * Colours are HireLoop's tokens, read off the section once at mount: empty days
- * in --color-border-subtle, the four levels in --color-streak-1..4, labels in
+ * in --color-streak-0, the four levels in --color-streak-1..4, labels in
  * --color-ink-meta, outlines in --color-ink. HireLoop has one light theme, so
  * nothing watches for a theme change.
  */
@@ -79,7 +79,7 @@ export const MORPH_MS = 1300;
 
 /** Empty, then levels 1–4. */
 const RAMP = [
-  "--color-border-subtle",
+  "--color-streak-0",
   "--color-streak-1",
   "--color-streak-2",
   "--color-streak-3",

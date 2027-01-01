@@ -311,10 +311,12 @@ class NoApplication(Exception):
 async def _proposed(
     db: AsyncSession, applicant_id: uuid.UUID, event_id: uuid.UUID
 ) -> Application_Event | None:
+    # Locked until the commit: an accept and a dismiss sent at once (or two
+    # accepts naming different jobs) would otherwise both see it proposed.
     event = await db.scalar(
         select(Application_Event).where(
             Application_Event.id == event_id, Application_Event.applicant_id == applicant_id
-        )
+        ).with_for_update()
     )
     if event is not None and event.status != application_event_status.proposed:
         raise NotProposed

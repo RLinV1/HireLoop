@@ -31,13 +31,20 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
   a repeated form or query field a most (`Query([], max_length=N)`, or a check
   in the body for a `Form` list). Keep an upload's name with
   `stored_files.upload_name`: no folder path, no control characters, at most
-  255 characters. A resume's facts are never client-supplied: the upload is
+  255 characters. A new document's name goes through
+  `document_names.free_name`, which numbers one the applicant already has
+  (`docs/resume.md`, "Document names"). A resume's facts are never client-supplied: the upload is
   read on the server.
 - **A cap counted before an insert takes a lock first.** Count-then-insert
   lets requests sent at once all see room (8 of 8 passed a cap of 3 in
   `test_requests_sent_at_once_never_pass_the_open_cap`). Take
-  `pg_advisory_xact_lock` on a key from the owner's id before counting, as
-  `claude_requests.create_request` does; it ends with the commit.
+  `pg_advisory_xact_lock` on a key from the owner's id before counting, with
+  `queries/applicant_lock.py` (`lock_applicant`), as
+  `claude_requests.create_request` and the cover-letter routes do; it ends
+  with the commit. Every cap on one applicant's rows takes that one lock, so
+  a letter's Claude request and the extension's own are counted in turn.
+- **A text field that reaches Postgres refuses a NUL byte** (`pattern=r"^[^\x00]*$"`
+  or a validator that drops it): Postgres text takes none, and one gives a 500.
 - **Clean up on failure.** If the commit fails after a Storage upload, delete
   the orphaned file before returning the error.
 - **Storage buckets** are made by the Compose `supabase-buckets` service, not
@@ -55,7 +62,10 @@ shapes. Keep it current when a route changes. Loads on top of `../../CLAUDE.md`.
   a write past one answers 429. A route that sends something outside the stack
   for the extension takes one too: `POST /applicants/{id}/gmail/notify` stops at
   `GMAIL_NOTICE_DAILY_CAP` (100) and answers `{"sent": false}`, like its other
-  quiet refusals. `POST /applicants/{id}/gmail/test` stops at
+  quiet refusals. The emails `finish` and `fill` send from the user's own
+  Gmail take from the same cap (`gmail.notify`), and `finish failed` emails
+  only on a move into needs_you: before, a loop on either route sent without
+  limit from the user's Gmail. `POST /applicants/{id}/gmail/test` stops at
   `GMAIL_TEST_DAILY_CAP` (10) with a 429 the Settings page shows as is.
   `POST /applicants/{id}/gmail/code` reads the user's Gmail, so it stops at 120
   checks in 10 minutes per applicant (in process, 429 with `Retry-After`).

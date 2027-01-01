@@ -12,6 +12,7 @@ test("company and title from job system addresses", () => {
     { company: "Acme Corp", title: "Backend Intern", system: "Lever" });
   assert.equal(guessJob({ url: "https://initech.wd5.myworkdayjobs.com/en-US/careers/job/x" }).company, "Initech");
   assert.equal(guessJob({ url: "https://jobs.ashbyhq.com/globex/123" }).company, "Globex");
+  assert.equal(guessJob({ url: "https://initech.wd5.myworkdayjobs.com/en-US/careers/job/x", ogTitle: "Engineer (Identity &amp; Risk)" }).title, "Engineer (Identity & Risk)");
   assert.equal(guessJob({ url: "https://careers.initech.com/apply", siteName: "Initech Inc." }).company, "Initech Inc.");
   assert.equal(titleFrom("Apply - Backend Intern - Initech Careers", "Initech"), "Backend Intern");
 });
