@@ -371,9 +371,10 @@ of its files. When you learn something the hard way, write it into the nearest
   (plus `perf` and `revert`) reach the changelog. Squash-merge: a merge commit
   lists the change a second time, which the Release workflow then has to
   remove (`docs/releases.md`, "Each change listed once"). Merged changes collect in one
-  release pull request that the Release workflow merges and releases every
-  Monday (one version per week, not per update); never merge or edit it by
-  hand. Never edit a `version` field or `CHANGELOG.md` by hand.
+  release pull request. The Release workflow checks it every Monday and releases
+  it only when Raymond runs the workflow by hand (Raymond's call, 2027-01-01); never
+  merge or edit it, and never run that workflow unless he asks for that
+  release. Never edit a `version` field or `CHANGELOG.md` by hand.
 - **A `feat` or `fix` pull request's description has a `What's New: <title>. <detail>` line**
   for users, in plain English, at most 240 characters, or `What's New: none`.
   The Versions check fails without it, and the app's What's New panel shows it

@@ -18,23 +18,29 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
    release pull request on their own.
 3. **Releases are grouped, once a week** (Raymond, 2026-12-12: "small updates
    shouldn't be a whole new version"; this replaces the one-version-per-update
-   rule of 2026-12-11). Every Monday at 15:00 UTC the same workflow merges the
-   release pull request, then tags `vX.Y.Z`, makes the GitHub Release with the
-   same notes, and attaches `hireloop-extension-X.Y.Z.zip` and the desktop app's installers. Before the merge
-   it approves and waits for the release pull request's own checks (below),
-   which takes about 16 minutes. With no release
-   pull request open, the weekly run does nothing. The merge uses the
+   rule of 2026-12-11). Every Monday at 15:00 UTC the same workflow approves
+   and waits for the release pull request's own checks (below), which takes
+   about 16 minutes, then stops. It never merges. With no release pull request
+   open, the weekly run does nothing.
+4. **Raymond approves each release** (Raymond's call, 2027-01-01; before that the
+   weekly run merged by itself). To approve, run the Release workflow from the
+   Actions tab (Run workflow on `main`), on any day. It runs the checks if they
+   have not passed on the newest commit, merges the release pull request, tags
+   `vX.Y.Z`, makes the GitHub Release with the same notes, and attaches
+   `hireloop-extension-X.Y.Z.zip` and the desktop app's installers. Until then
+   the release pull request stays open and keeps collecting changes. The merge uses the
    workflow's own token, so it starts no new run; the workflow's second
    Release Please step makes the release. It merges only a pull request from
    this repository whose branch starts `release-please--branches--main` and
    whose author is `github-actions[bot]`, at the head it checked. If Release
    Please ever runs with another token (a personal token or an app), update
-   that check in `release.yml`, or the weekly merge quietly does nothing.
-4. **To release early**, run the Release workflow from the Actions tab (Run
-   workflow on `main`): it does what the weekly run does. Raymond may also
-   merge the release pull request himself once its required checks have run
-   (approve its waiting runs first); the push run that follows makes the
-   release. Coding agents never merge or edit a release pull request.
+   that check in `release.yml`, or the run quietly does nothing.
+5. Raymond may also merge the release pull request himself once its required
+   checks have passed on its newest commit; the push run that follows makes
+   the release. A merge to `main` after the weekly run gives the pull request a
+   new commit with no checks, so then run the workflow instead. Coding agents
+   never merge or edit a release pull request, and never run the Release
+   workflow unless Raymond asks for that release.
 
 ## The Android app
 
