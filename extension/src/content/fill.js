@@ -819,7 +819,8 @@
       const own = options.textFor(key, facts, d);
       const now = String(d.el.value ?? d.el.textContent).trim();
       if (!own || !now || (d.kind === "number" && !/^-?\d+(\.\d+)?$/.test(own))) return "";
-      return sameAnswer(key, own, now) ? "" : now;
+      const recased = own !== now && key !== "email" && !/_url$/.test(key) && own.toLowerCase() === now.toLowerCase();
+      return sameAnswer(key, own, now) && !recased ? "" : now;
     }
     if (d.kind === "combobox" && d.el.classList.contains("cx-select-input") && ADDRESS_LISTS.has(key)) {
       const now = d.el.value.trim();

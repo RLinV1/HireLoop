@@ -342,7 +342,11 @@ button[aria-haspopup]{text-align:left;min-width:220px}
       var q = input.value;
       if (f.remote && W.search.blank) show([], false, true);
       if (f.remote && W.search.early) show([], false);
-      setTimeout(function () { show(search(q), false); }, f.remote ? W.search.delay + W.search.blank : 0);   // the remote search answers a moment later
+      setTimeout(function () {
+        var hits = search(q);
+        if (W.search.auto && !f.multi && hits.length) { closePopups(); choose(hits[0]); return; }
+        show(hits, false);
+      }, f.remote ? W.search.delay + W.search.blank : 0);   // the remote search answers a moment later
     });
     box.appendChild(pills);
     box.appendChild(input);

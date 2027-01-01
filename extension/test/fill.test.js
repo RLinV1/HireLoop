@@ -178,6 +178,16 @@ test("generic form: selects, dates, groups; unknowns, others' contacts and fille
   assert.equal(status["Describe a time you solved a hard technical problem."], "question");
 });
 
+test("a site's answer in other capitals is replaced by the saved one", async () => {
+  const filled = async (city, email) => {
+    const { document } = new (require("jsdom").JSDOM)(`<form><label for="c">City*</label><input id="c" required value="${city}"><label for="e">Email*</label><input id="e" type="email" required value="${email}"></form>`, { pretendToBeVisual: true }).window;
+    const results = await fillAll(scan(document), { city: "Brooklyn", email: "sam@example.com" }, quick);
+    return [document.getElementById("c").value, results[0].status, document.getElementById("e").value, results[1].status];
+  };
+  assert.deepEqual(await filled("BROOKLYN", "Sam@Example.com"), ["Brooklyn", "review", "Sam@Example.com", "kept"]);
+  assert.deepEqual(await filled("Brooklyn", "sam@example.com"), ["Brooklyn", "kept", "sam@example.com", "kept"]);
+});
+
 test("a second run changes nothing already filled", async () => {
   const dom = load("generic.html");
   const doc = dom.window.document;

@@ -1,0 +1,5 @@
+- [x] Failing tests: other capitals, an answer saved a moment ago, a search Workday answers by picking
+- [x] Read the saved answers on each press of Fill
+- [x] Replace a site's answer that differs only in capitals
+- [x] Stop waiting once Workday has picked
+- [x] README, spec and session note
