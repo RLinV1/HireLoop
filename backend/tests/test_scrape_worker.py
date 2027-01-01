@@ -1249,9 +1249,9 @@ def test_an_old_posting_is_kept_where_an_edit_would_make_it_new(monkeypatch, ats
     assert len(worker.read_board_listing(providers.Board(ats, "acme", "Acme"))[1]) == kept
 
 
-async def test_a_cycle_hands_back_all_a_jobright_companys_boards_listed(database, boards_csv, monkeypatch):
+async def test_a_cycle_hands_back_all_a_list_companys_boards_listed(database, boards_csv, monkeypatch):
     """Titles the early-career filter drops too, and only for a company with an
-    open Jobright job: the list step finds employer links in them. A company with
+    open list job: the list step finds employer links in them. A company with
     one board unread this round is left out: another posting could fit there."""
     from workit_scraper.board_read import BoardRead, ReadStatus
 
@@ -1280,7 +1280,7 @@ async def test_a_cycle_hands_back_all_a_jobright_companys_boards_listed(database
         await import_feed(conn, [JobListing(
             id=url, title="Software Engineer (Starship)", company="Acme, Inc.", apply_url=url,
             experience_level="new_grad", work_style=None, location=None, posted_at=None,
-            logo_url=None, source="jobright",
+            logo_url=None, source="simplify",
         )], close_missing=False)
     await worker.run_cycle(get_engine(), full=True, seen=seen)
     assert list(seen) == ["acme"] and seen["acme"].windowed is False

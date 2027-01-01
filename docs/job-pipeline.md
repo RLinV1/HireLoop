@@ -158,7 +158,23 @@ Jobright's links are never opened.
 - Links switch during the round, not at its end: once a company's boards are all stored,
   `link_employers` moves its stored Jobright jobs and commits (`jobs_linked` in the "Round
   done" log line). A deploy restarts the round, and on 2026-12-30 three deploys in half an
-  hour kept every link waiting. A posting another row holds is left to `refresh_lists`.
+  hour kept every link waiting.
+- **Copies of one employer posting become one job** (`link_employers`), whatever their titles.
+  The posting is the one on the company's board with a list job's posting number or link, or
+  the one a Jobright job is by the rules above. Every stored row naming it is a group. The
+  board's own row is kept, else one a user works with. Each other copy a user works with, and
+  each Jobright copy, is merged into it like an admin merge with no admin, hand-added ones
+  too: applications move, and an admin can Restore it. A copy someone started filling within
+  the hour waits for the next round, and a pair an admin restored or marked Not Duplicates
+  stays apart. A kept list job takes the posting's link, title and date and becomes the
+  board's job when it is Jobright's, a merged copy held that link, or the posting's title
+  says something its own lacks (a word, level, year, season or length) and leaves out no
+  level, year, season or length it states, nor a word when other postings there share the title
+  (Niantic titles three research internships "PhD R&D Intern"); never while a closed row outside
+  the group names the posting. Before
+  2027-01-01 Simplify's "Software Engineer" and Jobright's "Software Engineer - December 2026
+  Graduates" stayed two jobs, so a submit on one left the other In Progress. Two postings at
+  one company are two jobs.
 - Jobright and `boards.csv` often name one company differently ("BMO", "Bank of Montreal").
   `company_key` in `same_job.py` ignores spaces, and `_NAMES_AT` pairs a name with its
   website. A pair needs both, so another company with that name never joins. When Jobright
@@ -176,7 +192,7 @@ Jobright's links are never opened.
   list or a board, and keeps its id (`_take_links`); the unused copy closes. Before 2026-12-31 it
   kept its jobright.ai link beside that copy, for every user to see twice. Where two postings
   fit, both stay.
-- Two copies users work with become one (`join_copies`, `backend/app/services/same_application.py`),
+- Where no employer posting is known, two copies users work with become one by title (`join_copies`, `backend/app/services/same_application.py`),
   at the start of each lists round, over stored jobs open or closed. Everyone moves to the
   employer's copy; a person on both keeps one application: the further stage, both notes and
   events, one set of sent answers. It cannot be undone, so it asks more than a link does: a place
