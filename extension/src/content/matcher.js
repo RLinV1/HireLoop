@@ -352,6 +352,7 @@
    * it), "never" (passwords, captchas, search) or null (unknown).
    */
   function match(d) {
+    if (/previousworker/i.test(`${d.name} ${d.automation}`)) return { key: null, via: "previous-worker" };
     const found = matchField(d);
     const personal = NAME_KEYS.has(found.key) || CONTACT_KEYS.has(found.key);
     return personal && OTHERS_SECTION.test(norm(d.section || "")) ? { key: null, via: "other-person" } : found;
