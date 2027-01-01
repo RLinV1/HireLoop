@@ -775,12 +775,18 @@
       : { status: "filled", value: "Left unchecked" };
   }
 
-  const WORKED_HERE = /^(have|did|were|are) you\b.*\b(ever|previously|previous|formerly|former|past|before)\b.*\b((work(ed)?|employed|interned)( as an? \w+)? (for|at|by)|(employee|contractor|intern) (of|at|for))\b/;
+  const WORKED_HERE = [
+    /^((have|did|were|are) you|(are|do) your?\b.{0,80} or have you)\b.*\b(ever|previously|previous|formerly|former|past|before)\b.*\b((work(ed)?|employed|interned|hired)( as an? \w+| or \w+| (full|part) time)? (for|at|by)|(employed|interned) with|(employee|contractor|intern) (of|at|for|with)|held an? (position|role|job) (at|with)|worked here)\b/,
+    /^(have|did|were) you\b.*\b(work(ed)?|employed|interned) (for|at|by|with|here)\b.*\b(previously|before|in the past)$/,
+    /^have you been employed by\b/,
+    /^(have|did) you\b.*\bworked with us( before| previously| in the past)?$/,
+    /^(are|were) you (an? )?((current|present) or )?(former|previous|past)( or (current|present))? (\w+ ){0,5}(employee|contractor|intern)\b/,
+  ];
   const HAD_STAFF_ID = /^have you\b.*\b(ever|previously|before)\b.*\b(issued|assigned|given)\b.*\b(employee|associate|contractor|worker|staff) (id|identification|number|badge)\b/;
-  const ANY_EMPLOYER = /\b(for|at|by|of) (an?|any|the (us|u s|united states|federal|government))\b|\bgovernment\b|\bcompetitors?\b|\bterminated\b|\bdischarged\b/;
-  function asksWorkedHere(label, employers = []) {
-    const asked = text.words(label);
-    return (WORKED_HERE.test(asked) || HAD_STAFF_ID.test(asked)) && !ANY_EMPLOYER.test(asked)
+  const ANY_EMPLOYER = /\b(for|at|by|of|with) (an?|any(?! (time|of (our|its))\b)|the (us|u s|united states|federal|government))\b|\bgovernment\b|\bcompetitors?\b|\bterminated\b|\bdischarged\b|\bfederal\b|\bmilitary\b|\bat (least|heights?|nights?|sea)\b|\b(relatives?|spouse|family members?|applied|interviewed)\b/;
+  function asksWorkedHere(label, employers = [], known = false) {
+    const asked = text.words(label).replace(/^(\d+ )+/, "");
+    return (known || ([...WORKED_HERE, HAD_STAFF_ID].some((said) => said.test(asked)) && !ANY_EMPLOYER.test(asked)))
       && !employers.some((name) => ` ${asked} `.includes(` ${text.words(name).replace(/ (inc|llc|corp|ltd|co)$/, "")} `));
   }
 
@@ -921,7 +927,7 @@
     }
     if (key === null) {
       if (d.filled && d.required) return heldAnswer(d);
-      if (!d.filled && facts.never_worked_here != null && m.via !== "other-person" && LIST_ANSWERS.has(d.kind) && asksWorkedHere(d.label, facts.past_employers)) {
+      if (!d.filled && facts.never_worked_here != null && m.via !== "other-person" && LIST_ANSWERS.has(d.kind) && asksWorkedHere(d.label, facts.past_employers, m.via === "previous-worker")) {
         const r = facts.never_worked_here ? await fillOne(d, { ...m, key: "worked_here" }, { ...facts, worked_here: "no" }, ctx) : {};
         if (r.status === "filled") return { ...r, key: "worked_here", status: "review", reason: "Answered No, as set in HireLoop: change it if you have worked here" };
         return { key: "worked_here", status: "needs", reason: r.reason || "Needs your input: answer it here, or set your answer in HireLoop" };

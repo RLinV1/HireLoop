@@ -235,6 +235,68 @@ test("worked here before with no saved Yes is listed as needing the person, requ
   }
 });
 
+test("worked here before is read in the many ways sites ask it", async () => {
+  const AAA = "Have you previously been employed with the Automobile Club of Southern California, AAA East Central, ACSC Management Services, Auto Club Enterprises, AAA Texas, AAA New Mexico, AAA Hawaii, AAA Northern New England, AAA Alabama, Automobile Club of Missouri, AAA Tidewater, or any company affiliated with AAA including Pleasant Holidays and W Insurance Company? All rehires are subject to independent review by Human Resources.";
+  for (const label of [
+    AAA,
+    "Have you ever been employed with Initech?",
+    "Have you ever been employed by any of our companies?",
+    "Have you ever been an employee with Initech?",
+    "Have you worked here before?",
+    "Have you ever worked with us before?",
+    "Have you previously held a position at Initech?",
+    "Have you ever been hired by Initech?",
+    "Are you a former Initech employee?",
+    "Are you a current or former Initech Group employee or contractor?",
+    "Do you currently or have you ever worked for Initech?",
+    "Have you, at any time, previously worked for Initech?",
+    "Were you previously employed with Initech or its affiliates?",
+    "Have you been employed by Initech in the past?",
+    "Have you ever been employed full-time at Initech or its subsidiaries?",
+    "2.2 Have you previously been an employee of Initech? Candidates who knowingly falsify this field will be removed from consideration.",
+    "Have you ever been employed or appointed by Initech as a Full-Time employee, contractor, or intern?",
+    "Are you currently an Initech contractor, or have you ever been employed at Initech?",
+    "Have you worked for Initech previously?",
+    "Are you now, or have you ever been, an employee of Initech or any of its family of brands?",
+    "Have you previously been employed by any of our Initech Group companies such as: Range or Ensemble?",
+  ]) assert.deepEqual(await worked(label), [false, true, "review"], label);
+  for (const label of [
+    "Have you ever worked with Python?",
+    "Have you ever worked with a remote team?",
+    "Have you ever been employed with a competitor?",
+    "Have you ever been employed with any government agency?",
+    "Have you ever worked for any of the following firms: Deloitte, KPMG?",
+    "Are you a former federal employee?",
+    "Are you a former employee of a competitor?",
+    "Have you ever been employed with Acme?",
+    "Do you have a relative who is a former Initech employee?",
+    "Have you ever held a position of leadership?",
+    "Have you ever applied and/or worked for Initech?",
+    "Have you or a family member ever worked for Initech?",
+    "Do you now or have you previously worked for an Initech client?",
+    "Have you ever worked at least 20 hours a week during school?",
+    "Are you currently employed by Initech?",
+    "Have you previously applied to Initech?",
+    "Have you ever been employed under another name?",
+  ]) assert.deepEqual(await worked(label), [false, false, "needs"], label);
+});
+
+test("Workday's own previous worker field is worked here before, whatever the company writes there", async () => {
+  const run = async (legend, never = true, edit = () => {}) => {
+    const html = `<form><div data-automation-id="formField-candidateIsPreviousWorker"><fieldset><legend>${legend}*</legend>${["true", "false"].map((v) => `<div><input type="radio" name="candidateIsPreviousWorker" id="${v}" value="${v}" required><label for="${v}">${v === "true" ? "Yes" : "No"}</label></div>`).join("")}</fieldset></div></form>`;
+    const { document } = new JSDOM(html, { pretendToBeVisual: true }).window;
+    const data = sampleData();
+    edit(data);
+    const [r] = await fillAll(scan(document), { ...buildFacts(data), never_worked_here: never }, { wait: () => Promise.resolve() });
+    return [document.getElementById("true").checked, document.getElementById("false").checked, r.status];
+  };
+  for (const legend of ["Rehire status", "Prior association with any of the listed companies, or their email address", "¿Ha trabajado en Initech?"]) {
+    assert.deepEqual(await run(legend), [false, true, "review"], legend);
+    assert.deepEqual(await run(legend, false), [false, false, "needs"], legend);
+  }
+  assert.deepEqual(await run("Have you worked for Acme or its partners?"), [false, false, "needs"]);
+});
+
 test("a question about an employee ID the company gave you is worked here before, in buttons and lists", async () => {
   const CISCO = "Have you ever been issued a Cisco Employee ID or Cisco email address? This includes individuals who were Interns, Co-Ops, Temporary, and Contractors at Cisco.";
   const pick = async (label, facts) => {
