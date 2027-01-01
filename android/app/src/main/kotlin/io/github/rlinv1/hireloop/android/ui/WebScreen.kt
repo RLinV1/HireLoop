@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Base64
 import android.view.MotionEvent
@@ -69,6 +70,8 @@ import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.WebSignIn
 import org.json.JSONObject
 import java.net.URI
+import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The Documents and Profile tabs: the HireLoop website, the same pages as in a
@@ -95,6 +98,15 @@ class WebHolder {
     var filePick: ValueCallback<Array<Uri>>? = null
     /** The file-saving script, for the website's origin of the moment. */
     var saveScript: ScriptHandler? = null
+    /**
+     * The one `blob:` file the app asked the page for ([showBlob]), by the
+     * random token its answer must carry, and when it asked. Only that
+     * answer opens a file on the phone; anything else the page posts is
+     * saved, never opened.
+     */
+    val asked = AtomicReference<BlobAsk?>(null)
+    /** Files [showBlob] already saved, by their `blob:` address, so showing one again opens the same copy. */
+    val shown = LinkedHashMap<String, Uri>()
     /** Bumped when the view's renderer is gone, so the screen builds a new view in its place. */
     var renders by mutableIntStateOf(0)
 
@@ -109,6 +121,7 @@ class WebHolder {
         filePick = null
         // The script belongs to the dead view; the new view adds its own.
         saveScript = null
+        asked.set(null)
         (view.parent as? ViewGroup)?.removeView(view)
         view.destroy()
         this.view = null
@@ -119,6 +132,9 @@ class WebHolder {
         renders++
     }
 }
+
+/** A `blob:` file the app asked the page for: its address, the answer's token and when. */
+class BlobAsk(val url: String, val token: String, val at: Long)
 
 @Composable
 fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
@@ -169,7 +185,7 @@ fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
                         }
                     }
                     view.setDownloadListener { url, userAgent, disposition, mime, _ ->
-                        download(context, web, url, userAgent, disposition, mime)
+                        download(context, view, holder, web, url, userAgent, disposition, mime)
                     }
                     if (holder.loadedFor != web) {
                         holder.loadedFor = web
@@ -426,22 +442,45 @@ private fun allowFiles(view: WebView, holder: WebHolder, web: String, context: C
             toast(context, "That file is too big to save here.")
             return@addWebMessageListener
         }
-        Thread { saveFile(context.applicationContext, text) }.start()
+        Thread { saveFile(context.applicationContext, text, holder) }.start()
     }
     holder.saveScript?.remove()
     holder.saveScript = WebViewCompat.addDocumentStartJavaScript(view, SAVE_BLOBS, rules)
 }
 
-private fun saveFile(context: Context, text: String) {
+/**
+ * Saves a file the page posted. One that answers the app's own ask
+ * ([showBlob]: its token, within a minute, once) is a file the website
+ * shows in a frame, such as View Resume's PDF; it is opened in the phone's
+ * PDF app once saved. A token that isn't the one asked for is dropped.
+ */
+private fun saveFile(context: Context, text: String, holder: WebHolder) {
     try {
         val msg = JSONObject(text)
+        val token = msg.optString("token")
+        val ask: BlobAsk? = if (token.isEmpty()) {
+            null
+        } else {
+            val waiting = holder.asked.get()
+            if (waiting == null || waiting.token != token || SystemClock.elapsedRealtime() - waiting.at > ASK_MILLIS ||
+                !holder.asked.compareAndSet(waiting, null)
+            ) {
+                return
+            }
+            waiting
+        }
+        if (msg.optBoolean("tooBig")) {
+            toast(context, "That file is too big to save here.")
+            return
+        }
         if (msg.optBoolean("error")) {
-            toast(context, "Couldn't save that file. Try again.")
+            toast(context, if (ask != null) "Couldn't open that file. Try again." else "Couldn't save that file. Try again.")
             return
         }
         val bytes = Base64.decode(msg.getString("data"), Base64.DEFAULT)
         val type = msg.optString("type").ifBlank { "application/octet-stream" }
-        val name = safeName(msg.optString("name"))
+        val pdf = type == PDF
+        val name = safeName(msg.optString("name")).let { if (pdf && !it.endsWith(".pdf", ignoreCase = true)) "$it.pdf" else it }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -451,7 +490,15 @@ private fun saveFile(context: Context, text: String) {
             val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("no Downloads")
             context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-            toast(context, "Saved $name to Downloads.")
+            if (ask != null && pdf) {
+                Handler(Looper.getMainLooper()).post {
+                    holder.shown[ask.url] = uri
+                    while (holder.shown.size > 10) holder.shown.remove(holder.shown.keys.first())
+                    openSaved(context, uri, name)
+                }
+            } else {
+                toast(context, "Saved $name to Downloads.")
+            }
         } else {
             val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: throw IllegalStateException("no storage")
             java.io.File(dir, name).writeBytes(bytes)
@@ -468,11 +515,29 @@ private fun saveFile(context: Context, text: String) {
 private fun safeName(name: String): String =
     name.replace(Regex("[^A-Za-z0-9._ ()-]"), "_").trim('.', ' ').take(120).ifBlank { "HireLoop file" }
 
-/** A plain link to a file on the website: the phone's downloads fetch it with the website's cookies. */
-private fun download(context: Context, web: String, url: String, userAgent: String?, disposition: String?, mime: String?) {
+/**
+ * A plain link to a file on the website: the phone's downloads fetch it with
+ * the website's cookies. A `blob:` file (the page's own, such as View
+ * Resume's PDF in a frame, which a web view can't draw) is read from the
+ * page instead ([showBlob]).
+ */
+private fun download(
+    context: Context,
+    view: WebView,
+    holder: WebHolder,
+    web: String,
+    url: String,
+    userAgent: String?,
+    disposition: String?,
+    mime: String?,
+) {
     if (url.startsWith("blob:")) {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            toast(context, "This phone's web view can't save that file. Update Android System WebView, or download it from a computer.")
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        ) {
+            toast(context, "This phone's web view can't show that file. Update Android System WebView, or open it on a computer.")
+        } else {
+            showBlob(context, view, holder, web, url)
         }
         return
     }
@@ -498,6 +563,77 @@ private fun download(context: Context, web: String, url: String, userAgent: Stri
         toast(context, "Downloading $name.")
     } catch (_: Exception) {
         toast(context, "Couldn't download that file.")
+    }
+}
+
+/** How long the page has to answer [showBlob]'s ask. */
+private const val ASK_MILLIS = 60_000L
+
+private const val PDF = "application/pdf"
+
+/**
+ * Asks the page for the `blob:` file a download named, when the file is the
+ * website's own (its address starts with the website's origin) and the view
+ * still shows the website. The page's answer comes back through the
+ * file-saving listener ([allowFiles]), which takes it only from the
+ * website's origin and main frame, with this ask's random token, within a
+ * minute, once ([saveFile]). The file the page sends is capped at
+ * [MAX_FILE_BYTES] there too. A file already saved opens again.
+ */
+private fun showBlob(context: Context, view: WebView, holder: WebHolder, web: String, url: String) {
+    val page = view.url
+    if (!url.startsWith("blob:${origin(web)}/") || page == null || !WebAddress.sameSite(page, web)) {
+        toast(context, "That file can't be shown here.")
+        return
+    }
+    holder.shown[url]?.let { saved ->
+        openSaved(context, saved, null)
+        return
+    }
+    val last = holder.asked.get()
+    // The same file asked for a moment ago: the page is still answering.
+    if (last != null && last.url == url && SystemClock.elapsedRealtime() - last.at < 5_000) return
+    val token = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+    holder.asked.set(BlobAsk(url, token, SystemClock.elapsedRealtime()))
+    view.evaluateJavascript(readBlob(url, token), null)
+}
+
+/** The script [showBlob] runs in the page. Both values are quoted as JSON strings, so neither can end the script. */
+private fun readBlob(url: String, token: String): String = """
+(() => {
+  if (!window.HireLoopFiles) return;
+  const url = ${JSONObject.quote(url)};
+  const token = ${JSONObject.quote(token)};
+  const send = (m) => HireLoopFiles.postMessage(JSON.stringify(Object.assign({ token }, m)));
+  const frame = Array.from(document.querySelectorAll('iframe')).find((f) => f.src === url);
+  const link = Array.from(document.querySelectorAll('a[download]')).find((a) => a.href === url);
+  const name = (link && link.download) || (frame && frame.title) || 'Resume';
+  fetch(url)
+    .then((r) => r.blob())
+    .then((b) => {
+      if (b.size > $MAX_FILE_BYTES) return send({ tooBig: true });
+      return new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); })
+        .then((d) => send({ name, type: d.slice(5, d.indexOf(';')), data: d.slice(d.indexOf(',') + 1) }));
+    })
+    .catch(() => send({ error: true }));
+})();
+"""
+
+/** Opens a saved PDF in the phone's own PDF app, which can draw it. */
+private fun openSaved(context: Context, uri: Uri, name: String?) {
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, PDF)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        name?.let { Toast.makeText(context, "Saved $it to Downloads.", Toast.LENGTH_SHORT).show() }
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(
+            context,
+            if (name != null) "Saved $name to Downloads. No app on this phone opens PDFs." else "No app on this phone opens PDFs.",
+            Toast.LENGTH_LONG,
+        ).show()
     }
 }
 

@@ -1,8 +1,11 @@
 package io.github.rlinv1.hireloop.android
 
+import android.content.ContentUris
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -307,6 +310,71 @@ class WebTabTest {
             }
         } finally {
             night(false)
+        }
+    }
+
+    /** The app's own rows in the phone's Downloads whose names start with [prefix]. */
+    private fun savedFiles(prefix: String): List<Uri> {
+        val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        val found = mutableListOf<Uri>()
+        resolver.query(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Downloads._ID),
+            "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?",
+            arrayOf("$prefix%"),
+            null,
+        )?.use { rows ->
+            while (rows.moveToNext()) found += ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, rows.getLong(0))
+        }
+        return found
+    }
+
+    private fun deleteSaved(prefix: String) {
+        val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        for (uri in savedFiles(prefix)) resolver.delete(uri, null, null)
+    }
+
+    /**
+     * View Resume shows a PDF in a frame from a `blob:` address, which a web
+     * view can't draw and hands to its downloads (#696). The app reads it
+     * from the page and saves it, to open in the phone's PDF app. A file
+     * posted with a token the app never gave is not saved.
+     */
+    @Test
+    fun aPdfShownInAFrameIsSavedToOpen() {
+        deleteSaved("Shown Resume")
+        deleteSaved("Forged")
+        try {
+            E2e.launch().use { scenario ->
+                compose.signIn()
+                compose.onNode(tab("Documents")).performClick()
+                waitForUrl(scenario, "the website") { it.startsWith(E2e.webUrl) }
+                compose.waitFor("the page to load") { script(scenario, "document.readyState") == "\"complete\"" }
+                compose.waitFor("the file listener") { script(scenario, "typeof window.HireLoopFiles") == "\"object\"" }
+
+                // A forged answer, with a token the app never gave, is dropped.
+                script(
+                    scenario,
+                    "HireLoopFiles.postMessage(JSON.stringify({ token: 'not-asked', name: 'Forged.pdf', " +
+                        "type: 'application/pdf', data: btoa('%PDF-1.4 forged') }))",
+                )
+                // What View Resume does: a PDF in a frame, from a blob: address.
+                script(
+                    scenario,
+                    """
+                    const pdf = new Blob(['%PDF-1.4\n%%EOF\n'], { type: 'application/pdf' });
+                    const frame = document.createElement('iframe');
+                    frame.title = 'Shown Resume.pdf';
+                    frame.src = URL.createObjectURL(pdf);
+                    document.body.append(frame);
+                    """.trimIndent(),
+                )
+                compose.waitFor("the PDF in Downloads") { savedFiles("Shown Resume").isNotEmpty() }
+                assertEquals(emptyList<Uri>(), savedFiles("Forged"))
+            }
+        } finally {
+            deleteSaved("Shown Resume")
+            deleteSaved("Forged")
         }
     }
 }
