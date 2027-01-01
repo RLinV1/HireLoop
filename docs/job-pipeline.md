@@ -167,8 +167,11 @@ Jobright's links are never opened.
   too: applications move, and an admin can Restore it. A copy someone started filling within
   the hour waits for the next round, and a pair an admin restored or marked Not Duplicates
   stays apart. A kept list job takes the posting's link, title and date and becomes the
-  board's job when it is Jobright's, its title names the job differently, or a merged copy
-  held that link; never while a closed row outside the group names the posting. Before
+  board's job when it is Jobright's, a merged copy held that link, or the posting's title
+  says something its own lacks (a word, level, year, season or length) and leaves out no
+  level, year, season or length it states, nor a word when other postings there share the title
+  (Niantic titles three research internships "PhD R&D Intern"); never while a closed row outside
+  the group names the posting. Before
   2027-01-01 Simplify's "Software Engineer" and Jobright's "Software Engineer - December 2026
   Graduates" stayed two jobs, so a submit on one left the other In Progress. Two postings at
   one company are two jobs.

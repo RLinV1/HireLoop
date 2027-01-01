@@ -14,6 +14,9 @@ Meow's "Software Engineer - December 2026 Graduates" was stored twice: Simplify'
 - An unused list copy is left to `refresh_lists`, unless it holds the posting's link and the kept job needs it.
 - A link never moves while a closed row outside the group names the posting, so an admin-closed job stays closed.
 - An internship keeps its title when the board's does not say intern or co-op, unless the link has to move anyway.
+- A list job takes the employer's title when it says more, such as "New Grad 2027", never when it says less: two postings listed under one short title must stay told apart.
+- Where the employer gives several postings one title, a list's own words stay (Niantic's "PhD Localization Research Intern").
+- "(PhD)" at the end of a title is a degree, not a place: the gazetteer knows PHD as New Philadelphia, OH, so a PhD job read the same as the one without.
 
 ## Left
 

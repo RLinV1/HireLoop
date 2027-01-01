@@ -85,6 +85,13 @@ def test_a_title_drops_only_the_place_its_own_posting_is_in(places, title, locat
     assert places.read(title, location) == (read_title(bare), place)
 
 
+@pytest.mark.parametrize("title", ["AI and Agentic Engineering Intern (PhD)", "Software Engineering Intern - Ph.D."])
+def test_a_degree_is_no_place(places, title):
+    read, location = places.read(title, "US, CA, San Jose, Rio Robles")
+    assert location == "US, CA, San Jose, Rio Robles"
+    assert not read.same(read_title(title.rpartition(" Intern")[0] + " Intern"))
+
+
 def test_an_internship_list_makes_a_silent_title_an_internship():
     assert read_title("Software Engineer", student=True).same(read_title("Software Engineer Intern"))
     assert not read_title("Software Engineer", student=True).same(read_title("Software Engineer"))

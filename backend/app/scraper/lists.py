@@ -40,8 +40,10 @@ Rules, each against a silent failure:
   works with, and Jobright's, is merged into it (`services/merge_jobs.py`, an
   admin can restore it), hand-added ones too. An application started within the
   hour waits for the next round, and a pair an admin kept apart stays apart. A
-  kept list job takes the posting's link and title when it is Jobright's, its
-  title names the job differently, or a merged copy held that link. Two
+  kept list job takes the posting's link and title when it is Jobright's, a
+  merged copy held that link, or the posting's title says something its own
+  does not and leaves out no level, year, season or length, nor a word when
+  other postings there share it (`_misnamed`). Two
   postings are two jobs.
 - **What its board closed stays closed.** Jobright names a job for days after;
   a listing first added before the close is left out.
@@ -86,7 +88,7 @@ import asyncio
 import datetime as dt
 import logging
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
@@ -397,12 +399,19 @@ def _is_copy(row, used: set[str]) -> bool:
     )
 
 
-def _misnamed(row, posting: Posting, places: Places) -> bool:
+def _misnamed(row, posting: Posting, places: Places, shared: bool) -> bool:
     student = row.experience_level == dto.experience_level.student
     if student and not _STUDENT_TITLE.search(posting.title):
         return False
     theirs, _ = places.read(posting.title, posting.location, student)
-    return not _stored(row, places)[0].same(theirs, any_level=True)
+    ours = _stored(row, places)[0]
+    facts = [(ours.seasons, theirs.seasons), (ours.years, theirs.years), (ours.lengths, theirs.lengths)]
+    if ours.new_grad and not theirs.new_grad or any(old and not new for old, new in facts):
+        return False
+    if theirs.new_grad and not ours.new_grad or any(new - old for old, new in facts):
+        return True
+    lost = set(ours.words) - set(theirs.words)
+    return bool(set(theirs.words) - set(ours.words)) and not (shared and lost)
 
 
 async def _take_posting(conn: AsyncConnection, row, posting: Posting, holder) -> None:
@@ -434,6 +443,8 @@ async def link_employers(
                                     if row.source == "jobright"})
     on_boards = {(company, _name(posting.apply_url)): posting
                  for company in {company for _, company in listed.values()} for posting in seen[company].postings}
+    titles = Counter((company, posting.title) for (company, _), posting in on_boards.items())
+    shared: set[tuple[str, str] | str] = set()
     found: dict[tuple[str, str] | str, Posting] = {}
     members: dict[tuple[str, str] | str, set] = defaultdict(set)
     for row, company in listed.values():
@@ -443,6 +454,8 @@ async def link_employers(
         if posting:
             found[_name(posting.apply_url)] = posting
             members[_name(posting.apply_url)].add(row.id)
+            if titles[company, posting.title] > 1:
+                shared.add(_name(posting.apply_url))
     if not found:
         return 0
 
@@ -487,7 +500,7 @@ async def link_employers(
             if holder:
                 if holder.id not in gone:
                     continue
-            elif keep.source != "jobright" and not _misnamed(keep, posting, places):
+            elif keep.source != "jobright" and not _misnamed(keep, posting, places, name in shared):
                 continue
             await _take_posting(conn, keep, posting, holder)
             linked += 1

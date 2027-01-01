@@ -36,9 +36,12 @@ apart SHALL stay apart.
 
 ### Requirement: A list job takes the employer's title
 
-A kept list job whose title names the job differently from the posting's SHALL
-take the posting's link, form link, title and date and become a board job,
-keeping its id. An internship SHALL keep its title when the posting's does not
+A kept list job SHALL take the posting's link, form link, title and date and
+become a board job, keeping its id, when the posting's title states something
+the stored one lacks (a word, level, year, season or length). It SHALL NOT do
+so for its title when the posting's leaves out a level, year, season or length
+the stored one states, or only swaps words while other postings on the board
+share its title. An internship SHALL keep its title when the posting's does not
 say intern or co-op.
 
 #### Scenario: A shortened title
@@ -48,6 +51,18 @@ say intern or co-op.
 #### Scenario: A title that says as much
 - **WHEN** Simplify lists "Software Engineer, New Grad" for a posting titled "Software Engineer"
 - **THEN** the job keeps its title
+
+#### Scenario: A title that adds the level and year
+- **WHEN** Simplify lists "Software Engineer" for a posting titled "Software Engineer, New Grad 2027"
+- **THEN** the job takes the posting's title
+
+#### Scenario: A posting title that leaves out the term
+- **WHEN** Simplify lists "Software Engineer Intern - Summer 2027" for a posting titled "Software Engineer Intern"
+- **THEN** the job keeps its title
+
+#### Scenario: One title for several postings
+- **WHEN** the board titles two postings "PhD R&D Intern" and a list calls them "PhD Localization Research Intern" and "PhD Reconstruction Research Intern"
+- **THEN** both jobs keep the list's titles
 
 ## MODIFIED Requirements
 

@@ -48,12 +48,34 @@ def test_a_posting_has_one_name_behind_its_link_shapes() -> None:
     ("Software Engineer, New Grad", False, "Software Engineer ", False),
     ("Software Engineer Intern", True, "Software Engineer - Internal Tools", False),
     ("Software Engineer Intern", True, "Data Engineer Intern", True),
+    ("Software Engineer", False, "Software Engineer, New Grad 2027", True),
+    ("Software Engineer", False, "Software Engineer, New Grad", True),
+    ("Software Engineer, New Grad", False, "Software Engineer, New Grad 2027", True),
+    ("Software Engineer Intern", True, "Software Engineer Intern - Summer 2027", True),
+    ("Software Engineer Intern - Summer 2027", True, "Software Engineer Intern - Summer 2027 (12 weeks)", True),
+    ("Software Engineer Intern - Summer 2026", True, "Software Engineer Intern - Summer 2027", True),
+    ("Software Engineer Intern - Summer 2027", True, "Software Engineer Intern", False),
+    ("Software Engineer, New Grad 2027", False, "Software Engineer, Payments", False),
+    ("Software Engineer, Payments", False, "Software Engineer", False),
+    ("Software Engineer II", False, "Software Engineer 2", False),
 ])
 def test_when_a_list_title_names_the_job_differently(title, student, on_board, misnamed) -> None:
     places = Places(LocationResolver({"US"}, {"US-NY": "New York"}))
     row = SimpleNamespace(title=title, location_raw="NYC",
                           experience_level=dto.experience_level.student if student else None)
-    assert _misnamed(row, Posting(PLAIN, on_board, "New York City", None), places) is misnamed
+    assert _misnamed(row, Posting(PLAIN, on_board, "New York City", None), places, False) is misnamed
+
+
+@pytest.mark.parametrize(("title", "on_board", "shared", "misnamed"), [
+    ("PhD Localization Research Intern", "PhD R&D Intern", True, False),
+    ("PhD Localization Research Intern", "PhD R&D Intern", False, True),
+    ("Civil Engineering Intern", "Civil Engineering Intern - Summer 2027", True, True),
+    ("Software Engineer Intern", "Embedded Software Engineer Intern", True, True),
+])
+def test_a_title_several_postings_share_never_drops_what_tells_a_job_apart(title, on_board, shared, misnamed) -> None:
+    places = Places(LocationResolver({"US"}, {"US-NY": "New York"}))
+    row = SimpleNamespace(title=title, location_raw="NYC", experience_level=dto.experience_level.student)
+    assert _misnamed(row, Posting(PLAIN, on_board, "New York City", None), places, shared) is misnamed
 
 
 async def _run(statement: str, **values) -> list[tuple]:
@@ -206,9 +228,34 @@ async def test_a_list_job_takes_the_employers_title(database) -> None:
 @pytest.mark.parametrize(("title", "student", "on_board"), [
     ("Software Engineer, New Grad", False, "Software Engineer "),
     ("Software Engineer Intern", True, "Software Engineer - Winter Program"),
+    ("Software Engineer Intern - Summer 2027", True, "Software Engineer Intern"),
 ])
 async def test_a_list_keeps_a_title_that_says_the_same_or_more(database, title, student, on_board) -> None:
     await _store(_listed("simplify", PLAIN, title, student=student))
     seen = {"meow": BoardPostings([Posting(PLAIN, on_board, "New York City", None)], False)}
     assert await _link(seen) == 0
     assert await _open() == [(PLAIN, title, "simplify")]
+
+
+@pytest.mark.anyio
+async def test_two_postings_sharing_a_short_title_take_their_own(database) -> None:
+    await _store(_listed("simplify", GRADUATES, "Software Engineer"), _listed("simplify", PLAIN, "Software Engineer"))
+    seen = {"meow": BoardPostings([
+        Posting(GRADUATES, "Software Engineer, New Grad 2027", "New York City", None),
+        Posting(PLAIN, "Software Engineer", "New York City", None),
+    ], False)}
+    assert await _link(seen) == 1
+    assert await _open() == [(GRADUATES, "Software Engineer, New Grad 2027", None),
+                             (PLAIN, "Software Engineer", "simplify")]
+
+
+@pytest.mark.anyio
+async def test_postings_the_employer_titles_alike_keep_the_words_that_tell_them_apart(database) -> None:
+    await _store(_listed("simplify", GRADUATES, "Localization Research Engineer"),
+                 _listed("simplify", PLAIN, "Reconstruction Research Engineer"))
+    seen = {"meow": BoardPostings([
+        Posting(GRADUATES, "R&D Engineer", "New York City", None), Posting(PLAIN, "R&D Engineer", "New York City", None),
+    ], False)}
+    assert await _link(seen) == 0
+    assert sorted(title for _, title, _ in await _open()) == [
+        "Localization Research Engineer", "Reconstruction Research Engineer"]

@@ -137,6 +137,7 @@ _COOP = re.compile(r"\bco ?ops?\b")
 _LENGTH = re.compile(r"\b(\d{1,2}) ?(month|week)s?\b")
 _PROGRAM = re.compile(r"\binternship program\b(?! (?:manag|coordinat|direct|lead|assist|assoc|special|analy))")
 _ROMAN = {"i": "1", "ii": "2", "iii": "3"}
+_PHD = re.compile(r"\bph\.?d\b")
 _LAST_PART = re.compile(r"\s*(?:\(([^()]+)\)|\[([^\[\]]+)\]|\s[-\u2013\u2014|]\s+([^-\u2013\u2014|()]+))\s*$")
 _BETWEEN_PLACES = re.compile(r"[;|/\n•]")
 
@@ -284,7 +285,7 @@ class Places:
         title = title or ""
         while location and (last := _LAST_PART.search(title)):
             named = _STYLE.sub("", next(part for part in last.groups() if part).lower())
-            if not self._resolver.names_only_places(named):
+            if _PHD.search(named) or not self._resolver.names_only_places(named):
                 break
             there = self._spots(named)
             here = [place for place in _BETWEEN_PLACES.split(location)
