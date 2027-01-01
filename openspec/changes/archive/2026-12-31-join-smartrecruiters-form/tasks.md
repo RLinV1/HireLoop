@@ -1,0 +1,4 @@
+- [x] Tests: a form filled for a tracked job, another title, a job nobody tracks, an old pair, a restored pair
+- [x] Read the company from a SmartRecruiters form and posting link
+- [x] Join on add and in each jobs round, through the merge admins can undo
+- [x] Spec, backend/CLAUDE.md and session note
