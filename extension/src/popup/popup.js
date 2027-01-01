@@ -204,13 +204,20 @@ function showRestart() {
 $("restart-button").addEventListener("click", () => send({ type: "restart" }));
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (sender.id === chrome.runtime.id && !sender.tab && message?.type === "updated") showRestart();
+  if (sender.id === chrome.runtime.id && !sender.tab && message?.type === "updateReady") checkVersion();
 });
-send({ type: "newVersion" }).then(({ ok, data }) => {
+async function checkVersion() {
+  const { ok, data } = await send({ type: "newVersion" });
   if (!ok || !data || !$("restart").hidden) return;
+  const have = `You have ${chrome.runtime.getManifest().version}.`;
   $("new-version").hidden = false;
-  $("new-version-line").textContent = `HireLoop ${data.version} is out. You have ${chrome.runtime.getManifest().version}.`;
-  $("get-update").addEventListener("click", () => chrome.tabs.create({ url: data.url }));
-});
+  $("new-version-line").textContent = data.updated ? `HireLoop was updated to ${data.version}.`
+    : data.waiting ? `HireLoop ${data.version} is ready. ${have} Updating closes this panel.` : `HireLoop ${data.version} is out. ${have}`;
+  $("get-update").hidden = Boolean(data.updated);
+  $("get-update").textContent = data.waiting ? "Update Now" : "Get the Update";
+  $("get-update").onclick = () => (data.waiting ? send({ type: "restart" }) : chrome.tabs.create({ url: data.url }));
+}
+checkVersion();
 send({ type: "stale" }).then((reply) => {
   if (reply.ok && reply.data) showRestart();
 });

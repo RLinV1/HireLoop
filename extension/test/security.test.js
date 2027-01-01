@@ -87,7 +87,7 @@ function worker({ permitted = true, apiUrl = SERVER, answers = {}, statuses = {}
   const disk = {};
   const unreadable = new Set();
   const chrome = {
-    runtime: { id: ID, sendMessage: async () => {}, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed"), getManifest: () => manifest, getContexts: async () => [{ contextType: "BACKGROUND" }, ...contexts],
+    runtime: { id: ID, sendMessage: async () => {}, getURL: (p) => `chrome-extension://${ID}/${p}`, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed"), onUpdateAvailable: event("updateAvailable"), getManifest: () => manifest, getContexts: async () => [{ contextType: "BACKGROUND" }, ...contexts],
       reload: () => reloads.push(chrome.storage.local.get("fingerprint")) },
     storage: {
       local: area({ apiUrl, email: "sam@example.com", ...local }),
