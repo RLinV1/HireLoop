@@ -12,13 +12,13 @@ import { getApplicantSession } from "@/lib/session";
  * finishes the connection with the signed-in user's own token, and the API
  * refuses a state that names another account. That binds the flow to this
  * browser's session, so a victim cannot be made to finish someone else's
- * consent link (login CSRF). Always ends on Settings with
+ * consent link (login CSRF). Always ends on Settings > Integrations with
  * ?gmail=connected or ?gmail=error&gmail_error=<code>.
  */
 export const dynamic = "force-dynamic";
 
 function back(request: NextRequest, result: string, code?: string) {
-  const url = new URL("/settings/notifications", routeOrigin(request));
+  const url = new URL("/settings/integrations", routeOrigin(request));
   url.searchParams.set("gmail", result);
   if (code) url.searchParams.set("gmail_error", code);
   return NextResponse.redirect(url, 303);

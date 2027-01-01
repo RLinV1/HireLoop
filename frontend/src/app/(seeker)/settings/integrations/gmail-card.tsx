@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { GmailIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -13,19 +13,19 @@ import {
   getGmailStatus,
   sendGmailTest,
   startGmailOAuth,
-  updateGmailNotify,
-  type GmailNotifyFlags,
   type GmailStatus,
 } from "@/lib/gmail-actions";
 import { gmailErrorSentence } from "@/lib/gmail-connect-errors";
 
+import { asksForCodes, codesConnect, waitsForGoogle } from "../notifications/gmail-codes-step";
+import {
+  openIntegrations,
+  publishGmailStatus,
+  useGmailStatus,
+} from "../notifications/use-gmail-status";
 import { SettingRow } from "../setting-row";
 import { useLeaveGuard } from "../unsaved-changes";
-import { GmailCodes } from "./gmail-codes";
 import { GMAIL_SETUP_PROMPT } from "./gmail-setup";
-import { GmailUpdates } from "./gmail-updates";
-import { NoticeSwitch } from "./notice-switch";
-import { NOTICES } from "./notices";
 
 const REFRESH_MS = 5000;
 
@@ -84,14 +84,14 @@ function ReturnNotice() {
 }
 
 /**
- * Notifications' Gmail card: the student connects their own Gmail, with an
+ * Integrations' Gmail card: the student connects their own Gmail, with an
  * app password or Google sign-in, and HireLoop emails them about their
  * applications from it. The app password lives in this component's state
  * only until submit, then the field is cleared; it is never put in a URL,
  * a log or browser storage.
  */
 export function GmailCard({ initial }: { initial: GmailStatus | null }) {
-  const [status, setStatus] = useState<GmailStatus | null>(initial);
+  const status = useGmailStatus(initial);
   const [address, setAddress] = useState("");
   const [appPassword, setAppPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -100,15 +100,33 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const leave = useLeaveGuard();
+  const turnOn = useSearchParams().get("turn_on");
+  const opened = useRef(false);
 
   useEffect(() => {
     const timer = setInterval(async () => {
       if (document.hidden) return;
       const { status: next } = await getGmailStatus().catch(() => ({ status: null }));
-      if (next) setStatus(next);
+      if (next) publishGmailStatus(next);
     }, REFRESH_MS);
     return () => clearInterval(timer);
   }, []);
+
+  const askGoogle = useCallback((read?: "codes") => {
+    startTransition(async () => {
+      const { url, error } = await startGmailOAuth(read);
+      if (error || !url) return setError(error ?? "Something went wrong. Please try again.");
+      window.location.assign(url);
+    });
+  }, []);
+
+  const asked = status != null && asksForCodes(turnOn, status);
+  useEffect(() => {
+    if (!asked || opened.current) return;
+    opened.current = true;
+    openIntegrations();
+    askGoogle("codes");
+  }, [asked, askGoogle]);
 
   if (!status) {
     return (
@@ -131,28 +149,15 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
     startTransition(async () => {
       const { status: next, error } = await connectGmailWithPassword(address.trim(), submitted);
       if (error || !next) return setError(error ?? "Something went wrong. Please try again.");
-      setStatus(next);
+      publishGmailStatus(next);
       setAddress("");
       setTestResult(null);
     });
   }
 
-  function google() {
+  function google(read?: "codes") {
     setError(null);
-    leave(() =>
-      startTransition(async () => {
-        const { url, error } = await startGmailOAuth();
-        if (error || !url) return setError(error ?? "Something went wrong. Please try again.");
-        window.location.assign(url);
-      }),
-    );
-  }
-
-  async function saveNotice(key: keyof GmailNotifyFlags, value: boolean) {
-    const { status: next, error } = await updateGmailNotify({ [key]: value });
-    if (error || !next) return { error: error ?? "Something went wrong. Please try again." };
-    setStatus(next);
-    return { error: null };
+    leave(() => askGoogle(read));
   }
 
   function test() {
@@ -183,7 +188,7 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
     startTransition(async () => {
       const { error } = await disconnectGmail();
       if (error) return setError(error);
-      setStatus({
+      publishGmailStatus({
         ...DISCONNECTED,
         oauth_available: current.oauth_available,
         read_available: current.read_available,
@@ -197,58 +202,73 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
   const ownGmail = !current.notices_from;
   const sends = current.connected && ownGmail && current.can_send !== false;
   const showPassword = ownGmail && !current.connected && (passwordOpen || !current.oauth_available);
+  const offersPassword = ownGmail && !current.connected && current.oauth_available && !passwordOpen;
   const reads = current.oauth_available || current.read_replies || current.read_codes;
 
+  const codes = codesConnect(current);
+  if (!ownGmail && !current.connected && !current.oauth_available) return null;
+
   return (
-    <div className="flex flex-col gap-3" aria-label="Gmail" role="group">
+    <div
+      className="border-border-subtle flex flex-col gap-3 border-b pb-3"
+      aria-label="Gmail"
+      role="group"
+    >
       <ReturnNotice />
       <ul className="divide-border-subtle flex flex-col divide-y">
-        {(ownGmail || current.connected) && (
-          <SettingRow
-            Icon={GmailIcon}
-            label="Gmail"
-            value={
-              <>
-                {current.connected ? (
-                  current.address
-                ) : (
-                  <span className="break-normal">
-                    Email me about my applications from my own Gmail.
-                  </span>
-                )}
-                {current.method === "oauth" && current.read_available && (
-                  <span className="block break-normal">
-                    If your Google app is in Testing mode, reconnect every 7 days.
-                  </span>
-                )}
-              </>
-            }
-          >
-            {current.connected ? (
+        <SettingRow
+          Icon={GmailIcon}
+          label="Gmail"
+          value={
+            <>
+              {current.connected && current.address}
+              {(!ownGmail || !current.connected) && (
+                <span className="block">
+                  {ownGmail
+                    ? "Emails you about your applications from your own Gmail."
+                    : "Only needed to fill verification codes."}
+                </span>
+              )}
+              {waitsForGoogle(current) && (
+                <span className="block">
+                  Google shows a warning first. Only 100 people can connect.
+                </span>
+              )}
+              {current.method === "oauth" && current.read_available && (
+                <span className="block">In Testing mode, reconnect every 7 days.</span>
+              )}
+              {reads && (
+                <TextLink className="text-note" href="/privacy#gmail">
+                  What HireLoop Reads
+                </TextLink>
+              )}
+            </>
+          }
+        >
+          {current.connected ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={pending}
+              onClick={disconnect}
+            >
+              Disconnect
+            </Button>
+          ) : (
+            current.oauth_available && (
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
                 disabled={pending}
-                onClick={disconnect}
+                onClick={() => google(codes === "gmail" ? "codes" : undefined)}
               >
-                Disconnect
+                Connect
               </Button>
-            ) : (
-              current.oauth_available && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={pending}
-                  onClick={google}
-                >
-                  Connect
-                </Button>
-              )
-            )}
-          </SettingRow>
-        )}
+            )
+          )}
+        </SettingRow>
         {showPassword && (
           <li className="py-3 last:pb-0">
             <form onSubmit={connect} className="flex flex-col gap-3" autoComplete="off">
@@ -288,23 +308,17 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
         )}
         {current.connected && ownGmail && !sends && (
           <SettingRow Icon={GmailIcon} label="Notification Emails" value="Off">
-            <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={google}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={pending}
+              onClick={() => google()}
+            >
               Turn On With Google
             </Button>
           </SettingRow>
         )}
-        {sends &&
-          NOTICES.map(({ key, title }) => (
-            <NoticeSwitch
-              key={key}
-              id={`gmail-${key}`}
-              title={title}
-              initial={current[key]}
-              save={(value) => saveNotice(key, value)}
-            />
-          ))}
-        <GmailUpdates status={current} onChange={setStatus} />
-        <GmailCodes key={String(current.read_codes)} status={current} onChange={setStatus} />
       </ul>
       {sends && current.last_error && (
         <p role="alert" className="text-note text-danger">
@@ -324,14 +338,25 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
           {error}
         </p>
       )}
-      {(current.connected || current.oauth_available || current.setup_needed || reads) && (
-        <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+      {(codes === "allow" || sends || offersPassword || current.setup_needed) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {codes === "allow" && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={pending}
+              onClick={() => google("codes")}
+            >
+              Allow Verification Codes
+            </Button>
+          )}
           {sends && (
             <Button type="button" variant="section" disabled={pending} onClick={test}>
               Send Test Email
             </Button>
           )}
-          {ownGmail && !current.connected && current.oauth_available && !passwordOpen && (
+          {offersPassword && (
             <Button type="button" variant="section" onClick={() => setPasswordOpen(true)}>
               Use an App Password
             </Button>
@@ -340,11 +365,6 @@ export function GmailCard({ initial }: { initial: GmailStatus | null }) {
             <Button type="button" variant="section" onClick={copySetup}>
               {copied ? "Copied" : "Copy Setup Prompt"}
             </Button>
-          )}
-          {reads && (
-            <TextLink className="text-note" href="/privacy#gmail">
-              What HireLoop Reads
-            </TextLink>
           )}
         </div>
       )}
