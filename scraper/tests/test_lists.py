@@ -369,6 +369,14 @@ class TestUsajobs:
         job = self._page(student=False)[0][0]
         assert not job.student and job.level == "new_grad"
 
+    def test_fields_of_another_type_are_read_as_missing(self):
+        data = json.loads((FIXTURES / "usajobs.json").read_text())
+        job = data["SearchResult"]["SearchResultItems"][0]["MatchedObjectDescriptor"]
+        job["PositionLocation"], job["PositionRemuneration"] = 5, "PA"
+        data["SearchResult"]["UserArea"] = ["1"]
+        jobs, pages = lists.parse_usajobs(data, student=True, now=NOW)
+        assert pages == 0 and jobs[0].locations == () and jobs[0].pay is None
+
     def test_no_search_result_is_an_error(self):
         with pytest.raises(ValueError):
             lists.parse_usajobs({"SearchResult": None}, student=True, now=NOW)

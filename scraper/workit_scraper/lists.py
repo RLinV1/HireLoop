@@ -416,6 +416,10 @@ def _usajobs_link(value: object) -> str | None:
     return urlunsplit(("https", host.lower(), parts.path, parts.query, ""))
 
 
+def _items(value: object) -> list:
+    return value if isinstance(value, list) else []
+
+
 def parse_usajobs(data: object, *, student: bool, now: dt.datetime) -> tuple[list[Listed], int]:
     """One page of USAJOBS' search: its postings and how many pages there are."""
     result = data.get("SearchResult") if isinstance(data, dict) else None
@@ -445,7 +449,7 @@ def parse_usajobs(data: object, *, student: bool, now: dt.datetime) -> tuple[lis
         if posted < oldest:
             continue
         places, remote = [], False
-        for spot in job.get("PositionLocation") or ():
+        for spot in _items(job.get("PositionLocation")):
             if not isinstance(spot, dict):
                 continue
             name = " ".join(str(spot.get("LocationName") or spot.get("CityName") or "").split())
@@ -454,7 +458,7 @@ def parse_usajobs(data: object, *, student: bool, now: dt.datetime) -> tuple[lis
             elif name and name not in places:
                 places.append(name)
         pay = None
-        for stated in job.get("PositionRemuneration") or ():
+        for stated in _items(job.get("PositionRemuneration")):
             if isinstance(stated, dict):
                 pay = Pay.from_interval(
                     "USD", _usajobs_amount(stated.get("MinimumRange")),
