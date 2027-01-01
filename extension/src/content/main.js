@@ -475,6 +475,10 @@
       ...(smart ? smart.results : []),
       ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickAgreements: choices.tickAgreements, overwrite })),
     ];
+    if (smart && ctl === ns.control && !ctl.stopped) {
+      results.push(...(await ns.smartrecruiters.fillEntries(document, data, facts, { stopped })));
+      await ns.smartrecruiters.checkResume(document, results, { stopped });
+    }
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);
     if (workday && isTop && !ctl.stopped) followWorkday();

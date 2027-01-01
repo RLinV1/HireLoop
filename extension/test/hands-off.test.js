@@ -30,6 +30,7 @@ async function queueTab(press, url = URL_AT) {
     applicantId: async () => APPLICANT,
     badge() {},
     press,
+    kept: { get: async (k) => kept[k], set: async (v) => Object.assign(kept, v) },
     store: { get: async (k) => kept[k], set: async (v) => Object.assign(kept, v) },
     tabs: { get: async (id) => tabs.get(id) },
   });

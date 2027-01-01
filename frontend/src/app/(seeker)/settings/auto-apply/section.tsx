@@ -1,12 +1,13 @@
 import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { TextLink } from "@/components/ui/text-link";
 import { getAutoApplySettings } from "@/lib/auto-apply-settings-actions";
 import { cn } from "@/lib/cn";
+import { getGmailStatus } from "@/lib/gmail-actions";
 
 import { AutoApplyPermission } from "../../auto-apply/permission";
 import { AllowButton } from "./allow-button";
+import { GmailCodes } from "./gmail-codes";
 import { SettingSwitch } from "./setting-switch";
 
 /**
@@ -18,7 +19,10 @@ import { SettingSwitch } from "./setting-switch";
  * state.
  */
 export async function AutoApplySection() {
-  const settings = await getAutoApplySettings();
+  const [settings, { status: gmail }] = await Promise.all([
+    getAutoApplySettings(),
+    getGmailStatus(),
+  ]);
   return (
     <Card as="section" aria-labelledby="auto-apply-settings" className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
@@ -28,9 +32,7 @@ export async function AutoApplySection() {
           </SectionHeading>
           <p className="text-note text-ink-meta">
             HireLoop creates the account, signs in, fills every step and answers written questions
-            for each job in your queue. CAPTCHAs and questions it can&apos;t answer wait for you. If
-            a site emails you a code, it needs{" "}
-            <TextLink href="/settings/notifications">Fill Verification Codes From Gmail</TextLink>.
+            for each job in your queue. CAPTCHAs and questions it can&apos;t answer wait for you.
           </p>
         </div>
         {settings && (
@@ -63,6 +65,7 @@ export async function AutoApplySection() {
           />
         </div>
       )}
+      <GmailCodes initial={gmail} />
     </Card>
   );
 }

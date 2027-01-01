@@ -2,15 +2,23 @@
 
 import { setGmailCodes, type GmailStatus } from "@/lib/gmail-actions";
 
+import { needsConnect, showCodes } from "../notifications/gmail-codes-step";
+import { GmailSwitch } from "../notifications/gmail-switch";
+import {
+  openIntegrations,
+  publishGmailStatus,
+  useGmailStatus,
+} from "../notifications/use-gmail-status";
 import { useStagedSetting } from "../unsaved-changes";
-import { needsConnect, showCodes } from "./gmail-codes-step";
-import { GmailSwitch } from "./gmail-switch";
-import { openIntegrations, publishGmailStatus, useGmailStatus } from "./use-gmail-status";
 
 export function GmailCodes({ initial }: { initial: GmailStatus | null }) {
   const status = useGmailStatus(initial);
   if (!status || !showCodes(status)) return null;
-  return <CodesSwitch key={String(status.read_codes)} status={status} />;
+  return (
+    <ul className="border-border-subtle border-t pt-4">
+      <CodesSwitch key={String(status.read_codes)} status={status} />
+    </ul>
+  );
 }
 
 function CodesSwitch({ status }: { status: GmailStatus }) {
@@ -29,7 +37,7 @@ function CodesSwitch({ status }: { status: GmailStatus }) {
       line={
         connect
           ? `${status.connected ? "Allow this" : "Connect Gmail"} in Integrations to fill the codes sites email you.`
-          : "Fills the code a site emails you while HireLoop creates your account."
+          : "Fills the code a site emails you when HireLoop creates your account, in Auto Apply or after you press Fill."
       }
       checked={on}
       disabled={false}

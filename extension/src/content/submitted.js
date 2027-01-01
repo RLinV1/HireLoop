@@ -15,13 +15,17 @@
   // the applicant pressed a submit control themselves, and only when the
   // page didn't already say it before that press.
   const PHRASES = [
-    /thank(s| you) for (applying|your application|submitting)/i,
+    /\bthank(s| you) for (applying|your (application|submission)|submitting|(completing|sending)( us| in)? your application|taking the time to apply)\b/i,
     /\bapplication (has been |was )?(successfully )?(submitted|received|sent)\b/i,
-    /\b(we('ve| have)|we) (successfully )?received your application\b/i,
-    /\byour application (has been|was|is) (successfully )?(submitted|sent|received|complete)/i,
-    /\bsuccessfully (submitted|applied)\b/i,
-    /\byou('ve| have) (successfully )?applied\b/i,
+    /\b(we('ve| have)|we) (successfully )?(received|got) your application\b/i,
+    /\byour application (has been|was|is) (successfully )?(submitted|sent|received|complete)\b/i,
+    /\byour (submission|application( (for|to) [^.!?]{1,120}?)?) (has been|has now been|was|is now) (successfully )?(submitted|sent|received)\b/i,
+    /\byour application is (in[.!]|on its way\b)/i,
+    /\bsuccessfully (submitted|applied|completed your application)\b/i,
+    /\byou('ve| have) (successfully )?applied\b(?! to \d)/i,
   ];
+
+  const LATER = /\b(if|once|when|after|until|unless|before)\b[^.!?\n]*/gi;
 
   // Addresses hiring systems move to once the application is in.
   const PATHS = [
@@ -39,7 +43,7 @@
 
   /** How many times the page's words say the application went in. */
   function saidCount(text) {
-    const t = String(text || "").replace(/\s+/g, " ");
+    const t = String(text || "").replace(/\u2019/g, "'").replace(LATER, " ").replace(/\s+/g, " ");
     let n = 0;
     for (const re of PHRASES) n += (t.match(new RegExp(re.source, "gi")) || []).length;
     return n;
