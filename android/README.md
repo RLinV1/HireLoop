@@ -71,6 +71,11 @@ each push to `main` that changes `android/` makes one:
 Or build it yourself with the Android SDK: `./gradlew :app:assembleDebug`,
 then `adb install app/build/outputs/apk/debug/app-debug.apk`.
 
+Once HireLoop's signing key is set up (`docs/releases.md`, "The Android
+app"), each push to `main` that changes `android/` also keeps the signed
+release build as the **hireloop-android-release** artifact. Prefer it to the
+debug one: it can't be debugged, and it installs over a release.
+
 Android 8.0 (API 26) or newer.
 
 ## Sign in

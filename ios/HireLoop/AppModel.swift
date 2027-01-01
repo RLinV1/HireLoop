@@ -423,6 +423,23 @@ final class AppModel {
         }
     }
 
+    /// The website tabs' own session (from the hand-over or a password sign-in
+    /// in a tab) ends at the website too, as the desktop app's does (#694):
+    /// their cookies are read first, then the web data is cleared, and the
+    /// cookies go to `POST /api/sign-out` in the background with a 5 second
+    /// limit (HireLoopCore/WebSignOut.swift). A website that is off or slow
+    /// changes nothing here: Sign out has already finished.
+    private func endWebsiteSession() {
+        let site = webAddress
+        let store = WKWebsiteDataStore.default()
+        store.httpCookieStore.getAllCookies { cookies in
+            // Cleared only once the cookies are read, so the read sees them.
+            store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
+            guard let site else { return }
+            Task.detached { await WebSignOut.send(web: site, cookies: cookies) }
+        }
+    }
+
     /// Signed out here: the website tabs' session and saved files go too.
     private func leave() {
         clientStore?.retire()
@@ -433,7 +450,7 @@ final class AppModel {
         sessions.save(nil)
         settings.savedDeck = nil
         websites.forEach { $0.reset() }
-        WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
+        endWebsiteSession()
         WebHolder.removeSavedFiles()
         api = nil
         logos = nil

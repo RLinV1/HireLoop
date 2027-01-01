@@ -20,8 +20,9 @@ import { APPEARANCE_LABELS, APPEARANCES, backgroundFor, type Appearance } from "
 import { AUTOSTART_FILE, autostartEntry, autostartOn } from "../core/autostart.ts";
 import { parseCounts, type Counts } from "../core/alerts.ts";
 import { Freshness } from "../core/freshness.ts";
-import { parseLastPage } from "../core/last-page.ts";
+import { lastPageOf, startPageAt } from "../core/last-page.ts";
 import { InvalidAddress, addressCandidates, parseServerAddress } from "../core/server-address.ts";
+import { pathOnSite } from "../core/web-address.ts";
 import { LINK_SCHEME, WebSignIn } from "../core/web-sign-in.ts";
 import { reachable } from "../core/window-bounds.ts";
 import { Channels, type AppState, type FindQuery, type WebStatus } from "../shared/ipc.ts";
@@ -240,10 +241,13 @@ function look() {
 
 /** The website moved to another page: a sign-in or sign-out there shows on the tray at once. */
 function onMoved(url: string) {
-  const { pathname } = new URL(url);
-  const lastPage = parseLastPage(pathname);
+  const web = settings.get().webAddress;
+  if (!web) return;
+  // The page as the website names it, under the site's own path when it has one.
+  const page = pathOnSite(url, web);
+  const lastPage = lastPageOf(url, web);
   if (lastPage !== settings.get().lastPage) settings.update({ lastPage });
-  if (!statusIcon.isSignedIn || pathname === "/login" || pathname === "/") look();
+  if (!statusIcon.isSignedIn || page === "/login" || page === "/") look();
 }
 
 function createWindow() {
@@ -425,7 +429,7 @@ function registerIpc() {
 
   handle(Channels.state, (): AppState => {
     const { webAddress: address, lastPage } = settings.get();
-    if (address && website?.current.phase === "none") website.open(address, lastPage ?? undefined);
+    if (address && website?.current.phase === "none") website.open(address, startPageAt(address, lastPage));
     return { address, status: website!.current, sessionKept: canKeep() };
   });
 

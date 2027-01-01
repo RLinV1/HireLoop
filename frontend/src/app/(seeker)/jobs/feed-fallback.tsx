@@ -3,8 +3,9 @@
 import { useSyncExternalStore } from "react";
 
 import { readKept, readSnapshot, subscribe, subscribeSnapshot } from "./feed-pages";
-import { onFeed, stagesNow } from "./feed-stages";
+import { leavesFeed, onFeed, stagesNow } from "./feed-stages";
 import { ListingCard, ListingsSkeleton } from "./listing-card";
+import { oneCardEach, openingsLeft } from "./openings";
 import { readStageChanges, subscribeStageChanges } from "./shown-list";
 import { StillLoading } from "./still-loading";
 
@@ -50,13 +51,15 @@ export function FeedFallback({ query, altQuery }: { query: string; altQuery?: st
       {late}
       <h2 className="sr-only">{match.source === "recommended" ? "Best Matches" : "Newest Jobs"}</h2>
       <ul className="mt-4 flex flex-col gap-3">
-        {onFeed([...match.jobs, ...loaded], stages).map((job) => (
+        {/* One card for several openings of one job, as the list draws it. */}
+        {oneCardEach(onFeed([...match.jobs, ...loaded], stages)).map((job) => (
           <li key={job.id} data-job-id={job.id}>
             <ListingCard
               job={job}
               stage={stages[job.id] ?? null}
               tailored={tailoredIds.has(job.id)}
               canMarkApplied={match.canMarkApplied}
+              openings={openingsLeft(job, (id) => leavesFeed(stages[id]))}
             />
           </li>
         ))}

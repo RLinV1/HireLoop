@@ -220,8 +220,9 @@ Checked 2026-12-24. Lockheed Martin (lockheedmartinjobs.com): its robots.txt
 redirects to another host, which `web.get` refuses, so nothing there is read.
 Qualcomm: its Workday site lists nothing. The robots.txt of
 careers.qualcomm.com (Eightfold) has `Disallow: /` then longer `Allow` lines
-for `/careers` and `/api/pcsx`, so it now allows the Eightfold reader; no board
-is added yet.
+for `/careers` and `/api/pcsx`, so it now allows the Eightfold reader, but
+Qualcomm's terms bar extracting and mirroring its content, so no board is added
+(`docs/coverage.md`, "Followed up 2027-01-01").
 
 ## Others
 

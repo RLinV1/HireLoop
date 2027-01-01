@@ -20,8 +20,14 @@ docker compose -f selfhost/docker-compose.yml up -d
 
 The first line adds `GRAFANA_PASSWORD` to `.env` if it is missing. Open
 http://localhost:3001 (`GRAFANA_HOST_PORT`) and sign in as `admin` with that
-password. With no password set, Grafana starts with `admin` and asks for a new
-one. The password counts only at Grafana's first start.
+password. The password counts only at Grafana's first start.
+
+Grafana refuses to start while `GRAFANA_PASSWORD` is empty, because it would
+otherwise take `admin` as the password. An `.env` made before
+`GRAFANA_PASSWORD` existed has none: run `sh selfhost/supabase/generate-keys.sh`
+again (it keeps every value already set), then start the stack again.
+`docker compose -f selfhost/docker-compose.yml logs grafana` shows the same
+words. The rest of the stack starts either way.
 
 To turn it off, empty `COMPOSE_PROFILES` and remove the running containers:
 

@@ -7,8 +7,14 @@ Run it after `docker compose -f selfhost/docker-compose.yml up -d --wait`:
 
 It signs up a throwaway user the way the web app does (POST /auth/signup),
 confirms the email, signs in at Supabase Auth, calls a few signed-in API
-routes, then deletes the user (DELETE /auth/me). It exits 1 if a check fails.
-Keep it in step with the routes it calls (selfhost/CLAUDE.md).
+routes, then deletes the user (DELETE /auth/me). When sign-in fails it
+deletes the user through the Supabase admin API with SERVICE_ROLE_KEY from
+the .env file instead, and never prints that key. It exits 1 if a check
+fails. Keep it in step with the routes it calls.
+
+    --require-email-confirm   fail when the new user can sign in before the
+                              emailed link is opened (a stack that should run
+                              with AUTH_AUTOCONFIRM=false; CI sets it)
 
 Two more checks are opt-in, because they need the internet (CI turns both
 on, .github/workflows/ci.yml, job "Compose stack"):
@@ -116,6 +122,8 @@ def main():
                     help="wait this long for postings on the Jobs page, then check them (0: skip)")
     ap.add_argument("--logos", action="store_true",
                     help="read a real company's logo through the web app (needs the internet)")
+    ap.add_argument("--require-email-confirm", action="store_true",
+                    help="fail if the new user can sign in before confirming the email")
     args = ap.parse_args()
     api, web, sb, mail = (u.rstrip("/") for u in (args.api, args.web, args.supabase, args.mailpit))
 
@@ -222,6 +230,9 @@ def main():
         s, p = call("POST", sb + "/auth/v1/token?grant_type=password",
                     {"email": email, "password": password}, sb_headers)
         if s == 200:
+            if args.require_email_confirm:
+                raise AssertionError("the new user signed in before confirming the email "
+                                     "(is AUTH_AUTOCONFIRM on?)")
             return "auto-confirmed"
         s, p = call("GET", mail + "/api/v1/search?query=" + urllib.parse.quote("to:" + email))
         if s != 200 or not p.get("messages"):
@@ -245,6 +256,7 @@ def main():
         state["jwt"] = p["access_token"]
 
     if not check("Sign in (Supabase password grant)", sign_in):
+        # No token, so DELETE /auth/me would get 401: the admin API instead.
         return finish(cleanup=(api, sb, service, args.keep_user, state, email))
 
     auth = {"Authorization": "Bearer " + state["jwt"]}
@@ -281,16 +293,33 @@ def main():
     return finish(cleanup=(api, sb, service, args.keep_user, state, email), auth=auth)
 
 
+def delete_as_admin(sb, service, user_id, email):
+    """Deletes the auth user with the service key; the profile row goes by
+    cascade. The key is sent only to the Supabase gateway and never printed."""
+    if not service:
+        raise AssertionError(f"no SERVICE_ROLE_KEY in the .env file, so {email} was left")
+    if not user_id:
+        raise AssertionError(f"no user id from sign-up, so {email} was left")
+    url = f"{sb}/auth/v1/admin/users/{urllib.parse.quote(str(user_id), safe='')}"
+    s, p = call("DELETE", url, headers={"apikey": service, "Authorization": "Bearer " + service})
+    if s not in (200, 204):
+        text = p if isinstance(p, str) else json.dumps(p)
+        raise AssertionError(f"HTTP {s}: {text.replace(service, '[SERVICE_ROLE_KEY]')[:200]}, so {email} was left")
+
+
 def finish(cleanup=None, auth=None):
     if cleanup:
         api, sb, service, keep, state, email = cleanup
         if keep:
             print(f"INFO  kept test user {email}")
-        else:
+        elif auth:
             def delete():
                 s, p = call("DELETE", api + "/auth/me", headers=auth)
                 expect(s, (200, 204), p)
             check("Delete test user (DELETE /auth/me)", delete)
+        else:
+            check("Delete test user (Supabase admin API)",
+                  lambda: delete_as_admin(sb, service, state.get("id"), email))
     failed = results.count(False)
     print(f"\n{len(results) - failed} passed, {failed} failed")
     return 1 if failed else 0

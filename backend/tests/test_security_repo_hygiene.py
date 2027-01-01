@@ -156,3 +156,27 @@ def test_every_action_is_pinned_to_a_commit():
         if not used.startswith("./") and not re.search(r"@[0-9a-f]{40}$", used)
     ]
     assert unpinned == []
+
+
+def test_grafana_refuses_to_start_with_no_admin_password():
+    """An .env made before GRAFANA_PASSWORD existed would start Grafana as
+    admin/admin on the local port (docs/observability.md)."""
+    grafana = _service("grafana")
+    assert '[ -z "$$GF_SECURITY_ADMIN_PASSWORD" ]' in grafana
+    guard = grafana[grafana.index("[ -z"):]
+    assert guard.index("exit 1") < guard.index("exec /run.sh")
+    assert "GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}" in grafana
+
+
+def test_no_optional_service_needs_a_variable_to_start_the_stack():
+    """Compose checks ${VAR:?} in every service, even one whose profile is
+    off, so one there would stop the default stack from starting."""
+    text = COMPOSE.read_text(encoding="utf-8")
+    services = text[text.index("\nservices:\n"):text.index("\nvolumes:\n")]
+    names = re.findall(r"^  ([a-z][a-z0-9-]*):\n", services, re.MULTILINE)
+    optional = [name for name in names if "\n    profiles:" in "\n" + _service(name)]
+    assert "grafana" in optional
+    def settings(name):
+        return "\n".join(line for line in _service(name).splitlines() if not line.lstrip().startswith("#"))
+
+    assert [name for name in optional if ":?" in settings(name)] == []

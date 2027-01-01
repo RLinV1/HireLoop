@@ -508,7 +508,11 @@ private fun saveFile(context: Context, text: String) {
 private fun safeName(name: String): String =
     name.replace(Regex("[^A-Za-z0-9._ ()-]"), "_").trim('.', ' ').take(120).ifBlank { "HireLoop file" }
 
-/** A plain link to a file on the website: the phone's downloads fetch it with the website's cookies. */
+/**
+ * A plain link to a file on the website: the phone's downloads fetch it with the website's cookies.
+ * Sign out removes the downloads still waiting, so the cookies don't outlive it
+ * (`AppViewModel.removePendingDownloads`, #694).
+ */
 private fun download(context: Context, web: String, url: String, userAgent: String?, disposition: String?, mime: String?) {
     if (url.startsWith("blob:")) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
