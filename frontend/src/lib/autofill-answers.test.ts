@@ -9,6 +9,8 @@ import {
   parsePay,
   toggleCommunity,
   screenerChoice,
+  SOFTWARE_QUESTIONS,
+  wantsSoftwareWork,
   SITE_QUESTIONS,
   upcomingTerms,
 } from "./autofill-answers.ts";
@@ -96,4 +98,16 @@ test("pay is a positive figure under $1,000 an hour, typed with or without a dol
   assert.equal(parsePay("lots"), undefined);
   assert.equal(parsePay("85000"), undefined);
   assert.equal(parsePay("0"), undefined);
+});
+
+test("software questions show for software roles only, and None of These Apply leaves them", () => {
+  assert.ok(wantsSoftwareWork(["nurse", "software_engineer"], []));
+  assert.ok(wantsSoftwareWork([], ["iOS Developer"]));
+  assert.ok(wantsSoftwareWork([], ["Frontend Engineer"]));
+  assert.ok(!wantsSoftwareWork([], []));
+  assert.ok(!wantsSoftwareWork(["nurse", "civil_engineer"], ["Real Estate Manager"]));
+  for (const { key } of SOFTWARE_QUESTIONS) {
+    assert.equal(NO_ANSWERS[key], null);
+    assert.ok(!(key in noneOfTheseApply(NO_ANSWERS)));
+  }
 });

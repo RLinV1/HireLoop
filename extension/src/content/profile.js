@@ -343,7 +343,7 @@
   // only for yes/no ones.
   const SCREENERS = [
     "relatives_at", "relative_public_official", "referred_at", "prior_government_work", "non_compete", "pending_offers",
-    "involuntary_discharge", "outside_work", "criminal_record",
+    "involuntary_discharge", "outside_work", "criminal_record", "role_tech_stack", "enterprise_software",
   ];
   const YES_NO = new Set([
     "work_authorized_us", "needs_sponsorship", "willing_to_relocate", "onsite_ok", "age_18_or_over", "age_16_or_over", "located_in_us",
@@ -371,6 +371,7 @@
     "/profile#section-answers-age-and-pay": ["age_18_or_over", "expected_pay"],
     "/profile#section-answers-more-about-you": ["citizenship_countries", "x_url", "how_heard", "how_heard_detail"],
     "/profile#section-answers-screener-facts": SCREENERS,
+    "/profile#section-answers-software-work": ["role_tech_stack", "enterprise_software"],
     "/profile#section-answers-text-messages": ["text_messages"],
     "/profile#section-answers-every-site": ["worked_here"],
     "/profile#section-answers-workday": ["workday_fill_skills"],
@@ -397,6 +398,7 @@
     relatives_at: "Relatives at the company", relative_public_official: "Relative in public office", referred_at: "Referral",
     prior_government_work: "Government work", non_compete: "Agreements with an employer", pending_offers: "Other offers",
     involuntary_discharge: "Asked to leave a job", outside_work: "Outside work", criminal_record: "Criminal record",
+    role_tech_stack: "Experience with the tech stack", enterprise_software: "Enterprise software",
     text_messages: "Text messages", worked_here: "Worked here before",
     race: "Race", veteran_status: "Veteran status", disability_status: "Disability status",
     expected_pay: "Pay expectation", languages: "Languages", how_heard: "How you heard", how_heard_detail: "How you heard, details",

@@ -53,6 +53,8 @@ def test_application_answers_read_back_and_a_wrong_shape_reads_as_unanswered():
         "involuntary_discharge": "no",
         "outside_work": "yes",
         "criminal_record": "maybe",
+        "role_tech_stack": "yes",
+        "enterprise_software": "sometimes",
         "text_messages": "no",
         "workday_never_worked_here": "no",
         "workday_fill_skills": "sometimes",
@@ -73,6 +75,8 @@ def test_application_answers_read_back_and_a_wrong_shape_reads_as_unanswered():
     assert answers.involuntary_discharge == "no"
     assert answers.outside_work == "yes"
     assert answers.criminal_record is None
+    assert answers.role_tech_stack == "yes"
+    assert answers.enterprise_software is None
     assert answers.text_messages == "no"
     assert answers.workday_never_worked_here == "no"
     assert answers.workday_fill_skills is None

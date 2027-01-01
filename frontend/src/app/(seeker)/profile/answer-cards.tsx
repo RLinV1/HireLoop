@@ -29,7 +29,13 @@ const SELF_ID_QUESTIONS = PROFILE_QUESTIONS.filter((q) => SELF_ID_KEYS.includes(
  * has already passed when they arrive: the forward's hash is scrolled to
  * here, once, as they mount.
  */
-export function AnswerCards({ initial }: { initial: AutofillAnswers }) {
+export function AnswerCards({
+  initial,
+  software,
+}: {
+  initial: AutofillAnswers;
+  software: boolean;
+}) {
   const [answers, setAnswers] = useState(initial);
 
   useEffect(() => {
@@ -52,7 +58,7 @@ export function AnswerCards({ initial }: { initial: AutofillAnswers }) {
         answers={answers}
         onSaved={setAnswers}
       />
-      <ApplicationAnswers answers={answers} onSaved={setAnswers} />
+      <ApplicationAnswers answers={answers} onSaved={setAnswers} software={software} />
       <ApplicationQuestions
         id="self-identification"
         title="Voluntary Self-Identification"

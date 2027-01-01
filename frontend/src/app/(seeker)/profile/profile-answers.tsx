@@ -2,9 +2,11 @@ import { Skeleton } from "@/components/shadcn/skeleton";
 import { Card } from "@/components/ui/card";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeadingSkeleton } from "@/components/ui/section-heading";
+import { wantsSoftwareWork } from "@/lib/autofill-answers";
 import { getAutofillAnswers } from "@/lib/autofill-answers-actions";
 
 import { INFO_CARD } from "../auto-apply/info/card-head";
+import type { FeedFilters } from "../jobs/filter-query";
 import { AnswerCards } from "./answer-cards";
 import { FIELD_GRID } from "./field-styles";
 
@@ -16,8 +18,12 @@ import { FIELD_GRID } from "./field-styles";
  * A failed answers read shows the failed read's card (KAN-819), never a
  * form of "Not Answered" that would pass for the user's real answers.
  */
-export async function ProfileAnswers() {
-  const answers = await getAutofillAnswers();
+export async function ProfileAnswers({
+  preferences,
+}: {
+  preferences: Promise<FeedFilters | null>;
+}) {
+  const [answers, saved] = await Promise.all([getAutofillAnswers(), preferences]);
   if (answers.error != null) {
     return (
       <LoadFailed
@@ -28,7 +34,12 @@ export async function ProfileAnswers() {
       </LoadFailed>
     );
   }
-  return <AnswerCards initial={answers.answers} />;
+  return (
+    <AnswerCards
+      initial={answers.answers}
+      software={wantsSoftwareWork(saved?.roles ?? [], saved?.customRoles ?? [])}
+    />
+  );
 }
 
 /** The three answer cards as bars while they are read: each card's head,
