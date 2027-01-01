@@ -79,6 +79,19 @@ from the local Ollama only. No outside service schedules it, and embeddings
 stay off (`EMBEDDING_PROVIDER=none`) unless you set a provider. You can still
 run `scrape_worker` or `import_jobs` yourself (`selfhost/README.md`).
 
+**The small round, every hour** (`small_round`, 2027-01-01; `JOBS_HOURLY=0` turns it off).
+People want to be the first to apply, so while the next full round is more than an hour
+away a small one runs. It reads the public lists, then only the boards with a kept posting
+from the last three days (`busy_boards`): quick hiring systems first, then the ones with a
+cap on their reading time, Workday last. It adds only postings whose link is not stored and
+tells followers. It reads no description pages, closes no board job and writes none of a
+board's read times, failures or rests, so it cannot bring a closing forward ("When a posting
+closes"). A public list read whole still closes its own postings. On 2027-01-01 the lists
+took 177 requests and 45 seconds, and the 131 busy boards on quick systems 1,211 requests
+and 6 minutes, and 46 on Oracle and BrassRing 363 and 4 minutes; 36 on Workday took
+375 and 4 minutes, of which 11 loaded and 24 refused (12 minutes at most). A board that refuses is asked once more at the end, inside the same 12 minutes. Scrape Health shows admins one message
+with the boards not read and why, from the task log's `hourly round: ` rows.
+
 **Simplify, SpeedyApply, coawp, CareerKernel and Jobright.** At start-up, and after the boards in each round, HireLoop reads
 Simplify's public GitHub lists (`SimplifyJobs/New-Grad-Positions`,
 `SimplifyJobs/Summer2027-Internships`, every category, active), SpeedyApply's four US lists
@@ -317,6 +330,11 @@ believed that round. Jobright's and Workday's pages are never asked, and a site 
 **An admin can close a job** from its page, the Tracker or a report (reason
 `closed_by_admin`, `backend/app/services/close_jobs.py`). No import opens it again; only
 the Undo in the message does.
+
+**Only full rounds count as reads.** The hourly small round leaves `last_read_at`,
+`prior_read_at` and `missing_at` alone. If it moved them, an outage of one hour would be two
+reads without the job and close it. A posting it sees is marked seen, which can only keep it
+open.
 
 ### Logos
 

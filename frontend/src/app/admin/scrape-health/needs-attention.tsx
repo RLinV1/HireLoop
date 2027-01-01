@@ -39,15 +39,19 @@ export function NeedsAttention({
   failing,
   failingTotal,
   errors,
+  note,
 }: {
   failing: ScrapeHealth["failing"];
   /** Every failing board, where `failing` holds 25 at most. */
   failingTotal: number;
   errors: ScrapeHealth["errors"];
+  note: string | null;
 }) {
   return (
     <Panel section={SCRAPE_SECTIONS.attention} bodyClassName="p-0">
-      {failing.length === 0 && errors.length === 0 && (
+      {note && <p className={`${ROW} text-body text-ink`}>{note}</p>}
+
+      {failing.length === 0 && errors.length === 0 && !note && (
         <p className="text-body text-ink-muted p-5">Nothing failed in this period.</p>
       )}
 

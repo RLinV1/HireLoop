@@ -36,7 +36,10 @@ starts and every `JOBS_REFRESH_HOURS` after. Requests carry `web.USER_AGENT` (`h
 step is a local Ollama, never a hosted API. `scheduling.RUN_EVERY` (three
 hours) must match `JOBS_REFRESH_HOURS`: a much faster timer only wastes
 requests, because boards rest between reads, and a slower one leaves quiet
-boards unread. A change to a provider reader's
+boards unread. The hourly small round between them reads only boards with a
+posting from the last three days and never writes a board's read times,
+failures or rests (`docs/job-pipeline.md`, "The small round, every hour"): a
+board read more often must not close its jobs or rest sooner. A change to a provider reader's
 signature breaks the worker, so change both together.
 
 ## Commands

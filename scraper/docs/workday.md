@@ -172,6 +172,8 @@ answered 23 of 24 requests. The refusals carry `cf-mitigated: challenge`: they a
 Cloudflare's bot check. That day `Origin`, `Referer` and `Accept-Language` headers, IPv4
 and cookies from the careers page did no better than a plain request (3, 3 and 4 of 14
 answered, against 3), and one request every 10 s did no better than one every 6 s.
+On 2027-01-01, from a home network, 24 sites on `wd1`, `wd3` and `wd5` answered 16 of 48
+requests sent every 0.5 s and 17 of 48 sent every 4 s: a slower pace buys nothing.
 Never go round a refusal: no proxies, no copied browser headers and no client that
 imitates a browser's connection.
 

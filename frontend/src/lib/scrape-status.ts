@@ -188,3 +188,10 @@ const NAMES: Record<string, string> = {
 export function systemName(ats: string): string {
   return NAMES[ats] ?? ats.charAt(0).toUpperCase() + ats.slice(1);
 }
+
+export function hourlyNote(unread: ScrapeHealth["hourly_unread"]): string | null {
+  if (!unread?.length) return null;
+  const total = unread.reduce((sum, { boards }) => sum + boards, 0);
+  const parts = unread.map((u) => `${systemName(u.ats)} ${u.boards} (${u.reason})`).join(", ");
+  return `The hourly refresh couldn't read ${total} ${total === 1 ? "board" : "boards"}: ${parts}.`;
+}

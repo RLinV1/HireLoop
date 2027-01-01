@@ -369,7 +369,9 @@ services:
   # (JOBS_LISTS=0 turns that off), and each round up to 1,500 jobs' own pages to
   # see whether they closed (JOBS_CLOSED_CHECK=0 turns that off); nothing goes anywhere else. Tailor's keywords come from the local Ollama only, never
   # from SCOUT_*: while Local AI is off (the default) or Ollama is down, the
-  # step is skipped. JOBS_REFRESH_HOURS=0 runs one round, then idles;
+  # step is skipped. Every hour between those rounds a small one reads the lists
+  # and the boards with a job from the last three days (JOBS_HOURLY=0 turns it
+  # off). JOBS_REFRESH_HOURS=0 runs one round, then idles;
   # `docker compose ... stop jobs` stops refreshing.
   jobs:
     image: hireloop-api:${HIRELOOP_VERSION:-local}
@@ -384,6 +386,7 @@ services:
       DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
       JOBS_REFRESH_HOURS: ${JOBS_REFRESH_HOURS:-3}
       JOBS_REFRESH_FULL_FIRST: ${JOBS_REFRESH_FULL_FIRST:-0}
+      JOBS_HOURLY: ${JOBS_HOURLY:-1}
       JOBS_LISTS: ${JOBS_LISTS:-1}
       JOBS_CLOSED_CHECK: ${JOBS_CLOSED_CHECK:-1}
       # Emails about a followed company's new jobs (SES_FROM_EMAIL empty: none).

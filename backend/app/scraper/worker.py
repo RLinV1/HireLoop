@@ -54,13 +54,14 @@ from app.scraper.schedules import (
     advance_reads,
     bulk_record_failure,
     bulk_record_missing,
+    busy_boards,
     release_lease,
     renew_lease,
     select_due_from_rows,
     sync_catalog_diff,
     take_lease,
 )
-from app.scraper.tasks import bulk_log_tasks
+from app.scraper.tasks import HOURLY_FAILURE, bulk_log_tasks
 from app.services.company_logos import logos_enabled
 from app.services.location_resolver import LocationResolver
 from app.services.role_resolver import RoleResolver
@@ -89,6 +90,7 @@ _TRANSIENT_REASONS = frozenset({"timeout", "connection", "incomplete"})
 
 REFUSED_PAUSE = 180.0
 REFUSED_LOOKS = 4
+SMALL_LOOKS = 2
 
 # Sentinel value placed on the results queue after all readers finish.
 _SENTINEL = object()
@@ -104,7 +106,7 @@ class _Read:
     """One board's read result, produced by a reader and consumed by the writer."""
 
     schedule: object  # the schedule row from the initial SELECT
-    status: str  # "done", "failed", or "missing"
+    status: str  # "done", "failed", "missing" or "deferred"
     listings: list[JobListing] = field(default_factory=list)
     all_postings: list[tuple[str, str]] = field(default_factory=list)
     inline_urls: list[str] = field(default_factory=list)
@@ -229,6 +231,14 @@ def _read_order(due: list) -> list:
     return sorted(due, key=lambda s: (s.ats == "workday", s.ats, s.last_read_at or never))
 
 
+def _small_order(due: list) -> list:
+    def slow(board) -> tuple[bool, bool]:
+        provider = PROVIDERS.get(board.ats)
+        return board.ats == "workday", provider is not None and provider.budget_s is not None
+
+    return sorted(_read_order(due), key=slow)
+
+
 # ---------------------------------------------------------------------------
 # Reader (network only, no database)
 # ---------------------------------------------------------------------------
@@ -251,6 +261,7 @@ async def _reader(
     started: dict[str, float],
     listed: dict[uuid.UUID, list[Posting] | None] | None = None,
     refused: list | None = None,
+    small: bool = False,
 ) -> None:
     """Take boards from *queue*, read them over the network, put _Read results
     on *results*.  Runs until it gets None from the queue (sentinel).  Every
@@ -275,6 +286,8 @@ async def _reader(
         started.setdefault(schedule.ats, time.monotonic())
         if _spent(schedule.ats, started):
             summary["boards_deferred"] += 1
+            if small:
+                await results.put(_deferred(schedule, "out of time"))
             continue
         if fetch.given_up(schedule.ats, schedule.token):
             summary["boards_deferred"] += 1
@@ -439,6 +452,11 @@ async def _reader(
         ))
 
 
+def _deferred(schedule, reason: str) -> _Read:
+    now = datetime.datetime.now(tz=datetime.UTC)
+    return _Read(schedule=schedule, status="deferred", error=reason, started_at=now, finished_at=now)
+
+
 # ---------------------------------------------------------------------------
 # Writer (single connection, batch transactions)
 # ---------------------------------------------------------------------------
@@ -453,6 +471,7 @@ async def _write_batch(
     role_resolver: RoleResolver,
     lease_id: uuid.UUID,
     holder: str,
+    small: bool = False,
 ) -> bool:
     """Write one batch of board results in a single transaction (D7).
 
@@ -465,6 +484,8 @@ async def _write_batch(
     _missing_before = summary["boards_missing"]
     _failed_before = summary["boards_failed"]
     _scraped_before = summary["jobs_scraped"]
+    reads = sum(r.status != "deferred" for r in batch)
+    imported: set[str] = set()
 
     try:
         # 1. import_feed for changed boards only (D2).
@@ -484,6 +505,14 @@ async def _write_batch(
                         seen[listing.apply_url] = listing
                 all_listings = list(seen.values())
 
+                if small:
+                    stored = set(await conn.scalars(
+                        select(Job_Post.apply_url).where(Job_Post.apply_url.in_(list(seen)))
+                    ))
+                    all_listings = [listing for listing in all_listings if listing.apply_url not in stored]
+                    imported = {listing.apply_url for listing in all_listings}
+
+            if all_listings:
                 from app.scripts.import_jobs import import_feed
 
                 await import_feed(
@@ -499,7 +528,7 @@ async def _write_batch(
             (
                 r.schedule.id,
                 r.all_postings,
-                {url: providers.PAGE_VERSION for url in r.inline_urls},
+                {url: providers.PAGE_VERSION for url in r.inline_urls if not small or url in imported},
             )
             for r in batch
             if r.status == "done" and r.all_postings
@@ -519,7 +548,7 @@ async def _write_batch(
                 summary["boards_ok"] += 1
                 if r.unchanged:
                     summary["boards_unchanged"] += 1
-                summary["jobs_scraped"] += len(r.listings)
+                summary["jobs_scraped"] += sum(not small or job.apply_url in imported for job in r.listings)
             elif r.status == "missing":
                 missing_boards.append((r.schedule.id, r.schedule.missing_at))
                 summary["boards_missing"] += 1
@@ -529,21 +558,25 @@ async def _write_batch(
 
         # One UPDATE for all done boards, one for all fingerprints,
         # one or two for missing, one for failed.
-        await advance_reads(conn, done_ids)
-        await advance_fingerprint(conn, fp_pairs)
-        await bulk_record_missing(conn, missing_boards)
-        await bulk_record_failure(conn, failed_boards)
+        if not small:
+            await advance_reads(conn, done_ids)
+            await advance_fingerprint(conn, fp_pairs)
+            await bulk_record_missing(conn, missing_boards)
+            await bulk_record_failure(conn, failed_boards)
 
         # 4. Bulk task log INSERT (D4, H3).
         task_rows = []
         for r in batch:
+            status, error = "done" if r.status in ("done", "missing") else "failed", r.error
+            if small and r.status != "done":
+                status, error = "failed", HOURLY_FAILURE + (error or "no such board")
             task_rows.append({
                 "schedule_id": r.schedule.id,
-                "status": "done" if r.status in ("done", "missing") else "failed",
+                "status": status,
                 "started_at": r.started_at,
                 "finished_at": r.finished_at,
                 "boards_s": r.boards_s if r.boards_s is not None else None,
-                "error": r.error,
+                "error": error,
             })
         await bulk_log_tasks(conn, task_rows)
 
@@ -559,7 +592,7 @@ async def _write_batch(
             summary["boards_ok"] = _ok_before
             summary["boards_unchanged"] = _unchanged_before
             summary["boards_missing"] = _missing_before
-            summary["boards_failed"] = _failed_before + len(batch)
+            summary["boards_failed"] = _failed_before + reads
             summary["jobs_scraped"] = _scraped_before
             summary["lease_lost"] = True
             return False
@@ -583,7 +616,7 @@ async def _write_batch(
         summary["boards_ok"] = _ok_before
         summary["boards_unchanged"] = _unchanged_before
         summary["boards_missing"] = _missing_before
-        summary["boards_failed"] = _failed_before + len(batch)
+        summary["boards_failed"] = _failed_before + reads
         summary["jobs_scraped"] = _scraped_before
         return False
 
@@ -627,7 +660,8 @@ async def _drain_results(
         item = await results.get()
         if item is _SENTINEL:
             break
-        keys.append(f"{item.schedule.ats}/{item.schedule.token}")
+        if item.status != "deferred":
+            keys.append(f"{item.schedule.ats}/{item.schedule.token}")
     if keys:
         summary["boards_failed"] += len(keys)
         logger.warning(
@@ -647,6 +681,7 @@ async def _writer(
     lease_id: uuid.UUID,
     holder: str,
     stored: Callable[[list[_Read]], Awaitable[None]] | None = None,
+    small: bool = False,
 ) -> None:
     """Collect reader results, batch them and write each batch (D7).
 
@@ -667,6 +702,7 @@ async def _writer(
             role_resolver=role_resolver,
             lease_id=lease_id,
             holder=holder,
+            small=small,
         )
         if ok and stored is not None:
             await stored(batch)
@@ -740,20 +776,28 @@ async def _read_boards(
     workers: int,
     listed: dict[uuid.UUID, list[Posting] | None] | None = None,
     started: dict[str, float] | None = None,
+    small: bool = False,
 ) -> None:
     """Read *boards*. The ones that refused are asked again after a pause, a few
     times at most and only within their provider's `budget_s`: Workday refuses in
     spells of minutes (`scraper/docs/workday.md`)."""
     started = {} if started is None else started
-    for look in range(REFUSED_LOOKS):
+    looks, ahead = (SMALL_LOOKS, 0.0) if small else (REFUSED_LOOKS, REFUSED_PAUSE)
+    for look in range(looks):
         if look:
-            logger.info("%d boards refused; asking again in %.0fs", len(boards), REFUSED_PAUSE)
-            await _pause(REFUSED_PAUSE)
+            if not small:
+                logger.info("%d boards refused; asking again in %.0fs", len(boards), REFUSED_PAUSE)
+                await _pause(REFUSED_PAUSE)
             summary["boards_deferred"] -= len(boards)
         fetch.reset_refusals()
         refused: list = []
-        await _read_once(boards, results, robots, summary, started, listed, refused, workers)
-        boards = [b for b in refused if not _spent(b.ats, started, REFUSED_PAUSE)]
+        await _read_once(boards, results, robots, summary, started, listed, refused, workers, small)
+        last = look == looks - 1
+        boards = [] if last else [b for b in refused if not _spent(b.ats, started, ahead)]
+        if small:
+            for board in refused:
+                if board not in boards:
+                    await results.put(_deferred(board, "refused" if last else "out of time"))
         if not boards:
             break
 
@@ -767,6 +811,7 @@ async def _read_once(
     listed: dict[uuid.UUID, list[Posting] | None] | None,
     refused: list,
     workers: int,
+    small: bool = False,
 ) -> None:
     queue: asyncio.Queue = asyncio.Queue()
     for board in boards:
@@ -777,7 +822,7 @@ async def _read_once(
 
     ended = await asyncio.gather(
         *(
-            _reader(queue, results, robots, summary, started, listed, refused)
+            _reader(queue, results, robots, summary, started, listed, refused, small)
             for _ in range(workers)
         ),
         return_exceptions=True,
@@ -817,6 +862,7 @@ async def run_cycle(
     full: bool = False,
     workers: int = BOARD_WORKERS,
     seen: dict[str, BoardPostings] | None = None,
+    small: bool = False,
 ) -> dict:
     """One full worker cycle.  Returns a summary dict.
 
@@ -855,6 +901,11 @@ async def run_cycle(
         all_rows, new_count, db_now = await sync_catalog_diff(conn)
         summary["synced"] = new_count
 
+        if small:
+            due = _small_order(await busy_boards(conn, all_rows, db_now))
+        else:
+            due = _read_order(select_due_from_rows(all_rows, db_now, full=full))
+
         # 2. Take cycle lease (D5).
         lease_id = await take_lease(conn, holder)
         if lease_id is None:
@@ -863,9 +914,6 @@ async def run_cycle(
             summary["lease_held"] = True
             return summary
         await conn.commit()
-
-        # 3. Select due schedules (D6).
-        due = select_due_from_rows(all_rows, db_now, full=full)
 
         if dry_run:
             await release_lease(conn, lease_id, holder)
@@ -936,11 +984,12 @@ async def run_cycle(
                     lease_id=lease_id,
                     holder=holder,
                     stored=link,
+                    small=small,
                 )
             )
 
             await _read_boards(
-                _read_order(due), results_queue, robots, summary, workers=workers, listed=listed
+                due, results_queue, robots, summary, workers=workers, listed=listed, small=small
             )
             if summary["boards_deferred"]:
                 logger.info("%d boards left for the next cycle", summary["boards_deferred"])
@@ -957,6 +1006,9 @@ async def run_cycle(
         for key, boards in boards_of.items():
             if all(listed[board.id] is not None for board in boards):
                 seen[key] = _all_listed(boards, listed)
+
+        if small:
+            return summary
 
         # 6. Description enrichment (phase 2).
         #    Renew the lease first: phase 1 may have taken long enough for

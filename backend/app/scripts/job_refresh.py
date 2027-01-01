@@ -51,6 +51,10 @@ JOBS_OLLAMA_MODEL unset, the model picked in Settings > AI Models
 (`ai_settings`) is used, then qwen3.5:4b.
 Keywords run only while Local AI is turned on in Settings > AI Models
 (`ai_settings.local_enabled`, off by default).
+
+Between full rounds a small round runs every hour: the public lists, then the
+boards with a recent posting (`run_cycle(small=True)`), adding only new
+postings and closing no board job. JOBS_HOURLY (default on; "0" turns it off).
 """
 
 from __future__ import annotations
@@ -65,12 +69,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from workit_scout.llm import LLM
 from workit_scout.settings import Endpoint
+from workit_scraper import lists as public_lists
 
 from app.db import get_engine
 from app.scraper import board_copies
 from app.scraper.descriptions import describe_lists
 from app.scraper.gone_links import close_gone_links
-from app.scraper.lists import refresh_lists
+from app.scraper.lists import history_since, refresh_lists
 from app.scraper.logo_backfill import backfill_logos
 from app.scraper.snapshot import add_missing, seed, snapshot_on, sweep
 from app.scraper.worker import run_cycle
@@ -83,6 +88,7 @@ logger = logging.getLogger("job_refresh")
 
 DEFAULT_HOURS = 3.0
 LEASE_RETRY_SECONDS = 300
+SMALL_ROUND_SECONDS = 3600
 DEFAULT_OLLAMA_URL = "http://ollama:11434/v1"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
 
@@ -155,6 +161,10 @@ def closed_check_on() -> bool:
 
 def lists_on() -> bool:
     return os.environ.get("JOBS_LISTS", "").strip().lower() not in {"0", "off", "false", "no"}
+
+
+def hourly_on() -> bool:
+    return os.environ.get("JOBS_HOURLY", "").strip().lower() not in {"0", "off", "false", "no"}
 
 
 async def clean_up(engine) -> int:
@@ -236,6 +246,62 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
         return summary
     finally:
         await engine.dispose()
+
+
+async def small_round(*, lists: bool) -> dict:
+    engine = get_engine()
+    summary: dict = {}
+    found = None
+    seen: dict | None = {} if lists else None
+    try:
+        if lists:
+            try:
+                found = await asyncio.to_thread(public_lists.read, since=await history_since(engine))
+                await refresh_lists(engine, read=lambda: found, only_new=True)
+            except Exception:
+                logger.exception("Reading the public lists failed")
+        try:
+            summary = await run_cycle(engine, small=True, seen=seen)
+        except Exception:
+            logger.exception("Reading the busy boards failed")
+        if summary.get("lease_held"):
+            return summary
+        if board_copies.on():
+            try:
+                await board_copies.join_board_copies(engine)
+            except Exception:
+                logger.exception("Joining copies of one job on two boards failed")
+        if found is not None:
+            try:
+                await refresh_lists(engine, read=lambda: found, seen=seen, only_new=True)
+            except Exception:
+                logger.exception("Adding the public lists' postings failed")
+        try:
+            summary["follow_notices"] = await notify_followers(engine)
+        except Exception:
+            logger.exception("Telling followers about new jobs failed")
+        return summary
+    finally:
+        await engine.dispose()
+
+
+async def wait_for_full_round(stop: asyncio.Event, seconds: float) -> None:
+    loop = asyncio.get_running_loop()
+    due = loop.time() + seconds
+    while not stop.is_set():
+        left = due - loop.time()
+        small = hourly_on() and left > SMALL_ROUND_SECONDS
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=SMALL_ROUND_SECONDS if small else max(left, 0))
+            return
+        except TimeoutError:
+            pass
+        if not small:
+            return
+        try:
+            logger.info("Small round done: %s", await small_round(lists=lists_on()))
+        except Exception:
+            logger.exception("Small round failed; trying again at the next one")
 
 
 async def seed_once() -> None:
@@ -330,11 +396,8 @@ async def main(*, once: bool) -> None:
             logger.info("JOBS_REFRESH_HOURS is 0: no more rounds until restarted")
             await stop.wait()
             return
-        logger.info("Next round in %.1f hours", hours)
-        try:
-            await asyncio.wait_for(stop.wait(), timeout=hours * 3600)
-        except TimeoutError:
-            pass
+        logger.info("Next full round in %.1f hours", hours)
+        await wait_for_full_round(stop, hours * 3600)
 
 
 if __name__ == "__main__":

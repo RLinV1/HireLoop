@@ -1349,3 +1349,207 @@ async def test_a_company_is_linked_once_all_its_boards_are_stored_and_a_later_st
     with pytest.raises(asyncio.CancelledError):
         await worker.run_cycle(get_engine(), full=True, seen={})
     assert await listed() == {jobs["acme"].apply_url, urls["globex"]}
+
+
+def test_a_small_round_reads_capped_systems_last_and_workday_after_them():
+    boards = [
+        SimpleNamespace(ats=ats, token=ats, last_read_at=None)
+        for ats in ("workday", "oracle", "greenhouse", "retired", "jibe")
+    ]
+    assert [b.ats for b in worker._small_order(boards)] == ["greenhouse", "retired", "jibe", "oracle", "workday"]
+
+
+def _small_refusals(monkeypatch, refusals_for, on_read=lambda token: None):
+    asked = []
+
+    def read(board, robots):
+        asked.append(board.token)
+        on_read(board.token)
+        if asked.count(board.token) <= refusals_for.get(board.token, 0):
+            return BoardRead(ReadStatus.FAILED, reason="refused"), [], 0.0
+        return BoardRead(ReadStatus.MISSING), [], 0.0
+
+    async def pause(seconds):
+        pytest.fail("a small round never pauses")
+
+    monkeypatch.setattr(worker, "read_board_listing", read)
+    monkeypatch.setattr(worker, "_pause", pause)
+    return asked
+
+
+async def _small_read(started=None):
+    boards = [SimpleNamespace(ats="workday", token=t, company="A") for t in ("a.wd1/s", "b.wd3/s")]
+    results, summary = asyncio.Queue(), {"boards_deferred": 0}
+    await worker._read_boards(boards, results, None, summary, workers=1, started=started, small=True)
+    left = [results.get_nowait() for _ in range(results.qsize())]
+    return sorted((r.schedule.token, r.status, r.error) for r in left), summary["boards_deferred"]
+
+
+async def test_a_small_round_asks_a_refused_board_a_second_time(monkeypatch):
+    asked = _small_refusals(monkeypatch, {"a.wd1/s": 1})
+    rows, deferred = await _small_read()
+    assert asked == ["a.wd1/s", "b.wd3/s", "a.wd1/s"]
+    assert [(token, status) for token, status, _ in rows] == [("a.wd1/s", "missing"), ("b.wd3/s", "missing")]
+    assert deferred == 0
+
+
+async def test_a_small_round_reports_a_board_that_refused_twice_once(monkeypatch):
+    asked = _small_refusals(monkeypatch, {"a.wd1/s": 9})
+    rows, deferred = await _small_read()
+    assert asked.count("a.wd1/s") == 2 and asked.count("b.wd3/s") == 1
+    assert rows[0] == ("a.wd1/s", "deferred", "refused")
+    assert len(rows) == 2 and deferred == 1
+
+
+async def test_a_small_round_out_of_time_before_the_second_look_says_so_once(monkeypatch):
+    started = {}
+
+    def run_out(token):
+        if token == "b.wd3/s":
+            started["workday"] -= 13 * 60
+
+    asked = _small_refusals(monkeypatch, {"a.wd1/s": 9, "b.wd3/s": 9}, run_out)
+    rows, deferred = await _small_read(started)
+    assert asked == ["a.wd1/s", "b.wd3/s"]
+    assert rows == [(token, "deferred", "out of time") for token in ("a.wd1/s", "b.wd3/s")]
+    assert deferred == 2
+
+
+async def test_a_small_round_with_no_time_left_asks_nothing(monkeypatch):
+    asked = _small_refusals(monkeypatch, {})
+    rows, deferred = await _small_read({"workday": time.monotonic() - 13 * 60})
+    assert asked == [] and deferred == 2
+    assert rows == [(token, "deferred", "out of time") for token in ("a.wd1/s", "b.wd3/s")]
+
+
+_READ_STATE = (
+    "SELECT token, last_read_at, prior_read_at, missing_at, consecutive_failures, rest_until,"
+    " fingerprint, unchanged_reads, fingerprint_until, has_kept FROM scraper_schedules ORDER BY token"
+)
+
+
+async def _boards_with_jobs(path, monkeypatch, boards) -> None:
+    path.write_text(
+        "ats,token,company\n" + "".join(f"{ats},{token},{token}\n" for ats, token in boards), encoding="utf-8"
+    )
+    monkeypatch.setattr(schedules, "BOARDS_CSV", path)
+    monkeypatch.setenv("COMPANY_LOGOS", "0")
+    async with get_engine().begin() as conn:
+        await _seed_cycle_lease(conn)
+        await schedules.sync_catalog(conn, path)
+        for _, token in boards:
+            await _stored_job(conn, token, f"https://a.test/{token}/old")
+
+
+async def _stored_job(conn, token, url, *, days_ago=0, source=None) -> None:
+    await conn.execute(text(
+        "INSERT INTO job_postings (title, company_name, apply_url, source, status, created_at)"
+        " VALUES ('Stored Intern', :token, :url, :source, 'published', now() - make_interval(days => :days))"
+    ), {"token": token, "url": url, "source": source, "days": days_ago})
+    await conn.execute(text(
+        "INSERT INTO job_sources (schedule_id, apply_url, external_id)"
+        " SELECT id, :url, :url FROM scraper_schedules WHERE token = :token"
+    ), {"token": token, "url": url})
+
+
+async def test_busy_boards_are_those_with_a_recent_kept_posting(database, tmp_path, monkeypatch):
+    path = tmp_path / "boards.csv"
+    tokens = ("busy", "quiet", "resting", "off", "listed", "empty", "fingerprinted", "rested")
+    await _boards_with_jobs(path, monkeypatch, [("greenhouse", token) for token in tokens])
+    async with get_engine().begin() as conn:
+        await conn.execute(text(
+            "UPDATE job_postings SET created_at = now() - interval '4 days'"
+            " WHERE company_name IN ('quiet', 'listed', 'empty')"
+        ))
+        await _stored_job(conn, "listed", "https://a.test/listed/new", source="jobright")
+        await conn.execute(text(
+            "UPDATE scraper_schedules SET rest_until = now() + interval '1 hour' WHERE token = 'resting'"))
+        await conn.execute(text(
+            "UPDATE scraper_schedules SET rest_until = now() - interval '1 hour' WHERE token = 'rested'"))
+        await conn.execute(text(
+            "UPDATE scraper_schedules SET fingerprint_until = now() + interval '1 day' WHERE token = 'fingerprinted'"))
+        await conn.execute(text("UPDATE scraper_schedules SET enabled = false WHERE token = 'off'"))
+        rows = (await conn.execute(text("SELECT *, now() AS db_now FROM scraper_schedules"))).all()
+        found = await schedules.busy_boards(conn, rows, rows[0].db_now)
+    assert sorted(row.token for row in found) == ["busy", "fingerprinted", "rested"]
+
+
+async def test_a_small_round_adds_only_new_postings_and_writes_no_read_state(database, tmp_path, monkeypatch):
+    boards = [("greenhouse", t) for t in ("ok", "failed", "gone", "refused")] + [("workday", "late.wd1/s")]
+    await _boards_with_jobs(tmp_path / "boards.csv", monkeypatch, boards)
+    new = _job("Software Engineering Intern", 1)
+    stored = dataclasses.replace(_job("Renamed Software Engineering Intern", 2), apply_url="https://a.test/ok/old")
+
+    def read(board, robots=None):
+        if board.token == "ok":
+            return BoardRead(ReadStatus.OK, jobs=[new, stored]), [new, stored], 0.1
+        if board.token == "gone":
+            return BoardRead(ReadStatus.MISSING), [], 0.1
+        reason = "refused" if board.token == "refused" else "HTTP 500"
+        return BoardRead(ReadStatus.FAILED, reason=reason), [], 0.1
+
+    async def never(*args, **kwargs):
+        pytest.fail("a small round reads no description and closes nothing")
+
+    monkeypatch.setattr(worker, "read_board_listing", read)
+    monkeypatch.setattr(worker, "_spent", lambda ats, started, ahead=0.0: ats == "workday")
+    monkeypatch.setattr(worker, "fetch_descriptions", never)
+    monkeypatch.setattr(worker, "detect_and_close", never)
+    monkeypatch.setattr("app.scripts.import_jobs.keep_us_jobs", never)
+    async with get_engine().begin() as conn:
+        await conn.execute(text(
+            "UPDATE scraper_schedules SET last_read_at = now() - interval '2 hours',"
+            " prior_read_at = now() - interval '5 hours', missing_at = now() - interval '2 hours',"
+            " consecutive_failures = 2, fingerprint = 'x', unchanged_reads = 1"
+        ))
+        before = (await conn.execute(text(_READ_STATE))).all()
+
+    summary = await worker.run_cycle(get_engine(), small=True)
+
+    assert (summary["boards_ok"], summary["boards_missing"], summary["boards_failed"],
+            summary["boards_deferred"], summary["jobs_scraped"]) == (1, 1, 1, 2, 1)
+    async with get_engine().connect() as conn:
+        assert (await conn.execute(text(_READ_STATE))).all() == before
+        errors = dict((await conn.execute(text(
+            "SELECT s.token, t.error FROM scraper_tasks t JOIN scraper_schedules s ON s.id = t.schedule_id"
+            " WHERE t.status = 'failed'"
+        ))).tuples().all())
+        titles = dict((await conn.execute(text("SELECT apply_url, title FROM job_postings"))).tuples().all())
+    assert errors == {
+        "failed": "hourly round: HTTP 500",
+        "gone": "hourly round: no such board",
+        "refused": "hourly round: refused",
+        "late.wd1/s": "hourly round: out of time",
+    }
+    assert titles[new.apply_url] == "Software Engineering Intern"
+    assert titles["https://a.test/ok/old"] == "Stored Intern"
+
+
+async def test_small_rounds_are_not_one_of_the_reads_that_close_a_job(database, boards_csv, monkeypatch):
+    async def skip_descriptions(conn, summary, robots=None, resolver=None, **_):
+        pass
+
+    monkeypatch.setattr(worker, "fetch_descriptions", skip_descriptions)
+    monkeypatch.setattr(schedules, "BOARDS_CSV", boards_csv)
+    monkeypatch.setenv("COMPANY_LOGOS", "0")
+    listed = [_job("Software Engineering Intern", 1)]
+    monkeypatch.setattr(
+        worker, "read_board_listing",
+        lambda board, robots=None: (BoardRead(ReadStatus.OK, jobs=list(listed)), list(listed), 0.1),
+    )
+    async with get_engine().begin() as conn:
+        await _seed_cycle_lease(conn)
+        await schedules.sync_catalog(conn, boards_csv)
+
+    async def job() -> tuple:
+        async with get_engine().connect() as conn:
+            return (await conn.execute(text("SELECT status::text, closed_reason FROM job_postings"))).one()
+
+    await worker.run_cycle(get_engine(), full=True)
+    listed.clear()
+    for _ in range(2):
+        assert (await worker.run_cycle(get_engine(), small=True))["boards_ok"] == 1
+    await worker.run_cycle(get_engine(), full=True)
+    assert tuple(await job()) == ("published", None)
+    await worker.run_cycle(get_engine(), full=True)
+    assert tuple(await job()) == ("closed", "gone_from_board")
