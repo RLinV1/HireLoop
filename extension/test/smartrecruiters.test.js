@@ -2,7 +2,7 @@
 
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
-const { load, sampleData, worker } = require("./helpers.js");
+const { compileFile, load, sampleData, worker } = require("./helpers.js");
 const { scan, allElements } = require("../src/content/scan.js");
 const fill = require("../src/content/fill.js");
 const smart = require("../src/content/smartrecruiters.js");
@@ -23,7 +23,12 @@ function open(edit = () => {}) {
   data.bank.entries[1].location = "Austin, TX";
   data.bank.entries[1].bullets = [{ position: 0, text: "Tutored 30 students." }];
   edit(data, dom.window);
-  const run = (extra = {}) => smart.fillSmartRecruiters(doc, data, buildFacts(data), { wait: () => new Promise((r) => setTimeout(r, 2)), getResume: async () => RESUME, ...extra });
+  const run = async (extra = {}) => {
+    const facts = buildFacts(data);
+    const ctx = { wait: () => new Promise((r) => setTimeout(r, 2)), getResume: async () => RESUME, ...extra };
+    const first = await smart.fillSmartRecruiters(doc, data, facts, ctx);
+    return { ...first, results: [...first.results, ...(await smart.fillEntries(doc, data, facts, ctx))] };
+  };
   const deep = (name) => allElements(doc).find((el) => el.getAttribute("data-test") === name);
   return { dom, doc, data, run, deep, log: dom.window.__log, saved: (kind) => Array.from(dom.window.__log.saved).filter((s) => s.kind === kind), W: dom.window };
 }
@@ -99,7 +104,7 @@ describe("SmartRecruiters' own application form", () => {
     await p.run({ stopped: () => p.log.pressed.includes("add-experience") });
     assert.equal(p.log.saved.length, 0);
     assert.deepEqual(Array.from(p.log.pressed), ["add-experience"]);
-    assert.equal(p.deep("job-title-autocomplete").value, "");
+    assert.equal(p.deep("job-title-autocomplete").getAttribute("value"), "");
   });
 
   test("the resume goes to the Resume box, not to the site's own autofill box", async () => {
@@ -136,6 +141,32 @@ describe("SmartRecruiters' own application form", () => {
     assert.ok(boxes.length);
     assert.ok(boxes.every((d) => smart.inPanel(d.el)));
   });
+});
+
+test("the contact boxes are filled before the slow job and school entries", async () => {
+  const { dom, doc, W, log } = open();
+  Object.defineProperty(W.Element.prototype, "checkVisibility", { value: () => true });
+  doc.querySelector("h1").insertAdjacentHTML("afterend", `<label for="first">First name *</label><input id="first" required>`);
+  const ns = {};
+  for (const name of ["text", "scan", "matcher", "options", "profile", "submit", "fill", "workday", "smartrecruiters", "apply-link", "submitted", "answers", "question-button", "job"]) {
+    ns[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = { ...require(`../src/content/${name}.js`) };
+  }
+  ns.review = { show: () => {} };
+  const pressedWhenNamed = [];
+  doc.getElementById("first").addEventListener("input", () => pressedWhenNamed.push(...log.pressed));
+  let counts = null;
+  const answer = (m) => {
+    if (m.type === "queueFill") counts = m.counts;
+    return m.type === "bundle" ? sampleData() : m.type === "fillChoices" ? { tickAgreements: true } : null;
+  };
+  const chrome = { runtime: { sendMessage: (m, reply) => { const d = answer(m); setTimeout(() => reply && reply({ ok: true, data: d }), 0); } } };
+  compileFile("content/main.js", ["chrome", "globalThis", "window", "document", "location", "performance", "MutationObserver", "setTimeout"])(
+    chrome, { __jfh: ns, jfhAts: {} }, W, doc, dom.window.location, { now: () => 1e9 }, W.MutationObserver, (fn, ms) => setTimeout(fn, ms).unref());
+  for (let i = 0; i < 1000 && !counts; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(doc.getElementById("first").value, "Sam");
+  assert.deepEqual(pressedWhenNamed, []);
+  assert.ok(log.pressed.includes("add-experience"));
+  assert.deepEqual(of(ns.results, "experience"), ["filled", "filled"]);
 });
 
 test("a SmartRecruiters application page names its company, and its posting's address", () => {

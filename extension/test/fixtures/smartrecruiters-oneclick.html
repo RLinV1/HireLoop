@@ -40,13 +40,13 @@
     }
     function autocomplete(name, place) {
       var host = tag("spl-autocomplete", { "data-test": place ? "location-autocomplete" : name });
-      host.value = "";
+      host.setAttribute("value", "");
       var root = host.attachShadow({ mode: "open" });
       var input = tag("input", { type: "text", role: "combobox" });
       var list = tag("div");
       root.append(input, list);
       input.addEventListener("input", function () {
-        host.value = "";
+        host.setAttribute("value", "");
         list.replaceChildren();
         if (!input.value) return;
         setTimeout(function () {
@@ -55,27 +55,26 @@
             var item = tag("spl-dropdown-item", {}, [words]);
             var option = tag("div", { role: "option" }, [tag("slot")]);
             item.attachShadow({ mode: "open" }).append(option);
-            option.addEventListener("click", function () { if (!window.__deaf) { host.value = input.value = words; } list.replaceChildren(); });
+            option.addEventListener("click", function () { if (!window.__deaf) { input.value = words; host.setAttribute("value", words); } list.replaceChildren(); });
             return item;
           }));
         }, 5);
       });
       var out = place ? tag("oc-location-autocomplete-wrapper", { "data-test": name }, [host]) : host;
-      out.read = function () { return host.value; };
+      out.read = function () { return host.getAttribute("value"); };
       return out;
     }
     function date(name) {
       var host = tag("oc-datepicker", { "data-test": name });
       var field = tag("spl-date-field");
-      field.value = null;
       var input = tag("input", { type: "text" });
       field.attachShadow({ mode: "open" }).append(input, tag("input", { type: "number", value: "2026" }));
       input.addEventListener("keydown", function (event) {
         var m = event.key === "Enter" && /^(\d{4})-(\d\d)-(\d\d)$/.exec(input.value);
-        if (m) field.value = new Date(+m[1], m[2] - 1, +m[3]);
+        if (m) field.setAttribute("value", new Date(+m[1], m[2] - 1, +m[3]));
       });
       host.append(field);
-      host.read = function () { return field.value && field.value.getFullYear() + "-" + (field.value.getMonth() + 1); };
+      host.read = function () { var got = field.hasAttribute("value") ? new Date(field.getAttribute("value")) : null; return got && got.getFullYear() + "-" + (got.getMonth() + 1); };
       return host;
     }
     function tick(name) {
@@ -133,7 +132,7 @@
 
     var phone = document.getElementById("phone").attachShadow({ mode: "open" });
     var select = tag("spl-select");
-    select.value = "US";
+    select.setAttribute("value", "US");
     select.attachShadow({ mode: "open" }).append(tag("button", { type: "button", role: "combobox", "aria-haspopup": "listbox", "aria-label": "Country code", "aria-expanded": "false" }));
     phone.append(select);
     document.getElementById("next").replaceWith(button("next", "Next", function () {}));

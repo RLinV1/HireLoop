@@ -76,6 +76,8 @@
     fill.fire(el, "focusout", "FocusEvent");
   }
 
+  const shownValue = (el) => el.getAttribute("value") || "";
+
   const optionText = (option) => {
     const root = option.getRootNode();
     return (option.textContent.trim() || (root.host ? root.host.textContent : "")).replace(/\s+/g, " ").trim();
@@ -92,7 +94,7 @@
       return index >= 0 ? list[index] : null;
     };
     const option = await until(ctx, pick, LIST_MS);
-    if (option && fill.safeClick(option) && (await until(ctx, () => box.value, DRAW_MS))) return true;
+    if (option && fill.safeClick(option) && (await until(ctx, () => shownValue(box), DRAW_MS))) return true;
     fill.typeInto(input, "");
     leave(input);
     return false;
@@ -117,8 +119,8 @@
     leave(input);
     const [year, month] = day.split("-").map(Number);
     return Boolean(await until(ctx, () => {
-      const got = box.value ? new Date(box.value) : null;
-      return got && got.getFullYear() === year && got.getMonth() === month - 1;
+      const got = new Date(shownValue(box));
+      return got.getFullYear() === year && got.getMonth() === month - 1;
     }, DRAW_MS));
   }
 
@@ -209,7 +211,7 @@
     for (const phone of scan.allElements(doc).filter((n) => n.tagName === "SPL-PHONE-FIELD")) {
       const list = inside(phone, (n) => n.tagName === "SPL-SELECT");
       const button = list && inside(list, (n) => n.tagName === "BUTTON" && n.getAttribute("role") === "combobox");
-      if (!button || !["US", "CA"].includes(list.value)) continue;
+      if (!button || !["US", "CA"].includes(shownValue(list))) continue;
       results.handled.add(button);
       results.push({ d: desc(button, "listbox", "Country code"), key: "phone_country", status: "kept" });
     }
@@ -226,17 +228,27 @@
     results.push({ d, key: "resume", ...(await fill.fillOne(d, { key: "resume" }, facts, ctx)) });
   }
 
+  function markAll(results, ctx) {
+    if (ctx.mark !== false) results.filter((r) => ["filled", "needs"].includes(r.status)).forEach((r) => fill.mark(r.d, r.status));
+  }
+
   async function fillSmartRecruiters(doc, data, facts, ctx = {}) {
     const results = [];
     results.handled = new Set();
     await files(doc, facts, ctx, results);
     countryCode(doc, facts, results);
-    for (const kind of Object.keys(SECTIONS)) {
-      if (!halted(ctx)) await fillSection(doc, kind, entriesOf(data, kind), facts, ctx, results);
-    }
-    if (ctx.mark !== false) results.filter((r) => ["filled", "needs"].includes(r.status)).forEach((r) => fill.mark(r.d, r.status));
+    markAll(results, ctx);
     return { results, handled: results.handled };
   }
 
-  return { isSmartRecruiters, fillSmartRecruiters, inPanel };
+  async function fillEntries(doc, data, facts, ctx = {}) {
+    const results = [];
+    for (const kind of Object.keys(SECTIONS)) {
+      if (!halted(ctx)) await fillSection(doc, kind, entriesOf(data, kind), facts, ctx, results);
+    }
+    markAll(results, ctx);
+    return results;
+  }
+
+  return { isSmartRecruiters, fillSmartRecruiters, fillEntries, inPanel };
 });
