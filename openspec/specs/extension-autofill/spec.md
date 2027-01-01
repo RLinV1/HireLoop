@@ -636,21 +636,6 @@ When a queue tab's page is its hiring system's own notice that the posting is cl
 - **WHEN** a Greenhouse job page itself has `error=true` in its address
 - **THEN** the extension does not report the job as closed
 
-### Requirement: One student's closed report never closes a job for everyone
-When the extension tells the server that a queued job is closed, the server SHALL skip only that student's application. It SHALL close the shared job posting only once two different students have reported it closed. A second report from the same student SHALL NOT count again.
-
-#### Scenario: One report
-- **WHEN** one student's batch tab reports a job closed
-- **THEN** that student's application is skipped, and the job stays on the Jobs page and in other students' queues
-
-#### Scenario: Two students
-- **WHEN** a second student's batch tab also reports the job closed
-- **THEN** the job posting is closed
-
-#### Scenario: The same student again
-- **WHEN** the same student reports the job closed twice
-- **THEN** it counts as one report and the posting stays open
-
 ### Requirement: I didn't submit this turns what was sent back into a draft
 When the user says an application was not submitted after all, HireLoop SHALL keep the answers it recorded as a draft, not as what the application sent, so the real submit later records its own answers.
 
