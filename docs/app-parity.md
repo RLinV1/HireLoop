@@ -54,9 +54,15 @@ connecting to a server.
   `--check` and fails when a copy differs.
 - **`shared/parity-cases.json`**: inputs and the expected answer for saved
   filters, the pay units of a job type, start date and site names, and which
-  Tracker group a stage counts in. `ParityTest` (Android), `ParityTests`
+  Tracker group a stage counts in, and which typed server addresses are
+  taken (`server_addresses`: a home name such as `fdnas` or `my_server`, the
+  IPv6 ranges only for an IPv6 literal). `ParityTest` (Android), `ParityTests`
   (iPhone) and `frontend/src/lib/parity-cases.test.ts` run it. The website
-  runs all but the saved filters, which only the phones keep.
+  runs all but the saved filters, which only the phones keep, and the server
+  addresses, which the desktop app's `test/server-address.test.ts` runs
+  instead. Leave `.lan` names and port 80 or 443 typed out of
+  `server_addresses`: iPhone refuses plain http to `.lan` (ATS), and only
+  iPhone keeps a default port.
 
 ## Old apps and old servers
 

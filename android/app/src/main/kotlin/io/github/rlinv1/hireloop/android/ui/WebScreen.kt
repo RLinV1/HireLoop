@@ -68,7 +68,6 @@ import io.github.rlinv1.hireloop.core.PullToReload
 import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.WebSignIn
 import org.json.JSONObject
-import java.net.URI
 
 /**
  * The Documents and Profile tabs: the HireLoop website, the same pages as in a
@@ -97,6 +96,12 @@ class WebHolder {
     var saveScript: ScriptHandler? = null
     /** Bumped when the view's renderer is gone, so the screen builds a new view in its place. */
     var renders by mutableIntStateOf(0)
+    /**
+     * The website whose pages the view's Back history holds. When the address
+     * changes, the first page of the new site to load clears the old site's
+     * history, so Back can't show the old site in the app (#697).
+     */
+    var historyOf: String? = null
 
     /**
      * The web view's renderer crashed or Android reclaimed it: the view is
@@ -113,6 +118,7 @@ class WebHolder {
         view.destroy()
         this.view = null
         loadedFor = null
+        historyOf = null
         canGoBack = false
         progress = 100
         pull = 0f
@@ -318,6 +324,15 @@ private class SiteClient(
         holder.failed = null
     }
 
+    override fun onPageFinished(view: WebView, url: String?) {
+        if (url == null || !WebAddress.sameSite(url, web) || holder.historyOf == web) return
+        // clearHistory keeps the page showing and drops every entry before it, so it
+        // runs once the new site's first page has loaded, not when its load starts.
+        if (holder.historyOf != null) view.clearHistory()
+        holder.historyOf = web
+        holder.canGoBack = view.canGoBack()
+    }
+
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
         holder.canGoBack = view.canGoBack()
         if (WebSignIn.isLogin(url, web)) onLogin()
@@ -370,13 +385,6 @@ private fun openOutside(context: Context, uri: Uri) {
     }
 }
 
-/** scheme://host[:port], the form an origin rule takes. */
-private fun origin(web: String): String {
-    val u = URI(web)
-    val port = if (u.port == -1) "" else ":${u.port}"
-    return "${u.scheme}://${u.host}$port"
-}
-
 /**
  * The website saves a file it made (a resume PDF, a cover letter) through a
  * `blob:` link with a file name, which a phone's downloads can't fetch.
@@ -417,7 +425,7 @@ private fun allowFiles(view: WebView, holder: WebHolder, web: String, context: C
     ) {
         return
     }
-    val rules = setOf(origin(web))
+    val rules = setOf(WebAddress.origin(web) ?: return)
     WebViewCompat.removeWebMessageListener(view, "HireLoopFiles")
     WebViewCompat.addWebMessageListener(view, "HireLoopFiles", rules) { _, message, _, isMainFrame, _ ->
         if (!isMainFrame) return@addWebMessageListener

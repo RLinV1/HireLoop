@@ -98,7 +98,12 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   `http://` only for private addresses, never a user name, query or
   fragment. An address typed with no scheme gets `http://` on a private
   address and `https://` elsewhere, as the extension's `normalizeServer`
-  does. The OkHttp client follows no redirect, since one would carry the
+  does. `ServerAddress`, `WebAddress` and `WebSignIn` parse with OkHttp's
+  `HttpUrl`, never `java.net.URI`: URI gives no host for a name with `_`
+  (`http://my_server:8000`), which the website tabs, iPhone and desktop
+  accept (#697). The IPv6 ranges (`::1`, `fe80:`, `fc`, `fd`) count only
+  for a host with a `:`, so `fdnas` is a home name. The cases are in
+  `shared/parity-cases.json` (`server_addresses`). The OkHttp client follows no redirect, since one would carry the
   bearer token to another host. Cleartext is allowed in the manifest only so
   a home server works; `ServerAddress` is the gate.
 - **Errors are sentences, never crashes.** `HireLoopApi` turns every
@@ -198,7 +203,9 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   redraws for the new size. Don't drop a value from that list: Android
   would recreate the activity, and the page would reload from `/home`.
 - **Back:** on Documents or Profile it steps back through the website's
-  pages; on any tab but Swipe it then goes to Swipe, the main screen; there
+  pages, only the current website's: when the address changes, the new
+  site's first page to load clears the view's history
+  (`WebHolder.historyOf`, #697), so Back never shows the old site; on any tab but Swipe it then goes to Swipe, the main screen; there
   it closes the app.
 - **Four tabs, kept simple** (Raymond, 2026-12-23: "the bottom tabs should
   be how we go to different views", "simplicity is the best"): Swipe,
