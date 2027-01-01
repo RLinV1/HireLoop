@@ -621,7 +621,10 @@ refilled after a restart. The setting is read again before each press, so
 turning it off takes effect at once. If the site answers with
 an error, the panel repeats it. The panel says when it pressed, or why not.
 
-HireLoop ticks the terms box; untick it if you don't agree.
+HireLoop ticks the terms box, and a box that only consents to creating the
+account, whether or not the site marks it required (Workday often does not,
+and then refuses the form). Untick it if you don't agree. Create Account is not
+pressed while such a box is unticked: the one press for that account would be spent on an error.
 
 **Sign In** is pressed for you when you pressed Fill or Auto Apply opened the
 tab, under the same setting and the same guards, when the site has one saved account and shows no
