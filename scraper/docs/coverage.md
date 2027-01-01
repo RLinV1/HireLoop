@@ -20,7 +20,8 @@ Checked and not built (2026-12-22):
   not requested.
 - **Eightfold**: the reader exists and each tenant's robots.txt has
   `Allow: /api/pcsx` after `Disallow: /`. The longer rule wins, so
-  `polite.Robots` allows the list. No board is in `boards.csv` yet.
+  `polite.Robots` allows the list. Plexus is in `boards.csv`; Qualcomm and
+  Microsoft are not, for their terms (below, "Followed up 2027-01-01").
 - **JazzHR and Jobvite** had readers and no board only because nobody had run a
   curated-list import for them. 74 and 27 boards are now in `boards.csv`.
   Wyetech is on both JazzHR and Lever; the Lever board is retired
@@ -78,6 +79,42 @@ Hatch, Lincoln Electric, MIT Lincoln Laboratory and the New York Power Authority
 | Avature | Possible per company, on the company's own host (Two Sigma's allows `/careers`, not `?qtvc=` links). HTML only |
 | Eightfold (Qualcomm, Microsoft) | Reader exists. Whether robots.txt allows `/api/pcsx` on `careers.qualcomm.com` and `apply.careers.microsoft.com` could not be read; check before adding them |
 | ClearCompany, isolved | Unknown: robots.txt could not be read |
+
+### Followed up 2027-01-01: Eightfold, Breezy, Cornerstone, Avature
+
+These answers replace the rows above. Each system's terms were read through a
+page reader; the cloud workspace still cannot reach these hosts, and the page
+reader's own robots.txt check refused every robots.txt below, so none was read.
+
+- **Qualcomm and Microsoft on Eightfold: not added** (issue #727). Both are
+  `rejected` in `discovery-review.json`. Qualcomm's careers site links Qualcomm's
+  terms of use (`qualcomm.com/site/terms-of-use`), which bar extracting the
+  information on its platform and copying ("mirroring") its contents to another
+  server without written permission. `apply.careers.microsoft.com` carries
+  Microsoft's site footer, whose terms of use (`microsoft.com/legal/terms-of-use`)
+  allow the information on its sites for personal, non-commercial use only and
+  forbid republishing it. So the terms do not allow a job feed whatever
+  robots.txt says. The robots.txt of `careers.qualcomm.com`,
+  `qualcomm.eightfold.ai` and `apply.careers.microsoft.com` could not be read
+  from here (2026-12-24 saw `Allow: /api/pcsx` on Qualcomm's). The Eightfold
+  reader also reads only `{tenant}.eightfold.ai`, not a company's own host.
+- **Breezy: not built** (issue #724). Breezy's terms (`breezy.hr/policies/terms`,
+  section 5) apply to anyone who uses the service and forbid accessing or
+  searching it "by any means other than our publicly supported interfaces (for
+  example, "scraping")". Breezy documents no `/json` list: its help center
+  offers the career portal and an embed widget, and its developer API
+  (`api.breezy.hr/v3`) needs a customer's own key. An undocumented address that
+  a page happens to load is not a supported interface, so `/json` is not one.
+- **Cornerstone: not confirmed** (issue #726, left open). Cornerstone's own terms
+  forbid robots, but they cover only `cornerstoneondemand.com`; a careers site on
+  `csod.com` is the customer's, under whatever terms that customer links. The
+  first check found the list behind a careers site needs a token; whether any
+  list address works without one could not be read from here. A reader needs a
+  live read that shows one does, and each company's own terms.
+- **Avature: per company** (issue #726). Each careers site runs on the
+  company's own terms: Baker McKenzie's, for one, forbid data mining, robots and
+  similar gathering tools. A reader would be HTML only and need each company's
+  terms and robots.txt read first; none is built.
 
 ## Employers' own sitemaps
 
