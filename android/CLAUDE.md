@@ -12,7 +12,7 @@ typed; the in-app view shows one site, the HireLoop website. How to use it:
 
 - `core/`: plain Kotlin on the JVM, no Android. The API client
   (`HireLoopApi`), the address checks (`ServerAddress`, and `WebAddress`
-  for the website), the swipe deck's state (`SwipeDeck`), the
+  for the website), the website's sign-out (`WebSignOut`), the swipe deck's state (`SwipeDeck`), the
   website's filter list (`AppContract`), the statistics (`Stats`) and the card's wording
   (`JobFormat`), the Auto Apply tab's switches (`AutoApplyPanel`), and the
   deck's unsent swipes and Undo kept on the phone (`SavedSwipes`).
@@ -32,8 +32,13 @@ typed; the in-app view shows one site, the HireLoop website. How to use it:
 (`settings.gradle.kts`). Without it, Gradle needs the Android SDK and
 Google's Maven repository (`dl.google.com`), which some sandboxes block.
 CI (`.github/workflows/android.yml`) runs both, keeps the debug APK as
-the run's artifact and builds an unsigned release, so a shrinking error shows
-there. The Release workflow signs one (`docs/releases.md`, "The Android app").
+the run's artifact and builds the release, so a shrinking error shows
+there. On `main`, once the key is in the secrets, it signs the release and keeps it as
+`hireloop-android-release`; pull requests never get the key and build it
+unsigned. The Release workflow signs one for each release (`docs/releases.md`, "The Android app").
+`scripts/check-release-apk.sh` fails either when Android could debug the
+release, when it lost `app-contract.json`, or when a signed one carries
+Android's debug key.
 The release build is shrunk but keeps its class names
 (`app/proguard-rules.pro`). The version comes from
 `.release-please-manifest.json`; never set it by hand.
@@ -228,8 +233,14 @@ to find by something other than its text has a `testTag` (`swipe-card`,
     app's API session. When the view lands on `/login`, an app signed in on
     the website hands it a session through `/app-session`, at most once a
     minute; a password sign-in is refused there (D28), so its tabs keep the
-    website's own sign-in; Sign out clears those cookies, the web storage and the view's
-    disk cache (`AppViewModel.clearWebCache`), and destroys the view;
+    website's own sign-in; Sign out first sends those cookies to the
+    website's `POST /api/sign-out` in the background (`core/WebSignOut`, 5
+    seconds, no redirect), so that session ends at the server too, as the
+    desktop app's does (#694), and removes the app's downloads still waiting
+    in DownloadManager, which carry the cookies (`WebScreen.download`). It then
+    clears those cookies, the web storage and the view's
+    disk cache (`AppViewModel.clearWebCache`), and destroys the view. A
+    website that is off changes nothing: Sign out never waits for it;
   - has no `addJavascriptInterface`. Saving a file the website builds as a
     `blob:` link (`lib/save-file.ts`) goes through an androidx.webkit web
     message listener and a document-start script, both limited to the

@@ -209,12 +209,22 @@ The app SHALL draw the filters the server's shared list has, in its order, and s
 
 ### Requirement: Sign out leaves nothing of the website behind
 
-Sign out, on the Profile tab, SHALL clear the website tabs' cookies, web storage and cached pages, and end their in-app views.
+Sign out, on the Profile tab, SHALL end the website tabs' own session at the website (`POST /api/sign-out` with their cookies, giving up after 5 seconds), remove the app's downloads that have not finished, clear the website tabs' cookies, web storage and cached pages, and end their in-app views. Sign out SHALL finish even when the website can't be reached.
 
 #### Scenario: Signing in again after Sign out
 
 - **WHEN** the applicant signed in to the website in the Documents tab, signs out of the app and signs in again
 - **THEN** the Documents tab shows the website's sign-in page
+
+#### Scenario: The website's session ends at the server
+
+- **WHEN** the applicant signed in to the website in a tab and signs out of the app
+- **THEN** the website is asked to end that session, and a copy of its cookies no longer signs in
+
+#### Scenario: The website is off
+
+- **WHEN** the applicant signs out while the website does not answer
+- **THEN** Sign out finishes at once and the app shows the sign-in screen
 
 ### Requirement: A saved session this phone can't read starts at sign-in
 
@@ -523,3 +533,18 @@ When the website's address changes, the Documents and Profile tabs SHALL drop th
 #### Scenario: Back after a new address
 - **WHEN** the applicant changes the website's address and presses Back on the new site's first page
 - **THEN** the old site is not shown, and Back goes to Swipe
+
+### Requirement: CI builds a release app that cannot be debugged
+Every Android CI run SHALL build the release app and SHALL fail when Android could debug it. On `main`, when the repository holds the signing key, the run SHALL sign it with that key and keep it as the run's artifact. A pull request SHALL never receive the key, and without it the run SHALL pass with the release build unsigned and say why.
+
+#### Scenario: A pull request
+- **WHEN** a pull request changes `android/`
+- **THEN** the release build is made unsigned, checked, and the run says only `main` gets the key
+
+#### Scenario: A push to main with the key
+- **WHEN** a change to `android/` reaches `main` and the signing key is set
+- **THEN** the run keeps `hireloop-android-release`, a signed app that cannot be debugged
+
+#### Scenario: A push to main without the key
+- **WHEN** no signing key is set
+- **THEN** the run passes, keeps only the debug APK and says the key is missing

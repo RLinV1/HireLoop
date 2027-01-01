@@ -264,9 +264,11 @@ async def pass_job(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID)
 
 async def unpass_job(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> None:
     """
-    Undo on the Android app's left swipe: a skipped job has no application
-    again, so the matches may show it. Raises NotFound when there is no
-    application, WrongStage when it isn't skipped.
+    Undo on a skip (a left swipe, or Not Interested on the Jobs page): a
+    skipped job has no application again, so the matches may show it, or is
+    saved again when its row holds the applicant's notes, Apply By, offer or
+    anything else of theirs (queries.remove_skipped, #699). Raises NotFound
+    when there is no application, WrongStage when it isn't skipped.
     """
     if await remove_skipped(db, applicant_id, job_id):
         await db.commit()

@@ -164,7 +164,11 @@ when the screens change.
   - downloads (`Content-Disposition: attachment`, a type it can't show, a
     `download` link or a `blob:` of the website) go to a folder of the
     app's own temporary directory under a cleaned name, then the share
-    sheet. Sign out deletes them and the website's data store.
+    sheet. Sign out deletes them and the website's data store. Before the
+    store goes, its cookies are read and sent to the website's
+    `POST /api/sign-out` in the background (`WebSignOut`, 5 seconds, no
+    redirect), so the tabs' own Supabase session ends at the server too, as
+    the desktop app's does (#694). A website that is off changes nothing.
 - **The website comes from `/autofill/config`'s `web_url`**, with a loopback
   one turned into the API's host with the website's port (`WebAddress.guess`).
 - **Date Posted, the Filters sheet and the names on a card come from the
