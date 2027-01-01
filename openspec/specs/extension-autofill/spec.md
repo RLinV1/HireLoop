@@ -2370,6 +2370,18 @@ With "Tick Agreement Boxes for Me" on (the default), a fill SHALL tick a box, or
 - **WHEN** an account form has a box "I consent to creating an account." and the site does not mark it required
 - **THEN** it is ticked and marked to check
 
+#### Scenario: A fact behind "I acknowledge"
+- **WHEN** a required box says "I acknowledge that I am legally entitled to work in the United States"
+- **THEN** it is left blank, whatever the applicant saved, and Auto Apply does not submit the form
+
+#### Scenario: A box that says what the applicant is, has, holds or can do
+- **WHEN** a box or list agrees and also says "I hold a bachelor's degree" or "I can lift 50 pounds"
+- **THEN** it is left to the applicant
+
+#### Scenario: A box that sets the job's conditions
+- **WHEN** a box agrees to nights, pay, a medical exam, fingerprints, at-will employment or who owns the work
+- **THEN** it is left to the applicant
+
 ### Requirement: Texts about the application follow the saved answer
 A fill SHALL answer a question or box that only asks about texts on the application from the Text Messages answer: Yes agrees, whatever Tick Agreement Boxes for Me says; No answers No and SHALL NOT tick a box for texts. After a No, a required box, or one the site ticked, SHALL be left to the applicant. With none saved, the agreement rules above SHALL apply. A fill SHALL NOT agree to marketing or job alert texts, whatever is saved.
 
