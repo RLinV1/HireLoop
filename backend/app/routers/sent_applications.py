@@ -31,7 +31,9 @@ PUT /applicants/{id}/applications/{job_id}/sent  SentApplicationBody -> 204
     uses its own cap, `sent_application_draft_daily_cap`, never the final
     copy's. 409 when a final copy is kept. A draft stays readable, and says
     so, when the student marks the job applied by hand, until the final
-    copy replaces it.
+    copy replaces it. "I didn't submit this" (finish unsubmitted) turns a
+    final copy back into a draft (auto_apply/queries.py, reopen_sent), so
+    the real submit later keeps its own answers.
     Each question's words are kept once for every application
     (form_questions), and the answers as [question id, answer, 1 when AI
     wrote it]: on the Fill engine's 25 saved forms, 2.4 KB an application at

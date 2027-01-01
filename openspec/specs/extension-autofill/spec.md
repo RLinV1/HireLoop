@@ -636,6 +636,13 @@ When a queue tab's page is its hiring system's own notice that the posting is cl
 - **WHEN** a Greenhouse job page itself has `error=true` in its address
 - **THEN** the extension does not report the job as closed
 
+### Requirement: I didn't submit this turns what was sent back into a draft
+When the user says an application was not submitted after all, HireLoop SHALL keep the answers it recorded as a draft, not as what the application sent, so the real submit later records its own answers.
+
+#### Scenario: Unsubmit, then the real submit
+- **WHEN** the user presses I didn't submit this, then fills the form again and submits it
+- **THEN** What You Sent shows the answers of the real submit
+
 ### Requirement: A state or submit the server did not take is not forgotten
 
 The extension SHALL send a queue tab's fill state again with its next report when the server did not take it, also when the server could not name the applicant. When the server does not take a submit, the tab SHALL keep its state and its badge SHALL tell the applicant to mark the job on the Auto Apply page.

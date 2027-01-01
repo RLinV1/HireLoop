@@ -41,6 +41,7 @@ from app.auto_apply.queries import (
     queue_counts,  # noqa: F401 (re-exported)
     remove_queued,
     remove_skipped,
+    reopen_sent,
     set_stage,
 )
 from app.auto_apply.resume import (  # noqa: F401 (re-exported: callers name these steps as pipeline's)
@@ -402,6 +403,7 @@ async def finish_application(
             raise WrongStage(f"That application is {stage}, so it wasn't marked applied.")
         back = FILL_STAGE[state or "needs_you"]
         await set_stage(db, applicant_id, job_id, back)
+        await reopen_sent(db, applicant_id, job_id)
         await db.commit()
         return back
     if stage not in FINISHABLE:
