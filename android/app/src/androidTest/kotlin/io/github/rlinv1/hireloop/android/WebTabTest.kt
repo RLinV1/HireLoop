@@ -350,13 +350,25 @@ class WebTabTest {
                 compose.onNode(tab("Documents")).performClick()
                 waitForUrl(scenario, "the website") { it.startsWith(E2e.webUrl) }
                 compose.waitFor("the page to load") { script(scenario, "document.readyState") == "\"complete\"" }
-                compose.waitFor("the file listener") { script(scenario, "typeof window.HireLoopFiles") == "\"object\"" }
+                compose.waitFor("the file listener (HireLoopFiles)") { script(scenario, "typeof window.HireLoopFiles") == "\"object\"" }
 
                 // A forged answer, with a token the app never gave, is dropped.
                 script(
                     scenario,
                     "HireLoopFiles.postMessage(JSON.stringify({ token: 'not-asked', name: 'Forged.pdf', " +
                         "type: 'application/pdf', data: btoa('%PDF-1.4 forged') }))",
+                )
+                // Counts the app's reads of a blob: file, to say which step a failure stopped at.
+                script(
+                    scenario,
+                    """
+                    window.blobReads = 0;
+                    const plainFetch = window.fetch;
+                    window.fetch = function (url, ...rest) {
+                      if (String(url).startsWith('blob:')) window.blobReads++;
+                      return plainFetch.call(this, url, ...rest);
+                    };
+                    """.trimIndent(),
                 )
                 // What View Resume does: a PDF in a frame, from a blob: address.
                 script(
@@ -369,7 +381,12 @@ class WebTabTest {
                     document.body.append(frame);
                     """.trimIndent(),
                 )
-                compose.waitFor("the PDF in Downloads") { savedFiles("Shown Resume").isNotEmpty() }
+                try {
+                    compose.waitFor("the PDF in Downloads") { savedFiles("Shown Resume").isNotEmpty() }
+                } catch (e: AssertionError) {
+                    val reads = script(scenario, "window.blobReads")
+                    throw AssertionError("No PDF in Downloads; the app read the blob $reads times (0: the view never handed it over)", e)
+                }
                 assertEquals(emptyList<Uri>(), savedFiles("Forged"))
             }
         } finally {
