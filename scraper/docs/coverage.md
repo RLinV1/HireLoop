@@ -27,6 +27,58 @@ Checked and not built (2026-12-22):
   (`discovery-review.json`), since the lists' open links are JazzHR's.
 - **Pinpoint** has a reader, and two boards since 2026-12-31.
 
+## Checked 2027-01-01: what the lists link to that no reader reads
+
+Raymond asked for more job boards. Of the public lists' links that name no board
+in `boards.csv` (Jobright's left out), counted on 2027-01-01, the largest are UKG
+(402 links), ADP (289), Dayforce (239), Meta's own site (212), Eightfold tenants
+(198, Qualcomm and Microsoft), Paylocity (178), SuccessFactors careers sites on a
+company's own host (over 800 across 89 hosts not in `boards.csv`), Paycom (86),
+Cornerstone (76), Dover (68), ClearCompany (61), Avature (60), Paycor (38) and
+Breezy (25). A link counts once per list, so one job on three lists counts three
+times. Each system's robots.txt and terms were read; requests from the cloud
+workspace could not reach these hosts, so the checks went through a page reader
+and each answer below still needs a live read before a reader is built.
+
+**SuccessFactors careers sites: 10 added.** Their links carry no
+`ats=successfactors`, so discovery never proposes them. A site was added when
+its search page listed postings the reader's way ("Results 1 – 25 of N" rows),
+robots.txt allows `/search/` and `/job/` (every one has the same template:
+`Disallow: /services/` and a few sign-up paths, no Crawl-delay), and the terms it
+links do not forbid robots: Amtrak, BWXT, Black & Veatch, Bunge, Celestica, Dana,
+Hatch, Lincoln Electric, MIT Lincoln Laboratory and the New York Power Authority.
+
+- **Left out for their terms**, each `rejected` in `discovery-review.json`:
+  Hubbell, Amrize, Charles River Laboratories, Leonardo DRS, Boston Scientific
+  and McCormick. Each site's terms forbid robots, spiders or scrapers, or any
+  automated collection.
+- **Left out because their search lists nothing without a script**: Skyworks,
+  CRH, CNH Industrial, Nutrien, Colgate-Palmolive, Komatsu and Herc Rentals. These
+  sites are SuccessFactors' newer careers site, whose list comes from
+  `/services/`, which robots.txt disallows. Schaeffler shows a different list
+  ("Showing 1 to 100 of N") that the reader does not parse.
+- The terms of the 91 SuccessFactors sites already in `boards.csv` were not read
+  (issue filed).
+
+**Other systems**, by what their terms and robots.txt say:
+
+| System | Answer |
+|---|---|
+| UKG | Not read: robots.txt disallows the list (above, 2026-12-22) |
+| ADP Workforce Now | Not read: ADP's terms name data scrapers as unauthorized, and its robots.txt redirects to a sign-in page |
+| Paycom | Not read: its terms forbid any automated system that extracts or scrapes data |
+| Paycor | Not read: its terms forbid any robot, spider or automatic means |
+| Dover | Not read: its terms forbid robots and scrapers, and robots.txt disallows `/api/` |
+| NEOGOV (governmentjobs.com) | Not read: its terms forbid page-scrapes, robots and spiders |
+| Paylocity | Not read: its job feed needs each company's key; the list page draws its jobs by script |
+| Dayforce | Not read: its job feed works only where each company turns it on, and its terms ask the company's consent |
+| USAJOBS | Possible: an official API with a free key each user registers for; its terms forbid sharing a key, so the live site cannot hold one for everyone |
+| Breezy | Best next reader: `https://<company>.breezy.hr/json` lists a board with no sign-in and robots.txt allows it. Its terms forbid access other than its public interfaces, so confirm with a live read that `/json` is one before building |
+| Cornerstone | Possible: robots.txt asks `Crawl-delay: 10` and disallows nothing; its terms cover Cornerstone's own site. The list endpoint behind a careers site needs a token and was not confirmed |
+| Avature | Possible per company, on the company's own host (Two Sigma's allows `/careers`, not `?qtvc=` links). HTML only |
+| Eightfold (Qualcomm, Microsoft) | Reader exists. Whether robots.txt allows `/api/pcsx` on `careers.qualcomm.com` and `apply.careers.microsoft.com` could not be read; check before adding them |
+| ClearCompany, isolved | Unknown: robots.txt could not be read |
+
 ## Employers' own sitemaps
 
 Checked on 2026-12-31 for employers with many Jobright jobs (the count is of the
