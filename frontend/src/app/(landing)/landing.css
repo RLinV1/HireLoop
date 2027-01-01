@@ -1487,6 +1487,26 @@ html:has(.landing) {
 .stage-3d[data-live] .stage-3d-flat {
   opacity: 0;
 }
+.hero-silk {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+}
+.hero-silk > .stage-3d-flat {
+  background:
+    radial-gradient(46% 40% at 88% 34%, #c7baf8, transparent 74%),
+    radial-gradient(44% 38% at 8% 44%, #a5c8fb, transparent 74%),
+    radial-gradient(52% 34% at 78% 78%, #fbd0bd, transparent 72%),
+    radial-gradient(48% 32% at 22% 82%, #efb4e0, transparent 72%);
+  opacity: 0.55;
+  mask-image: linear-gradient(transparent, #000 38%, #000 80%, transparent);
+}
+:root.dark .hero-silk > .stage-3d-flat {
+  opacity: 0.16;
+}
+.hero-silk[data-live] > .stage-3d-flat {
+  opacity: 0;
+}
 @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
   .lean {
     transform: perspective(1400px) var(--lean, rotateX(5deg) rotateY(-13deg));
@@ -1549,6 +1569,13 @@ html:has(.landing) {
 }
 .loop-stage[data-live] {
   perspective: 1400px;
+}
+.loop-stage[data-live]::before {
+  content: "";
+  position: absolute;
+  inset: 24px;
+  border-radius: 92px;
+  background: color-mix(in srgb, var(--mk-page) 82%, transparent);
 }
 .loop-stage[data-live] .loop-ring {
   opacity: 1;
@@ -1660,6 +1687,10 @@ html:has(.landing) {
   .loop-track::after {
     inset: 84px;
     border-radius: 206px;
+  }
+  .loop-stage[data-live]::before {
+    inset: 46px;
+    border-radius: 244px;
   }
   .loop-stop {
     width: 76px;
