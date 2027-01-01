@@ -9,6 +9,8 @@ every due board in `scraper/boards.csv` over plain HTTP, honouring each
 host's robots.txt, and publishes what it keeps straight into Postgres through
 `import_feed`. Then it reads the postings Simplify's, SpeedyApply's, coawp's, CareerKernel's and Jobright's
 public GitHub lists name (`app.scraper.lists`; JOBS_LISTS=0 turns it off).
+Before the lists, one job on two of a company's boards becomes one
+(`app.scraper.board_copies`; JOBS_JOIN_COPIES=0 turns it off).
 Then it reads the postings behind list jobs that have no description yet
 (`app.scraper.descriptions.describe_lists`). Then it tells the followers
 of a company about its new jobs (`app.services.company_follows`). Then it fills in the logos of jobs that have none (`app.scraper.logo_backfill`;
@@ -64,6 +66,7 @@ from workit_scout.llm import LLM
 from workit_scout.settings import Endpoint
 
 from app.db import get_engine
+from app.scraper import board_copies
 from app.scraper.descriptions import describe_lists
 from app.scraper.lists import refresh_lists
 from app.scraper.logo_backfill import backfill_logos
@@ -170,6 +173,14 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
                     summary["snapshot_added"] = added
             except Exception:
                 logger.exception("Adding the snapshot's postings failed")
+        if board_copies.on() and not summary.get("lease_held"):
+            # One job on two of a company's boards becomes one, before the lists
+            # compare their jobs with the boards'.
+            try:
+                if joined := await board_copies.join_board_copies(engine):
+                    summary["board_copies_joined"] = joined
+            except Exception:
+                logger.exception("Joining copies of one job on two boards failed")
         if lists and not summary.get("lease_held"):
             # After the boards and the snapshot, so a posting either found wins. A failed
             # list step must not cost the round its keywords.

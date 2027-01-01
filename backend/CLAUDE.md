@@ -524,6 +524,11 @@ Two copies people already work with become one application (`join_copies`): move
 `services/same_application.py`, since `application_events`, `sent_applications` and `written_answers` hang on
 (applicant, job) with no cascade on update. A new table that hangs on an application or names a job for a
 person joins that file, or its rows are deleted with the emptied copy.
+**One job on two of a company's boards** (`app/scraper/board_copies.py`) joins after each
+round's boards, through `merge_jobs` with no admin (`job_merges.admin_id` null), so an admin can
+Restore it. Its rules are pure and load without the database (`scripts/measure_copies.py`
+runs them on a feed file); read every join it prints before changing a rule, since a wrong
+join hides a real job. `posting_key` lives in `same_job.py` for that reason.
 A Jobright job its company's board lists moves to the employer's link and
 becomes the board's: `run_cycle(seen=...)` hands `refresh_lists` what the boards
 listed this round, since no table keeps a dropped title, and only for a company
