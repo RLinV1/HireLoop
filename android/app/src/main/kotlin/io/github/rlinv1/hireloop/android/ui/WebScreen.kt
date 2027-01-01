@@ -107,6 +107,8 @@ class WebHolder {
     val asked = AtomicReference<BlobAsk?>(null)
     /** Files [showBlob] already saved, by their `blob:` address, so showing one again opens the same copy. */
     val shown = LinkedHashMap<String, Uri>()
+    /** When [showBlob] last opened a saved file, on the main thread. */
+    var openedAt = 0L
     /** Bumped when the view's renderer is gone, so the screen builds a new view in its place. */
     var renders by mutableIntStateOf(0)
 
@@ -416,6 +418,28 @@ private const val SAVE_BLOBS = """
     }
     return click.call(this);
   };
+  // A frame showing a blob: file of this page's own (View Resume's PDF) stays blank in a
+  // web view, which can't draw a PDF. The app is told where it is, and asks for it itself.
+  if (window !== window.top) return;
+  // Once for each frame and address: a frame drawn again (View pressed again) asks again.
+  const told = new WeakMap();
+  const look = (el) => {
+    if (!el || el.tagName !== 'IFRAME') return;
+    const src = el.src;
+    if (!src || !src.startsWith('blob:' + location.origin + '/') || told.get(el) === src) return;
+    told.set(el, src);
+    HireLoopFiles.postMessage(JSON.stringify({ frame: src }));
+  };
+  new MutationObserver((changes) => {
+    for (const c of changes) {
+      if (c.type === 'attributes') look(c.target);
+      for (const n of c.addedNodes || []) {
+        if (n.nodeType !== 1) continue;
+        look(n);
+        n.querySelectorAll('iframe').forEach(look);
+      }
+    }
+  }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 })();
 """
 
@@ -435,9 +459,19 @@ private fun allowFiles(view: WebView, holder: WebHolder, web: String, context: C
     }
     val rules = setOf(origin(web))
     WebViewCompat.removeWebMessageListener(view, "HireLoopFiles")
-    WebViewCompat.addWebMessageListener(view, "HireLoopFiles", rules) { _, message, _, isMainFrame, _ ->
+    WebViewCompat.addWebMessageListener(view, "HireLoopFiles", rules) { from, message, _, isMainFrame, _ ->
         if (!isMainFrame) return@addWebMessageListener
         val text = message.data ?: return@addWebMessageListener
+        // The page says where a frame shows one of its blob: files; the app asks for it (showBlob).
+        if (text.length < 4096 && text.startsWith("{\"frame\":")) {
+            val url = try {
+                JSONObject(text).getString("frame")
+            } catch (_: Exception) {
+                return@addWebMessageListener
+            }
+            showBlob(context, from, holder, web, url)
+            return@addWebMessageListener
+        }
         if (text.length > MAX_FILE_BYTES * 4 / 3 + 1024) {
             toast(context, "That file is too big to save here.")
             return@addWebMessageListener
@@ -494,6 +528,7 @@ private fun saveFile(context: Context, text: String, holder: WebHolder) {
                 Handler(Looper.getMainLooper()).post {
                     holder.shown[ask.url] = uri
                     while (holder.shown.size > 10) holder.shown.remove(holder.shown.keys.first())
+                    holder.openedAt = SystemClock.elapsedRealtime()
                     openSaved(context, uri, name)
                 }
             } else {
@@ -572,8 +607,9 @@ private const val ASK_MILLIS = 60_000L
 private const val PDF = "application/pdf"
 
 /**
- * Asks the page for the `blob:` file a download named, when the file is the
- * website's own (its address starts with the website's origin) and the view
+ * Asks the page for the `blob:` file a download or a frame ([SAVE_BLOBS])
+ * named, when the file is the website's own (its address starts with the
+ * website's origin) and the view
  * still shows the website. The page's answer comes back through the
  * file-saving listener ([allowFiles]), which takes it only from the
  * website's origin and main frame, with this ask's random token, within a
@@ -586,15 +622,21 @@ private fun showBlob(context: Context, view: WebView, holder: WebHolder, web: St
         toast(context, "That file can't be shown here.")
         return
     }
+    val now = SystemClock.elapsedRealtime()
     holder.shown[url]?.let { saved ->
-        openSaved(context, saved, null)
+        // Both the frame and the view's downloads may name it: open it once.
+        if (now - holder.openedAt >= 5_000) {
+            holder.openedAt = now
+            openSaved(context, saved, null)
+        }
         return
     }
     val last = holder.asked.get()
-    // The same file asked for a moment ago: the page is still answering.
-    if (last != null && last.url == url && SystemClock.elapsedRealtime() - last.at < 5_000) return
+    // A file asked for a moment ago: the page is still answering. One at a time, so a page
+    // can't open the phone's PDF app over and over.
+    if (last != null && now - last.at < 5_000) return
     val token = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-    holder.asked.set(BlobAsk(url, token, SystemClock.elapsedRealtime()))
+    holder.asked.set(BlobAsk(url, token, now))
     view.evaluateJavascript(readBlob(url, token), null)
 }
 

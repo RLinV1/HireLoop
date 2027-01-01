@@ -356,6 +356,8 @@ class WebTabTest {
                     Thread.sleep(500)
                 }
 
+                // A frame of another site's blob: file is never read.
+                script(scenario, "HireLoopFiles.postMessage(JSON.stringify({ frame: 'blob:https://other.example/1' }))")
                 // A forged answer, with a token the app never gave, is dropped.
                 script(
                     scenario,
@@ -399,6 +401,8 @@ class WebTabTest {
                     Thread.sleep(500)
                 }
                 assertEquals(emptyList<Uri>(), savedFiles("Forged"))
+                // Read once, though both the frame and the view's downloads may name it.
+                assertEquals("1", script(scenario, "window.blobReads"))
             }
         } finally {
             deleteSaved("Shown Resume")

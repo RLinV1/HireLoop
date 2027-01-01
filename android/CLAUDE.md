@@ -226,10 +226,11 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   - has no `addJavascriptInterface`. Saving a file the website builds as a
     `blob:` link (`lib/save-file.ts`) goes through an androidx.webkit web
     message listener and a document-start script, both limited to the
-    website's origin and the main frame. A `blob:` file the view hands to
-    its downloads instead (View Resume's PDF in an `<iframe>`, which a web
-    view can't draw, #696) is read by a script the app runs in the page
-    (`showBlob`), only for a blob of the website's own origin, and comes back
+    website's origin and the main frame. A `blob:` file a frame shows (View
+    Resume's PDF in an `<iframe>`, which a web view can't draw and leaves
+    blank, #696) is reported by that script's frame watcher, or by the view's
+    downloads, and read by a script the app runs in the page (`showBlob`),
+    only for a blob of the website's own origin, one ask at a time; it comes back
     through the same listener with a random token for that one ask, within a
     minute, once; a message with any other token is dropped. A PDF is saved
     to Downloads and opened in the phone's PDF app; showing it again opens
