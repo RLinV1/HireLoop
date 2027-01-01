@@ -214,7 +214,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    Answers that apply to one site only are in HireLoop, on My Profile >
    Application Answers > **By Site**. Workday has two. "Have you worked here
    before?" is left for you, under **Needs you**, until you pick **No**
-   there, and always when the company is in your experience. Your skills are
+   there, and always when the company is in your experience. A question whether the
+   company ever gave you an employee ID (Cisco's wording) follows the same answer. Your skills are
    filled in until you pick No; a skills switch turned off in an older version
    of this panel still counts until you save an answer. Each answer to a question has an **Edit** link in the
    panel that opens the place in HireLoop where you change it. A field marked

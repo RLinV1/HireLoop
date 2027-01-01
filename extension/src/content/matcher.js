@@ -141,7 +141,7 @@
     { key: "cover_letter", any: /\bcover letter\b/, kinds: ["textarea", "editable"] },
 
     { key: "email", any: /\b(confirm|re ?enter|repeat|verify)\b.*\be ?mail\b|\be ?mail\b.*\b(again|confirm(ation)?)\b/, kinds: TEXTUAL },
-    { key: "email", any: /\be ?mail( address)?\b/, not: either(/\b(opt|subscribe|newsletter|notif|updates|alerts?|communications?)\b/, TOPIC), kinds: TEXTUAL },
+    { key: "email", any: /\be ?mail( address)?\b/, not: either(/\b(opt|subscribe|newsletter|notif|updates|alerts?|communications?|been issued)\b/, TOPIC), kinds: TEXTUAL },
     { key: "phone_country", any: /\b(country (phone )?code|phone (number )?country|dial(ing)? code|country calling)\b/ },
     { key: "phone_type", any: /\b(phone (device )?type|type of phone)\b/ },
     { key: "phone", any: /\b(phone|mobile|cell( ?phone)?|telephone|tel)\b/, not: either(/\bextension\b|\bext\b/, TOPIC), kinds: ["text", "tel", "number", "textarea"] },
