@@ -452,7 +452,7 @@ try {
     // Free every tab, then queue the one job with Submit for me and Tick terms boxes on.
     const open = await app.evaluate(() => window.hl({ type: "run/status" }));
     for (const t of open.jobs.filter((x) => ["filling", "ready", "needs_you"].includes(x.state))) await app.evaluate((id) => window.webApp.closeRunTab(id), t.jobId);
-    autoApply = { submit_for_me: true, tick_terms: true, swipe_deck: false };
+    autoApply = { submit_for_me: true, submit_without_review: true, tick_terms: true, swipe_deck: false };
     byId.get(job(20)).stage = "queued";
     const r = await app.evaluate((id) => window.webApp.openNextApplication([id]), job(20));
     assert.equal(r.opened, true, JSON.stringify(r));

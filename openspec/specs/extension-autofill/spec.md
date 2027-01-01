@@ -385,6 +385,21 @@ The extension SHALL leave a school, grade, degree, graduation, state or location
 - **WHEN** a form asks for "School Major:" and "School Minor:"
 - **THEN** the major gets the field of study, not the school's name, and the minor stays blank
 
+### Requirement: A question that only looks like a saved fact is left
+Fill SHALL NOT answer a question with one of the applicant's facts when its words, or the heading above it, make it about something else: where they were born, a licence or passport, an employer's or school's contact details, a past address, another person, a length of time or a place they want to work. Such a question SHALL be left to the applicant, or drafted when it is a written question.
+
+#### Scenario: Country of birth
+- **WHEN** a form asks for "Country" and for "Country of birth"
+- **THEN** the home country goes in the first and the second is left empty
+
+#### Scenario: An employer's phone
+- **WHEN** a required box asks for "Employer phone number"
+- **THEN** it is left for the applicant and never gets their own number
+
+#### Scenario: A plain question under another heading
+- **WHEN** a box says only "City" under the heading "Employment History"
+- **THEN** it is left empty
+
 ### Requirement: A reference's or emergency contact's block is left blank
 
 The extension SHALL leave the name, email, phone, employer and title boxes of a block about a reference or an emergency contact for the applicant. It SHALL find the block by its section heading, or by a Relationship box in it, and SHALL say the box is about someone else.
@@ -1436,6 +1451,36 @@ The extension's panel page SHALL open on Settings when it is its own browser tab
 - **WHEN** the panel opens in Chrome's side panel next to a page
 - **THEN** it shows the review view with the Fill button, as before
 
+### Requirement: Auto Apply passes Oracle's email step
+In Auto Apply's own tabs, with the applicant's permission and Submit for me on, the extension SHALL press Next once on Oracle's email step after its email and terms are filled, and SHALL fill the page that follows. It SHALL NOT press Next on Oracle's later steps, or for a form the person filled with Fill. A CAPTCHA, a password or code box, an unticked required box or the person typing SHALL stop the press.
+
+#### Scenario: The email step is filled
+- **WHEN** Auto Apply fills a queued Oracle job's email and ticks its terms
+- **THEN** Next is pressed once and the form after it is filled
+
+#### Scenario: Oracle emails a code
+- **WHEN** the page after the press asks for the emailed code
+- **THEN** the job shows Needs you, and the form is filled once the code is accepted
+
+#### Scenario: The same step stays
+- **WHEN** the email step still shows 20 seconds after the press
+- **THEN** the job shows Needs you and Next is not pressed again
+
+#### Scenario: The person fills the page
+- **WHEN** the person presses Fill on Oracle's email step
+- **THEN** Next is left to them
+
+### Requirement: HireLoop's own ticks are not the person typing
+The extension SHALL treat a box as the person's only when the person changed it. A box HireLoop ticked SHALL NOT stop Auto Apply's press.
+
+#### Scenario: A form with a terms box
+- **WHEN** Auto Apply fills a one-page form and ticks its required terms box
+- **THEN** Submit is pressed once
+
+#### Scenario: The person ticks a box
+- **WHEN** the person ticks a box while Auto Apply works on that page
+- **THEN** nothing is pressed for the next 5 seconds
+
 ### Requirement: A Workday signing date gets today's date
 On a Workday step, a date asked only as "Date", "Today's Date", "Current Date", "Date Signed" or "Signature Date" SHALL get today's date in the month, day and year boxes, for the applicant to check. Any other date SHALL be left alone.
 
@@ -1446,6 +1491,13 @@ On a Workday step, a date asked only as "Date", "Today's Date", "Current Date", 
 #### Scenario: Other dates stay empty
 - **WHEN** a Workday date is labelled "Date of Birth" or "Available start date"
 - **THEN** its boxes stay empty
+
+### Requirement: A pass code is a verification code
+HireLoop SHALL read a code an email calls a "pass code", in one word or two, and SHALL know a box with that label as a code box.
+
+#### Scenario: Oracle's identity check
+- **WHEN** a tracked company's email says "using the one-time pass code: 482913" and the person presses the envelope
+- **THEN** the code is found
 
 ### Requirement: The closest option is picked when none matches
 When no option says the saved school, degree, major, location, graduation date or "how did you hear" answer, the extension SHALL pick the closest option and mark it for the applicant to check, naming the saved answer. It SHALL leave the field when no option is alike. It SHALL NOT do this for work authorization, sponsorship, country or self-identification answers.
@@ -2370,6 +2422,18 @@ With "Tick Agreement Boxes for Me" on (the default), a fill SHALL tick a box, or
 - **WHEN** an account form has a box "I consent to creating an account." and the site does not mark it required
 - **THEN** it is ticked and marked to check
 
+#### Scenario: A fact behind "I acknowledge"
+- **WHEN** a required box says "I acknowledge that I am legally entitled to work in the United States"
+- **THEN** it is left blank, whatever the applicant saved, and Auto Apply does not submit the form
+
+#### Scenario: A box that says what the applicant is, has, holds or can do
+- **WHEN** a box or list agrees and also says "I hold a bachelor's degree" or "I can lift 50 pounds"
+- **THEN** it is left to the applicant
+
+#### Scenario: A box that sets the job's conditions
+- **WHEN** a box agrees to nights, pay, a medical exam, fingerprints, at-will employment or who owns the work
+- **THEN** it is left to the applicant
+
 ### Requirement: Texts about the application follow the saved answer
 A fill SHALL answer a question or box that only asks about texts on the application from the Text Messages answer: Yes agrees, whatever Tick Agreement Boxes for Me says; No answers No and SHALL NOT tick a box for texts. After a No, a required box, or one the site ticked, SHALL be left to the applicant. With none saved, the agreement rules above SHALL apply. A fill SHALL NOT agree to marketing or job alert texts, whatever is saved.
 
@@ -2711,7 +2775,7 @@ The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gm
 
 #### Scenario: The switch is off
 - **WHEN** the person presses the envelope with the switch off
-- **THEN** the page's address is not sent, and the panel says to turn on Fill Verification Codes From Gmail in HireLoop, with a button that opens Settings > Notifications there
+- **THEN** the page's address is not sent, Settings > Auto Apply opens in HireLoop, and the panel says to turn on Fill Verification Codes From Gmail there
 
 #### Scenario: The server does not offer codes
 - **WHEN** the server does not offer codes, is too old to say, or the setting cannot be read
@@ -3114,3 +3178,19 @@ The panel SHALL show the job's title on an Eightfold application page, and Fill 
 
 - **WHEN** the applicant opens PayPal's Eightfold application for Software Engineer, iOS
 - **THEN** the panel shows that title, not "Open a job to fill it."
+
+### Requirement: An unconfirmed submit is never sent twice
+After Auto Apply presses Submit, a job no page confirms within 30 seconds SHALL show Needs you with the reason `submit_unsure`, also when the submit loaded another page. The extension SHALL record the press before it presses, SHALL NOT press when it cannot, and SHALL NOT press Submit for that job again, in any tab or after Chrome restarts, until the site confirms it.
+
+#### Scenario: A thank-you page with unknown words
+- **WHEN** Auto Apply presses Submit and the next page says only "We will be in touch"
+- **THEN** the job shows Needs you and says to look for a confirmation before submitting again
+- **AND** the next Auto Apply run does not open it
+
+#### Scenario: The job is opened again
+- **WHEN** the person opens such a job again and its form is filled
+- **THEN** HireLoop leaves Submit to the person
+
+#### Scenario: Words about another application
+- **WHEN** a page says "If you've applied in the last 6 months, please wait"
+- **THEN** it does not count as a confirmation

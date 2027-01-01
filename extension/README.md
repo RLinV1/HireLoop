@@ -436,8 +436,10 @@ Next** gets that resume, for its file and its AI answers:
   Submit for you (badge `↑`) when the tab's one form has exactly one final
   Submit (Submit, Submit Application, Apply) and no CAPTCHA, password box or
   further steps (Workday's are left to you). If the page doesn't say the
-  application went in within 20 seconds, or the form comes back, the tab
-  shows Needs you, and it is never pressed a second time.
+  application went in within 20 seconds (28 when the submit loaded a new
+  page), or the form comes back, the tab shows Needs you. The job is never
+  pressed a second time, not in a new tab or after Chrome restarts either
+  (`pressedJobs` in `chrome.storage.local`).
   **Auto Apply runs only after you allow it** (Settings > Auto Apply, off until
   then): without it the server gives the extension no job. The permission
   covers sending answers HireLoop AI wrote and, on Workday, pressing Save and
@@ -547,7 +549,9 @@ submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
 the queue. The queue takes no Workday jobs for now (`NOT_YET` in
 `backend/app/auto_apply/hosts.py`): open one yourself, press Fill, and each next
-step fills itself once you press Save and Continue. The extension never presses Next for
+step fills itself once you press Save and Continue. On an Oracle job, Auto Apply with Submit for me
+on presses Next once on the first page, which asks only for your email and the terms, and fills the
+page after it. Any emailed code and every later Next are yours. The extension never presses Next for
 you outside Auto Apply's tabs, presses Create Account only as Create Accounts and Sign In for Me says, and Submit
 only as Submit for me says above.
 
@@ -672,7 +676,7 @@ Routes (`backend/app/routers/site_accounts.py`):
 
 Some sites email you a code while you create an account. HireLoop can fill it
 if you turn on **Fill Verification Codes From Gmail** (the web app's Settings >
-Notifications, off by default). It needs Google sign-in
+Auto Apply, off by default; the envelope opens it while it is off). It needs Google sign-in
 with permission to read Gmail, never an app password, on a server with a
 Google client. With it off, the extension waits for no code
 and asks for none, and you enter it yourself. An emailed link is always
@@ -743,8 +747,9 @@ storage. The code box finder is `src/content/code.js`, the wait is
 - The access token lives in `chrome.storage.session` (cleared when the browser
   closes). The refresh token lives in the extension's own IndexedDB. Scripts
   injected into pages cannot read either. `chrome.storage.local` holds only
-  the server address, the web app's address, your email and the panel's
-  Settings. Chrome lets content scripts read and write it by
+  the server address, the web app's address, your email, the panel's
+  Settings and the ids of jobs whose Submit HireLoop pressed and no site
+  confirmed. Chrome lets content scripts read and write it by
   default, so the service worker locks it to the extension's own pages
   (`setAccessLevel`, `TRUSTED_CONTEXTS`) each time it starts: a page script,
   even one on a job site Auto Apply opened, can't read the address or point
@@ -795,6 +800,9 @@ storage. The code box finder is `src/content/code.js`, the wait is
   worker, which keeps sign-in, server and token requests side-panel-only
   (`test/no-remote.test.js` checks all of this).
 - "Open form" links in the panel accept only `http` and `https` addresses.
+- **A scripted click's input event is trusted.** `el.click()` on a checkbox reports `isTrusted` true, so click
+  only through `safeClick`, which tells `watchTyping` the click is HireLoop's. Without that, Auto Apply takes its
+  own tick for the person typing and never presses Submit.
 - **A real person presses Submit, unless Submit for me does it.** Outside
   that one checked press (`pressSubmit` in `src/content/submit.js`, asked
   for by the queue only for a Ready tab, and only when the page has one

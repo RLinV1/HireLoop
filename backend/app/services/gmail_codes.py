@@ -18,15 +18,15 @@ HOST = re.compile(r"[a-z0-9_-]+(?:\.[a-z0-9_-]+)*")
 
 _CODE = re.compile(r"(?<![\w-])(?:[0-9]{4,8}|(?=[A-Z]*[0-9])[A-Z0-9]{6,8})(?![\w-])")
 _PHRASE = re.compile(
-    r"(?:\b(?:verification|security|confirmation|access|activation|one[- ]time|[0-9]+[- ]digit)\s+(?:pass)?code(?: is\b)?:?"
-    r"|(?:^[^\S\n]*|(?<=[.!?] )|\b(?:your|the|this|following)\s+)(?:pass)?code(?=[ \t]*:|\s+(?:is|below)\b))",
+    r"(?:\b(?:verification|security|confirmation|access|activation|one[- ]time|[0-9]+[- ]digit)\s+(?:pass[ -]?)?code(?: is\b)?:?"
+    r"|(?:^[^\S\n]*|(?<=[.!?] )|\b(?:your|the|this|following)\s+)(?:pass[ -]?)?code(?=[ \t]*:|\s+(?:is|below)\b))",
     re.IGNORECASE | re.MULTILINE)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n\s*\n")
 _PARAGRAPH_END = re.compile(r"\n\s*\n")
 _LISTED = {",", "/", "or", "and", ", or", ", and"}
 _YEAR = re.compile(r"19[0-9]{2}|20[0-9]{2}")
 _TIE = re.compile(r"(?:\s|:|-|\bis\b)*", re.IGNORECASE)
-_TIED_AFTER = re.compile(r"[ \t]+is your (?:[\w-]+[ \t]+){0,4}?(?:pass)?code\b", re.IGNORECASE)
+_TIED_AFTER = re.compile(r"[ \t]+is your (?:[\w-]+[ \t]+){0,4}?(?:pass[ -]?)?code\b", re.IGNORECASE)
 _INTRODUCED = re.compile(r"(?:\bis|:)\s*$", re.IGNORECASE)
 _LABELLED = re.compile(r"\b(?:job|requisition|req|ref|reference|id|number)\.?(?:\s*(?:\bis\b|:))+\s*$", re.IGNORECASE)
 _ALONE = re.compile(r"^[^\S\n]*(\S+)[^\S\n]*$", re.MULTILINE)

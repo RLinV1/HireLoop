@@ -11,6 +11,7 @@
   "use strict";
 
   const { norm } = text;
+  const either = (...patterns) => new RegExp(patterns.map((p) => p.source).join("|"));
 
   // Facts that are someone else's (a reference, an emergency contact, the
   // person who referred you): never filled with the applicant's own data.
@@ -26,6 +27,41 @@
     "current_company", "current_title", "job_start_year", "job_start_month", "school", "degree", "field_of_study", "gpa",
     "graduation", "graduation_year", "graduation_month", "school_start_year", "school_start_month",
   ]);
+  const PLACES = ["country", "state", "city", "county", "location", "postal_code", "address_line1", "address_line2", "full_address"];
+  const OTHER_PLACE = /\b(birth|born|licen[sc]\w*|passport|issu(ed|ing|ance)|of (issue|origin)|driver'?s?|registration state)\b/;
+  const ORG = "(?:employers?|employer's|company|company's|school|school's|university|college|business|bank|hospital|degree)";
+  const PLACE_WORD = "(?:address|phone|telephone|e ?mail|city|state|country|county|zip|postal|location|street)";
+  const ORG_PLACE = new RegExp(`\\b${ORG} (?:\\w+ )?${PLACE_WORD}\\b|\\b${PLACE_WORD}(?: \\w+)? (?:of|for|at) (?:the |your |an? )?(?:\\w+ )?(?:${ORG}|employment)\\b`);
+  const PAST = /\b(previous|former|prior|past|old) (\w+ )?(address|city|state|country|county|zip|postal|phone|e ?mail|location|residence|first name|middle name|last name|full name|name)\b/;
+  const WISH = /\b(would like|wish|want) to\b|\bapplying\b|\b(desired|target|destination|sales|territory)\b|\byou cover\b|\bcovered\b|\bvisited\b/;
+  const PEOPLE = /\b(mother|father|mom|dad|parent|partner|spouse|child|children|dependent|dependant|beneficiary|physician|doctor|landlord|professor|teacher|advis[eo]r|coach|attorney|witness|interviewer|preparer|hiring manager)('?s)? (\w+ )?(name|e ?mail|phone|address|city|state|country)\b|\bof your (dependents?|dependants?|spouse|partner|child(ren)?)\b/;
+  const SPARE = /\b(alternat(e|ive)|secondary|backup)\b/;
+  const LENGTH = /\byears?\b|\bhow (long|many)\b|\b(time|length|tenure) (at|in|with|of)\b|\bnumber of\b|\bdates?\b/;
+  const LOOK_ALIKES = [
+    { keys: [...PLACES, "citizenship_countries"], not: OTHER_PLACE },
+    { keys: PLACES, not: WISH, short: true },
+    { keys: [...PLACES, "phone", "email", "phone_country", "school", "current_company", "current_title"], not: ORG_PLACE, short: true },
+    { keys: [...PLACES, "phone", "email", ...NAME_KEYS, "preferred_name", "middle_name"], not: PAST, short: true },
+    { keys: [...PLACES, "phone", "email", ...NAME_KEYS, "middle_name", "gender", "school"], not: PEOPLE, short: true },
+    { keys: ["phone", "email"], not: SPARE, short: true },
+    { keys: ["phone"], not: /\b(provider|carrier|model|operating system|interview|screen|(last|first) (\d|\w+) digits)\b/, short: true },
+    { keys: ["full_name"], not: /\bname of (?!(the |your )?(applicant|candidate)\b)|\bname on (the |your )?(\w+ )?(card|account)\b/, short: true },
+    { keys: ["current_company", "current_title"], not: either(LENGTH, /\b(size|industry|web ?site|department)\b/), short: true },
+    { keys: ["school"], not: either(LENGTH, /\btype\b|\bdistrict\b|\btrade\b|\bcredits?\b|\bid\b|\bexam\b|\bsports?\b|\badvis[eo]rs?\b/), short: true },
+    { keys: ["degree"], not: /\bdates?\b|\bexpir|\bcountry\b|\bsecond\b/, short: true },
+    { keys: ["field_of_study"], not: /^(?!.*\bmajor\b).*\bminor\b|\bsecond(ary)?\b/, short: true },
+    { keys: ["graduation"], not: /\bhonou?rs\b/, short: true },
+    { keys: ["veteran_status"], not: /\b(branch|rank)\b|\bdischarge date\b/, short: true },
+    { keys: ["work_authorized_us"], not: /\bnumber\b/, short: true },
+    { keys: ["needs_sponsorship"], not: /\bsponsor'?s? name\b/, short: true },
+    { keys: ["github_url", "linkedin_url"], not: either(LENGTH, /\b(stars|connections|followers)\b/), short: true },
+    { keys: ["portfolio_url"], not: /\b(saw|heard|found|favou?rite|user ?name)\b/, short: true },
+    { keys: ["address_line2"], not: /\bbusiness\b|\bmeasure/, short: true },
+  ];
+  const OTHER_SECTION = /^((current|previous|past|most recent|your) )?(employment( history| details| information)?|(work|professional|job) (experience|history)|employers?( details| information)?|education( history| details)?|(driver'?s? )?licen[sc]e( details| information)?|passport( details| information)?)( \d+)?$/;
+  const SECTION_KEYS = [...PLACES, "phone", "email"];
+  const SHORT = 80;
+  const looksAlike = (key, label) => LOOK_ALIKES.some((one) => one.keys.includes(key) && (!one.short || label.length <= SHORT) && one.not.test(label));
   const PLACE_WISH = /\b(location|city|office) preferences?\b|\bpreferred( work| office| job)? (location|city)s?\b|\bany other (location|city)\b/;
   const NEVER_TOUCH =
     /\b(captcha|recaptcha|hcaptcha|turnstile|password|passcode|security code|verification code|one time code|otp|coupon|promo)\b/;
@@ -80,7 +116,6 @@
   const ANSWER_BOX = [...CHOICE, "textarea"];
   const ELSEWHERE = /\b(canada|canadian|ontario|quebec|uk|u k|united kingdom|england|scotland|britain|british|europe|european|eu|e u|eea|schengen|ireland|france|germany|spain|italy|portugal|netherlands|belgium|switzerland|austria|sweden|norway|denmark|finland|poland|romania|czech|czechia|slovakia|slovak|hungary|greece|turkey|israel|australia|new zealand|india|pakistan|bangladesh|sri lanka|singapore|malaysia|indonesia|philippines|vietnam|thailand|japan|korea|china|hong kong|taiwan|ukraine|estonia|latvia|lithuania|bulgaria|serbia|croatia|slovenia|luxembourg|malta|cyprus|iceland|morocco|tunisia|ghana|armenia|kazakhstan|uruguay|panama|guatemala|ecuador|nepal|uae|u a e|emirates|dubai|saudi|qatar|egypt|nigeria|kenya|south africa|mexico|brazil|argentina|chile|colombia|costa rica|peru)\b/;
   const PLACES_ELSEWHERE = /\b(london|toronto|vancouver|montreal|berlin|munich|paris|amsterdam|dublin|madrid|barcelona|zurich|stockholm|warsaw|tel aviv|bangalore|bengaluru|hyderabad|mumbai|pune|delhi|tokyo|seoul|beijing|shanghai|shenzhen|sydney|melbourne|sao paulo|mexico city|emea|apac|latam|international(ly)?|overseas|abroad)\b/;
-  const either = (...patterns) => new RegExp(patterns.map((p) => p.source).join("|"));
   const AUTHORIZED = /\b(authori[sz]ed|eligible|entitled|permitted) to (legally |lawfully )?work\b|\b(legally|lawfully) (able to )?work\b|\bable to (legally |lawfully )?work in (the )?(us|u s|usa|united states|country)\b|\b(authori[sz]ed|eligible) for work\b|\bwork authori[sz]ation\b|\bright to work\b|\bwork permit\b/;
   const ANY_EMPLOYER = /\bpermanently (legally |lawfully )?authori[sz]ed to (legally |lawfully )?work\b|\b(authori[sz]ed|eligible|entitled|permitted|able|right) to (legally |lawfully )?work\b[^?]*\b(for any (\w+ ){0,2}employers?|without (any )?restrictions?)\b|\bunrestricted (right|authori[sz]ation|eligibility) to work\b|\bunrestricted work authori[sz]ation\b/;
   const NEEDS_PERMIT = /\b(do|will|would) you\b[^?.]*\b(require|need) authori[sz]ation to (legally |lawfully )?work\b/;
@@ -369,9 +404,13 @@
    */
   function match(d) {
     if (/previousworker/i.test(`${d.name} ${d.automation}`)) return { key: null, via: "previous-worker" };
-    const found = matchField(d);
+    const h = hay(d);
+    let found = matchField(d);
+    if (looksAlike(found.key, h.primary)) found = isQuestion(d, h) ? { key: "question", via: "shape" } : { key: null, via: "look-alike" };
+    const section = norm(d.section || "");
+    if (SECTION_KEYS.includes(found.key) && (OTHER_SECTION.test(section) || OTHERS_SECTION.test(section))) return { key: null, via: "look-alike" };
     const personal = NAME_KEYS.has(found.key) || CONTACT_KEYS.has(found.key);
-    return personal && OTHERS_SECTION.test(norm(d.section || "")) ? { key: null, via: "other-person" } : found;
+    return personal && OTHERS_SECTION.test(section) ? { key: null, via: "other-person" } : found;
   }
 
   function matchAll(fields) {

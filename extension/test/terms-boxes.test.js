@@ -6,7 +6,7 @@ const { sampleData } = require("./helpers.js");
 const { scan } = require("../src/content/scan.js");
 const { fillAll } = require("../src/content/fill.js");
 const { buildFacts } = require("../src/content/profile.js");
-const { agreementBox } = require("../src/content/submit.js");
+const { agreementBox, agreementQuestion } = require("../src/content/submit.js");
 
 const TERMS = [
   "I agree to the Terms of Service",
@@ -55,6 +55,44 @@ const TERMS = [
   "I agree to be bound by the Terms",
   "I agree to your Terms and that my data may be shared with Initech affiliates to process my application",
   "Accept Terms",
+  "I acknowledge that I have received and read the Privacy Notice",
+  "I agree that I may be contacted about this application",
+  "I agree to the processing of the personal data I provide in this form",
+  "I agree to the Privacy Policy and understand that I can withdraw my consent at any time",
+  "I acknowledge that I have the right to access my personal data",
+  "I agree to the Terms and confirm I have read the Privacy Policy",
+  "I voluntarily consent to the processing of my personal data",
+  "I agree that you have the right to keep my personal data for one year",
+];
+
+const FACTS = [
+  "I acknowledge that I am legally entitled to work in the United States",
+  "I acknowledge that I am legally allowed to work in the United Kingdom",
+  "I accept that I'm permitted to work in Canada",
+  "I acknowledge that I have no conflicts of interest with this company",
+  "I agree that there is no conflict of interest in my application",
+  "I acknowledge that I hold a valid driver's license",
+  "I acknowledge that I have five years of Java experience",
+  "I acknowledge that I am able to lift 50 pounds",
+  "I acknowledge that I can lift 50 pounds",
+  "I acknowledge that I live within 30 miles of the office",
+  "I agree that I will be available to start in June",
+  "I agree to the Terms and confirm I hold a bachelor's degree",
+  "I have read the Privacy Policy and I am legally entitled to work in the EU",
+  "I agree to the Privacy Policy and am legally entitled to work in the EU",
+  "By checking this box I agree that my answers are my own work",
+  "By checking this box you acknowledge that you are legally entitled to work in the United States",
+  "I agree to work nights and holidays",
+  "I consent to a pre-employment physical examination",
+  "I consent to a medical exam",
+  "I consent to being fingerprinted",
+  "I agree to take a polygraph test",
+  "I agree to a starting salary of $18 per hour",
+  "I agree to repay my signing bonus if I leave within a year",
+  "I agree to be bound by a one year non-solicitation agreement",
+  "I agree that the company owns any code I submit in the take home test",
+  "I understand this is an unpaid internship and agree",
+  "I accept that employment is at-will",
 ];
 
 const THEIRS = [
@@ -91,6 +129,13 @@ test("a fact, a promise, a test or marketing stays the person's to tick", () => 
   for (const label of THEIRS) for (const required of [true, false]) assert.equal(agreementBox(label, null, required), false, label);
 });
 
+test("an agreement that also states a fact or sets a job's conditions stays the person's", () => {
+  for (const label of FACTS) {
+    for (const required of [true, false]) assert.equal(agreementBox(label, null, required), false, label);
+    assert.equal(agreementQuestion(label), false, `${label}, as a list`);
+  }
+});
+
 const fill = async (html) => {
   const { document } = new JSDOM(`<form>${html}</form>`, { pretendToBeVisual: true }).window;
   await fillAll(scan(document), buildFacts(sampleData()), { wait: () => Promise.resolve() });
@@ -122,6 +167,11 @@ test("a box that only says I Accept is judged by the question above it", async (
     ["Drug-free workplace policy", "I agree"],
     ["Is your contact data up to date?", "Yes"],
   ]) assert.equal(await oneBox(question, option), false, question);
+});
+
+test("a fact asked as a list or above an Accept box is left blank", async () => {
+  for (const question of ["I acknowledge that I hold a valid driver's license", "Do you acknowledge that you hold a nursing license?", "Do you agree that you have no conflict of interest?"]) assert.equal(await list(question), "", question);
+  for (const question of ["I am legally entitled to work in the United States", "I acknowledge that I hold a valid driver's license"]) assert.equal(await oneBox(question, "I accept"), false, question);
 });
 
 test("a privacy or terms question asked as a list is answered", async () => {

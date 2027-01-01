@@ -232,7 +232,7 @@ test("submitFrame: only the one frame with a form, when it says Submit can be pr
   assert.equal(submitFrame({}), null);
 });
 
-function world() {
+function world(kept = {}) {
   const calls = [];
   const store = {};
   const tabs = new Map();
@@ -268,10 +268,11 @@ function world() {
       remove: async (id) => tabs.delete(id),
     },
     windows: { update: async () => ({}) },
+    kept: { get: async (k) => kept[k], set: async (v) => Object.assign(kept, v) },
     store: { get: async (k) => store[k], set: async (v) => Object.assign(store, v) },
     badge: (tabId, text, title) => badges.push({ tabId, text, title }),
   };
-  return { q: create(deps), calls, presses, badges, deps, tabs };
+  return { q: create(deps), kept, calls, presses, badges, deps, tabs };
 }
 
 test("a Ready queue tab gets its Submit pressed once, with the ticked boxes sent to the server", async () => {
@@ -325,13 +326,59 @@ test("a pressed Submit the page never confirms shows Needs you, here and on the 
   assert.equal(await w.q.stuck(tab), "needs_you");
   const puts = w.calls.filter((c) => c.method === "PUT").map((c) => c.body.state);
   assert.deepEqual(puts, ["ready", "needs_you"]);
-  assert.equal((await w.q.status()).jobs[0].state, "needs_you");
+  assert.deepEqual((await w.q.status()).jobs, [{ jobId: JOB, state: "needs_you", reason: "submit_unsure" }]);
+  assert.equal(await w.q.filled(tab, { total: 0, needs: 0, questions: 0 }, 0, page), "needs_you");
+  assert.equal((await w.q.status()).jobs[0].reason, "submit_unsure", "the page loading again keeps the reason");
   // A tab the queue never pressed can't be marked stuck by a page.
   const v = world();
   await v.q.open({});
   const [other] = v.tabs.keys();
   await v.q.filled(other, { total: 9, needs: 0, questions: 0, submit: false }, 0, page);
   assert.equal(await v.q.stuck(other), null);
+});
+
+test("a job whose Submit was pressed is not pressed again in a new tab, even after Chrome restarts", async () => {
+  const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  const counts = { total: 9, needs: 0, questions: 0, submit: true };
+  const w = world();
+  await w.q.open({});
+  await w.q.filled([...w.tabs.keys()][0], counts, 0, page);
+  assert.equal(w.presses.length, 1);
+
+  const again = world(w.kept);
+  await again.q.open({});
+  const [tab] = again.tabs.keys();
+  assert.equal(await again.q.filled(tab, counts, 0, page), "needs_you");
+  assert.deepEqual(again.presses, []);
+  assert.deepEqual((await again.q.status()).jobs, [{ jobId: JOB, state: "needs_you", reason: "submit_unsure" }]);
+  assert.deepEqual(again.calls.filter((c) => c.method === "PUT").map((c) => c.body.state), ["needs_you"]);
+});
+
+test("Submit is left alone when the press can't be written down first", async () => {
+  const w = world();
+  w.deps.kept.set = async () => { throw new Error("full"); };
+  await w.q.open({});
+  const counts = { total: 9, needs: 0, questions: 0, submit: true };
+  assert.equal(await w.q.filled([...w.tabs.keys()][0], counts, 0, "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply"), "ready");
+  assert.deepEqual(w.presses, []);
+});
+
+test("a Submit that wasn't pressed, or went in, is not remembered", async () => {
+  const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  const counts = { total: 9, needs: 0, questions: 0, submit: true };
+  const not = world();
+  not.deps.press = async () => false;
+  await not.q.open({});
+  await not.q.filled([...not.tabs.keys()][0], counts, 0, page);
+  assert.deepEqual(not.kept.pressedJobs, []);
+
+  const sent = world();
+  await sent.q.open({});
+  const [tab] = sent.tabs.keys();
+  await sent.q.filled(tab, counts, 0, page);
+  assert.equal(sent.kept.pressedJobs.length, 1);
+  assert.equal(await sent.q.submitted(tab), true);
+  assert.deepEqual(sent.kept.pressedJobs, []);
 });
 
 test("a pressed form that comes back on a new page shows Needs you, and is never pressed again", async () => {
@@ -461,6 +508,24 @@ test("Submit Without Review moves a Workday step on, once, and never on a page t
   assert.equal(submit.canContinue(page("<form><button>Next</button></form>")), false, "only Workday's own button");
 });
 
+const EMAIL = (next, more = "") => `<form><label>Email Address <input type="email" value="sam@example.com"></label>${more}<footer><button type="button" data-qa="emailVerificationCancelButton">Cancel</button>${next}</footer></form>`;
+
+test("Oracle's email step is moved on once, and never on a page that needs the person", () => {
+  const doc = page(EMAIL('<button type="submit">Next</button>'));
+  let clicks = 0;
+  doc.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); clicks++; });
+  assert.equal(submit.pressNext(doc), true);
+  assert.equal(submit.pressNext(doc), false, "never pressed twice");
+  assert.equal(clicks, 1);
+  for (const more of ['<div class="h-captcha"></div>', '<input type="password">', '<input autocomplete="one-time-code">']) {
+    assert.equal(submit.canContinue(page(EMAIL('<button type="submit">Next</button>', more))), false, more);
+  }
+  for (const next of ['<button type="submit" disabled>Next</button>', '<button type="submit">Submit</button>', '<button type="button">Next</button>', '<button type="submit">Next</button><button type="submit">Next</button>']) {
+    assert.equal(submit.canContinue(page(EMAIL(next))), false, next);
+  }
+  assert.equal(submit.canContinue(page('<form><button type="submit">Next</button></form>')), false, "a later step has no email form");
+});
+
 test("a Workday Submit is pressed only with Submit Without Review", () => {
   const doc = page(STEP("Submit"));
   let clicks = 0;
@@ -483,4 +548,24 @@ test("a Needs you tab whose last answer arrives later is submitted once", async 
   assert.deepEqual(w.presses, []);
   assert.equal(await w.q.filled(tab, { total: 9, needs: 0, questions: 0, account: false, submit: true }, 0, at), "ready");
   assert.equal(w.presses.length, 1);
+});
+
+test("a box HireLoop ticked is not taken for the person typing", async () => {
+  const doc = page('<form><label>First name <input id="first" name="first_name" required></label><label><input type="checkbox" id="box" required> I agree to the privacy policy</label><button type="submit">Submit application</button></form>');
+  const trusted = [];
+  doc.addEventListener("input", (e) => trusted.push(e.isTrusted), true);
+  submit.watchTyping(doc);
+  await fillAll(scan(doc), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+  assert.equal(doc.getElementById("box").checked, true);
+  assert.ok(trusted.includes(true), "a scripted click's own input event says a person made it");
+  assert.equal(submit.typed(doc.getElementById("box")), false);
+  assert.equal(submit.canSubmit(doc, true), true);
+});
+
+test("a box the person ticks still counts as theirs", () => {
+  const doc = page('<form><label><input type="checkbox" id="box"> I agree to the privacy policy</label><button type="submit">Submit application</button></form>');
+  submit.watchTyping(doc);
+  doc.getElementById("box").click();
+  assert.equal(submit.typed(doc.getElementById("box")), true);
+  assert.equal(submit.canSubmit(doc, true), false);
 });

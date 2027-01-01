@@ -28,6 +28,7 @@
   const MAX_SKIP = 100;
   /** The most closed jobs remembered for the web app's Tab Closed row. */
   const MAX_CLOSED = 50;
+  const MAX_PRESSED = 500;
   const GROUP = "HireLoop";
   const CLOSE_MS = 2000;
   const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,8 +45,9 @@
     submit_answers: "HireLoop AI wrote answers on this form. Read them, then press Submit yourself.",
     submit_odd: "An answer HireLoop AI wrote has a link, an email address, a phone number or words copied from the page. Check it, then press Submit yourself.",
     submit_prefilled: "This page filled in some answers by itself. Check them, then press Submit yourself.",
+    submit_unsure: "HireLoop pressed Submit for this job, but the site didn't clearly say it went in. Look for a confirmation on the page or in your email before you submit it again.",
   };
-  const SUBMIT_WAITS = new Set(["submit_captcha", "submit_answers", "submit_odd", "submit_prefilled"]);
+  const SUBMIT_WAITS = new Set(["submit_captcha", "submit_answers", "submit_odd", "submit_prefilled", "submit_unsure"]);
 
   const WAITING = new Set(["press_apply", "bot_check", "press_fill", "site_down"]);
   const COMPANY_UNKNOWN = /(^|\.)(successfactors\.(com|eu)|sapsf\.(com|eu)|myworkdaysite\.com|paylocity\.com)$/;
@@ -645,6 +647,10 @@
           deps.badge(tabId, "!", "HireLoop pressed Submit, but the form came back. Check it and submit it yourself.");
           return "needs_you";
         }
+        if (state === "ready" && !entry.pressed && (await pressedBefore(entry.jobId))) {
+          state = "needs_you";
+          reason = "submit_unsure";
+        }
         const ticked = combine(Object.values(frames)).ticked;
         const fresh = ticked.filter((t) => !(entry.ticked || []).includes(t));
         const same = state === entry.state && entry.synced && reason === entry.reason && !fresh.length;
@@ -654,16 +660,33 @@
       });
     }
 
+    const pressedKey = async (jobId) => `${await deps.applicantId()}/${jobId}`;
+    const pressedJobs = async () => (await deps.kept.get("pressedJobs")) || [];
+    const pressedBefore = async (jobId) => pressedKey(jobId).then(async (key) => (await pressedJobs()).includes(key)).catch(() => false);
+
+    async function rememberPress(jobId, on) {
+      try {
+        const key = await pressedKey(jobId);
+        const rest = (await pressedJobs()).filter((one) => one !== key);
+        await deps.kept.set({ pressedJobs: on ? [...rest, key].slice(-MAX_PRESSED) : rest });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     /** Submit for me: presses the Ready tab's one final Submit, once. */
     async function pressFor(tabId, frames) {
       const frameId = submitFrame(frames);
       if (frameId == null) return false;
       const all = await tabs();
       if (!all[tabId] || all[tabId].state !== "ready" || all[tabId].pressed || all[tabId].refilled) return false;
+      if (!(await rememberPress(all[tabId].jobId, true))) return false;
       all[tabId].pressed = true;
       await saveTabs(all);
       const pressed = await Promise.resolve(deps.press(tabId, frameId)).catch(() => null);
       if (pressed === false) {
+        await rememberPress(all[tabId].jobId, false);
         const now = await tabs();
         if (now[tabId]) {
           delete now[tabId].pressed;
@@ -682,8 +705,7 @@
         const synced = await deps.applicantId()
           .then((applicant) => deps.api(`${base(applicant)}/${entry.jobId}/fill`, { method: "PUT", body: { state: "needs_you" } }))
           .then(() => true, () => false);
-        await setState(tabId, "needs_you", synced);
-        deps.badge(tabId, "!", "HireLoop pressed Submit, but the page didn't say it went in. Check the form and submit it yourself.");
+        await setState(tabId, "needs_you", synced, "submit_unsure");
         return "needs_you";
       });
     }
@@ -696,6 +718,7 @@
         if (entry.state === "applied") return true;
         const applicant = await deps.applicantId().catch(() => null);
         const ok = Boolean(applicant) && (await finish(applicant, entry.jobId, "submitted"));
+        if (ok) await rememberPress(entry.jobId, false);
         await setState(tabId, ok ? "applied" : entry.state, entry.synced);
         if (!ok) deps.badge(tabId, "!", "HireLoop couldn't tell your server this was submitted. Mark it on the Auto Apply page.");
         return true;

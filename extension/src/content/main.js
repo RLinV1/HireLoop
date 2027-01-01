@@ -238,6 +238,17 @@
     };
   }
 
+  const oracleStep = () => (ns.submit.emailStep(document) ? "email" : location.pathname);
+
+  function followOracle(from) {
+    if (ns.stopFollowing) return;
+    const stop = ns.workday.followSteps(document, () => run(true), { name: oracleStep, from, busy: () => Boolean(ns.running) });
+    ns.stopFollowing = () => {
+      stop();
+      ns.stopFollowing = null;
+    };
+  }
+
   function trackJob() {
     const j = currentJob();
     return { company: j.company || "", title: j.title || "", url: location.href };
@@ -619,6 +630,7 @@
         counts.account = false;
         if (!counts.total && (counts.submit || ns.submit.canContinue(document))) counts.total = 1;
       }
+      if (followed && !workday && !counts.total) counts.total = counts.needs = 1;
       return counts;
     };
     let counts = tally();
@@ -633,11 +645,14 @@
     };
     const complete = (c) => c.total > 0 && !c.needs && !c.questions && !results.some((r) => r.preset) && !unread(results);
     const moveOn = (state) => {
-      if (!handsOff || !workday || state !== "ready" || ctl !== ns.control || ctl.stopped || !complete(counts)) return false;
-      const step = ns.workday.stepName(document);
+      const email = !workday && ns.submit.emailStep(document);
+      if (!handsOff || !(workday || email) || state !== "ready" || ctl !== ns.control || ctl.stopped || !complete(counts)) return false;
+      const stepNow = () => (workday ? ns.workday.stepName(document) : oracleStep());
+      const step = stepNow();
       if (!ns.submit.pressNext(document)) return false;
+      if (email) followOracle(step);
       setTimeout(() => {
-        if (ctl === ns.control && ns.workday.stepName(document) === step) ask({ type: "queueFill", counts: { ...counts, needs: 1 }, page });
+        if (ctl === ns.control && stepNow() === step) ask({ type: "queueFill", counts: { ...counts, needs: 1 }, page });
       }, SUBMIT_WAIT_MS);
       return true;
     };

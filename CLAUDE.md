@@ -106,7 +106,7 @@ Python tooling.
   each time, it sends answers HireLoop AI wrote (never one with a `[blank]`
   left, a link, an email address, a phone number or 12 words in a row copied
   from the page: `holdsOdd`), presses a Workday step's Save and Continue once (`pressNext`) and
-  Workday's Submit. A CAPTCHA, a code box, a password box, a field with no
+  Workday's Submit, and presses Next once on Oracle's email step, never on its later steps (Raymond's call, 2027-01-01). A CAPTCHA, a code box, a password box, a field with no
   known answer or the person typing still stops it. The buttons and tracking have no off setting
   (Raymond's call, 2026-12-27). Otherwise it
   never presses Next. On SmartRecruiters' own form it presses an experience or
@@ -127,11 +127,11 @@ Python tooling.
   privacy-policy, data-processing and required agreement boxes, and consent to
   messages about the application, on account pages too, unless Tick Agreement
   Boxes for Me is off; never marketing, a promise about using AI or a box that states a fact about the
-  user (Raymond's calls, 2026-12-25 and 2026-12-27). It presses
+  user or sets the job's conditions (`statesFact` in `submit.js`; Raymond's calls, 2026-12-25 and 2026-12-27). It presses
   I Agree on a site's own privacy or terms notice, never on anything else
   (`noticeButton`; Raymond's call, 2026-12-27). It fills an emailed
   verification code only while **Fill Verification Codes From Gmail** is on
-  (the website's Settings > Notifications, off by default, on the live site too;
+  (the website's Settings > Auto Apply, off by default, on the live site too;
   Raymond's call, 2026-12-28). The server reads Gmail for a code at two
   times only: after HireLoop filled a Create Account form (same tab and
   hostname, within 15 minutes, while the page shows a code box, every 5 seconds

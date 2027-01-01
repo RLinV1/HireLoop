@@ -15,6 +15,7 @@ test("a reason the extension sends has its own words", () => {
   assert.equal(tabReason("submit_answers")?.label, "Read Answers, Then Submit");
   assert.equal(tabReason("submit_odd")?.label, "Check AI Answer, Then Submit");
   assert.equal(tabReason("submit_prefilled")?.label, "Check Boxes, Then Submit");
+  assert.equal(tabReason("submit_unsure")?.label, "Check If It Went In");
 });
 
 test("no reason, or one this web app doesn't know, keeps today's words", () => {

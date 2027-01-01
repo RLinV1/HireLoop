@@ -2,11 +2,12 @@ import { Switch } from "@/components/shadcn/switch";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { TextLink } from "@/components/ui/text-link";
 import { getGmailStatus } from "@/lib/gmail-actions";
 import { getProfile } from "@/lib/profile-actions";
 
 import { FollowUpDays } from "./follow-up-days";
-import { GmailCodes } from "./gmail-codes";
+import { showCodes } from "./gmail-codes-step";
 import { GmailUpdates } from "./gmail-updates";
 import { JobAlertsSwitch } from "./job-alerts-switch";
 import { NoticeSwitches } from "./notice-switches";
@@ -40,10 +41,16 @@ export async function NotificationsSection() {
         Notifications
       </SectionHeading>
       <p className="text-body text-ink-meta">
-        Choose your emails and how HireLoop handles verification codes.
+        Choose your emails.
+        {gmail && showCodes(gmail) && (
+          <>
+            {" "}
+            Fill Verification Codes From Gmail is in{" "}
+            <TextLink href="/settings/auto-apply">Auto Apply</TextLink>.
+          </>
+        )}
       </p>
       <ul className="divide-border-subtle flex flex-col divide-y">
-        <GmailCodes initial={gmail} />
         <li className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
           <div className="min-w-0 flex-1">
             <p className="text-label text-ink font-semibold">Follow-Up Suggestions</p>

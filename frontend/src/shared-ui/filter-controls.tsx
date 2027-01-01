@@ -114,6 +114,7 @@ export function SearchPicker({
   size = "default",
   create,
   inline = false,
+  summary,
 }: {
   /** The list's accessible name, and the picks' ("Picked Places"). */
   label: string;
@@ -138,6 +139,7 @@ export function SearchPicker({
    *  read as odd. No chevron, no lift, no picks under it (the page behind
    *  shows them), and Escape is the dialog's. */
   inline?: boolean;
+  summary?: string;
 }) {
   const lg = size === "lg";
   const id = useId();
@@ -407,7 +409,8 @@ export function SearchPicker({
         )}
       </div>
 
-      {!inline && values.length > 0 && (
+      {!inline && summary && <p className="text-note text-ink-meta">{summary}</p>}
+      {!inline && !summary && values.length > 0 && (
         <ul aria-label={`Picked ${label}`} className="flex flex-wrap gap-2">
           {values.map((value) => {
             const name = byValue.get(value)?.label ?? value;

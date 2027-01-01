@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Data Analyst - Initech</title></head>
+<body data-route="job-details.email-verification">
+<main id="main">
+  <form id="email-step" novalidate>
+    <label for="mail">Email Address</label><input id="mail" type="email" required>
+    <input type="checkbox" id="legal-disclaimer-checkbox" aria-labelledby="legal-label" required>
+    <label id="legal-label" for="legal-disclaimer-checkbox">I agree with the terms and conditions</label>
+    <footer class="apply-flow-pagination__buttons">
+      <button type="button" data-qa="emailVerificationCancelButton" title="Cancel" aria-label="Cancel"><span>Cancel</span></button>
+      <button type="submit" title="Next" aria-label="Next"><span>Next</span> <span></span></button>
+    </footer>
+  </form>
+</main>
+<script>
+(function () {
+  var state = window.__oracle = { step: 0, presses: [], submitted: null, sent: null };
+  var main = document.getElementById("main");
+  var FORM = '<form id="section"><label for="first">First Name</label><input id="first" required><label for="last">Last Name</label><input id="last" required><button type="button" id="onward">Next</button></form>';
+  var CODE = '<h1>Confirm Your Identity</h1><p>Enter the code we sent to your email.</p><div id="pin"></div><button type="button" id="verify">Verify</button>';
+  function section() {
+    state.step = 2;
+    history.pushState({}, "", location.pathname.replace(/\/email$/, "/section/1"));
+    main.innerHTML = FORM;
+    document.getElementById("onward").addEventListener("click", function () { state.presses.push("section"); });
+  }
+  state.enterCode = section;
+  document.getElementById("email-step").addEventListener("submit", function (e) {
+    e.preventDefault();
+    state.presses.push("email");
+    if (state.refuse) return;
+    state.sent = { mail: document.getElementById("mail").value, terms: document.getElementById("legal-disclaimer-checkbox").checked };
+    main.innerHTML = "";
+    setTimeout(function () {
+      if (!state.code) return section();
+      state.step = 1;
+      main.innerHTML = CODE;
+      for (var i = 0; i < 6; i++) document.getElementById("pin").insertAdjacentHTML("beforeend", '<input maxlength="1" inputmode="numeric" aria-label="Digit ' + (i + 1) + '">');
+    }, 300);
+  });
+})();
+</script>
+</body></html>
