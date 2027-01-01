@@ -56,14 +56,17 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
       )}
     >
       <CalendarView
-        applications={applications.map(({ id, role, company, logoUrl, stage, appliedOn }) => ({
-          id,
-          role,
-          company,
-          logoUrl,
-          stage,
-          appliedOn,
-        }))}
+        applications={applications.map(
+          ({ id, role, apart, company, logoUrl, stage, appliedOn }) => ({
+            id,
+            role,
+            apart,
+            company,
+            logoUrl,
+            stage,
+            appliedOn,
+          }),
+        )}
         events={
           // The sample week, in local development only (./demo.ts).
           query.demo && process.env.NODE_ENV === "development"

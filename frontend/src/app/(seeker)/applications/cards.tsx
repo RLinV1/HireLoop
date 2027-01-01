@@ -87,7 +87,7 @@ function ApplicationCard({
                 as how good a fit the job is (2026-11-05); beside the stage
                 menu it read as part of the controls. */}
             <div className="flex min-w-0 items-center gap-2">
-              <h2 className="text-subtitle text-ink min-w-0 truncate leading-5">
+              <h2 className="text-subtitle text-ink line-clamp-2 min-w-0 leading-5">
                 <Link
                   href={href}
                   title={item.role}
@@ -102,6 +102,11 @@ function ApplicationCard({
               <CompanyIcon className="size-3.5 shrink-0" />
               <span className="truncate">{item.company}</span>
             </p>
+            {item.apart && (
+              <p className="text-note text-ink-meta mt-0.5 truncate" title={item.apart}>
+                {item.apart}
+              </p>
+            )}
             {where && (
               <p className="text-note text-ink-meta mt-0.5 flex items-center gap-1.5">
                 <PinIcon className="size-3.5 shrink-0" />

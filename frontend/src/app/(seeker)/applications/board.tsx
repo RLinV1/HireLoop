@@ -137,6 +137,11 @@ function ApplicationCard({
             </Link>
           </h3>
           <p className="text-note text-ink-meta truncate">{item.company}</p>
+          {item.apart && (
+            <p className="text-note text-ink-meta truncate" title={item.apart}>
+              {item.apart}
+            </p>
+          )}
         </div>
         <div
           className={cn(
