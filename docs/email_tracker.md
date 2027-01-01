@@ -163,7 +163,11 @@ password. The live site offers it (Raymond's call, 2026-12-28) but not Suggest
 Stage Changes. Until Google verifies the app, each person there sees Google's
 "unverified app" warning, and at most 100 people can ever connect. Settings says
 so there until the person connects with Google (`waitsForGoogle`; known issue
-[#520](https://github.com/RLinV1/HireLoop/issues/520)). It is separate
+[#520](https://github.com/RLinV1/HireLoop/issues/520)). The setting is a
+Connect button until Google allows reading (`gmail_connections.can_read`), then
+a switch that never opens Google. A refusal from Google during a check brings
+Connect back and unticks the extension's box; a rate limit or an outage does
+not. It is separate
 from Suggest Stage Changes From Gmail: neither switch turns the other on.
 
 - **When Gmail is read.** No timer. Only when the extension calls

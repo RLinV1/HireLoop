@@ -424,7 +424,7 @@
     };
     const page = ns.applyLink && isTop && !base.embedded.length ? ns.applyLink.look(document, fields, ns.scan.visible) : null;
 
-    const [bundle, chosen] = await Promise.all([ask({ type: "bundle" }), ask({ type: "fillChoices" })]);
+    const [bundle, chosen] = await Promise.all([ask({ type: "bundle", fresh: !followed }), ask({ type: "fillChoices" })]);
     const choices = (chosen.ok && chosen.data) || {};
     if (ctl !== ns.control) return;
     if (!bundle.ok) {

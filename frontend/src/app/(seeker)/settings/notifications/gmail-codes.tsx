@@ -14,7 +14,7 @@ import {
 import { setGmailCodes, startGmailOAuth, type GmailStatus } from "@/lib/gmail-actions";
 
 import { useLeaveGuard, useStagedSetting } from "../unsaved-changes";
-import { asksForCodes, codesStep, showCodes, waitsForGoogle } from "./gmail-codes-step";
+import { asksForCodes, needsConnect, showCodes, waitsForGoogle } from "./gmail-codes-step";
 import { GmailSwitch } from "./gmail-switch";
 
 export function GmailCodes({
@@ -58,8 +58,12 @@ export function GmailCodes({
 
   function toggle(next: boolean) {
     setError(null);
-    if (next && !status.read_codes && codesStep(status, next) === "google") leave(askGoogle);
-    else setOn(next);
+    setOn(next);
+  }
+
+  function connect() {
+    setError(null);
+    leave(askGoogle);
   }
 
   return (
@@ -70,6 +74,7 @@ export function GmailCodes({
       checked={on}
       disabled={pending}
       onChange={toggle}
+      onConnect={needsConnect(status) ? connect : undefined}
     >
       {waitsForGoogle(status) && (
         <p className="text-note text-ink-meta">

@@ -892,7 +892,7 @@ storage. The code box finder is `src/content/code.js`, the wait is
   sets the county and state, so those are left as the site set them unless
   the county is not the saved one. A saved answer
   replaces what a site put in a box by itself, such as a resume importer's
-  guess (`siteAnswer`), never what the applicant typed or a job or school
+  guess or a city in capitals (`siteAnswer`), never what the applicant typed or a job or school
   entry, except a Workday panel that matches a saved entry (`replaceAnswer`
   in `workday.js`). **Replace What the Site Filled In** in Settings turns it off. Oracle's unnamed licenses are removed. `test/oracle-address.test.js` fills whole
   addresses in 20 places on a copy of these lists; the real site is not

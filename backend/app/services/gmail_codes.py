@@ -59,7 +59,7 @@ _TRACKING_HOST = re.compile(r"(?:^|\.)(?:url|e?links?|clicks?|track(?:ing|er)?|t
 def setting(row: GmailConnection | None) -> Literal["on", "off"] | None:
     if not gmail.oauth_available():
         return None
-    return "on" if row is not None and row.read_codes and row.method == "oauth" else "off"
+    return "on" if row is not None and row.read_codes and row.can_read and row.method == "oauth" else "off"
 
 
 @dataclass(frozen=True)

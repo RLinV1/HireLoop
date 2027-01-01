@@ -128,7 +128,7 @@ def _row(**over) -> GmailConnection:
     return GmailConnection(**{
         "applicant_id": ME, "method": "oauth", "address": "sam@gmail.com", "secret": "x", "can_send": True,
         "notify_submitted": True, "notify_needs_input": True, "notify_errors": True,
-        "read_replies": False, "read_codes": False} | over)
+        "read_replies": False, "read_codes": False, "can_read": False} | over)
 
 
 SEND = gmail.SEND_SCOPE

@@ -502,7 +502,9 @@ an upload replaces the whole import. Rules: `../../../docs/connections.md`,
   stored only as a Fernet token under `GMAIL_ENCRYPTION_KEY`; no schema
   returns it. `last_error` records a failed send instead of raising.
   `read_codes` (verification codes) and `read_replies` (suggested updates) are
-  separate switches: neither turns the other on or off. No code, subject or
+  separate switches: neither turns the other on or off. `can_read` is what
+  Google allowed, never a switch: never infer it from a switch, or turning one
+  off sends the person back to Google (2026-12-31). No code, subject or
   body read for a code is stored or logged.
 - **`writing_samples` and `style_cards`** are a user's own writing: up to three
   samples (checked in code) and at most one card. **Any change to the samples
