@@ -416,7 +416,9 @@ export function ApplicationAnswers({
                     onChange={(next) => set({ [q.key]: next ?? q.unset })}
                     labels={q.labels}
                   />
-                  <Note>{q.note}</Note>
+                  <div className="mt-2">
+                    <Note>{q.note}</Note>
+                  </div>
                 </Question>
               ))}
             </Group>
