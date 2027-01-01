@@ -1,6 +1,7 @@
 package io.github.rlinv1.hireloop.core
 
-import java.net.URI
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * The HireLoop website's address, which the app's HireLoop tab shows in an
@@ -16,22 +17,18 @@ object WebAddress {
     /** The website's address for this API, or null when `web_url` isn't one. */
     fun guess(webUrl: String, serverAddress: String): String? {
         if (webUrl.isBlank()) return null
-        val web = try {
-            URI(ServerAddress.parse(webUrl))
+        val parsed = try {
+            ServerAddress.parse(webUrl)
         } catch (_: ServerAddress.Invalid) {
             return null
         }
-        val server = try {
-            URI(serverAddress)
-        } catch (_: Exception) {
-            return web.toString()
-        }
-        val webHost = web.host ?: return null
-        val serverHost = server.host ?: return web.toString()
-        if (!isLoopback(webHost) || isLoopback(serverHost)) return web.toString()
-        val port = if (web.port == -1) "" else ":${web.port}"
-        val scheme = if (ServerAddress.isPrivate(serverHost)) web.scheme else "https"
-        return "$scheme://$serverHost$port${web.rawPath ?: ""}"
+        val web = parsed.toHttpUrlOrNull() ?: return null
+        val server = serverAddress.toHttpUrlOrNull() ?: return parsed
+        if (!isLoopback(web.host) || isLoopback(server.host)) return parsed
+        val port = if (web.port == HttpUrl.defaultPort(web.scheme)) "" else ":${web.port}"
+        val scheme = if (ServerAddress.isPrivate(server.host)) web.scheme else "https"
+        val host = if (':' in server.host) "[${server.host}]" else server.host
+        return "$scheme://$host$port${web.encodedPath.trimEnd('/')}"
     }
 
     /** The address the user typed for the website, checked as the API's is. */
@@ -47,21 +44,20 @@ object WebAddress {
      * download link) leaves the in-app view for the phone's browser.
      */
     fun sameSite(url: String, web: String): Boolean {
-        val a = try { URI(url) } catch (_: Exception) { return false }
-        val b = try { URI(web) } catch (_: Exception) { return false }
-        val schemeA = a.scheme?.lowercase() ?: return false
-        val schemeB = b.scheme?.lowercase() ?: return false
-        if (schemeA != schemeB || (schemeA != "https" && schemeA != "http")) return false
-        if (a.rawUserInfo != null) return false
-        val hostA = a.host?.lowercase() ?: return false
-        val hostB = b.host?.lowercase() ?: return false
-        return hostA == hostB && port(a) == port(b)
+        // HttpUrl, as ServerAddress: java.net.URI gives no host for a name with "_" (#697).
+        if (!url.contains("://")) return false
+        val a = url.toHttpUrlOrNull() ?: return false
+        val b = web.toHttpUrlOrNull() ?: return false
+        if (a.username.isNotEmpty() || a.password.isNotEmpty()) return false
+        return a.scheme == b.scheme && a.host == b.host && a.port == b.port
     }
 
-    private fun port(u: URI): Int = when {
-        u.port != -1 -> u.port
-        u.scheme.equals("https", ignoreCase = true) -> 443
-        else -> 80
+    /** scheme://host[:port], the form a web view's origin rule takes, or null when [web] isn't an address. */
+    fun origin(web: String): String? {
+        val u = web.toHttpUrlOrNull() ?: return null
+        val port = if (u.port == HttpUrl.defaultPort(u.scheme)) "" else ":${u.port}"
+        val host = if (':' in u.host) "[${u.host}]" else u.host
+        return "${u.scheme}://$host$port"
     }
 
     private fun isLoopback(host: String): Boolean {

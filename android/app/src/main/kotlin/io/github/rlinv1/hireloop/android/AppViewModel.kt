@@ -9,6 +9,7 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.rlinv1.hireloop.android.ui.KeptPage
 import io.github.rlinv1.hireloop.core.Account
 import io.github.rlinv1.hireloop.core.AutoApplyPanel
 import io.github.rlinv1.hireloop.core.AutoApplySwitch
@@ -498,6 +499,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * The website tabs' pages and history, by tab, from an activity Android
+     * recreated, for the next activity's tabs to open again (#695). Memory
+     * only, on the main thread; sign-out drops them.
+     */
+    val keptPages = mutableMapOf<String, KeptPage>()
+
+    /**
      * The website tabs' own session (from the hand-over or a password sign-in
      * in a tab) ends at the website too, as the desktop app's does (#694):
      * their cookies are read before [leave] clears them and sent to
@@ -540,6 +548,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Signed out here: the HireLoop tab's website session goes too. */
     private fun leave() {
+        keptPages.clear()
         clientStore?.retire()
         clientStore = null
         // The saved tokens go too, straight from the encrypted store (the retired client's

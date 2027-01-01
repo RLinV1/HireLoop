@@ -1,6 +1,6 @@
 package io.github.rlinv1.hireloop.core
 
-import java.net.URI
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -24,8 +24,9 @@ object WebSignIn {
 
     fun isLogin(url: String?, web: String): Boolean {
         if (url == null || !WebAddress.sameSite(url, web)) return false
-        val page = URI(url)
-        return page.path == "${URI(web).path.orEmpty()}/login" &&
-            page.rawQuery.orEmpty().split('&').none { it == "error=app_session" }
+        val page = url.toHttpUrlOrNull() ?: return false
+        val base = web.toHttpUrlOrNull()?.encodedPath?.trimEnd('/') ?: return false
+        return page.encodedPath == "$base/login" &&
+            page.encodedQuery.orEmpty().split('&').none { it == "error=app_session" }
     }
 }
