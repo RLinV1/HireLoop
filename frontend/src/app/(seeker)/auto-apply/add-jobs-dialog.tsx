@@ -19,11 +19,12 @@ import {
 } from "@/components/shadcn/dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { openNextApplication } from "@/lib/autofill-extension";
 import { cn } from "@/lib/cn";
 
 import { queueJob } from "./actions";
 import { openedNote } from "./opened-note";
-import { useOpenApplications } from "./permission";
+import { useAskAutoApply } from "./permission";
 import type { LogoSrc } from "@/lib/job-logo";
 
 /** A saved job as Add Jobs lists it: plain data from ./(queue)/page.tsx. */
@@ -77,7 +78,7 @@ export function AddJobsDialog({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const openNextApplication = useOpenApplications();
+  const ask = useAskAutoApply();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [pending, start] = useTransition();
   const pickable = jobs.filter((job) => job.autoApply);
@@ -94,7 +95,9 @@ export function AddJobsDialog({
   }
 
   function addToQueue() {
+    onOpenChange(false);
     start(async () => {
+      if (!(await ask())) return;
       let queued = 0;
       let failed = 0;
       for (const id of pickedNow) {
@@ -103,7 +106,6 @@ export function AddJobsDialog({
         else if (!result.stage) failed++;
       }
       setPicked(new Set());
-      onOpenChange(false);
       router.refresh();
       if (queued > 0) {
         // The tab opens in the background; only a failure is worth a line.

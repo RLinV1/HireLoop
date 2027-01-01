@@ -137,11 +137,15 @@ Auto Apply SHALL be off for every applicant until they allow it. The first time 
 
 #### Scenario: The first job
 - **WHEN** an applicant who never agreed presses Auto Apply on a job
-- **THEN** the job is queued, the question opens, and no tab opens until they agree
+- **THEN** the question opens, and the job is queued only when they agree
 
 #### Scenario: Not now
 - **WHEN** they press Not Now
-- **THEN** nothing runs, the queue stays, and a notice over it offers Turn On Auto Apply
+- **THEN** the job is not queued, its button still says Auto Apply, and nothing runs
+
+#### Scenario: Jobs queued before
+- **WHEN** jobs are in the queue and Auto Apply is off
+- **THEN** they wait, and a notice over the queue offers Turn On Auto Apply
 
 ### Requirement: Nothing runs without the permission
 The server SHALL keep when the applicant agreed. Without the permission it SHALL give the extension no job and no permission to submit.
