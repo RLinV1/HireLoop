@@ -195,6 +195,57 @@ async def test_merges_in_a_row_lead_to_the_last_kept_job_and_restore_backwards(d
     assert await _open() == sorted([KEPT, OTHER, THIRD])
 
 
+FORM = "https://jobs.smartrecruiters.com/oneclick-ui/company/CityofNewYork/publication/8b1f6a52-0c1d-4c5e-9d0a-5b1f6a520c1d"
+
+
+async def _fill(title: str = "Computer Associate - Software - Level 2") -> str:
+    answer = await _call("POST", "/jobs/added-by-link", json={
+        "url": FORM, "company": "Oneclick Ui", "title": title, "track_only": True, "started": True})
+    assert answer.status_code == 200, answer.text
+    return answer.json()["job_id"]
+
+
+async def test_filling_a_listed_jobs_own_form_tracks_it_once(database, sign_in) -> None:
+    await _store(CITY)
+    person = await _person()
+    await _track(person, KEPT)
+    sign_in(person, admin=False)
+    assert await _fill() == await _fill() == str(await _id(KEPT))
+    assert await _tracked(person) == [(KEPT, "in_progress", None)]
+
+
+async def test_a_form_joins_only_a_job_the_person_tracks_with_that_title(database, sign_in) -> None:
+    await _store(CITY)
+    person, other = await _person(), await _person()
+    sign_in(person, admin=False)
+    assert await _fill() == str(await _id(FORM))
+    await _track(other, KEPT)
+    sign_in(other, admin=False)
+    await _run("UPDATE job_postings SET title = 'Computer Associate (Software), Level 3' WHERE apply_url = :url", url=FORM)
+    assert await _fill() == str(await _id(FORM))
+
+
+async def test_a_form_tracked_twice_before_is_joined_by_the_next_round(database, sign_in) -> None:
+    await _store(CITY)
+    await _add_by_hand(FORM)
+    person = await _person()
+    await _track(person, KEPT)
+    await _track(person, FORM, company="Oneclick Ui")
+
+    async def round_() -> None:
+        await refresh_lists(get_engine(), read=lambda: ListRead(jobs=[CITY], complete={"simplify"}))
+
+    await round_()
+    assert len(await _tracked(person)) == 2
+    await _run("UPDATE job_applications SET created_at = now() - interval '2 hours'")
+    await round_()
+    assert await _tracked(person) == [(KEPT, "in_progress", None)]
+    sign_in(await _person())
+    assert (await _restore(FORM)).status_code == 204
+    await round_()
+    assert len(await _tracked(person)) == 2
+
+
 async def test_what_cannot_be_merged_changes_nothing(database, sign_in) -> None:
     await _store(CITY, GOV)
     await _add_by_hand(COPY)

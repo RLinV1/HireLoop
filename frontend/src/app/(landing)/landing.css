@@ -26,6 +26,7 @@
      AI-made dark section and then as out of nowhere on the white page
      (the user's catches, 2026-11-20). */
   --mk-mist: #f0f0f0;
+  --mk-quote: #ececec;
   /* A well in a mist panel, a step darker again and as neutral: the
      problems hub's stage, so a white window stands out on it. */
   --mk-well: #e4e4e4;
@@ -52,6 +53,7 @@
   --mk-ground: #191c26;
   --mk-page: var(--color-canvas);
   --mk-mist: #12141c;
+  --mk-quote: #252a37;
   --mk-well: #050609;
   --mk-sheen: rgb(255 255 255 / 0.08);
   --color-slate-50: #1e222d;
@@ -1462,6 +1464,12 @@ html:has(.landing) {
   }
 }
 
+@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+  .lean {
+    transform: perspective(1400px) var(--lean, rotateX(5deg) rotateY(-13deg));
+    transition: transform 500ms var(--ease-glide);
+  }
+}
 .loop {
   height: 35rem;
   overflow: clip;

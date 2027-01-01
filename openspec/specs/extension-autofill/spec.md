@@ -2384,45 +2384,6 @@ When a tracked application goes in, the extension SHALL record the resume it att
 - **WHEN** a form whose resume HireLoop attached is submitted and no answer was read
 - **THEN** the Tracker shows that resume for the application
 
-### Requirement: Workday has its own settings
-On Workday, a fill SHALL follow the two answers saved on My Profile. It SHALL answer No to "Have you worked here before?", marked to check, only when the applicant picked Answer No there; otherwise it SHALL stay blank and be listed under Needs You. Skills SHALL be filled in until the applicant picks No. The panel's Settings SHALL link to these answers and hold no switch for them.
-
-#### Scenario: Another site
-- **WHEN** the applicant fills a form that is not on Workday
-- **THEN** neither answer is used
-
-#### Scenario: Worked here before, never answered
-- **WHEN** a Workday form asks "Have you worked here before?" and the applicant saved no choice
-- **THEN** nothing is picked, the panel lists the question under Needs You as needing their input, and Auto Apply does not submit the form
-
-#### Scenario: Leave It for Me picked, or only an older panel's switch
-- **WHEN** the applicant picked Leave It for Me, or saved no choice and an older version's panel kept its switch on
-- **THEN** the question is left blank and listed under Needs You, required or not
-
-#### Scenario: Answer No picked
-- **WHEN** the applicant picked Answer No on My Profile and the company is not in their experience
-- **THEN** the question is answered No and marked to check
-
-#### Scenario: Work done as a contractor or temporary worker
-- **WHEN** the question asks whether they did work for the company before as a contractor or temporary worker
-- **THEN** it follows the same choice
-
-#### Scenario: A company the applicant worked for
-- **WHEN** the question names a company in the applicant's experience
-- **THEN** it is left for the applicant
-
-#### Scenario: Skills never answered
-- **WHEN** no answer to filling in skills is saved and the applicant presses Fill on Workday
-- **THEN** the saved skills are filled in
-
-#### Scenario: Skills turned off
-- **WHEN** the saved answer to filling in skills is No and the applicant presses Fill on Workday
-- **THEN** nothing is searched or added in the Skills box
-
-#### Scenario: Turned off before the switches moved
-- **WHEN** the skills switch was off in the panel and no answer is saved on My Profile
-- **THEN** skills stay off until the applicant picks Yes there
-
 ### Requirement: The panel links each answer to where it is changed
 After a fill, each question the panel lists that has a saved answer on the website SHALL show an Edit link that opens, in a new tab, the part of the website where that answer is changed. Contact details and written questions SHALL NOT have one.
 
@@ -2997,6 +2958,45 @@ The extension SHALL read the posting's number from SmartRecruiters' application 
 #### Scenario: A listed job's application page
 - **WHEN** the open application page belongs to a job HireLoop lists or the user tracks
 - **THEN** the panel shows no Add to Tracker
+
+### Requirement: Workday follows the answers saved for it
+On Workday, a fill SHALL follow the two answers saved on My Profile. It SHALL answer No to "Have you worked here before?", marked to check, only when the applicant picked No there; otherwise it SHALL stay blank and be listed under Needs You. Skills SHALL be filled in until the applicant picks No. The panel's Settings SHALL link to these answers and hold no switch for them.
+
+#### Scenario: Another site
+- **WHEN** the applicant fills a form that is not on Workday
+- **THEN** neither answer is used
+
+#### Scenario: Worked here before, never answered
+- **WHEN** a Workday form asks "Have you worked here before?" and the applicant saved no choice
+- **THEN** nothing is picked, the panel lists the question under Needs You as needing their input, and Auto Apply does not submit the form
+
+#### Scenario: Ask Me Each Time picked, or only an older panel's switch
+- **WHEN** the applicant picked Ask Me Each Time, or saved no choice and an older version's panel kept its switch on
+- **THEN** the question is left blank and listed under Needs You, required or not
+
+#### Scenario: No picked
+- **WHEN** the applicant picked No for it on My Profile and the company is not in their experience
+- **THEN** the question is answered No and marked to check
+
+#### Scenario: Work done as a contractor or temporary worker
+- **WHEN** the question asks whether they did work for the company before as a contractor or temporary worker
+- **THEN** it follows the same choice
+
+#### Scenario: A company the applicant worked for
+- **WHEN** the question names a company in the applicant's experience
+- **THEN** it is left for the applicant
+
+#### Scenario: Skills never answered
+- **WHEN** no answer to filling in skills is saved and the applicant presses Fill on Workday
+- **THEN** the saved skills are filled in
+
+#### Scenario: Skills turned off
+- **WHEN** the saved answer to filling in skills is No and the applicant presses Fill on Workday
+- **THEN** nothing is searched or added in the Skills box
+
+#### Scenario: Turned off before the switches moved
+- **WHEN** the skills switch was off in the panel and no answer is saved on My Profile
+- **THEN** skills stay off until the applicant picks Yes there
 
 ### Requirement: The panel's Settings turns verification codes on
 The side panel's Settings SHALL show Fill Verification Codes From Gmail with the state the server gives, where the server offers it. Turning it on SHALL open Google's sign-in through the user's HireLoop website in a small window when Google's consent is needed, and the box SHALL be on only once the server says so. Turning it off SHALL save in the panel. Only the side panel SHALL change it. The extension SHALL NOT ask for a password or start Google's sign-in itself.

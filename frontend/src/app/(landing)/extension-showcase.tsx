@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 
 import { SecondaryButton } from "./buttons";
 import { CONTAINER, TYPE } from "./layout-parts";
+import { Lean } from "./lean";
 import { Scene } from "./scene";
 import { at } from "./scene-at";
 
@@ -35,7 +36,9 @@ export function ExtensionSection() {
             Add to Chrome
           </SecondaryButton>
         </div>
-        <BrowserMock />
+        <Lean>
+          <BrowserMock />
+        </Lean>
       </div>
     </section>
   );

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { Switch } from "@/components/shadcn/switch";
+import { Button } from "@/components/ui/button";
 
 export function GmailSwitch({
   id,
@@ -11,6 +12,7 @@ export function GmailSwitch({
   checked,
   disabled,
   onChange,
+  onConnect,
   children,
 }: {
   id: string;
@@ -19,6 +21,7 @@ export function GmailSwitch({
   checked: boolean;
   disabled: boolean;
   onChange: (on: boolean) => void;
+  onConnect?: () => void;
   children?: ReactNode;
 }) {
   return (
@@ -34,13 +37,26 @@ export function GmailSwitch({
             </p>
           )}
         </div>
-        <Switch
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={onChange}
-          aria-labelledby={`${id}-title`}
-          aria-describedby={line && `${id}-line`}
-        />
+        {onConnect ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={disabled}
+            onClick={onConnect}
+            aria-describedby={`${id}-title`}
+          >
+            Connect
+          </Button>
+        ) : (
+          <Switch
+            checked={checked}
+            disabled={disabled}
+            onCheckedChange={onChange}
+            aria-labelledby={`${id}-title`}
+            aria-describedby={line && `${id}-line`}
+          />
+        )}
       </div>
       {children}
     </li>

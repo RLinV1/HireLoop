@@ -60,6 +60,7 @@ class GmailStatus(BaseModel):
     read_error: str | None = None
     read_codes: bool = False
     can_send: bool = True
+    can_read: bool = False
     notices_from: str | None = None
 
 

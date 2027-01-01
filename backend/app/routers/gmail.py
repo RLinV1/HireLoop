@@ -16,8 +16,8 @@ their own Gmail; app/services/gmail.py sends and holds the rules.
                                                 the flow; 400 unless the signed
                                                 state names this applicant
     PATCH  /applicants/{id}/gmail               which kinds to send; read_codes
-                                                true only while read_replies is
-                                                on (409)
+                                                true only while Google lets
+                                                HireLoop read (can_read; 409)
     POST   /applicants/{id}/gmail/code          {url, since, wide}: searches
                                                 Gmail once for the verification
                                                 code of the site at url
@@ -107,6 +107,7 @@ def _status(row: GmailConnection | None) -> GmailStatus:
         read_error=row.read_error,
         read_codes=row.read_codes,
         can_send=row.can_send,
+        can_read=row.can_read,
         notices_from=_notices_from(),
     )
 
@@ -131,6 +132,7 @@ async def _save(
     row.method, row.address, row.secret = method, address, gmail.encrypt(secret)
     row.last_error = row.read_error = row.read_checked_at = None
     row.can_send = send
+    row.can_read = read or codes
     keep = same_grant and (read or codes)
     row.read_replies = read or (keep and row.read_replies)
     row.read_codes = codes or (keep and row.read_codes)
@@ -257,7 +259,7 @@ async def change_prefs(
     row = await session.get(GmailConnection, applicant_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Gmail is not connected.")
-    if body.read_codes and not row.read_replies:
+    if body.read_codes and not row.can_read:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Sign in with Google again to turn on Fill Verification Codes From Gmail.")
     for name, value in body.model_dump(exclude_none=True).items():
@@ -303,6 +305,10 @@ async def find_code(
     since = max(body.since, earliest) - datetime.timedelta(minutes=1)
     try:
         found = await gmail_codes.look(session, row, host, since, body.wide)
+    except gmail.GmailPermissionLost as exc:
+        row.can_read = False
+        await session.commit()
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     except gmail.GmailRefused as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     except gmail.GmailNotConfigured as exc:

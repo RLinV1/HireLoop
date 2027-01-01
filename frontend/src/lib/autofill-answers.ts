@@ -633,10 +633,10 @@ export const SITE_QUESTIONS: {
     questions: [
       {
         key: "workday_never_worked_here",
-        question: "When a form asks \u201cHave you worked here before?\u201d",
-        note: "HireLoop leaves this question for you until you pick Answer No, and always when the company is in your experience.",
+        question: "Have you worked here before?",
+        note: "Pick No and HireLoop answers No for you, except for a company in your experience.",
         unset: null,
-        labels: { yes: "Answer No", no: "Leave It for Me" },
+        labels: { yes: "No", no: "Ask Me Each Time" },
       },
       {
         key: "workday_fill_skills",
