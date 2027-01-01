@@ -232,7 +232,7 @@ test("submitFrame: only the one frame with a form, when it says Submit can be pr
   assert.equal(submitFrame({}), null);
 });
 
-function world() {
+function world(kept = {}) {
   const calls = [];
   const store = {};
   const tabs = new Map();
@@ -268,10 +268,11 @@ function world() {
       remove: async (id) => tabs.delete(id),
     },
     windows: { update: async () => ({}) },
+    kept: { get: async (k) => kept[k], set: async (v) => Object.assign(kept, v) },
     store: { get: async (k) => store[k], set: async (v) => Object.assign(store, v) },
     badge: (tabId, text, title) => badges.push({ tabId, text, title }),
   };
-  return { q: create(deps), calls, presses, badges, deps, tabs };
+  return { q: create(deps), kept, calls, presses, badges, deps, tabs };
 }
 
 test("a Ready queue tab gets its Submit pressed once, with the ticked boxes sent to the server", async () => {
@@ -325,13 +326,59 @@ test("a pressed Submit the page never confirms shows Needs you, here and on the 
   assert.equal(await w.q.stuck(tab), "needs_you");
   const puts = w.calls.filter((c) => c.method === "PUT").map((c) => c.body.state);
   assert.deepEqual(puts, ["ready", "needs_you"]);
-  assert.equal((await w.q.status()).jobs[0].state, "needs_you");
+  assert.deepEqual((await w.q.status()).jobs, [{ jobId: JOB, state: "needs_you", reason: "submit_unsure" }]);
+  assert.equal(await w.q.filled(tab, { total: 0, needs: 0, questions: 0 }, 0, page), "needs_you");
+  assert.equal((await w.q.status()).jobs[0].reason, "submit_unsure", "the page loading again keeps the reason");
   // A tab the queue never pressed can't be marked stuck by a page.
   const v = world();
   await v.q.open({});
   const [other] = v.tabs.keys();
   await v.q.filled(other, { total: 9, needs: 0, questions: 0, submit: false }, 0, page);
   assert.equal(await v.q.stuck(other), null);
+});
+
+test("a job whose Submit was pressed is not pressed again in a new tab, even after Chrome restarts", async () => {
+  const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  const counts = { total: 9, needs: 0, questions: 0, submit: true };
+  const w = world();
+  await w.q.open({});
+  await w.q.filled([...w.tabs.keys()][0], counts, 0, page);
+  assert.equal(w.presses.length, 1);
+
+  const again = world(w.kept);
+  await again.q.open({});
+  const [tab] = again.tabs.keys();
+  assert.equal(await again.q.filled(tab, counts, 0, page), "needs_you");
+  assert.deepEqual(again.presses, []);
+  assert.deepEqual((await again.q.status()).jobs, [{ jobId: JOB, state: "needs_you", reason: "submit_unsure" }]);
+  assert.deepEqual(again.calls.filter((c) => c.method === "PUT").map((c) => c.body.state), ["needs_you"]);
+});
+
+test("Submit is left alone when the press can't be written down first", async () => {
+  const w = world();
+  w.deps.kept.set = async () => { throw new Error("full"); };
+  await w.q.open({});
+  const counts = { total: 9, needs: 0, questions: 0, submit: true };
+  assert.equal(await w.q.filled([...w.tabs.keys()][0], counts, 0, "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply"), "ready");
+  assert.deepEqual(w.presses, []);
+});
+
+test("a Submit that wasn't pressed, or went in, is not remembered", async () => {
+  const page = "https://jobs.lever.co/co/00000000-0000-4000-8000-0000000000aa/apply";
+  const counts = { total: 9, needs: 0, questions: 0, submit: true };
+  const not = world();
+  not.deps.press = async () => false;
+  await not.q.open({});
+  await not.q.filled([...not.tabs.keys()][0], counts, 0, page);
+  assert.deepEqual(not.kept.pressedJobs, []);
+
+  const sent = world();
+  await sent.q.open({});
+  const [tab] = sent.tabs.keys();
+  await sent.q.filled(tab, counts, 0, page);
+  assert.equal(sent.kept.pressedJobs.length, 1);
+  assert.equal(await sent.q.submitted(tab), true);
+  assert.deepEqual(sent.kept.pressedJobs, []);
 });
 
 test("a pressed form that comes back on a new page shows Needs you, and is never pressed again", async () => {

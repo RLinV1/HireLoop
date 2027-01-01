@@ -436,8 +436,10 @@ Next** gets that resume, for its file and its AI answers:
   Submit for you (badge `↑`) when the tab's one form has exactly one final
   Submit (Submit, Submit Application, Apply) and no CAPTCHA, password box or
   further steps (Workday's are left to you). If the page doesn't say the
-  application went in within 20 seconds, or the form comes back, the tab
-  shows Needs you, and it is never pressed a second time.
+  application went in within 20 seconds (28 when the submit loaded a new
+  page), or the form comes back, the tab shows Needs you. The job is never
+  pressed a second time, not in a new tab or after Chrome restarts either
+  (`pressedJobs` in `chrome.storage.local`).
   **Auto Apply runs only after you allow it** (Settings > Auto Apply, off until
   then): without it the server gives the extension no job. The permission
   covers sending answers HireLoop AI wrote and, on Workday, pressing Save and
@@ -743,8 +745,9 @@ storage. The code box finder is `src/content/code.js`, the wait is
 - The access token lives in `chrome.storage.session` (cleared when the browser
   closes). The refresh token lives in the extension's own IndexedDB. Scripts
   injected into pages cannot read either. `chrome.storage.local` holds only
-  the server address, the web app's address, your email and the panel's
-  Settings. Chrome lets content scripts read and write it by
+  the server address, the web app's address, your email, the panel's
+  Settings and the ids of jobs whose Submit HireLoop pressed and no site
+  confirmed. Chrome lets content scripts read and write it by
   default, so the service worker locks it to the extension's own pages
   (`setAccessLevel`, `TRUSTED_CONTEXTS`) each time it starts: a page script,
   even one on a job site Auto Apply opened, can't read the address or point
