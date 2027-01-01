@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Fill accepts agreements for the applicant
-With "Tick Agreement Boxes for Me" on (the default), a fill SHALL tick a box, or answer Yes or I Agree in a list, that only accepts terms, a privacy policy or data processing, is a required agreement, or allows contact about this application. It SHALL cover application and sign-up forms, and SHALL show each one to check. It SHALL NOT accept a statement of fact, a refusal, marketing, a job alert, a background check or an arbitration agreement. Words that say what the applicant is, has, holds or can do SHALL count as a statement of fact, whatever verb of agreement comes before them, and a condition of the job (hours, pay, a medical exam, fingerprints, at-will employment, who owns the work) SHALL be left to the applicant.
+With "Tick Agreement Boxes for Me" on (the default), a fill SHALL tick a box, or answer Yes or I Agree in a list, that only accepts terms, a privacy policy or data processing, is a required agreement, or allows contact about this application. It SHALL cover application and sign-up forms, and SHALL show each one to check. It SHALL NOT accept a statement of fact, a refusal, marketing, a job alert, a background check or an arbitration agreement.
 
 #### Scenario: Terms that name a company called Partners
 - **WHEN** a box says "I accept the Terms and Conditions for submitting an application with Cerity Partners."
@@ -46,3 +46,11 @@ With "Tick Agreement Boxes for Me" on (the default), a fill SHALL tick a box, or
 #### Scenario: A fact behind "I acknowledge"
 - **WHEN** a required box says "I acknowledge that I am legally entitled to work in the United States"
 - **THEN** it is left blank, whatever the applicant saved, and Auto Apply does not submit the form
+
+#### Scenario: A box that says what the applicant is, has, holds or can do
+- **WHEN** a box or list agrees and also says "I hold a bachelor's degree" or "I can lift 50 pounds"
+- **THEN** it is left to the applicant
+
+#### Scenario: A box that sets the job's conditions
+- **WHEN** a box agrees to nights, pay, a medical exam, fingerprints, at-will employment or who owns the work
+- **THEN** it is left to the applicant
