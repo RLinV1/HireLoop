@@ -118,7 +118,7 @@ function draw(status) {
       ai.hidden = false;
       autoApply.href = new URL("/auto-apply", web).href;
       autoApply.hidden = false;
-      codesUrl = new URL("/settings/notifications", web).href;
+      codesUrl = new URL("/settings/auto-apply", web).href;
     } else {
       link.hidden = true;
       ai.hidden = true;
@@ -390,7 +390,6 @@ function showCode(line = "", code = "", link = null) {
   $("copy-code").hidden = !code;
   $("link-host").textContent = link ? `Opens ${new URL(link).hostname}` : "";
   $("open-link").hidden = !link;
-  $("turn-on-codes").hidden = true;
 }
 
 async function drawCodeStatus() {
@@ -424,8 +423,8 @@ $("check-code").addEventListener("click", (event) => {
     const reply = await send({ type: "codeCheckNow", tabId: codeTab });
     if (view !== codeView) return;
     if (reply.status === 409) {
-      showCode("Turn on Fill Verification Codes From Gmail in HireLoop, under Settings > Notifications.");
-      $("turn-on-codes").hidden = !codesUrl;
+      showCode("Turn on Fill Verification Codes From Gmail in HireLoop, under Settings > Auto Apply.");
+      if (codesUrl) chrome.tabs.create({ url: codesUrl });
       return;
     }
     if (!reply.ok) return say(reply.error, true);
@@ -436,8 +435,6 @@ $("check-code").addEventListener("click", (event) => {
     else showCode(NO_CODE[reason] || NO_CODE.none);
   });
 });
-
-$("turn-on-codes").addEventListener("click", () => chrome.tabs.create({ url: codesUrl }));
 
 $("open-link").addEventListener("click", (event) => {
   busy(event.currentTarget, async () => {
