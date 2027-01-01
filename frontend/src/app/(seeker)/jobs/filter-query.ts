@@ -9,7 +9,7 @@ import type { JobType, WorkStyle } from "./data";
  *
  * The URL's names are `GET /jobs`' own (backend/app/routers/jobs.py), so a
  * page passes its query to the API as it stands: ?location= (repeated ISO
- * codes), ?near= (a US city, "New York, NY") with ?miles= around it, ?work_style=, ?role=, ?experience=, ?job_type= and ?job_site= (repeated, any of),
+ * codes), ?near= (US cities, "New York, NY", repeated) with ?miles= around them, ?work_style=, ?role=, ?experience=, ?job_type= and ?job_site= (repeated, any of),
  * ?posted_within= (days), ?min_pay= and ?max_pay= with ?pay_per= (hour or
  * year, a range either end of which may be open), ?start_term= (seasons,
  * "summer-2027", repeated), ?visa= (sponsors) and
@@ -30,7 +30,7 @@ export type Visa = "sponsors";
 
 export type FeedFilters = {
   places: string[];
-  near: string | null;
+  near: string[];
   miles: number;
   workStyles: WorkStyle[];
   /** `job_roles` slugs ("software_engineer"), any of them; none is every
@@ -63,8 +63,8 @@ export type FeedFilters = {
 
 export const NO_FILTERS: FeedFilters = {
   places: [],
-  near: null,
-  miles: 50,
+  near: [],
+  miles: 25,
   workStyles: [],
   roles: [],
   customRoles: [],
@@ -128,6 +128,26 @@ export function statesNarrowCountries(filters: FeedFilters): FeedFilters {
       (p) => p.includes("-") || !filters.places.some((q) => q.startsWith(`${p}-`)),
     ),
   };
+}
+
+const stateOf = (city: string) => `US-${city.slice(-2)}`;
+
+export function pickCities(
+  filters: Pick<FeedFilters, "places" | "near">,
+  near: string[],
+): Pick<FeedFilters, "places" | "near"> {
+  const narrowed = new Set(
+    near.filter((city) => !filters.near.includes(city)).flatMap((city) => ["US", stateOf(city)]),
+  );
+  return { near, places: filters.places.filter((place) => !narrowed.has(place)) };
+}
+
+export function pickPlaces(
+  filters: Pick<FeedFilters, "places" | "near">,
+  places: string[],
+): Pick<FeedFilters, "places" | "near"> {
+  const added = new Set(places.filter((place) => !filters.places.includes(place)));
+  return { places, near: filters.near.filter((city) => !added.has(stateOf(city))) };
 }
 
 /** How each job type is usually paid: internships and part-time jobs by the
@@ -200,9 +220,11 @@ const NEAR_CITY = /^[^,;]+, [A-Z]{2}$/;
 
 export const isNearCity = (city: string) => city.length <= 100 && NEAR_CITY.test(city);
 
-export const MILES_OPTIONS = [10, 25, 50, 100, 200].map((miles) => ({
+export const MAX_CITIES = 10;
+
+export const MILES_OPTIONS = [0, 10, 25, 50, 100, 200].map((miles) => ({
   value: String(miles),
-  label: `${miles} Miles`,
+  label: miles === 0 ? "City Only" : `${miles} Miles`,
 }));
 
 const MAX_PAY = contractFilter("salary").max_amount;
@@ -315,7 +337,7 @@ export function readFilters(params: Params): FeedFilters {
   );
   return {
     places: [...new Set(all(params.location).filter((p) => PLACE.test(p)))].slice(0, MAX_PLACES),
-    near: all(params.near).find(isNearCity) ?? null,
+    near: [...new Set(all(params.near).filter(isNearCity))].slice(0, MAX_CITIES),
     miles: Number(pick(params.miles, MILES_OPTIONS)[0] ?? NO_FILTERS.miles),
     workStyles: pick(params.work_style, WORKPLACE_OPTIONS),
     roles: [...new Set(all(params.role).filter((r) => ROLE.test(r)))].slice(0, MAX_ROLES),
@@ -342,11 +364,11 @@ export function readFilters(params: Params): FeedFilters {
 export function filterEntries(filters: FeedFilters): [string, string][] {
   return [
     ...filters.places.map((p): [string, string] => ["location", p]),
-    ...(filters.near != null
-      ? ([
-          ["near", filters.near],
-          ["miles", String(filters.miles)],
-        ] as [string, string][])
+    ...(filters.near.length > 0
+      ? ([...filters.near.map((city) => ["near", city]), ["miles", String(filters.miles)]] as [
+          string,
+          string,
+        ][])
       : []),
     ...filters.workStyles.map((w): [string, string] => ["work_style", w]),
     ...filters.roles.map((r): [string, string] => ["role", r]),
@@ -372,7 +394,7 @@ export function filterEntries(filters: FeedFilters): [string, string][] {
 /**
  * A seeker's saved preferences as the API holds them (KAN-231,
  * backend/app/schemas/preferences.py): GET /jobs' own query names, so they
- * map to and from `FeedFilters` with the readers above. Near a City is not
+ * map to and from `FeedFilters` with the readers above. Cities are not
  * saved: the API has no column for it. Date Posted is never
  * saved, since a fixed "past 24 hours" would empty the feed within days.
  */
@@ -505,7 +527,7 @@ export function isFiltered(filters: FeedFilters): boolean {
 export function facetsOn(filters: FeedFilters): number {
   const f = filters;
   return [
-    f.places.length || f.near != null,
+    f.places.length + f.near.length,
     f.workStyles.length,
     // One Role filter, whether picked or typed.
     f.roles.length + f.customRoles.length,

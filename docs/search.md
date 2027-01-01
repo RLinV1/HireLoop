@@ -197,10 +197,14 @@ Start Date in `every_season` (`search.py`), against the seasons on offer
 Visa and Auto Apply are one switch each, so they stay strict. The card says
 "Workplace not listed".
 
-## Near a City
+## City and Distance
 
-`?near=New York, NY&miles=50` keeps jobs within 1 to 200 miles of a US city. It
-is one Location filter with `?location=`: a job matching either is kept.
+`?near=New York, NY&miles=25` keeps jobs within 0 (City Only) to 200 miles of a US
+city. `near` repeats, up to 10 cities, with one distance for all. It is one
+Location filter with `?location=`: a job matching either is kept. On the website
+the specific pick wins: picking a city takes off its state and the United States,
+and ticking a state takes off its cities (`pickCities`, `pickPlaces` in
+`jobs/filter-query.ts`).
 
 - **No column and no migration.** The API works out which cities are within the
   distance (`services/near_city.py`) and matches their names against the job's
@@ -211,8 +215,8 @@ is one Location filter with `?location=`: a job matching either is kept.
   people or more, from GeoNames (CC BY 4.0; keep its first line). Build it with
   `scripts/build_geonames.py`, never by hand. The 15,000-people list the
   resolver reads missed suburbs full of offices, such as Armonk and Tarrytown.
-- **Kept though it can't be measured:** a job in the picked city's own state that
-  names no city there ("New York"), and a remote job that names no place.
+- **Kept though it can't be measured:** a job in a picked city's own state that
+  names no city there ("New York", or a state spelled out, "Riverhead, New York"), and a remote job that names no place.
 - **Left out:** a job in a neighboring state that names only the state, and a town
   the list lacks.
 - **Cast the cities to `text[]`.** Postgres has no `text[] && varchar[]`, and the

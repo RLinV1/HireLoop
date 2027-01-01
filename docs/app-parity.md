@@ -48,7 +48,7 @@ connecting to a server.
   the file at `GET /app-contract`, open to anyone, and the website reads the
   same lists (`frontend/src/lib/contract-options.ts`). The phone
   apps read the route (`AppContract` in both).
-- **Near a City is on the website only** (`?near=` and `?miles=`, 2027-01-01), so it
+- **City and Distance are on the website only** (`?near=` and `?miles=`, 2027-01-01), so it
   is not in the contract: no kind in it draws a city with a distance. Add a kind
   when the phones get it.
 - **After editing a file in `shared/`, run `node shared/sync.mjs`.** It writes

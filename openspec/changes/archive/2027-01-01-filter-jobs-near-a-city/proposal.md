@@ -4,7 +4,7 @@ Location narrows by state or country only. Someone looking around New York City 
 
 ## What Changes
 
-- The Location menu and All Filters get Near a City: a US city and a distance of 10, 25, 50, 100 or 200 miles.
+- The Location menu and All Filters get City and Distance beside the states: up to 10 US cities, alone or within 10, 25, 50, 100 or 200 miles.
 - `GET /jobs` and the routes that share its filters take `near` and `miles`.
 - A file of US town coordinates from GeoNames ships with the API. No database change and no new outbound call.
 

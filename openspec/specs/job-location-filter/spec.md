@@ -8,7 +8,7 @@ Which jobs the Jobs page's Location filter keeps around a city (`backend/app/ser
 
 ### Requirement: Jobs near a city
 
-The Jobs page SHALL let a person keep the jobs within 10, 25, 50, 100 or 200 miles of a US city they pick.
+The Jobs page SHALL let a person keep the jobs in up to 10 US cities they pick, alone or within 10, 25, 50, 100 or 200 miles of them. One distance SHALL apply to every picked city.
 
 #### Scenario: A job across the state line
 
@@ -20,6 +20,11 @@ The Jobs page SHALL let a person keep the jobs within 10, 25, 50, 100 or 200 mil
 
 - **WHEN** a job's location reads "Newark, NJ, US, 07102"
 - **THEN** it is measured from Newark, NJ
+
+#### Scenario: Two cities
+
+- **WHEN** a person picks New York, NY and Boston, MA
+- **THEN** jobs around either city are listed
 
 #### Scenario: The distance stays
 
@@ -37,9 +42,19 @@ The filter SHALL keep a job in the picked city's state that names no city there,
 
 ### Requirement: One Location filter
 
-A picked city and ticked states or countries SHALL be one filter: a job matching any of them is kept.
+Picked cities and ticked states or countries SHALL be one filter: a job matching any of them is kept. Picking a city SHALL take off its state and country, and ticking a state SHALL take off its cities.
 
-#### Scenario: A city and a state
+#### Scenario: A city and another state
 
-- **WHEN** a person picks New York, NY with 50 miles and ticks California
-- **THEN** jobs near New York City and jobs in California are listed
+- **WHEN** a person picks New York, NY and ticks California
+- **THEN** jobs around New York City and jobs in California are listed
+
+#### Scenario: A city narrows its state
+
+- **WHEN** New York State is ticked and the person picks New York, NY
+- **THEN** the state is unticked and the list narrows to the city and its distance
+
+#### Scenario: A state widens its city
+
+- **WHEN** New York, NY is picked and the person ticks New York State
+- **THEN** the city is taken off and the whole state is listed

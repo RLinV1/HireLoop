@@ -5,29 +5,29 @@ radius: "like new york city + 200 miles".
 
 ## What changed
 
-- The Location menu and All Filters have **Near a City**: a US city and 10, 25, 50,
-  100 or 200 miles. `GET /jobs` and every route that shares its filters take
-  `?near=` and `?miles=`.
+- Location is now **State, City and Distance** in the Location menu and All Filters: up
+  to 10 US cities with one distance, City Only or 10, 25, 50, 100 or 200 miles.
+  `GET /jobs` and every route that shares its filters take `?near=` and `?miles=`.
 - `backend/data/us_city_points.tsv` holds where 17,113 US towns are (GeoNames).
 
 ## Decisions
 
 - No database change: city names are matched, not coordinates
-  (`docs/search.md`, "Near a City").
-- Near a City and the ticked states are one filter; a job matching either is kept.
+  (`docs/search.md`, "City and Distance").
+- New York State is general and New York City specific (Raymond): picking a city takes
+  off its state, ticking the state takes off the city. Picks in different places add up.
 - The apps were left alone: web first, ports later (Raymond, 2026-12-31).
 
 ## Checked
 
-- On the public snapshot of 3,092 jobs: New York State alone has 218; within 200 miles of
-  New York City there are 383. Software jobs go from 15 within 10 miles to 30
-  within 200. These counts come from the same rules run in Python.
+- On a real Postgres 16, a throwaway one, with the public snapshot's 3,092 jobs and the
+  app's own count and list code: New York City only 168, 25 miles 198, 200 miles 399;
+  Boston 25 miles 99; both cities at 25 miles 278. The slowest took 0.43 s. Counts
+  include remote jobs that name no place.
 - The picker in a browser, on a computer and at phone width, with sample cities.
 
 ## Left
 
-- Not run against a real Postgres locally. The stack check on GitHub asks for a
-  count near New York.
 - The website's dev server answered 404 for every page here on Windows (Next 16.5.1, "do not
   match any complete route") until `deprecated.looseRouteMatching` was set. It was set for the
   check only and is not in this change.

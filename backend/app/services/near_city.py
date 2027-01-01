@@ -3,10 +3,15 @@
 import math
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
+
+from pydantic import StringConstraints
 
 POINTS_FILE = Path(__file__).resolve().parents[2] / "data" / "us_city_points.tsv"
 EARTH_MILES = 3958.8
 MAX_MILES = 200
+MAX_CITIES = 10
+UsCity = Annotated[str, StringConstraints(max_length=100, pattern=r"^[^,;]+, [A-Z]{2}$")]
 
 
 @lru_cache(maxsize=1)

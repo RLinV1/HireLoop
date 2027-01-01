@@ -8,6 +8,8 @@ import {
   filtersQuery,
   hidesSites,
   NO_FILTERS,
+  pickCities,
+  pickPlaces,
   preferencesBody,
   queryParams,
   readFilters,
@@ -152,9 +154,14 @@ test("a saved search brings back the same filters", () => {
   assert.deepEqual(readFilters(queryParams(kept)), filters);
 });
 
-test("a city and its distance are written and read back", () => {
-  const filters = { ...NO_FILTERS, near: "New York, NY", miles: 200 };
-  assert.equal(filtersQuery(filters), "?near=New+York%2C+NY&miles=200");
+test("cities and their distance are written and read back", () => {
+  const filters = { ...NO_FILTERS, near: ["New York, NY", "Boston, MA"], miles: 200 };
+  assert.equal(filtersQuery(filters), "?near=New+York%2C+NY&near=Boston%2C+MA&miles=200");
+  assert.deepEqual(readFilters(queryParams(filtersQuery(filters))), filters);
+});
+
+test("the city alone is a distance of its own", () => {
+  const filters = { ...NO_FILTERS, near: ["Boston, MA"], miles: 0 };
   assert.deepEqual(readFilters(queryParams(filtersQuery(filters))), filters);
 });
 
@@ -163,19 +170,40 @@ test("a distance with no city is no filter", () => {
   assert.equal(facetsOn({ ...NO_FILTERS, miles: 200 }), 0);
 });
 
-test("a city the API would refuse is dropped, and an odd distance reads as 50 miles", () => {
-  assert.equal(readFilters({ near: "New York", miles: "50" }).near, null);
-  assert.equal(readFilters({ near: "Paris, France" }).near, null);
-  assert.equal(readFilters({ near: "Austin, TX", miles: "9999" }).miles, 50);
-  assert.equal(readFilters({ near: "Austin, TX" }).miles, 50);
+test("a city the API would refuse is dropped, and an odd distance reads as the default", () => {
+  assert.deepEqual(readFilters({ near: ["New York", "Paris, France"] }).near, []);
+  assert.equal(readFilters({ near: "Austin, TX", miles: "9999" }).miles, NO_FILTERS.miles);
+  const many = Array.from({ length: 12 }, (_, i) => `City${i}, TX`);
+  assert.equal(readFilters({ near: many }).near.length, 10);
 });
 
-test("a city is part of the one Location filter", () => {
-  assert.equal(facetsOn({ ...NO_FILTERS, near: "Austin, TX", places: ["US-NY"] }), 1);
-  assert.equal(facetsOn({ ...NO_FILTERS, near: "Austin, TX" }), 1);
+test("cities are part of the one Location filter", () => {
+  assert.equal(facetsOn({ ...NO_FILTERS, near: ["Austin, TX"], places: ["US-NY"] }), 1);
+});
+
+test("picking a city narrows its state and country to it, and leaves other states", () => {
+  const filters = { ...NO_FILTERS, places: ["US-NY", "US-CA", "US", "ZZ"] };
+  assert.deepEqual(pickCities(filters, ["New York, NY"]), {
+    near: ["New York, NY"],
+    places: ["US-CA", "ZZ"],
+  });
+});
+
+test("taking a city off leaves the states as they stand", () => {
+  const filters = { ...NO_FILTERS, near: ["Boston, MA", "Austin, TX"], places: ["US-NY"] };
+  assert.deepEqual(pickCities(filters, ["Austin, TX"]), {
+    near: ["Austin, TX"],
+    places: ["US-NY"],
+  });
+});
+
+test("ticking a state widens its cities back to it", () => {
+  const filters = { ...NO_FILTERS, near: ["New York, NY", "Boston, MA"] };
+  assert.deepEqual(pickPlaces(filters, ["US-NY"]), { near: ["Boston, MA"], places: ["US-NY"] });
+  assert.deepEqual(pickPlaces(filters, ["US"]).near, filters.near);
 });
 
 test("a city is not saved as a preference, which the API would refuse", () => {
-  const body = preferencesBody({ ...NO_FILTERS, near: "Austin, TX" });
+  const body = preferencesBody({ ...NO_FILTERS, near: ["Austin, TX"] });
   assert.equal("near" in body || "miles" in body, false);
 });

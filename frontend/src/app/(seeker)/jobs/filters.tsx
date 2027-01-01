@@ -25,6 +25,8 @@ import {
   roleValues,
   splitRoleValues,
   WORKPLACE_OPTIONS,
+  pickCities,
+  pickPlaces,
   type FeedFilters,
   SORT_OPTIONS,
   sortHref,
@@ -100,9 +102,6 @@ function placesFrom(ticks: readonly string[]): string[] {
     });
 }
 
-const picksIn = (places: readonly string[], near: string | null) =>
-  places.length + (near == null ? 0 : 1);
-
 /** One row of the Location popup: the check row every filter list draws
  *  (ui/check-row.tsx), as a real checkbox button. Its box answers to
  *  `data-checked`, as a menu's checkbox row's does. `current` marks the
@@ -158,15 +157,17 @@ function LocationFacet({
   onChange,
   near,
   miles,
-  onNear,
+  onCities,
+  onMiles,
   className,
 }: {
   locations: Promise<JobLocationOption[]>;
   values: string[];
   onChange: (values: string[]) => void;
-  near: string | null;
+  near: string[];
   miles: number;
-  onNear: (next: Pick<FeedFilters, "near" | "miles">) => void;
+  onCities: (near: string[], miles: number) => void;
+  onMiles: (miles: number) => void;
   className?: string;
 }) {
   const options = use(locations);
@@ -176,7 +177,7 @@ function LocationFacet({
   const [picked, setPicked] = useState<string | null>(null);
 
   const ticks = ticksFrom(values);
-  const count = picksIn(values, near);
+  const count = values.length + near.length;
   const active = count > 0 && !open;
   const countries = options.filter(({ code }) => !isState(code));
   const statesOf = (country: string) =>
@@ -218,7 +219,7 @@ function LocationFacet({
         className="w-auto max-w-[calc(100vw-2rem)] gap-0 p-1"
       >
         <div className="p-2">
-          <NearCity near={near} miles={miles} onChange={onNear} />
+          <NearCity near={near} miles={miles} onCities={onCities} onMiles={onMiles} />
         </div>
         <div className="bg-border my-1 h-px" />
         <div className="flex flex-col sm:flex-row">
@@ -272,7 +273,7 @@ function LocationFacet({
 /** Location's facet, standing disabled in its own place until the options
  *  arrive, so the row paints at once and nothing moves when they land. */
 function Location(props: Parameters<typeof LocationFacet>[0]) {
-  const count = picksIn(props.values, props.near);
+  const count = props.values.length + props.near.length;
   const active = count > 0;
   return (
     <Suspense
@@ -484,10 +485,11 @@ export function JobFilters({
       <Location
         locations={locations}
         values={shown.places}
-        onChange={(places) => set({ places })}
+        onChange={(places) => set(pickPlaces(shown, places))}
         near={shown.near}
         miles={shown.miles}
-        onNear={set}
+        onCities={(near, miles) => set({ ...pickCities(shown, near), miles })}
+        onMiles={(miles) => set({ miles })}
         className={className}
       />
     ),

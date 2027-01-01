@@ -63,7 +63,7 @@ def sql(filters: JobFilters) -> str:
 
 
 def test_near_matches_any_of_the_cities_or_a_job_that_names_only_the_state():
-    said = sql(JobFilters(near=("New York, NY", "Jersey City, NJ")))
+    said = sql(JobFilters(near=("New York, NY",), miles=25))
     assert "regexp_replace(" in said and "'; ') &&" in said
     assert "'Jersey City, NJ'" in said
     assert "job_locations.state = 'US-NY'" in said
@@ -72,7 +72,7 @@ def test_near_matches_any_of_the_cities_or_a_job_that_names_only_the_state():
 
 
 def test_postgres_compares_text_arrays_with_text_arrays():
-    clause = matching(JobFilters(near=("New York, NY", "Jersey City, NJ")))[0]
+    clause = matching(JobFilters(near=("New York, NY",), miles=25))[0]
     assert "::TEXT[]" in str(clause.compile(dialect=asyncpg.dialect()))
 
 
@@ -95,17 +95,29 @@ def test_near_and_a_place_are_one_location_filter():
         ("near=New+York,+NY", 200),
         ("near=New+York&miles=50", 422),
         ("near=New+York,+NY&miles=201", 422),
-        ("near=New+York,+NY&miles=0", 422),
+        ("near=New+York,+NY&miles=0", 200),
+        ("near=New+York,+NY&miles=-1", 422),
+        ("near=New+York,+NY&" * 11, 422),
     ],
 )
 def test_the_route_takes_a_city_and_miles(no_database, monkeypatch, query, status):  # noqa: F811
     asked = []
 
     async def count(db, filters):
-        asked.append(filters.near)
+        asked.append((filters.near, filters.miles))
         return 3
 
     monkeypatch.setattr("app.routers.jobs.fetch_count", count)
     assert TestClient(app).get(f"/jobs/count?{query}").status_code == status
     if status == 200:
-        assert asked[0][0] == "New York, NY" and "Jersey City, NJ" in asked[0]
+        assert asked[0][0] == ["New York, NY"]
+
+
+def test_several_cities_are_any_of_them():
+    said = sql(JobFilters(near=("Boston, MA", "Austin, TX"), miles=10))
+    assert "'Cambridge, MA'" in said and "'Austin, TX'" in said
+    assert "US-MA" in said and "US-TX" in said
+
+
+def test_city_only_is_the_city_alone():
+    assert cities_near("Boston, MA", 0) == ("Boston, MA",)
