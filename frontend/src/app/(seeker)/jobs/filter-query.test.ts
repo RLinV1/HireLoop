@@ -9,6 +9,7 @@ import {
   hidesSites,
   NO_FILTERS,
   pickCities,
+  pickLocations,
   pickPlaces,
   preferencesBody,
   queryParams,
@@ -201,6 +202,22 @@ test("ticking a state widens its cities back to it", () => {
   const filters = { ...NO_FILTERS, near: ["New York, NY", "Boston, MA"] };
   assert.deepEqual(pickPlaces(filters, ["US-NY"]), { near: ["Boston, MA"], places: ["US-NY"] });
   assert.deepEqual(pickPlaces(filters, ["US"]).near, filters.near);
+});
+
+test("one list of picks holds cities, states and countries", () => {
+  const filters = { ...NO_FILTERS, near: ["Boston, MA"], places: ["US-NY", "CA"] };
+  assert.deepEqual(pickLocations(filters, ["US-NY", "CA", "Boston, MA", "New York, NY"]), {
+    near: ["Boston, MA", "New York, NY"],
+    places: ["CA"],
+  });
+  assert.deepEqual(pickLocations(filters, ["US-NY", "CA", "Boston, MA", "US-MA"]), {
+    near: [],
+    places: ["US-NY", "CA", "US-MA"],
+  });
+  assert.deepEqual(pickLocations(filters, ["US-NY", "CA"]), {
+    near: [],
+    places: ["US-NY", "CA"],
+  });
 });
 
 test("a city is not saved as a preference, which the API would refuse", () => {
