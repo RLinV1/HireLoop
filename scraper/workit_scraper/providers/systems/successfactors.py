@@ -15,6 +15,10 @@ from workit_scraper.providers.model import BoardNotFound, Incomplete, Job, Provi
 from workit_scraper.providers.registry import job_url, listing_url
 from workit_scraper.providers.text import _described, _element, _page
 
+_TOTAL = re.compile(
+    r'paginationLabel[^>]*>.*?of\s*<b>([\d,]+)</b>|jobRecordsFound: parseInt\("(\d+)"\)', re.S
+)
+
 
 def successfactors(
     token: str, company: str, *, pace: Callable[[str], None] = lambda url: None
@@ -35,8 +39,13 @@ def successfactors(
             if not rows:
                 raise
             raise Incomplete(f"no page at offset {len(rows):,}") from error
-        total = re.search(r"paginationLabel[^>]*>.*?of\s*<b>([\d,]+)</b>", text, re.S)
-        expected = int(total[1].replace(",", "")) if total else 0 if expected is None else expected
+        total = _TOTAL.search(text)
+        if total:
+            expected = int((total[1] or total[2]).replace(",", ""))
+        elif expected is None:
+            if "noresults" not in text:
+                raise Incomplete("the search page lists its postings by script")
+            expected = 0
         page = _successfactors_rows(text)
         served += len(page)
         previous_count = len(rows)
@@ -80,7 +89,7 @@ def successfactors(
 
 def _successfactors_rows(text: str) -> list[tuple[str, str, str, str]]:
     """(path, title, place, date) per row of a search page's results table."""
-    found = []
+    found = [_successfactors_tile(tile) for tile in text.split('<li class="job-tile ')[1:]]
     for row in re.findall(r'<tr class="data-row">(.*?)</tr>', text, re.S):
         link = re.search(r'<a href="([^"]+)" class="jobTitle-link">(.*?)</a>', row, re.S)
         place = re.search(r'<span class="jobLocation">(.*?)</span>', row, re.S)
@@ -95,6 +104,37 @@ def _successfactors_rows(text: str) -> list[tuple[str, str, str, str]]:
                 )
             )
     return found
+
+
+def _successfactors_tile(tile: str) -> tuple[str, str, str, str]:
+    path = re.search(r'data-url="([^"]+)"', tile)
+    title = re.search(r'<a class="jobTitle-link[^>]*>(.*?)</a>', tile, re.S)
+    if not path or not title:
+        raise Incomplete("a posting's tile names no address or title")
+    shown = {
+        name: " ".join(html.unescape(value).split())
+        for name, value in re.findall(
+            r'id="job-\d+-desktop-section-([\w-]+)-value"[^>]*>(.*?)</div>', tile, re.S
+        )
+    }
+    place = (
+        shown.get("multilocation", "").replace(" \u2022 ", "; ")
+        or shown.get("location")
+        or ", ".join(filter(None, map(shown.get, ("city", "state", "country"))))
+    )
+    return (
+        html.unescape(path[1]),
+        " ".join(html.unescape(title[1]).split()),
+        place,
+        shown.get("date", ""),
+    )
+
+
+def _successfactors_offices(text: str) -> tuple[str, ...]:
+    found = dict(re.findall(r'<meta itemprop="(address\w+|postalCode)" content="([^"]+)"', text))
+    parts = ("addressLocality", "addressRegion", "addressCountry", "postalCode")
+    place = html.unescape(", ".join(filter(None, map(found.get, parts))))
+    return (place,) if place else ()
 
 
 def _successfactors_date(text: str | None, layout: str) -> str | None:
@@ -117,7 +157,7 @@ def describe_successfactors(job: Job) -> Job:
     return replace(
         job,
         posted_at=_iso(stamp.replace(tzinfo=UTC).isoformat()) if stamp else job.posted_at,
-        page=_page(job.title, full, roles=roles),
+        page=_page(job.title, full, roles=roles, offices=_successfactors_offices(text)),
     )
 
 
