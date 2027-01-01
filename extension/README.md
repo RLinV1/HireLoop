@@ -488,7 +488,9 @@ belongs to a form with text boxes, or sits beside typed boxes with no form,
 may be the Submit (with no form, boxes past the button's own `section`,
 `dialog` or `main` don't count): nothing is followed and you are not told to press it. The
 same goes for **Easy Apply**, **1-Click Apply** and **Quick Apply**, which
-can send an application at once. **I'm interested** is yours to press. No
+can send an application at once. **I'm interested** is yours to press, except
+on a SmartRecruiters posting, where it is a link that only opens the form
+(`ONE_CLICK_FORM`; City of New York, 2027-01-01). No
 link with `data-method` or to a document or archive is followed. Nothing is
 followed while another control that starts with "Apply" leads elsewhere
 ("Apply filters" and "Apply with/via/using" a named service such as LinkedIn
@@ -897,7 +899,14 @@ storage. The code box finder is `src/content/code.js`, the wait is
   An entry missing a needed part is filled, left open and marked "needs you".
   Entries already there are not added twice, and nothing is added beside one
   HireLoop can't match. The site's own "autofill from resume" box is left
-  alone. The page hides its posting's number in a script: `postingOf` in
+  alone. Entries come after the contact boxes, which otherwise stay empty for
+  many seconds. Read a custom element's `value` attribute, never its `value`
+  property: a content script can't see the property, so every pick and date
+  counted as missed (2027-01-01). A fixture must not set such a property.
+  A refused upload leaves the file's name in the Resume box and opens the
+  site's own dialog, a moment after the box stops being `disabled`:
+  `checkResume` then says "needs you" instead of filled.
+  The page hides its posting's number in a script: `postingOf` in
   `background.js` reads it, so the panel and the tracker know the job. Checked
   on a real posting with made-up data, nothing sent (2026-12-31).
 - Oracle: Escape on a **closed** list clears the picked answer, so

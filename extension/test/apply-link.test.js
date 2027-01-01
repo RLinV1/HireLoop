@@ -38,6 +38,20 @@ test("a link that may send the application by itself is the applicant's to press
   assert.equal(look(`<a href="/apply">Apply</a><a href="/apply">I'm interested</a>`).link, null);
 });
 
+test("SmartRecruiters' I'm interested link opens its form, which sends nothing", () => {
+  const url = "https://jobs.smartrecruiters.com/Acme/3743990017675501";
+  const form = "https://jobs.smartrecruiters.com/oneclick-ui/company/Acme/publication/98e7027b-c29b-44c6-9c14-831dac4b6bb1?dcr_ci=Acme";
+  const interested = (href) => `<a href="${href}">I'm interested</a>`;
+  const share = `<input type="text" aria-label="Copy the link and open WeChat to share.">`;
+  assert.deepEqual(look(interested(form) + interested(form) + share, { url }), { link: form, press: true, botCheck: false });
+  for (const other of ["https://jobs.smartrecruiters.com/Acme/3743990017675501/apply", form.replace("jobs.smartrecruiters.com", "evil.example"), form.replace("https:", "http:")]) {
+    assert.equal(look(interested(other), { url }).link, null, other);
+  }
+  assert.equal(look(interested(form) + `<a href="${form}2">I'm interested</a>`, { url }).link, null);
+  assert.equal(look(`<button>I'm interested</button>`, { url }).link, null);
+  assert.equal(look(interested(form), { url: "https://careers.acme.com/jobs/1" }).link, null);
+});
+
 test("a link to a file is never followed", () => {
   for (const a of [`<a download href="/careers/1/apply">Apply</a>`, `<a href="/form.pdf">Apply</a>`, `<a href="/form.DOCX?v=2">Apply</a>`, `<a href="/form.doc">Apply</a>`]) {
     assert.deepEqual(look(a), { link: null, press: true, botCheck: false }, a);
