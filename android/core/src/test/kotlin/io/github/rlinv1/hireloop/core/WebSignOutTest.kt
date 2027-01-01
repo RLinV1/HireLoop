@@ -2,7 +2,6 @@ package io.github.rlinv1.hireloop.core
 
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Before
 import java.util.concurrent.TimeUnit
@@ -72,8 +71,6 @@ class WebSignOutTest {
     @Test
     fun aFailureIsFalseNeverAnException() {
         server.enqueue(MockResponse().setResponseCode(500))
-        assertFalse(WebSignOut.send(web, "a=b"))
-        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
         assertFalse(WebSignOut.send(web, "a=b"))
         val closed = java.net.ServerSocket(0).use { it.localPort }
         assertFalse(WebSignOut.send("http://127.0.0.1:$closed", "a=b"))

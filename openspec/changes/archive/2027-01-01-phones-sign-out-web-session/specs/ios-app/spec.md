@@ -1,13 +1,8 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: The HireLoop tab shows the website and stays on it
+### Requirement: The iOS app's Sign out ends the website tabs' session at the website
 
-The Documents and Profile tabs SHALL show the HireLoop website named by the API's `web_url` (or the address the user types), opened on its Resumes and Profile pages, SHALL open any link to another site in Safari, SHALL open no new windows, SHALL refuse invalid certificates, and Sign out, on the Profile tab, SHALL end the tabs' own session at the website (`POST /api/sign-out` with their cookies, giving up after 5 seconds) and clear the website's cookies and storage. Sign out SHALL finish even when the website can't be reached.
-
-#### Scenario: A link to another site
-
-- **WHEN** a page in the Documents tab links to another site
-- **THEN** the link opens in Safari and the tab stays on its page
+Sign out SHALL send the cookies the website tabs held to the website's `POST /api/sign-out`, giving up after 5 seconds, and SHALL finish even when the website can't be reached.
 
 #### Scenario: The website's session ends at the server
 
