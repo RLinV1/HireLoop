@@ -409,8 +409,8 @@ export function ApplicationAnswers({
         </div>
 
         {showSoftware && (
-          <section aria-labelledby="section-answers-software">
-            <h3 id="section-answers-software" className={cn(GROUP_HEADING, "mt-6 scroll-mt-6")}>
+          <section aria-labelledby="section-answers-software-work">
+            <h3 id="section-answers-software-work" className={cn(GROUP_HEADING, "mt-6 scroll-mt-6")}>
               Software Jobs
             </h3>
             <Note>Only software job applications ask these. HireLoop uses them nowhere else.</Note>
