@@ -418,7 +418,7 @@ async def history_since(engine: AsyncEngine) -> dt.datetime:
 
 async def refresh_lists(
     engine: AsyncEngine, *, read: Callable[[], lists.ListRead] | None = None,
-    seen: dict[str, BoardPostings] | None = None,
+    seen: dict[str, BoardPostings] | None = None, only_new: bool = False,
 ) -> dict:
     if read is None:
         read = partial(lists.read, since=await history_since(engine))
@@ -533,7 +533,10 @@ async def refresh_lists(
             if listing.apply_url not in held:
                 await conn.execute(update(_jobs).where(_jobs.c.apply_url == url)
                                    .values(apply_url=listing.apply_url))
-        listings = [*direct.values(), *(to_listing(job) for job in kept.values())]
+        stored: set[str] = set()
+        if only_new:
+            stored = set(await conn.scalars(select(_jobs.c.apply_url)))
+        listings = [*direct.values(), *(to_listing(job) for url, job in kept.items() if url not in stored)]
         if listings:
             await import_feed(conn, listings, close_missing=False,
                               resolver=resolver, role_resolver=role_resolver)

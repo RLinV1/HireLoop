@@ -123,4 +123,5 @@ export type ScrapeHealth = {
     company: string;
     error: string | null;
   }[];
+  hourly_unread?: { ats: string; reason: string; boards: number }[];
 };

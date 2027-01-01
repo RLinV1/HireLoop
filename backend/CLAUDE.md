@@ -615,6 +615,15 @@ access (a TLS-intercepting proxy whose CA the image lacks) every board logs
 a warning naming `EXTRA_CA_FILE`. `selfhost/api.Dockerfile` adds that CA to the
 image's trust store at build, so the running `jobs` and `api` containers trust it.
 
+**Between full rounds a small one runs every hour** (`small_round`,
+`run_cycle(small=True)`; `JOBS_HOURLY=0` turns it off; `../docs/job-pipeline.md`).
+It must never write a board's read state (`last_read_at`, `prior_read_at`,
+`missing_at`, `consecutive_failures`, `rest_until`, the fingerprint columns):
+hourly reads that counted would close a board's jobs after one hour of an
+outage. A new column of that kind joins the list. Its unread boards are task rows whose error
+starts `hourly round: `; Scrape Health shows them as one message and every other
+failure count leaves them out.
+
 **The snapshot seeds an empty stack** (`app/scraper/snapshot.py`). The Scrape
 jobs workflow publishes `feed.json.gz` on the `job-postings` branch every 6
 hours (`../scraper/CLAUDE.md`, The snapshot workflow), after

@@ -13,6 +13,20 @@ from app.services import local_models
 
 pytestmark = pytest.mark.anyio
 
+SMALL_ROUND = job_refresh.small_round
+
+
+@pytest.fixture(autouse=True)
+def small_rounds(monkeypatch) -> list[bool]:
+    ran: list[bool] = []
+
+    async def fake_small(*, lists: bool) -> dict:
+        ran.append(lists)
+        return {}
+
+    monkeypatch.setattr(job_refresh, "small_round", fake_small)
+    return ran
+
 
 @pytest.fixture(autouse=True)
 def _no_snapshot(monkeypatch):
@@ -457,3 +471,145 @@ async def test_a_clean_up_that_fails_keeps_the_round(monkeypatch) -> None:
     monkeypatch.setattr(job_refresh, "clean_up", broken)
     summary = await job_refresh.one_round(full=False, keywords_limit=0, lists=False)
     assert "old_rows_deleted" not in summary
+
+
+async def _loop_until(done) -> None:
+    task = asyncio.create_task(job_refresh.main(once=False))
+    for _ in range(300):
+        await asyncio.sleep(0.01)
+        if done():
+            break
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+def _full_rounds(monkeypatch, order: list[str]) -> None:
+    async def fake_round(**kwargs) -> dict:
+        order.append("full")
+        return {}
+
+    monkeypatch.setattr(job_refresh, "one_round", fake_round)
+    monkeypatch.setenv("JOBS_SNAPSHOT", "0")
+    monkeypatch.delenv("JOBS_HOURLY", raising=False)
+
+
+async def test_small_rounds_run_between_full_ones(monkeypatch) -> None:
+    order: list[str] = []
+
+    async def fake_small(*, lists: bool) -> dict:
+        order.append("small")
+        return {}
+
+    _full_rounds(monkeypatch, order)
+    monkeypatch.setattr(job_refresh, "small_round", fake_small)
+    monkeypatch.setattr(job_refresh, "SMALL_ROUND_SECONDS", 0.1, raising=False)
+    monkeypatch.setenv("JOBS_REFRESH_HOURS", str(0.35 / 3600))
+    await _loop_until(lambda: order.count("full") >= 2)
+    first, second = [i for i, name in enumerate(order) if name == "full"][:2]
+    between = order[first + 1:second]
+    assert between and set(between) == {"small"} and len(between) <= 3
+
+
+async def test_a_failing_small_round_does_not_end_the_loop(monkeypatch, caplog) -> None:
+    order: list[str] = []
+
+    async def broken(*, lists: bool) -> dict:
+        order.append("small")
+        raise RuntimeError("database restarting")
+
+    _full_rounds(monkeypatch, order)
+    monkeypatch.setattr(job_refresh, "small_round", broken)
+    monkeypatch.setattr(job_refresh, "SMALL_ROUND_SECONDS", 0.05, raising=False)
+    monkeypatch.setenv("JOBS_REFRESH_HOURS", str(0.12 / 3600))
+    await _loop_until(lambda: order.count("full") >= 3)
+    assert order.count("full") >= 3 and "small" in order
+    assert "Small round failed" in caplog.text
+
+
+@pytest.mark.parametrize(("env", "once"), [({"JOBS_HOURLY": "0"}, False), ({"JOBS_REFRESH_HOURS": "0"}, False), ({}, True)])
+async def test_no_small_round_when_off_or_for_one_round(monkeypatch, small_rounds, env, once) -> None:
+    order: list[str] = []
+    _full_rounds(monkeypatch, order)
+    monkeypatch.setattr(job_refresh, "SMALL_ROUND_SECONDS", 0.01, raising=False)
+    monkeypatch.setenv("JOBS_REFRESH_HOURS", str(0.05 / 3600))
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    if once:
+        await asyncio.wait_for(job_refresh.main(once=True), timeout=5)
+    else:
+        await _loop_until(lambda: len(order) >= 3)
+    assert order and small_rounds == []
+
+
+def _small_steps(monkeypatch, order: list, *, held: bool = False) -> None:
+    class FakeEngine:
+        async def dispose(self) -> None:
+            order.append("dispose")
+
+    def read(since):
+        order.append("read")
+        return "found"
+
+    async def since(engine):
+        return None
+
+    async def cycle(engine, *, small: bool, seen) -> dict:
+        assert small
+        order.append("boards")
+        return {"lease_held": True} if held else {"boards_ok": 2}
+
+    async def apply(engine, *, read, only_new: bool, seen=None) -> dict:
+        assert only_new and read() == "found"
+        order.append("lists" if seen is None else "lists again")
+        return {}
+
+    async def join(engine) -> int:
+        order.append("join")
+        return 0
+
+    async def notify(engine) -> int:
+        order.append("notify")
+        return 0
+
+    monkeypatch.setattr(job_refresh, "get_engine", FakeEngine)
+    monkeypatch.setattr(job_refresh.public_lists, "read", read)
+    monkeypatch.setattr(job_refresh, "history_since", since)
+    monkeypatch.setattr(job_refresh, "run_cycle", cycle)
+    monkeypatch.setattr(job_refresh, "refresh_lists", apply)
+    monkeypatch.setattr(job_refresh.board_copies, "join_board_copies", join)
+    monkeypatch.setattr(job_refresh.board_copies, "on", lambda: True)
+    monkeypatch.setattr(job_refresh, "notify_followers", notify)
+
+
+async def test_a_small_round_reads_the_lists_once_then_boards_then_lists(monkeypatch) -> None:
+    order: list[str] = []
+    _small_steps(monkeypatch, order)
+    await SMALL_ROUND(lists=True)
+    assert order == ["read", "lists", "boards", "join", "lists again", "notify", "dispose"]
+
+
+async def test_a_small_round_without_lists_reads_only_boards(monkeypatch) -> None:
+    order: list[str] = []
+    _small_steps(monkeypatch, order)
+    await SMALL_ROUND(lists=False)
+    assert order == ["boards", "join", "notify", "dispose"]
+
+
+async def test_a_held_lease_ends_a_small_round_after_the_boards(monkeypatch) -> None:
+    order: list[str] = []
+    _small_steps(monkeypatch, order, held=True)
+    assert await SMALL_ROUND(lists=True) == {"lease_held": True}
+    assert order == ["read", "lists", "boards", "dispose"]
+
+
+async def test_a_failed_list_read_does_not_stop_the_boards(monkeypatch) -> None:
+    order: list[str] = []
+    _small_steps(monkeypatch, order)
+
+    def broken(since):
+        raise RuntimeError("raw.githubusercontent.com unreachable")
+
+    monkeypatch.setattr(job_refresh.public_lists, "read", broken)
+    await SMALL_ROUND(lists=True)
+    assert order == ["boards", "join", "notify", "dispose"]

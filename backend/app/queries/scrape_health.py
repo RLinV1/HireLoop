@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.jobs import Job_Post
 from app.models.scraper import Job_Source, Scraper_Schedule, Scraper_Task
+from app.scraper.tasks import HOURLY_FAILURE
 from app.services.job_sites import SOURCE_KEYS
 from app.services.postings import LISTED
 
@@ -25,6 +26,7 @@ ANSWERED_WITHIN = datetime.timedelta(days=14)
 KEEP_SECONDS = 600
 
 S, T, J = Scraper_Schedule, Scraper_Task, Job_Source
+NOT_HOURLY = func.coalesce(T.error, "").not_like(HOURLY_FAILURE + "%")
 
 
 async def boards_summary(db: AsyncSession) -> dict:
@@ -58,7 +60,7 @@ async def systems(db: AsyncSession) -> list[dict]:
     since = datetime.datetime.now(datetime.UTC) - ANSWERED_WITHIN
     newest = (
         select(T.schedule_id, func.split_part(T.error, ": ", 1).label("reason"))
-        .where(T.finished_at >= since)
+        .where(T.finished_at >= since, NOT_HOURLY)
         .distinct(T.schedule_id).order_by(T.schedule_id, T.finished_at.desc(), T.id.desc()).subquery()
     )
     is_read = S.last_read_at.is_not(None) & func.coalesce(newest.c.reason, "").not_in(NOT_READ)
@@ -109,7 +111,7 @@ async def daily_reads(db: AsyncSession, *, days: int) -> list[dict]:
             func.avg(func.extract("epoch", T.finished_at - T.started_at))
             .filter(T.status == "done").label("mean_seconds"),
         ).join(S, S.id == T.schedule_id)
-        .where(T.finished_at >= since).group_by(task_day, S.ats)
+        .where(T.finished_at >= since, NOT_HOURLY).group_by(task_day, S.ats)
     )).all()
     seen_day = func.date(func.timezone("UTC", J.first_seen_at)).label("day")
     new = (await db.execute(
@@ -134,7 +136,7 @@ async def daily_reads(db: AsyncSession, *, days: int) -> list[dict]:
 async def failing_boards(db: AsyncSession) -> list[dict]:
     '''enabled boards whose last reads failed, most failures first, each with its latest failed read's error'''
     last_error = (
-        select(T.error).where(T.schedule_id == S.id, T.status == "failed")
+        select(T.error).where(T.schedule_id == S.id, T.status == "failed", NOT_HOURLY)
         .order_by(T.finished_at.desc()).limit(1).scalar_subquery()
     )
     rows = (await db.execute(
@@ -156,7 +158,7 @@ async def error_groups(db: AsyncSession, *, days: int) -> list[dict]:
     # ponytail: two causes behind one reason ("publish failed") share a line and show only the newest
     # example; add the exception's class to the key when that hides a second cause.
     reason = func.left(func.split_part(func.coalesce(T.error, ""), ": ", 1), 80).label("reason")
-    failed = (T.status == "failed", T.finished_at >= since)
+    failed = (T.status == "failed", T.finished_at >= since, NOT_HOURLY)
     counts = (await db.execute(
         select(
             reason, func.count(T.schedule_id.distinct()).label("boards"), func.count().label("reads"),
@@ -174,6 +176,24 @@ async def error_groups(db: AsyncSession, *, days: int) -> list[dict]:
          "company": example[c.reason].company, "error": example[c.reason].error}
         for c in sorted(counts, key=lambda c: (-c.boards, -c.reads, c.reason))
     ]
+
+
+async def hourly_unread(db: AsyncSession) -> list[dict]:
+    '''enabled boards whose newest read, in the last day, is an hourly round that could not read them,
+    by hiring system and reason'''
+    since = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=24)
+    newest = (
+        select(T.schedule_id, T.status, T.error).where(T.finished_at >= since)
+        .distinct(T.schedule_id).order_by(T.schedule_id, T.finished_at.desc(), T.id.desc()).subquery()
+    )
+    reason = func.split_part(func.substr(newest.c.error, len(HOURLY_FAILURE) + 1), ": ", 1).label("reason")
+    rows = (await db.execute(
+        select(S.ats, reason, func.count().label("boards"))
+        .join(newest, newest.c.schedule_id == S.id)
+        .where(S.enabled.is_(True), newest.c.status == "failed", newest.c.error.startswith(HOURLY_FAILURE))
+        .group_by(S.ats, reason)
+    )).all()
+    return [r._asdict() for r in sorted(rows, key=lambda r: (-r.boards, r.ats, r.reason))]
 
 
 # ponytail: kept per process, so each API instance reads once per KEEP_SECONDS; a shared store if that is too many.
@@ -200,6 +220,7 @@ async def scrape_health(db: AsyncSession, *, days: int) -> dict:
         "days": await daily_reads(db, days=days),
         "failing": await failing_boards(db),
         "errors": await error_groups(db, days=days),
+        "hourly_unread": await hourly_unread(db),
     }
     _kept[days] = (time.monotonic(), answer)
     return answer

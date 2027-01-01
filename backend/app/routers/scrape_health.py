@@ -99,6 +99,12 @@ class ErrorGroup(BaseModel):
     error: str | None
 
 
+class HourlyUnread(BaseModel):
+    ats: str
+    reason: str
+    boards: int
+
+
 class ScrapeHealth(BaseModel):
     read_at: datetime.datetime
     last_import_at: datetime.datetime | None
@@ -108,6 +114,7 @@ class ScrapeHealth(BaseModel):
     days: list[ScrapeDay]
     failing: list[FailingBoard]
     errors: list[ErrorGroup]
+    hourly_unread: list[HourlyUnread]
 
 
 @router.get("/admin/scrape-health", response_model=ScrapeHealth)

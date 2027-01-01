@@ -26,11 +26,13 @@ from workit_scraper.scheduling import (
     rest_for,
 )
 
-from app.models.scraper import Scraper_Schedule
+from app.models.jobs import Job_Post
+from app.models.scraper import Job_Source, Scraper_Schedule
 
 _schedules = Scraper_Schedule.__table__
 
 CYCLE_LEASE_DURATION = timedelta(minutes=30)
+BUSY_DAYS = 3
 
 BOARDS_CSV = Path(__file__).resolve().parents[3] / "scraper" / "boards.csv"
 # Boards per catalog upsert: 8,000 bind parameters, well under asyncpg's 32,767.
@@ -186,6 +188,25 @@ def select_due_from_rows(
         and (full or row.fingerprint_until is None or row.fingerprint_until <= db_now)
     ]
     return filter_quiet(due, full=full, now=now_ts)
+
+
+async def busy_boards(conn: AsyncConnection, rows: list, db_now: datetime.datetime) -> list:
+    busy = set(await conn.scalars(
+        select(Job_Source.schedule_id)
+        .join(Job_Post, Job_Post.apply_url == Job_Source.apply_url)
+        .where(
+            Job_Post.source.is_(None),
+            Job_Post.company_id.is_(None),
+            Job_Post.added_by_student.is_(False),
+            func.coalesce(Job_Post.posted_at, Job_Post.created_at) >= db_now - timedelta(days=BUSY_DAYS),
+        )
+        .distinct()
+    ))
+    return [
+        row
+        for row in rows
+        if row.id in busy and row.enabled and (row.rest_until is None or row.rest_until <= db_now)
+    ]
 
 
 async def advance_reads(

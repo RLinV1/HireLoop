@@ -17,6 +17,8 @@ from app.models.scraper import Scraper_Task
 
 _tasks = Scraper_Task.__table__
 
+HOURLY_FAILURE = "hourly round: "
+
 # Matches key=value pairs where the key looks like a credential.
 # Longest alternatives first so access_token wins over bare token.
 # The value may sit in quotes (a JSON body), and "Bearer"/"Basic" is part of

@@ -73,7 +73,9 @@ request (`docs/ci.md`).
 The `jobs` service fills the Jobs page by itself. Each time the stack starts
 it scrapes the company job boards in `scraper/boards.csv` and imports what it
 keeps, then does it again every `JOBS_REFRESH_HOURS` (3 by default) while the
-stack runs. Nothing else schedules it.
+stack runs. Between those rounds a small one runs every hour: it adds new jobs
+from the public lists and from the boards that had a job in the last three
+days (`JOBS_HOURLY=0` turns it off). Nothing else schedules it.
 
 - A fresh stack's Jobs page fills within a minute from the job postings
   snapshot the HireLoop repo refreshes every 6 hours (downloaded from GitHub,

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   datesOf,
   dayLabel,
+  hourlyNote,
   rangeOf,
   statusOf,
   systemName,
@@ -107,4 +108,20 @@ test("a day and a range read in words, in UTC", () => {
 test("a hiring system's id reads as its name", () => {
   assert.equal(systemName("icims"), "iCIMS");
   assert.equal(systemName("workday"), "Workday");
+});
+
+test("the hourly refresh says in one sentence what it couldn't read", () => {
+  assert.equal(
+    hourlyNote([
+      { ats: "workday", reason: "refused", boards: 36 },
+      { ats: "oracle", reason: "out of time", boards: 5 },
+    ]),
+    "The hourly refresh couldn't read 41 boards: Workday 36 (refused), Oracle 5 (out of time).",
+  );
+  assert.equal(
+    hourlyNote([{ ats: "icims", reason: "timeout", boards: 1 }]),
+    "The hourly refresh couldn't read 1 board: iCIMS 1 (timeout).",
+  );
+  assert.equal(hourlyNote([]), null);
+  assert.equal(hourlyNote(undefined), null);
 });

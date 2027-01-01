@@ -783,3 +783,14 @@ async def test_the_first_round_reads_two_weeks_back_then_only_the_gap(database, 
     monkeypatch.setattr("app.scraper.lists.ONE_READ", 1)
     await refresh_lists(get_engine(), read=_reader(_intern(1), _intern(2)))
     assert dt.timedelta(hours=5) < now - await history_since(get_engine()) < dt.timedelta(hours=7)
+
+
+async def test_only_new_listings_leave_stored_jobs_alone(database) -> None:
+    old, new = "https://acme.com/jobs/44444", "https://acme.com/jobs/55555"
+    await refresh_lists(get_engine(), read=_reader(_simplify(old)))
+    summary = await refresh_lists(get_engine(), only_new=True, read=_reader(
+        _simplify(old, title="Renamed Engineer Intern"), _simplify(new, title="Data Intern")))
+    assert summary["kept"] == 2 and summary["closed"] == 0
+    async with get_engine().connect() as conn:
+        titles = dict((await conn.execute(text("SELECT apply_url, title FROM job_postings"))).tuples().all())
+    assert titles == {old: "Software Engineer Intern", new: "Data Intern"}

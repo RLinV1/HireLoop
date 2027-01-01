@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 import type { ScrapeHealth } from "@/lib/fill-health";
-import { datesOf, statusOf, type Window } from "@/lib/scrape-status";
+import { datesOf, hourlyNote, statusOf, type Window } from "@/lib/scrape-status";
 
 import { when } from "../format";
 import { ADMIN_FRAME } from "../panel";
@@ -59,6 +59,7 @@ export function ScrapeView({
           failing={all.failing}
           failingTotal={all.boards.failing}
           errors={all.errors}
+          note={hourlyNote(all.hourly_unread)}
         />
         <PublicLists lists={all.lists} />
         <ReadsExplorer systems={all.systems} rows={rows} />

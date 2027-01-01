@@ -296,7 +296,8 @@ A posting with enough evidence to meet the current eligibility rules
 
 **Scrape**:
 Reading company job boards for postings. The stack's `jobs` service scrapes
-when the stack starts and every `JOBS_REFRESH_HOURS` after. It also reads
+when the stack starts and every `JOBS_REFRESH_HOURS` after, with a small round
+every hour between. It also reads
 Simplify's, SpeedyApply's, coawp's, CareerKernel's and Jobright's public lists, and fills an empty stack from the job
 postings snapshot first. `import_jobs` loads a scraper feed into the
 database by hand (`selfhost/README.md`).

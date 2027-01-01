@@ -187,3 +187,45 @@ async def test_scrape_health_counts_open_jobs_only_the_public_lists_gave(databas
         {"source": "simplify", "jobs": 2}, {"source": "speedyapply", "jobs": 0},
         {"source": "coawp", "jobs": 0}, {"source": "careerkernel", "jobs": 0}, {"source": "jobright", "jobs": 0},
     ]
+
+
+async def test_scrape_health_reports_boards_the_hourly_round_could_not_read(database, monkeypatch, now):
+    monkeypatch.setattr(get_settings(), "hireloop_admins", ADMIN)
+    scrape_health.forget()
+    minute = datetime.timedelta(minutes=1)
+    async with database() as s:
+        async def board(ats, token, *answers, enabled=True):
+            schedule = await _board(s, ats, token, last_read=now, failures=1, enabled=enabled)
+            for ago, (status, error) in enumerate(reversed(answers)):
+                await _task(s, schedule, status, error=error, at=now - ago * minute)
+
+        refused = ("failed", "hourly round: refused")
+        await board("workday", "w1", ("done", None), refused)
+        await board("workday", "w2", ("failed", "HTTP 500"), refused)
+        await board("oracle", "o", ("failed", "hourly round: timeout: slow"))
+        await board("oracle", "late", ("failed", "hourly round: out of time"))
+        await board("workday", "since-read", refused, ("done", None))
+        await board("workday", "off", refused, enabled=False)
+        stale = await _board(s, "workday", "stale", last_read=now)
+        await _task(s, stale, "failed", error=refused[1], at=now - datetime.timedelta(hours=25))
+        await s.commit()
+
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as api:
+            _as(ADMIN)
+            answer = (await api.get("/admin/scrape-health")).json()
+    finally:
+        app.dependency_overrides.pop(get_current_account, None)
+
+    assert answer["hourly_unread"] == [
+        {"ats": "workday", "reason": "refused", "boards": 2},
+        {"ats": "oracle", "reason": "out of time", "boards": 1},
+        {"ats": "oracle", "reason": "timeout", "boards": 1},
+    ]
+    assert [(e["reason"], e["reads"]) for e in answer["errors"]] == [("HTTP 500", 1)]
+    assert sum(r["failed"] for r in answer["days"]) == 1
+    assert {b["token"]: b["last_error"] for b in answer["failing"]} == {
+        "w1": None, "w2": "HTTP 500", "o": None, "late": None, "since-read": None, "stale": None,
+    }
+    unread = {system["ats"]: system["unread"] for system in answer["systems"]}
+    assert unread == {"workday": [], "oracle": []}
