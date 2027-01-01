@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowsDownUpIcon, RobotIcon } from "@phosphor-icons/react/ssr";
-import { LightningRoundedIcon } from "@/components/custom-icons";
+import { ArrowsDownUpIcon, SlidersHorizontalIcon } from "@phosphor-icons/react/ssr";
 import { useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useState } from "react";
 
@@ -269,15 +268,18 @@ function PanelBody({
           </Button>
         }
       >
-        {SITE_OPTIONS.map((o) => (
-          <Chip
-            key={o.value}
-            pressed={draft.sites.includes(o.value)}
-            onClick={() => set({ sites: toggle(draft.sites, o.value, SITE_OPTIONS) })}
-          >
-            {o.label}
-          </Chip>
-        ))}
+        <SearchPicker
+          key={`sites-${cleared}`}
+          label="Job Sites"
+          placeholder="Search a job site"
+          empty="No job site by that name."
+          options={SITE_OPTIONS}
+          values={draft.sites}
+          onChange={(next) =>
+            set({ sites: SITE_OPTIONS.map((o) => o.value).filter((v) => next.includes(v)) })
+          }
+          summary={allSites ? "All job sites" : undefined}
+        />
       </FilterSection>
 
       <FilterSection Icon={CoinIcon} label="Salary">
@@ -325,38 +327,28 @@ function PanelBody({
         </FilterSection>
       </div>
 
-      {/* Under the sidebar's Auto Apply glyph, as on a job's Auto Apply
-            button. One chip: on, only the job postings that button shows
-            on (Greenhouse for now); off, every job posting. */}
-      <FilterSection Icon={LightningRoundedIcon} label="Auto Apply">
-        <Chip pressed={draft.autoApply} onClick={() => set({ autoApply: !draft.autoApply })}>
-          Auto Apply Supported
-        </Chip>
-      </FilterSection>
-
-      {gigsHidden && (
-        <FilterSection Icon={RobotIcon} label="AI Training Gigs">
-          <Chip pressed={draft.aiTraining} onClick={() => set({ aiTraining: !draft.aiTraining })}>
-            Show AI Training Gigs
+      <div className="grid gap-x-6 sm:grid-cols-[3fr_2fr]">
+        <FilterSection Icon={SlidersHorizontalIcon} label="More">
+          <Chip pressed={draft.autoApply} onClick={() => set({ autoApply: !draft.autoApply })}>
+            Auto Apply Supported
           </Chip>
-          <p className="text-note text-ink-meta w-full">
-            Hidden unless this is on: paid tasks such as AI trainer, rater and survey work.
-          </p>
-        </FilterSection>
-      )}
-
-      {sorted && (
-        <FilterSection Icon={ArrowsDownUpIcon} label="Default Sort">
-          {SORT_OPTIONS.map((o) => (
-            <Chip key={o.value} pressed={order === o.value} onClick={() => setOrder(o.value)}>
-              {o.label}
+          {gigsHidden && (
+            <Chip pressed={draft.aiTraining} onClick={() => set({ aiTraining: !draft.aiTraining })}>
+              Show AI Training Gigs
             </Chip>
-          ))}
-          <p className="text-note text-ink-meta w-full">
-            The Jobs page opens in this order on this browser. Clear All keeps it.
-          </p>
+          )}
         </FilterSection>
-      )}
+
+        {sorted && (
+          <FilterSection Icon={ArrowsDownUpIcon} label="Default Sort">
+            {SORT_OPTIONS.map((o) => (
+              <Chip key={o.value} pressed={order === o.value} onClick={() => setOrder(o.value)}>
+                {o.label}
+              </Chip>
+            ))}
+          </FilterSection>
+        )}
+      </div>
     </AllFiltersBody>
   );
 }
