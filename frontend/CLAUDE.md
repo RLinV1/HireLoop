@@ -520,11 +520,17 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 Feedback, Job Reports, Admins and App Health among others, one `?tab=` each, in the app's own shell. What each
 admin may do to whom is `rightsOver` (`lib/admin-accounts.ts`); the API checks
 it again. App Health, for the main admin only, links to the older pages below.
+The tabs live in its layout, and `page.tsx` awaits only the address: each tab
+reads inside a `<Suspense>` keyed by the query, since `loading.tsx` does not show
+again when only the query changes. An `await` of the API in the page itself
+brings back a click that shows nothing (2027-01-01).
 
 `app/admin/` holds operator pages behind the admin account type (scrape
 health, resume readings). The API decides who may read them. The Next side
 only hides links. A new admin page registers in `admin/pages.ts` and shows
 `refuse.ts`'s message to a non-admin.
+Both admin layouts turn a non-admin away before the skeleton is sent: once
+`loading.tsx` has streamed, a 404 can no longer set the status.
 
 ## Still open
 
