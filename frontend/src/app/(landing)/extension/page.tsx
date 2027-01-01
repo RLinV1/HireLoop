@@ -55,7 +55,7 @@ export default function ExtensionPage() {
           </SecondaryButton>
         </div>
       </section>
-      <section aria-label="How it looks" className={cn(CONTAINER, "py-14 sm:py-20")}>
+      <section aria-label="How it looks" className={cn(CONTAINER, "pt-14 pb-4 sm:pt-20 sm:pb-6")}>
         <ExtensionShowcase />
       </section>
       <section className="py-14 sm:py-20">

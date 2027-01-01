@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 
 import { FaviconLogo } from "../../favicon-logo";
 import { followedJob, matchingFeature } from "../../feature-data";
+import { at } from "../../scene-at";
 import { Label, Score, Vignette } from "./parts";
 
 /** The Application Tracker page's deep dives: the Applications list, "Did
@@ -115,8 +116,9 @@ export function AskedVisual() {
           {["Alex_Morgan_Stripe", "Resume #2"].map((name, i) => (
             <div
               key={name}
+              style={at(0.1 + i * 0.12)}
               className={cn(
-                "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] ring-1 ring-inset",
+                "step flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] ring-1 ring-inset",
                 i === 0
                   ? "bg-brand-tint text-brand-ink ring-brand/40 font-semibold"
                   : "text-ink bg-panel ring-slate-900/10",
@@ -128,7 +130,9 @@ export function AskedVisual() {
                   i === 0 ? "bg-brand ring-brand" : "bg-panel ring-slate-400",
                 )}
               >
-                {i === 0 && <span className="size-1.5 rounded-full bg-white" />}
+                {i === 0 && (
+                  <span className="step size-1.5 rounded-full bg-white" style={at(0.5)} />
+                )}
               </span>
               {name}
             </div>
@@ -138,7 +142,10 @@ export function AskedVisual() {
           <span className="text-ink bg-panel rounded-lg px-3 py-1.5 text-[11px] font-semibold ring-1 ring-slate-900/10">
             Not Yet
           </span>
-          <span className="bg-brand rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white">
+          <span
+            className="step step-press bg-brand rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white"
+            style={at(0.85)}
+          >
             Yes, I Applied
           </span>
         </div>
