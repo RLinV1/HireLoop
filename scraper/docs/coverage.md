@@ -242,6 +242,7 @@ little. Lists that link to an aggregator, never the employer, cannot seed
    postings in the last two weeks more often. Reading everything every few minutes
    was rejected: it multiplies requests many times over for postings that appear
    about once a week per company.
-4. **Wider shortlist steps**, chosen by `widening` in `metrics.json`: levels such
-   as "Software Engineer I" by the years the description asks.
+4. **Wider shortlist steps**, chosen by `widening` in `metrics.json`. "Software
+   Engineer I" is built (2027-01-01): kept unless the description asks for more
+   than one year.
 5. **Entry-level H-1B filing history** as its own fact.
