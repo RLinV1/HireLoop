@@ -31,7 +31,7 @@ import type { Application } from "../tracker";
 /** What a row of the modal reads of an application. */
 export type PickableApplication = Pick<
   Application,
-  "id" | "role" | "company" | "logoUrl" | "stage" | "appliedOn"
+  "id" | "role" | "apart" | "company" | "logoUrl" | "stage" | "appliedOn"
 >;
 
 const APPLIED = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
@@ -157,7 +157,9 @@ export function ApplicationTable({
                         >
                           {job.role}
                         </button>
-                        <p className="text-note text-ink-meta truncate">{job.company}</p>
+                        <p className="text-note text-ink-meta truncate">
+                          {[job.company, job.apart].filter(Boolean).join(" · ")}
+                        </p>
                       </div>
                     </div>
                   </TableCell>

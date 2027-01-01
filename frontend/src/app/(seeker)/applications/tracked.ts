@@ -24,6 +24,7 @@ import { siteLabel } from "@/lib/job-source";
 import { externalHref } from "@/lib/path-segment";
 import { continueLinkOf } from "../continue-link";
 import { PAGE, readPages } from "./pages";
+import { whatDiffers } from "./same-title";
 import { sentOn, trackerStage } from "./tracker-stage";
 
 /** The stages the tracker lists: everything not sent yet, shown as In
@@ -78,10 +79,22 @@ export async function getTracked({ scored = true }: { scored?: boolean } = {}): 
   // Never the applications without their events: an interview missing from
   // the page would read as no interview.
   if (events.error != null) return { applications: null, error: events.error };
+  const apart = whatDiffers(
+    applications.map(({ job, open }) => ({
+      id: job.id,
+      role: job.title,
+      company: job.company,
+      location: placeOf(job),
+      open,
+      postedAt: job.posted_at,
+      applyUrl: job.apply_url,
+    })),
+  );
   return {
     applications: applications.map((stored) => ({
       ...toApplication(stored, stored.sent_resume ?? null, events.byJob.get(stored.job.id) ?? []),
       tailored: tailored.has(stored.job.id),
+      apart: apart.get(stored.job.id),
     })),
     error: null,
   };

@@ -196,8 +196,7 @@ function FactValue({
  *  (ui/fact.tsx); Status, Match and Posting are pills. */
 const CELL: Record<ColumnId, (app: Application) => ReactNode> = {
   // The logo, then the role over its company, as the list drew it before
-  // KAN-256. The role is cut to the column (at two lines in a phone's
-  // 208px column, one from 672px of page), the whole title on hover:
+  // KAN-256. The role is cut at two lines, the whole title on hover:
   // scraped titles run long ("... 2027 in Eurasburg / Bavaria"). The row
   // opens on a click anywhere (components/clickable-row.tsx); the role is the link a
   // keyboard reaches.
@@ -208,7 +207,7 @@ const CELL: Record<ColumnId, (app: Application) => ReactNode> = {
         <Link
           href={applicationHref(app.id)}
           title={app.role}
-          className="text-label text-ink hover:text-brand focus-visible:ring-brand-ring -my-1 block truncate rounded-xs py-1 font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none @max-2xl/main:line-clamp-2 @max-2xl/main:whitespace-normal"
+          className="text-label text-ink hover:text-brand focus-visible:ring-brand-ring -my-1 line-clamp-2 rounded-xs py-1 font-semibold whitespace-normal transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
         >
           {app.role}
         </Link>
@@ -227,6 +226,11 @@ const CELL: Record<ColumnId, (app: Application) => ReactNode> = {
             </span>
           )}
         </div>
+        {app.apart && (
+          <p className="text-note text-ink-meta truncate" title={app.apart}>
+            {app.apart}
+          </p>
+        )}
       </div>
     </div>
   ),

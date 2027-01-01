@@ -74,6 +74,9 @@ export type Application = {
    *  Its job posting's id. */
   id: string;
   role: string;
+  /** What tells it from the company's other tracked jobs with the same title
+   *  (./applications/same-title.ts); unset when its title is the only one. */
+  apart?: string;
   company: string;
   /** The company logo, as the job card draws it; null: initials
    *  (./applications/application-tile.tsx). */
