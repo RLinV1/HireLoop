@@ -132,7 +132,7 @@ INTERN = rx(
 SUMMER_ANALYST = re.compile(r"^(?=.*\bsummer\b)(?=.*\banalysts?\b)", re.I)
 NEW_GRAD = rx(
     r"\bnew ?grad(?:uate)?s?\b",
-    r"\bgraduate\b",
+    r"\bgraduates?\b",
     r"\bentry[- ]level\b",
     r"\bjunior\b",
     r"\bapprentice\b",
@@ -1019,6 +1019,19 @@ EARLY_EXPERIENCE = re.compile(
 )
 
 
+LEVEL_ONE = re.compile(
+    r"(?<=[A-Za-z]) I(?=\s*(?:$|[-\u2013\u2014,(/|:]))"
+    r"|(?i:\b(?:engineer|developer|scientist|analyst|designer) 1)(?=\s*(?:$|[-\u2013\u2014,(/|:]))"
+)
+
+
+def _entry_level(title: str, description: str) -> bool:
+    years = min_years(description)
+    if years is not None:
+        return years <= 1
+    return bool(LEVEL_ONE.search(title) or EARLY_EXPERIENCE.search(description))
+
+
 def classify_with_description(title: str, description: str | None) -> tuple[Tag, ...]:
     """Like `classify`, but when the title has no stage word and a description is
     available, checks for low-experience language ("0-2 years", "no experience
@@ -1029,7 +1042,8 @@ def classify_with_description(title: str, description: str | None) -> tuple[Tag,
     Kubernetes" asks for five, not one, and is rejected even though a phrase in
     it looks like "1+ years".  ``EARLY_EXPERIENCE`` still catches phrasing
     ``min_years`` does not read ("0+ years in data science", "no experience
-    required"); ``min_years`` overrides it when both fire."""
+    required"); ``min_years`` overrides it when both fire. A level-one title
+    ("Software Engineer I") is entry level unless the description asks for more."""
     result = classify(title)
     if result:
         return result
@@ -1038,12 +1052,7 @@ def classify_with_description(title: str, description: str | None) -> tuple[Tag,
     found = _fallback_fields(title)
     if not found:
         return ()
-    years = min_years(description)
-    if years is not None and years > 1:
-        return ()
-    if years is None and not EARLY_EXPERIENCE.search(description):
-        return ()
-    return (Tag.NEW_GRAD, *found)
+    return (Tag.NEW_GRAD, *found) if _entry_level(title, description) else ()
 
 
 LATER_STAGE = rx(
@@ -1065,7 +1074,8 @@ def level(title: str, description: str | None = None, *, years: int | None = Non
         years = min_years(description)
     if years is not None:
         return "new_grad" if years <= 1 else "experienced"
-    return "new_grad" if description and EARLY_EXPERIENCE.search(description) else None
+    early = LEVEL_ONE.search(title) or (description and EARLY_EXPERIENCE.search(description))
+    return "new_grad" if early else None
 
 
 def _fallback_fields(title: str) -> tuple[Tag, ...]:
@@ -1104,6 +1114,8 @@ def may_keep(title: str, full: str | None) -> bool:
     if not full or not _fallback_fields(title):
         return False
     years = min_years(full)
+    if years is None and LEVEL_ONE.search(title):
+        return True
     return (years is not None and years <= 1) or bool(EARLY_EXPERIENCE.search(full))
 
 

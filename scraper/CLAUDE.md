@@ -288,7 +288,8 @@ cases the same way, including ones that must be rejected.
   title in any field is kept, because HireLoop serves people of every major. A
   title naming no field, or a trade, operator, medical or hotel job
   (`OUTSIDE_FIELDS`), is `other`. A title with no stage word is also kept when
-  its description states 0 or 1 years of experience
+  its description states 0 or 1 years of experience, and a level-one title
+  ("Software Engineer I", `LEVEL_ONE`) unless its description asks for more
   (`classify_with_description`). Read `docs/categories.md` before changing a
   category, specialty, the stage or their order.
 - **`engineer` alone is not a signal.** "Engineer Summer Intern" can be civil or
