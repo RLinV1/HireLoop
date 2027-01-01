@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,6 +71,7 @@ import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.WebSignIn
 import org.json.JSONObject
 import java.net.URI
+import kotlin.math.roundToInt
 
 /**
  * The Documents and Profile tabs: the HireLoop website, the same pages as in a
@@ -81,7 +84,10 @@ import java.net.URI
  * One view per tab lives as long as the signed-in screen ([WebHolder]), so
  * moving to Swipe and back keeps the page where it was.
  */
-class WebHolder {
+class WebHolder(
+    /** The page and history a recreated activity's view left ([keep]), to open in the new view once. */
+    private var kept: KeptPage? = null,
+) {
     var view: WebView? = null
     /** The website the view was last pointed at. */
     var loadedFor: String? = null
@@ -118,12 +124,45 @@ class WebHolder {
         pull = 0f
         renders++
     }
+
+    /**
+     * The view's pages, back and forward, for the next activity's view, when
+     * Android recreates this one for a change the manifest doesn't list (a
+     * new language, say). It stays in the view model's memory, never in the
+     * activity's saved state, which Android may write to disk: a page's
+     * history can hold a one-time sign-in link.
+     */
+    fun keep(): KeptPage? {
+        val view = view ?: return null
+        val web = loadedFor ?: return null
+        val state = Bundle()
+        return view.saveState(state)?.let { KeptPage(web, state) }
+    }
+
+    /**
+     * Opens the kept pages in [view] in place of the tab's first page, once.
+     * False (the caller opens the tab's page) when nothing was kept for [web],
+     * or the page it would open isn't the website's or is its sign-in hand-off.
+     */
+    fun restore(view: WebView, web: String): Boolean {
+        val page = kept ?: return false
+        kept = null
+        if (page.web != web) return false
+        val url = view.restoreState(page.state)?.currentItem?.url ?: return false
+        return WebAddress.sameSite(url, web) && !url.contains("/app-session")
+    }
 }
+
+/** One tab's pages as [WebHolder.keep] left them, for the website at [web]. */
+class KeptPage(val web: String, val state: Bundle)
 
 @Composable
 fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
     val address by model.webAddress.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // A web view takes the phone's font size only when it is made, as its text zoom. A new font
+    // size no longer recreates the activity (configChanges, #695), so the views are told here.
+    val zoom = (LocalConfiguration.current.fontScale * 100).roundToInt()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         holder.filePick?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
         holder.filePick = null
@@ -157,6 +196,7 @@ fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
                     view
                 },
                 update = { view ->
+                    if (view.settings.textZoom != zoom) view.settings.textZoom = zoom
                     view.webViewClient = SiteClient(web, holder, context) {
                         model.signWebsiteIn(web, path) { url -> if (view === holder.view) view.loadUrl(url) }
                     }
@@ -174,7 +214,7 @@ fun WebScreen(model: AppViewModel, holder: WebHolder, path: String = "/home") {
                     if (holder.loadedFor != web) {
                         holder.loadedFor = web
                         allowFiles(view, holder, web, context)
-                        view.loadUrl("$web$path")
+                        if (!holder.restore(view, web)) view.loadUrl("$web$path")
                     }
                 },
             )

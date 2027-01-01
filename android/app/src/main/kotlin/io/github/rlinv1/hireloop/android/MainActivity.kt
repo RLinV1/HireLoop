@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import io.github.rlinv1.hireloop.android.ui.HireLoopApp
 import io.github.rlinv1.hireloop.android.ui.HireLoopTheme
+import io.github.rlinv1.hireloop.android.ui.WindowColors
 
 class MainActivity : ComponentActivity() {
     private val model: AppViewModel by viewModels()
@@ -16,6 +17,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) model.finishWebsiteSignIn(intent?.dataString)
         setContent {
             HireLoopTheme {
+                WindowColors(window)
                 HireLoopApp(model)
             }
         }

@@ -1,5 +1,10 @@
 package io.github.rlinv1.hireloop.android.ui
 
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
+import android.view.View
+import android.view.Window
+import android.view.WindowInsetsController
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -10,8 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 
 /**
  * The web app's colors, light and dark (frontend/src/shared-ui/tokens.css
@@ -134,5 +141,34 @@ fun HireLoopTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable ()
     }
     CompositionLocalProvider(LocalBrand provides b) {
         MaterialTheme(colorScheme = scheme, content = content)
+    }
+}
+
+/**
+ * The window's own colors, which `res/values-night/themes.xml` sets only when
+ * the activity starts. Dark mode no longer recreates the activity (the
+ * manifest's `configChanges`, #695), so the status bar's color and icons and
+ * the window behind Compose follow the phone from here instead.
+ */
+@Composable
+fun WindowColors(window: Window, dark: Boolean = isSystemInDarkTheme()) {
+    val well = (if (dark) DarkBrand else LightBrand).well.toArgb()
+    SideEffect {
+        window.setBackgroundDrawable(ColorDrawable(well))
+        @Suppress("DEPRECATION")
+        window.statusBarColor = well
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+        } else {
+            @Suppress("DEPRECATION")
+            val flags = window.decorView.systemUiVisibility
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (dark) {
+                flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+            } else {
+                flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            }
+        }
     }
 }
