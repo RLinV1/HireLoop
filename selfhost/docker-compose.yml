@@ -512,6 +512,20 @@ services:
     image: grafana/grafana:13.4.1
     profiles: ["observability"]
     restart: unless-stopped
+    # With no password Grafana would start as admin/admin on the local port,
+    # so it refuses instead. An .env made before GRAFANA_PASSWORD existed:
+    # run selfhost/supabase/generate-keys.sh again. Not ${GRAFANA_PASSWORD:?}:
+    # Compose checks that on every start, even with the profile off.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ -z "$$GF_SECURITY_ADMIN_PASSWORD" ]; then
+          echo "GRAFANA_PASSWORD is empty in selfhost/.env. Run sh selfhost/supabase/generate-keys.sh, then start the stack again." >&2
+          exit 1
+        fi
+        exec /run.sh "$$@"
+      - /run.sh
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
       GF_USERS_ALLOW_SIGN_UP: "false"
