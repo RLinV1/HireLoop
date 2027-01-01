@@ -1,7 +1,7 @@
 """job reports: a reason, and the job the person would keep
 
 Revision ID: c6f2a9d4e1b8
-Revises: a4e8c1d7b265
+Revises: b7d3e9f1a426
 Create Date: 2026-12-31 00:00:00.000000
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'c6f2a9d4e1b8'
-down_revision: str | Sequence[str] | None = 'a4e8c1d7b265'
+down_revision: str | Sequence[str] | None = 'b7d3e9f1a426'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
