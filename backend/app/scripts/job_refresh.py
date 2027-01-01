@@ -200,7 +200,8 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
                 logger.exception("Reading the public lists' job pages failed")
         if closed_check_on() and not summary.get("lease_held"):
             try:
-                summary["gone_links"] = await close_gone_links(engine)
+                if asked := await close_gone_links(engine):
+                    summary["gone_links"] = asked
             except Exception:
                 logger.exception("Checking jobs for closed postings failed")
         if not summary.get("lease_held"):
