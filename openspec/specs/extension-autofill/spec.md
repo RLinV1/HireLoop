@@ -385,6 +385,21 @@ The extension SHALL leave a school, grade, degree, graduation, state or location
 - **WHEN** a form asks for "School Major:" and "School Minor:"
 - **THEN** the major gets the field of study, not the school's name, and the minor stays blank
 
+### Requirement: A question that only looks like a saved fact is left
+Fill SHALL NOT answer a question with one of the applicant's facts when its words, or the heading above it, make it about something else: where they were born, a licence or passport, an employer's or school's contact details, a past address, another person, a length of time or a place they want to work. Such a question SHALL be left to the applicant, or drafted when it is a written question.
+
+#### Scenario: Country of birth
+- **WHEN** a form asks for "Country" and for "Country of birth"
+- **THEN** the home country goes in the first and the second is left empty
+
+#### Scenario: An employer's phone
+- **WHEN** a required box asks for "Employer phone number"
+- **THEN** it is left for the applicant and never gets their own number
+
+#### Scenario: A plain question under another heading
+- **WHEN** a box says only "City" under the heading "Employment History"
+- **THEN** it is left empty
+
 ### Requirement: A reference's or emergency contact's block is left blank
 
 The extension SHALL leave the name, email, phone, employer and title boxes of a block about a reference or an emergency contact for the applicant. It SHALL find the block by its section heading, or by a Relationship box in it, and SHALL say the box is about someone else.
