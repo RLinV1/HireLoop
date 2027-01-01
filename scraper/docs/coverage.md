@@ -100,7 +100,7 @@ Hatch, Lincoln Electric, MIT Lincoln Laboratory and the New York Power Authority
 | NEOGOV (governmentjobs.com) | Not read: its terms forbid page-scrapes, robots and spiders |
 | Paylocity | Not read: its job feed needs each company's key; the list page draws its jobs by script |
 | Dayforce | Not read: its job feed works only where each company turns it on, and its terms ask the company's consent |
-| USAJOBS | Possible: an official API with a free key each user registers for; its terms forbid sharing a key, so the live site cannot hold one for everyone |
+| USAJOBS | Never: Raymond ruled it out as a source (2026-12-31), even as an option with a self-hoster's own key. Do not propose it again |
 | Breezy | Best next reader: `https://<company>.breezy.hr/json` lists a board with no sign-in and robots.txt allows it. Its terms forbid access other than its public interfaces, so confirm with a live read that `/json` is one before building |
 | Cornerstone | Possible: robots.txt asks `Crawl-delay: 10` and disallows nothing; its terms cover Cornerstone's own site. The list endpoint behind a careers site needs a token and was not confirmed |
 | Avature | Possible per company, on the company's own host (Two Sigma's allows `/careers`, not `?qtvc=` links). HTML only |

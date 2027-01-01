@@ -8,7 +8,7 @@
  *
  * Off, it hides every place that shows or promises emails: the sidebar's
  * Inbox row (../seeker-sidebar.tsx), /inbox itself, which goes to the
- * Applications Tracker (./page.tsx), Gmail's row in Settings > Integrations,
+ * Applications Tracker (./page.tsx),
  * an application's Emails tab, and the Tracker's "emails need a look" line;
  * and those pages stop reading emails from the API. The Inbox's code, the
  * `read_at` column and the API's email routes stay as they are. Set it to

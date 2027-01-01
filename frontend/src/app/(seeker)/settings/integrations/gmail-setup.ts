@@ -15,5 +15,5 @@ Steps:
    - Create an OAuth client of type Web application with my redirect address.
 4. Tell me to put GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in selfhost/.env myself. Then check only that both have a value.
 5. Ask me first, then run: docker compose -f selfhost/docker-compose.yml up -d
-6. Tell me to open Settings > Notifications in HireLoop, turn on Fill Verification Codes From Gmail and sign in with Google. If Google says redirect_uri_mismatch, compare the two addresses character by character.
+6. Tell me to open Settings > Integrations in HireLoop, press Connect next to Gmail and sign in with Google, then press Allow Verification Codes. If Google says redirect_uri_mismatch, compare the two addresses character by character.
 7. If I chose External, tell me that Google ends the sign-in every 7 days while the app is in Testing. Offer to show me Publish App and explain its warning screen and its limit of 100 people first.`;

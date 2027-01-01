@@ -12,18 +12,14 @@ import {
 
 import { useLeaveGuard } from "../unsaved-changes";
 import { GmailSwitch } from "./gmail-switch";
+import { publishGmailStatus, useGmailStatus } from "./use-gmail-status";
 
-export function GmailUpdates({
-  status,
-  onChange,
-}: {
-  status: GmailStatus;
-  onChange: (status: GmailStatus) => void;
-}) {
+export function GmailUpdates({ initial }: { initial: GmailStatus | null }) {
+  const status = useGmailStatus(initial);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const leave = useLeaveGuard();
-  if (!status.read_available && !status.read_replies) return null;
+  if (!status || (!status.read_available && !status.read_replies)) return null;
 
   const failed = (text: string | null) =>
     setMessage({ ok: false, text: text ?? "Something went wrong. Please try again." });
@@ -44,7 +40,7 @@ export function GmailUpdates({
     start(async () => {
       const { status: next, error } = await stopGmailReading();
       if (error || !next) return failed(error);
-      onChange(next);
+      publishGmailStatus(next);
     });
   }
 

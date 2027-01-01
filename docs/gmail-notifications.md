@@ -10,7 +10,7 @@ and send at most 20 emails a day to one person (`SERVER_NOTICE_DAILY_CAP`),
 because sign-up mail shares the same mail service. Without `NOTICE_FROM_EMAIL`,
 the rest of this page applies.
 
-Each HireLoop user can connect their own Gmail in **Settings > Notifications**.
+Each HireLoop user can connect their own Gmail in **Settings > Integrations**.
 HireLoop then emails them, from their Gmail to their Gmail, when:
 
 - an application is **submitted** (the extension's Submitted, `POST .../finish`
@@ -36,7 +36,7 @@ Codes From Gmail**, whose Google sign-in always finishes on the website
 (`/settings/notifications?turn_on=codes`), never in the extension
 (`extension/README.md`, "Verification codes from Gmail").
 
-Each user picks which of the three kinds they get, and can send a test email
+Each user picks which of the three kinds they get in Settings > Notifications, and can send a test email
 (`POST .../gmail/test`, up to 10 a day by `GMAIL_TEST_DAILY_CAP`; past it, 429).
 
 ## Privacy and security
@@ -85,7 +85,7 @@ docker compose -f selfhost/docker-compose.yml up -d migrate
 
 1. Turn on 2-Step Verification for the Google account.
 2. Make an app password at <https://myaccount.google.com/apppasswords>.
-3. In HireLoop, Settings > Notifications > Gmail: enter the Gmail address and
+3. In HireLoop, Settings > Integrations > Gmail: enter the Gmail address and
    the 16-letter app password, then **Connect With App Password** (behind **Use an App Password** when the
    server offers Google). HireLoop checks the login with
    Gmail before saving it, and sends nothing yet.
@@ -130,11 +130,11 @@ after six months without use, or when the user changes their Google password.
 <https://support.google.com/cloud/answer/15549945>.)
 
 After a sign-in, Google sends the browser back to
-`<SITE_URL>/settings/notifications?gmail=connected` (or `?gmail=error`).
+`<SITE_URL>/settings/integrations?gmail=connected` (or `?gmail=error`).
 
 ### Setup prompt for an AI tool
 
-Settings > Notifications shows **Copy Setup Prompt** on a self-hosted server
+Settings > Integrations shows **Copy Setup Prompt** on a self-hosted server
 with no Google client. It copies this text, for an AI coding tool opened in the
 HireLoop folder (`gmail-setup.ts`; a test keeps the two the same):
 
@@ -156,7 +156,7 @@ Steps:
    - Create an OAuth client of type Web application with my redirect address.
 4. Tell me to put GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in selfhost/.env myself. Then check only that both have a value.
 5. Ask me first, then run: docker compose -f selfhost/docker-compose.yml up -d
-6. Tell me to open Settings > Notifications in HireLoop, turn on Fill Verification Codes From Gmail and sign in with Google. If Google says redirect_uri_mismatch, compare the two addresses character by character.
+6. Tell me to open Settings > Integrations in HireLoop, press Connect next to Gmail and sign in with Google, then press Allow Verification Codes. If Google says redirect_uri_mismatch, compare the two addresses character by character.
 7. If I chose External, tell me that Google ends the sign-in every 7 days while the app is in Testing. Offer to show me Publish App and explain its warning screen and its limit of 100 people first.
 ```
 
@@ -182,7 +182,7 @@ Steps:
   crafted link can't put its own sentence on Settings.
   `frontend/src/lib/gmail-connect-errors.ts` turns the API's sentence into the
   code and back; its test fails when `gmail.py` rewords one of them.
-- `frontend/src/app/(seeker)/settings/notifications/gmail-card.tsx` and
+- `frontend/src/app/(seeker)/settings/integrations/gmail-card.tsx` and
   `frontend/src/lib/gmail-actions.ts`: the Settings card.
 - Tests: `backend/tests/test_gmail.py` (no network: SMTP and HTTP are faked).
 
