@@ -91,7 +91,13 @@
   const ABOUT_JOB = /\b(reasons?|why|leav(e|ing)|left|duties|responsibilities|contact|supervisor|manager|salary)\b/;
   const SCREENER_KINDS = ["select", "radio", "buttons", "combobox", "listbox"];
   const SCREENER_NOT = /\b(never|not|neither|nor|cannot|you or|friends?|acquaintances?)\b|n['’]t\b/;
-  const RELATIVE = /\b(relatives?|family members?|members? of your family)\b|\brelated (by \w+( or \w+)? )?to (or in an?( \w+){0,3} relationship with )?(a|an|any|anyone|someone)\b/;
+  const RELATIVE = /\b(relatives?|family members?|members? of your family|family relationship)\b|\brelated (by \w+( or \w+)? )?to (or in an?( \w+){0,3} relationship with )?(a|an|any|anyone|someone)\b/;
+  const WIDER_SCREENERS = [
+    { key: "outside_work", asks: /^do you or your (spouse|partner)\b.*\b(role on a board|business interest)\b.*\bcompet/ },
+    { key: "relative_public_official", asks: /\bclose personal relationship\b.*\b(government|public) officials?\b/ },
+    { key: "prior_government_work", asks: /^are you (currently )?an? (current )?(government|public) official\b/ },
+    { key: "referred_at", asks: /^(to the best of your knowledge )?are you a referral of\b/ },
+  ];
   const SCREENERS = [
     { key: "relative_public_official", all: [RELATIVE, /\b(public|government|elected|political) (officials?|office|figure)\b|\bpolitically exposed\b/] },
     { key: "relatives_at", all: [RELATIVE, /\b(works?|working|employed|employees?)\b/], not: /\b(government|officials?|politic\w*|military|names?|competitors?|clients?|vendors?|suppliers?|auditors?|refer\w*|ever|former\w*|previously|past)\b/ },
@@ -110,6 +116,14 @@
     const asked = norm(questionOf(label));
     if (SCREENER_NOT.test(asked)) return null;
     const rule = SCREENERS.find((s) => s.all.every((re) => re.test(asked)) && !(s.not && s.not.test(asked)));
+    return rule ? rule.key : null;
+  }
+
+  function widerScreenerOf(d) {
+    const label = String(d.label || d.aria || "");
+    if (!SCREENER_KINDS.includes(d.kind) || !label.includes("?")) return null;
+    const asked = norm(label.split("?")[0]);
+    const rule = WIDER_SCREENERS.find((s) => s.asks.test(asked));
     return rule ? rule.key : null;
   }
 
@@ -466,6 +480,8 @@
       return { key: "consent", via: "rule" };
     }
 
+    const wider = widerScreenerOf(d);
+    if (wider) return { key: wider, via: "screener-no" };
     const screener = screenerOf(d);
     if (screener) return { key: screener, via: "screener" };
 

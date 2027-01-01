@@ -404,7 +404,7 @@ export function ApplicationAnswers({
         <h3 id="section-answers-by-site" className={cn(GROUP_HEADING, "mt-6 scroll-mt-6")}>
           By Site
         </h3>
-        <Note>These apply only on that site.</Note>
+        <Note>An answer under a site&apos;s name applies only there.</Note>
         <div className={cn(GROUP_LIST, "mt-3")}>
           {SITE_QUESTIONS.map(({ site, questions }) => (
             <Group key={site} title={site}>

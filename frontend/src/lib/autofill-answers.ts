@@ -629,7 +629,7 @@ export const SITE_QUESTIONS: {
   }[];
 }[] = [
   {
-    site: "Workday",
+    site: "Every Site",
     questions: [
       {
         key: "workday_never_worked_here",
@@ -638,6 +638,11 @@ export const SITE_QUESTIONS: {
         unset: null,
         labels: { yes: "No", no: "Ask Me Each Time" },
       },
+    ],
+  },
+  {
+    site: "Workday",
+    questions: [
       {
         key: "workday_fill_skills",
         question: "Fill in your skills",

@@ -68,7 +68,7 @@ test("each answer to a question links to where it is changed in HireLoop", () =>
   const rows = [row("worked_here", "review"), row("gender", "needs"), row("workday_fill_skills", "unmatched"), row("first_name", "filled")];
   const links = (webUrl) => [...panel.render(doc, { results: rows, webUrl }).querySelectorAll("a.edit")].map((a) => a.href);
   assert.deepEqual(links("http://localhost:3000/profile").sort(), [
-    "http://localhost:3000/profile#section-answers-workday",
+    "http://localhost:3000/profile#section-answers-every-site",
     "http://localhost:3000/profile#section-answers-workday",
     "http://localhost:3000/profile#section-self-identification",
   ]);
