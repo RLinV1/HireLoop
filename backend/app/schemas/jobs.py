@@ -57,6 +57,21 @@ MAX_ROLES = 100
 JobTypeKey = Literal["full_time", "part_time", "contract", "internship"]
 
 
+class Opening(BaseModel):
+    """One of several openings of one job on one board (#729): a posting of
+    the same company, board, title and place as the card it is listed under
+    (queries/jobs/openings.py). Each is its own posting, applied to on its own
+    page, so only what tells them apart is here."""
+
+    id: str
+    apply_url: str
+    posted_at: str | None
+    # The posting's number from its link ("R12345"), when it names a short
+    # one: the openings share a title and a place, so this and the date are
+    # what a person picks by.
+    number: str | None = None
+
+
 class JobListing(BaseModel):
     # The role's apply URL — the scraper dedupes on exactly that, so it is unique
     # within one feed. Not a database id; nothing can reference it yet.
@@ -135,6 +150,14 @@ class JobListing(BaseModel):
     # form a job board's posting names. None when there is none. In feed.json,
     # the form the employer's own job list names (iCIMS behind its careers site).
     form_url: str | None = None
+
+    # The Jobs page's openings (#729): every posting these filters list with
+    # this one's company, board, title and place, this one among them, newest
+    # first, at most openings.MAX_LISTED of them, and how many there are in
+    # all. None when it is the only one. GET /jobs and GET /jobs/recommended
+    # only; never in feed.json, so the scraper's row has no such key.
+    openings: list[Opening] | None = None
+    openings_total: int | None = None
 
     # Whether auto apply takes this job posting: it has a form on a hiring
     # system the extension fills (app/auto_apply/hosts.py). Worked out, never
