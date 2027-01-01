@@ -11,16 +11,14 @@ import {
   MeshBasicMaterial,
   MeshPhongMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
   Scene,
-  ShaderMaterial,
   Shape,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
-  Vector2,
   WebGLRenderer,
 } from "three";
+import { CSS3DObject, CSS3DRenderer } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 
 import { colorAt, lengthOf, pointAt, type Ring } from "./ring-shape";
 import type { Scene3D } from "./use-scene-3d";
@@ -309,74 +307,49 @@ export function serverScene(canvas: HTMLCanvasElement): Scene3D {
   };
 }
 
-const DOTS = `
-  uniform vec2 size;
-  uniform vec2 lean;
-  uniform float unit;
-  uniform float time;
-  uniform float dark;
+const HEADLINE = 1074;
 
-  void main() {
-    vec2 at = gl_FragCoord.xy / size;
-    vec2 p = vec2(gl_FragCoord.x - 0.5 * size.x, size.y - gl_FragCoord.y) / unit;
-    vec2 cell = floor(p / 24.0);
-    vec2 spot = cell * 0.024 + lean * 0.5;
-    float wave = sin(spot.x * 3.1 + spot.y * 2.2 + time * 0.32)
-      + sin(spot.x * 1.7 - spot.y * 3.6 - time * 0.24 + 1.3);
-    float rise = smoothstep(-0.6, 1.9, wave);
-    float gap = length(p - (cell + 0.5) * 24.0);
-    float dot = 1.0 - smoothstep(-0.5, 0.5, (gap - 1.0 - 0.9 * rise) * unit);
-    vec3 day = mix(vec3(0.58, 0.62, 0.70), vec3(0.42, 0.40, 0.86), rise);
-    vec3 night = mix(vec3(0.42, 0.45, 0.54), vec3(0.58, 0.57, 0.98), rise);
-    float aside = abs(at.x - 0.5) * size.x / unit;
-    float words = (1.0 - smoothstep(330.0, 640.0, aside)) * smoothstep(0.5, 0.64, at.y);
-    float fade = (1.0 - smoothstep(0.8, 1.0, at.y)) * smoothstep(0.0, 0.14, at.y) * (1.0 - 0.85 * words);
-    float ink = dot * fade * mix(0.4, 0.75, rise) * mix(1.0, 0.7, dark);
-    gl_FragColor = vec4(mix(day, night, dark) * ink, ink);
-  }
-`;
-
-export function dotsScene(canvas: HTMLCanvasElement): Scene3D {
-  const renderer = new WebGLRenderer({
-    canvas,
-    alpha: true,
-    powerPreference: "low-power",
-    failIfMajorPerformanceCaveat: true,
+export function jobsScene(canvas: HTMLCanvasElement): Scene3D {
+  const holder = canvas.parentElement!;
+  const cards = holder.previousElementSibling!.querySelectorAll<HTMLElement>(".hero-job");
+  const renderer = new CSS3DRenderer();
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(30, 1, 1, EYE * 2);
+  camera.position.z = EYE;
+  const jobs = Array.from(cards, (card, i) => {
+    const read = (name: string) => Number(card.style.getPropertyValue(name));
+    const job = new CSS3DObject(card.cloneNode(true) as HTMLElement);
+    job.position.z = read("--depth");
+    job.rotation.y = (read("--turn") * Math.PI) / 180;
+    scene.add(job);
+    return { job, across: read("--across"), down: read("--down"), beat: i * 1.9, x: 0, y: 0 };
   });
-  const values = {
-    size: { value: new Vector2() },
-    lean: { value: new Vector2() },
-    time: { value: 0 },
-    dark: { value: 0 },
-    unit: { value: 1 },
-  };
-  const skin = new ShaderMaterial({
-    uniforms: values,
-    vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: DOTS,
-    depthTest: false,
-  });
-  const sheet = new Mesh(new PlaneGeometry(2, 2), skin);
-  sheet.frustumCulled = false;
-  const scene = new Scene().add(sheet);
-  const camera = new PerspectiveCamera();
+  canvas.style.display = "none";
+  holder.append(renderer.domElement);
   return {
-    size(width, height, pixelRatio) {
-      renderer.setPixelRatio(pixelRatio);
-      renderer.setSize(width, height, false);
-      renderer.getDrawingBufferSize(values.size.value);
-      values.unit.value = pixelRatio;
+    size(width, height) {
+      renderer.setSize(width, height);
+      camera.aspect = width / height;
+      camera.fov = (Math.atan(height / 2 / EYE) * 360) / Math.PI;
+      camera.updateProjectionMatrix();
+      const margin = (width - HEADLINE) / 2;
+      for (const item of jobs) {
+        const away = 1 - item.job.position.z / EYE;
+        item.x = Math.sign(item.across) * (width / 2 - Math.abs(item.across) * margin) * away;
+        item.y = (0.5 - item.down / 100) * height * away;
+      }
     },
     draw(seconds, leanX, leanY) {
-      values.time.value = seconds;
-      values.lean.value.set(leanY, leanX);
-      values.dark.value = document.documentElement.classList.contains("dark") ? 1 : 0;
+      for (const { job, beat, x, y } of jobs) {
+        job.position.x = x + Math.cos(seconds * 0.31 + beat) * 9;
+        job.position.y = y + Math.sin(seconds * 0.47 + beat) * 16;
+        job.rotation.z = Math.sin(seconds * 0.37 + beat) * 0.035;
+      }
+      scene.rotation.set(leanX * 0.5, leanY * 0.5, 0);
       renderer.render(scene, camera);
     },
     dispose() {
-      sheet.geometry.dispose();
-      skin.dispose();
-      renderer.dispose();
+      renderer.domElement.remove();
     },
   };
 }

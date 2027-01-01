@@ -1487,21 +1487,47 @@ html:has(.landing) {
 .stage-3d[data-live] .stage-3d-flat {
   opacity: 0;
 }
-.hero-dots {
+.hero-jobs {
   position: absolute;
   inset: 0;
   overflow: clip;
+  background: linear-gradient(
+    var(--mk-page),
+    color-mix(in srgb, var(--mk-mist) 62%, var(--mk-page)) 32%
+  );
 }
-.hero-dots > .stage-3d-flat {
-  background: radial-gradient(#949eb3 1.2px, transparent 1.7px) 50% 0 / 24px 24px;
-  opacity: 0.4;
-  mask-image: linear-gradient(transparent, #000 50%, #000 86%, transparent);
+.hero-job {
+  position: absolute;
+  display: none;
+  width: 304px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 14px;
+  background: var(--color-panel);
+  padding: 14px 16px;
+  box-shadow: var(--mk-shadow-float);
 }
-:root.dark .hero-dots > .stage-3d-flat {
-  opacity: 0.28;
+.hero-job[data-far] {
+  opacity: 0.62;
+  filter: blur(1.2px);
 }
-.hero-dots[data-live] > .stage-3d-flat {
-  opacity: 0;
+.stage-3d-flat > .hero-job {
+  top: calc(var(--down) * 1%);
+  left: calc(
+    50% + sign(var(--across)) * (50% - (100% - 1074px) / 2 * max(var(--across), -1 * var(--across)))
+  );
+  transform: translate(-50%, -50%) perspective(1400px) rotateY(calc(var(--turn) * 1deg))
+    scale(calc(1400 / (1400 - var(--depth))));
+}
+@media (min-width: 80rem) {
+  .hero-job:not([data-beside-headline]) {
+    display: flex;
+  }
+}
+@media (min-width: 108rem) {
+  .hero-job[data-beside-headline] {
+    display: flex;
+  }
 }
 @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
   .lean {
@@ -1566,7 +1592,7 @@ html:has(.landing) {
 .loop-stage[data-live] {
   perspective: 1400px;
 }
-.loop-stage[data-live]::before {
+.loop-stage::before {
   content: "";
   position: absolute;
   inset: 24px;
@@ -1684,7 +1710,7 @@ html:has(.landing) {
     inset: 84px;
     border-radius: 206px;
   }
-  .loop-stage[data-live]::before {
+  .loop-stage::before {
     inset: 46px;
     border-radius: 244px;
   }

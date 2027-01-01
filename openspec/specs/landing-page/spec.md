@@ -110,12 +110,16 @@ The landing page SHALL draw the hero's ring, the self-hosting server and the clo
 - **THEN** the 3D figures stay
 
 ### Requirement: The hero has a moving background
-The home page's first section SHALL draw a quiet field of small dots, with a slow wave moving through it, behind its words and its loop. No other section SHALL draw them. Text on them SHALL keep a contrast of at least 4.5:1 in both themes.
+The home page's first section SHALL stand on a light grey ground. On a window wide enough to hold them, example job postings SHALL float slowly at different depths on both sides of the loop, behind the page's words and controls. None SHALL pass under the headline. They SHALL be hidden from screen readers.
 
-#### Scenario: A browser that draws 3D
-- **WHEN** a visitor opens the home page in Chrome with motion allowed
-- **THEN** a slow wave moves through the dots behind the loop, and the inside of the loop stays clear
+#### Scenario: A wide window
+- **WHEN** a visitor opens the home page in Chrome, 1280px wide or more, with motion allowed
+- **THEN** the job postings drift on both sides of the loop and lean with the mouse
+
+#### Scenario: A phone
+- **WHEN** the visitor opens it on a phone
+- **THEN** the grey ground shows without the job postings, and their logos are not loaded
 
 #### Scenario: No 3D
-- **WHEN** the visitor asks for reduced motion, or the browser is Safari's engine or has no WebGL
-- **THEN** the same dots stand still
+- **WHEN** the visitor asks for reduced motion, or the browser is Safari's engine
+- **THEN** the job postings stand still in the same places
