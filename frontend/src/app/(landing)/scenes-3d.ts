@@ -18,6 +18,7 @@ import {
   TorusGeometry,
   WebGLRenderer,
 } from "three";
+import { CSS3DObject, CSS3DRenderer } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 
 import { colorAt, lengthOf, pointAt, type Ring } from "./ring-shape";
 import type { Scene3D } from "./use-scene-3d";
@@ -302,6 +303,53 @@ export function serverScene(canvas: HTMLCanvasElement): Scene3D {
         });
       });
       render();
+    },
+  };
+}
+
+const HEADLINE = 1074;
+
+export function jobsScene(canvas: HTMLCanvasElement): Scene3D {
+  const holder = canvas.parentElement!;
+  const cards = holder.previousElementSibling!.querySelectorAll<HTMLElement>(".hero-job");
+  const renderer = new CSS3DRenderer();
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(30, 1, 1, EYE * 2);
+  camera.position.z = EYE;
+  const jobs = Array.from(cards, (card, i) => {
+    const read = (name: string) => Number(card.style.getPropertyValue(name));
+    const job = new CSS3DObject(card.cloneNode(true) as HTMLElement);
+    job.position.z = read("--depth");
+    job.rotation.y = (read("--turn") * Math.PI) / 180;
+    scene.add(job);
+    return { job, across: read("--across"), down: read("--down"), beat: i * 1.9, x: 0, y: 0 };
+  });
+  canvas.style.display = "none";
+  holder.append(renderer.domElement);
+  return {
+    size(width, height) {
+      renderer.setSize(width, height);
+      camera.aspect = width / height;
+      camera.fov = (Math.atan(height / 2 / EYE) * 360) / Math.PI;
+      camera.updateProjectionMatrix();
+      const margin = (width - HEADLINE) / 2;
+      for (const item of jobs) {
+        const away = 1 - item.job.position.z / EYE;
+        item.x = Math.sign(item.across) * (width / 2 - Math.abs(item.across) * margin) * away;
+        item.y = (0.5 - item.down / 100) * height * away;
+      }
+    },
+    draw(seconds, leanX, leanY) {
+      for (const { job, beat, x, y } of jobs) {
+        job.position.x = x + Math.cos(seconds * 0.31 + beat) * 9;
+        job.position.y = y + Math.sin(seconds * 0.47 + beat) * 16;
+        job.rotation.z = Math.sin(seconds * 0.37 + beat) * 0.035;
+      }
+      scene.rotation.set(leanX * 0.5, leanY * 0.5, 0);
+      renderer.render(scene, camera);
+    },
+    dispose() {
+      renderer.domElement.remove();
     },
   };
 }

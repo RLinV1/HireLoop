@@ -11,15 +11,15 @@ export function Stage3D({
   className,
   children,
 }: {
-  name: "server" | "halo";
+  name: "server" | "halo" | "jobs";
   className?: string;
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const scene = useCallback(async () => {
-    const { haloScene, serverScene } = await import("./scenes-3d");
-    return name === "halo" ? haloScene : serverScene;
+    const { haloScene, serverScene, jobsScene } = await import("./scenes-3d");
+    return { server: serverScene, halo: haloScene, jobs: jobsScene }[name];
   }, [name]);
   useScene3D(box, surface, scene);
   return (

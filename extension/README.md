@@ -213,7 +213,8 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    Answers that apply to one site only are in HireLoop, on My Profile >
    Application Answers > **By Site**. Workday has two. "Have you worked here
    before?" is left for you, under **Needs you**, until you pick **No**
-   there, and always when the company is in your experience. Your skills are
+   there, and always when the company is in your experience. A question whether the
+   company ever gave you an employee ID (Cisco's wording) follows the same answer. Your skills are
    filled in until you pick No; a skills switch turned off in an older version
    of this panel still counts until you save an answer. Each answer to a question has an **Edit** link in the
    panel that opens the place in HireLoop where you change it. A field marked
@@ -620,7 +621,10 @@ refilled after a restart. The setting is read again before each press, so
 turning it off takes effect at once. If the site answers with
 an error, the panel repeats it. The panel says when it pressed, or why not.
 
-HireLoop ticks the terms box; untick it if you don't agree.
+HireLoop ticks the terms box, and a box that only consents to creating the
+account, whether or not the site marks it required (Workday often does not,
+and then refuses the form). Untick it if you don't agree. Create Account is not
+pressed while such a box is unticked: the one press for that account would be spent on an error.
 
 **Sign In** is pressed for you when you pressed Fill or Auto Apply opened the
 tab, under the same setting and the same guards, when the site has one saved account and shows no

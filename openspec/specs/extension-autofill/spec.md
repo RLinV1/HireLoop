@@ -2016,6 +2016,10 @@ In a tab Auto Apply opened, or with the panel's Create Accounts and Sign In for 
 - **WHEN** the page shows an error after the press
 - **THEN** the panel repeats what the page says and nothing is retried
 
+#### Scenario: The account's consent box is unticked
+- **WHEN** the box that consents to the account is not ticked
+- **THEN** Create Account is not pressed, and the one press for that account is kept
+
 ### Requirement: An unpacked install restarts when its files changed
 
 An install that does not come from the Chrome Web Store SHALL detect that its
@@ -2357,6 +2361,10 @@ With "Tick Agreement Boxes for Me" on (the default), a fill SHALL tick a box, or
 #### Scenario: The accuracy of answers
 - **WHEN** a box says "By checking this box you agree to the accuracy of the following 2 questions"
 - **THEN** it is left for the applicant
+
+#### Scenario: A consent box on a Create Account form that is not marked required
+- **WHEN** an account form has a box "I consent to creating an account." and the site does not mark it required
+- **THEN** it is ticked and marked to check
 
 ### Requirement: Texts about the application follow the saved answer
 A fill SHALL answer a question or box that only asks about texts on the application from the Text Messages answer: Yes agrees, whatever Tick Agreement Boxes for Me says; No answers No and SHALL NOT tick a box for texts. After a No, a required box, or one the site ticked, SHALL be left to the applicant. With none saved, the agreement rules above SHALL apply. A fill SHALL NOT agree to marketing or job alert texts, whatever is saved.
@@ -3022,3 +3030,7 @@ On Workday, a fill SHALL follow the two answers saved on My Profile. It SHALL an
 #### Scenario: Turned off before the switches moved
 - **WHEN** the skills switch was off in the panel and no answer is saved on My Profile
 - **THEN** skills stay off until the applicant picks Yes there
+
+#### Scenario: Asked as an employee ID
+- **WHEN** a Workday form asks "Have you ever been issued a Cisco Employee ID or Cisco email address?" and the applicant picked No
+- **THEN** it is answered No and marked to check, and the applicant's email is not tried as the answer
