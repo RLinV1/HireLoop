@@ -62,6 +62,13 @@ test("only Workday's skills are on before the student picks, and showing that sa
   });
 });
 
+test("No is what makes HireLoop answer No to worked here before", () => {
+  const asked = SITE_QUESTIONS.flatMap((s) => s.questions);
+  const worked = asked.find((q) => q.key === "workday_never_worked_here");
+  assert.equal(worked?.question, "Have you worked here before?");
+  assert.deepEqual(worked?.labels, { yes: "No", no: "Ask Me Each Time" });
+});
+
 test("a typed list splits on commas and drops blanks and repeats", () => {
   assert.deepEqual(parseList(" Acme, , Globex,acme "), ["Acme", "Globex"]);
 });
