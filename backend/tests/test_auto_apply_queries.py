@@ -207,9 +207,54 @@ def test_pass_inserts_skipped_for_a_listed_job_and_moves_only_saved_rows():
     assert "RETURNING job_applications.job_id" in sql
 
 
-def test_remove_skipped_deletes_only_a_skipped_row():
+def test_remove_skipped_deletes_only_a_skipped_row_that_holds_nothing():
     db = Recorder()
-    assert asyncio.run(queries.remove_skipped(db, APPLICANT, JOB)) is False
-    sql = db.sql()
+    assert asyncio.run(queries.remove_skipped(db, APPLICANT, JOB)) is None
+    sql = db.sql(0)
     assert sql.startswith("DELETE FROM job_applications WHERE")
-    assert db.sent[-1].compile().params["stage_1"] == application_stage.skipped
+    assert db.sent[0].compile().params["stage_1"] == application_stage.skipped
+    # #699: a row with the applicant's notes, Apply By, offer or anything
+    # hanging on it is never deleted by Undo.
+    assert "AND NOT (coalesce(job_applications.notes, " in sql
+    for column in ("apply_by", "offer", "interview_prep", "company_name", "title",
+                   "description", "sent_resume_id", "answer_review"):
+        assert f"job_applications.{column} IS NOT NULL" in sql
+    assert "cardinality(job_applications.ticked_consents) >" in sql
+    assert sql.count("EXISTS (SELECT") == 3
+    for table in ("application_events", "sent_applications", "written_answers"):
+        assert f"FROM {table} " in sql and f"{table}.applicant_id = " in sql
+    assert "RETURNING job_applications.job_id" in sql
+
+
+def test_remove_skipped_puts_a_row_that_holds_something_back_to_saved():
+    db = Recorder()
+    asyncio.run(queries.remove_skipped(db, APPLICANT, JOB))
+    assert len(db.sent) == 2
+    sql = db.sql(1)
+    assert sql.startswith("UPDATE job_applications SET stage=")
+    assert "applied_at=" in sql
+    params = db.sent[1].compile().params
+    assert params["stage"] == application_stage.saved
+    assert params.get("applied_at") is None
+    assert params["stage_1"] == application_stage.skipped
+    assert "RETURNING job_applications.job_id" in sql
+
+
+class Answers(Recorder):
+    """A Recorder whose scalar answers come from a list, in order."""
+
+    def __init__(self, *answers):
+        super().__init__()
+        self.answers = list(answers)
+
+    async def scalar(self, statement):
+        self.sent.append(statement)
+        return self.answers.pop(0)
+
+
+def test_remove_skipped_answers_what_it_did():
+    removed = Answers(JOB)
+    assert asyncio.run(queries.remove_skipped(removed, APPLICANT, JOB)) == "removed"
+    assert len(removed.sent) == 1  # deleted: no update follows
+    assert asyncio.run(queries.remove_skipped(Answers(None, JOB), APPLICANT, JOB)) == "saved"
+    assert asyncio.run(queries.remove_skipped(Answers(None, None), APPLICANT, JOB)) is None
