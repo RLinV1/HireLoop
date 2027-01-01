@@ -102,6 +102,8 @@
     { key: "criminal_record", all: [/\b(have|were|are|do) you\b/, /\bconvict(ed|ions?)\b|\b(pled|pleaded|plead) (guilty|no contest)\b|\bfound guilty\b|\bcriminal record\b|\b(committed|engaged in) (\w+ ){0,3}(fraud|tax evasion|embezzlement)\b/], not: /\b(arrest\w*|charged|charges|pending|accused|indict\w*|investigat\w*|relatives?|consent|background check|experience|report\w*|required)\b/ },
     { key: "referred_at", all: [/^(were|have|are|did) (you|an?)\b/, /\b(you (been )?(personally )?referred( to \w+( \w+){0,4})? by|refer(red)? you)\b/, /\bemployee\b/], not: /\b(names?|agency|recruiters?)\b/ },
     { key: "pending_offers", all: [/\b(do|have|are) you\b/, /\b(pending|outstanding|competing|other|existing) (job |employment )?offers?\b/] },
+    { key: "role_tech_stack", all: [/^do you have\b/, /\bexperience\b/, /\b(tech(nology|nical)? stacks?|languages?)\b.*\b(for|in|of) (this|the) (role|position|job)\b/], not: /\b(years?|months?|spoken|speak\w*|fluen\w*|proficien\w*|foreign|english|spanish)\b/ },
+    { key: "enterprise_software", all: [/^(have you|do you have)\b/, /\b(work\w*|experience)\b/, /\benterprise software (environments?|compan(y|ies)|organi[sz]ations?|settings?)\b/], not: /\b(years?|months?|sell\w*|sales|sold)\b/ },
   ];
 
   function screenerOf(d) {
@@ -266,7 +268,7 @@
     { key: "graduation", any: /\bgraduat|\b(expected )?(completion|grad) (date|year)\b|\bclass of\b|\b(finish(ing)?|complet(e|ing))\b.*\b(studies|degree|university|college)\b/, not: /\bplans\b|^(school|university|college)\b.*\bdegree\b|^what school\b|\bhigh ?school\b|\bsecondary school\b|\bged\b|\bgpa\b|\binternship completion\b|\bgraduate (visa|degree|program|student|school|level|stud|course)|^(are|is|do|does|did|will|have|has) /, kinds: DATE },
     {
       key: "earliest_start",
-      any: /\b(start date|available (to )?start|earliest (start|available|availability)|when (can|could|are|would|will) you\b.*\b(start|begin|join)|how soon (can|could) you (start|begin|join)|availability date|available from|date available|date (on which |when |that )?you (can|could|would be able to|are able to|are available to) (start|begin))\b/,
+      any: /\b(start date|available (to )?start|earliest (start|available|availability)|when (can|could|are|would|will) you\b.*\b(start|begin|join)|how soon (can|could) you (start|begin|join)|availability date|available from|date available|when is the earliest (that )?you\b.*\b(start|begin|join)|what date (are|can|could|would|will) you\b.*\b(start|begin|join)|^(start|begin) work date|date (on which |when |that )?you (can|could|would be able to|are able to|are available to) (start|begin))\b/,
       not: /^(are|is|do|does|will|can|could|have) |\bemployment start\b|\binterview|\bcall\b|\bsalary\b|\bcompensation\b/,
       kinds: DATE,
     },

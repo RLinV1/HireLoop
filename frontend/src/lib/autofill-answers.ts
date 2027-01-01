@@ -89,6 +89,8 @@ export type AutofillAnswers = {
   involuntary_discharge: YesNo | null;
   outside_work: YesNo | null;
   criminal_record: YesNo | null;
+  role_tech_stack: YesNo | null;
+  enterprise_software: YesNo | null;
   text_messages: YesNo | null;
   workday_never_worked_here: YesNo | null;
   workday_fill_skills: YesNo | null;
@@ -183,6 +185,8 @@ export const NO_ANSWERS: AutofillAnswers = {
   involuntary_discharge: null,
   outside_work: null,
   criminal_record: null,
+  role_tech_stack: null,
+  enterprise_software: null,
   text_messages: null,
   workday_never_worked_here: null,
   workday_fill_skills: null,
@@ -515,6 +519,46 @@ export const AVAILABILITY: {
     question: "May a company contact your current employer?",
   },
 ];
+
+export const SOFTWARE_QUESTIONS: {
+  key: "role_tech_stack" | "enterprise_software";
+  question: string;
+  note?: string;
+}[] = [
+  {
+    key: "role_tech_stack",
+    question:
+      "Do you have professional experience with the languages or tech stack of the jobs you apply to?",
+    note: "Some forms treat Yes as confirming you meet the job's requirements, so HireLoop marks each Yes for you to check.",
+  },
+  {
+    key: "enterprise_software",
+    question: "Have you worked in an enterprise software environment?",
+  },
+];
+
+const SOFTWARE_ROLES = new Set([
+  "software_engineer",
+  "ai_ml_engineer",
+  "data_engineer",
+  "infrastructure_engineer",
+  "security_engineer",
+  "qa_engineer",
+  "solutions_engineer",
+  "embedded_engineer",
+  "robotics_engineer",
+  "data_scientist",
+  "research_engineer",
+]);
+const SOFTWARE_TITLE =
+  /\b(software|developer|programmer|swe|sde|sre|devops|machine learning|(front|back)[ -]?end|full[ -]?stack|(web|mobile|ios|android|cloud|platform|data) engineer)\b/i;
+
+export function wantsSoftwareWork(roles: string[], customRoles: string[]): boolean {
+  return (
+    roles.some((slug) => SOFTWARE_ROLES.has(slug)) ||
+    customRoles.some((title) => SOFTWARE_TITLE.test(title))
+  );
+}
 
 /** The language My Profile lists until the student says otherwise: a
  *  suggestion they can remove, not a saved answer. */

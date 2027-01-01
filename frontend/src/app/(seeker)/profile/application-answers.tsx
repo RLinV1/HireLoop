@@ -27,6 +27,7 @@ import {
   SCREENERS,
   screenerChoice,
   SITE_QUESTIONS,
+  SOFTWARE_QUESTIONS,
   SUGGESTED_LANGUAGES,
   type AutofillAnswers,
 } from "@/lib/autofill-answers";
@@ -68,9 +69,11 @@ const payOf = (answers: AutofillAnswers) =>
 export function ApplicationAnswers({
   answers,
   onSaved,
+  software,
 }: {
   answers: AutofillAnswers;
   onSaved: (answers: AutofillAnswers) => void;
+  software: boolean;
 }) {
   const toast = useToast();
   const [draft, setDraft] = useState(() => shownAs(answers));
@@ -82,6 +85,8 @@ export function ApplicationAnswers({
   const [payText, setPayText] = useState(() => payOf(answers));
 
   const set = (change: Partial<AutofillAnswers>) => setDraft((d) => ({ ...d, ...change }));
+  const answeredSoftware = SOFTWARE_QUESTIONS.some((q) => answers[q.key] != null);
+  const showSoftware = software || answeredSoftware || !!draft.role_interests?.length;
   // Which groups hold an answer, for the card's count (./answered-count.tsx).
   // Languages counts once the student sets them, not while suggested.
   const groups = [
@@ -105,6 +110,7 @@ export function ApplicationAnswers({
       return (Array.isArray(value) && value.length > 0) || screenerChoice(answers, sc.key) != null;
     }),
     answers.text_messages != null,
+    ...(showSoftware ? [answeredSoftware] : []),
   ];
 
   // The draft as Save would send it. Typed text is trimmed here, not as it
@@ -385,6 +391,25 @@ export function ApplicationAnswers({
           <Group title="Screener Facts" answered={groups[8]}>
             <ScreenerCard answers={draft} set={set} />
           </Group>
+
+          {showSoftware && (
+            <Group title="Software Work" answered={answeredSoftware}>
+              {SOFTWARE_QUESTIONS.map((q) => (
+                <Question key={q.key} id={`answers-${q.key}-label`} label={q.question}>
+                  <YesNoChips
+                    labelledBy={`answers-${q.key}-label`}
+                    value={draft[q.key]}
+                    onChange={(next) => set({ [q.key]: next })}
+                  />
+                  {q.note && (
+                    <div className="mt-2">
+                      <Note>{q.note}</Note>
+                    </div>
+                  )}
+                </Question>
+              ))}
+            </Group>
+          )}
 
           <Group title="Text Messages" answered={groups[9]}>
             <Question

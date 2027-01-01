@@ -144,6 +144,8 @@ class AutofillAnswers(BaseModel):
     involuntary_discharge: YesNo | None = None
     outside_work: YesNo | None = None
     criminal_record: YesNo | None = None
+    role_tech_stack: YesNo | None = None
+    enterprise_software: YesNo | None = None
     text_messages: YesNo | None = None
     workday_never_worked_here: YesNo | None = None
     workday_fill_skills: YesNo | None = None

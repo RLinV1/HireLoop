@@ -140,3 +140,34 @@ test("a list with no way to decline is left empty and says so", async () => {
   const [picked] = await answer([question], declined, { lists: [ETHNICITY] });
   assert.deepEqual(picked.slice(0, 2), ["filled", ETHNICITY[1]]);
 });
+
+const STACK = "Do you have professional experience working with the specific language or tech stack for this role (e.g., Python, Java, React)? By clicking yes, you are confirming you have necessary requirements for this position.";
+const ENTERPRISE = "Have you worked in an enterprise software environment before?";
+
+test("the two software questions follow their saved answers", async () => {
+  assert.equal(keyOf(STACK), "role_tech_stack");
+  assert.equal(keyOf(ENTERPRISE, "combobox"), "enterprise_software");
+  const picked = async (answers) => (await answer([STACK, ENTERPRISE], answers)).map((r) => r.slice(0, 2));
+  assert.deepEqual(await picked({ role_tech_stack: "yes", enterprise_software: "yes" }), [["review", "Yes"], ["review", "Yes"]]);
+  assert.deepEqual(await picked({ role_tech_stack: "no", enterprise_software: "no" }), [["filled", "No"], ["filled", "No"]]);
+  assert.deepEqual(await picked({}), [["needs", "Select One"], ["needs", "Select One"]]);
+});
+
+test("a question about one skill, years or selling is not one of them", () => {
+  for (const label of [
+    "Do you have professional experience with Python?",
+    "How many years of experience do you have with the tech stack for this role?",
+    "Do you have 5 years of experience with the tech stack for this role?",
+    "Do you have experience speaking the language for this role?",
+    "Do you have experience selling to enterprise software companies?",
+    "Do you have prior experience supporting a large enterprise environment (>20,000 assets) within the Federal government?",
+  ]) assert.ok(!["role_tech_stack", "enterprise_software"].includes(keyOf(label)), label);
+});
+
+test("more ways to ask for a start date", () => {
+  for (const label of ["When is the earliest you would be able to start a new role?", "When is the earliest you would want to start working with us?", "What date are you available to begin work?", "Start work date"]) {
+    assert.equal(keyOf(label, "text"), "earliest_start", label);
+    assert.equal(keyOf(label, "combobox"), "earliest_start", label);
+  }
+  assert.notEqual(keyOf("What date did you start your last job?", "text"), "earliest_start");
+});
