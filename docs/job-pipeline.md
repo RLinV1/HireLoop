@@ -89,7 +89,7 @@ board's read times, failures or rests, so it cannot bring a closing forward ("Wh
 closes"). A public list read whole still closes its own postings. On 2027-01-01 the lists
 took 177 requests and 45 seconds, and the 131 busy boards on quick systems 1,211 requests
 and 6 minutes, and 46 on Oracle and BrassRing 363 and 4 minutes; 36 on Workday took
-375 and 4 minutes, of which 11 loaded and 24 refused (12 minutes at most). A board that refuses is asked once. Scrape Health shows admins one message
+375 and 4 minutes, of which 11 loaded and 24 refused (12 minutes at most). A board that refuses is asked once more at the end, inside the same 12 minutes. Scrape Health shows admins one message
 with the boards not read and why, from the task log's `hourly round: ` rows.
 
 **Simplify, SpeedyApply, coawp, CareerKernel and Jobright.** At start-up, and after the boards in each round, HireLoop reads

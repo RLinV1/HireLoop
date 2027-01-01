@@ -30,7 +30,7 @@ Three days picks 213 boards, 7 days 298 and 14 days 608, of 5,434.
 - **A fingerprint rest does not stop the small round; a failure rest does.** A board that got a job yesterday would otherwise rest through the hours that matter.
 - **Quiet boards never join**, so the stagger over `RUN_EVERY` is untouched. The full round still starts three hours after the last full one ended.
 - **No description pages.** Descriptions give up after three tries; hourly tries would use them up within one outage. The next full round fills them in.
-- **Workday is asked once.** Its refusals are random and come in spells (`scraper/docs/workday.md`), so the full round's three pauses of 3 minutes buy little when the next try is an hour away.
+- **Refused boards get one second try, with no pause** (Raymond's call, 2027-01-01). Workday's refusals are random and come in spells (`scraper/docs/workday.md`), and one pass used 4 of its 12 minutes. The full round's three pauses of 3 minutes buy little when the next try is an hour away.
 - **The admin message is worked out from the task log.** A board the small round could not read gets a failed row whose error starts `hourly round: `. The message counts boards whose newest row is one, so it clears itself, and it needs no migration.
 - **Same lease.** A small round that finds it taken leaves the boards for the next hour.
 - **On or off, not a number of hours.** A tiny number would hammer the boards.

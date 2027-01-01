@@ -1359,22 +1359,67 @@ def test_a_small_round_reads_capped_systems_last_and_workday_after_them():
     assert [b.ats for b in worker._small_order(boards)] == ["greenhouse", "retired", "jibe", "oracle", "workday"]
 
 
-async def test_a_small_round_says_why_it_left_a_board(monkeypatch):
+def _small_refusals(monkeypatch, refusals_for, on_read=lambda token: None):
+    asked = []
+
     def read(board, robots):
-        return BoardRead(ReadStatus.FAILED, reason="refused"), [], 0.0
+        asked.append(board.token)
+        on_read(board.token)
+        if asked.count(board.token) <= refusals_for.get(board.token, 0):
+            return BoardRead(ReadStatus.FAILED, reason="refused"), [], 0.0
+        return BoardRead(ReadStatus.MISSING), [], 0.0
 
     async def pause(seconds):
-        pytest.fail("a small round asks once")
+        pytest.fail("a small round never pauses")
 
     monkeypatch.setattr(worker, "read_board_listing", read)
     monkeypatch.setattr(worker, "_pause", pause)
-    for started, reason in (({}, "refused"), ({"workday": time.monotonic() - 13 * 60}, "out of time")):
-        boards = [SimpleNamespace(ats="workday", token=t, company="A") for t in ("a.wd1/s", "b.wd3/s")]
-        results, summary = asyncio.Queue(), {"boards_deferred": 0}
-        await worker._read_boards(boards, results, None, summary, workers=1, started=started, small=True)
-        left = [results.get_nowait() for _ in range(results.qsize())]
-        assert [(r.status, r.error) for r in left] == [("deferred", reason)] * 2
-        assert summary["boards_deferred"] == 2
+    return asked
+
+
+async def _small_read(started=None):
+    boards = [SimpleNamespace(ats="workday", token=t, company="A") for t in ("a.wd1/s", "b.wd3/s")]
+    results, summary = asyncio.Queue(), {"boards_deferred": 0}
+    await worker._read_boards(boards, results, None, summary, workers=1, started=started, small=True)
+    left = [results.get_nowait() for _ in range(results.qsize())]
+    return sorted((r.schedule.token, r.status, r.error) for r in left), summary["boards_deferred"]
+
+
+async def test_a_small_round_asks_a_refused_board_a_second_time(monkeypatch):
+    asked = _small_refusals(monkeypatch, {"a.wd1/s": 1})
+    rows, deferred = await _small_read()
+    assert asked == ["a.wd1/s", "b.wd3/s", "a.wd1/s"]
+    assert [(token, status) for token, status, _ in rows] == [("a.wd1/s", "missing"), ("b.wd3/s", "missing")]
+    assert deferred == 0
+
+
+async def test_a_small_round_reports_a_board_that_refused_twice_once(monkeypatch):
+    asked = _small_refusals(monkeypatch, {"a.wd1/s": 9})
+    rows, deferred = await _small_read()
+    assert asked.count("a.wd1/s") == 2 and asked.count("b.wd3/s") == 1
+    assert rows[0] == ("a.wd1/s", "deferred", "refused")
+    assert len(rows) == 2 and deferred == 1
+
+
+async def test_a_small_round_out_of_time_before_the_second_look_says_so_once(monkeypatch):
+    started = {}
+
+    def run_out(token):
+        if token == "b.wd3/s":
+            started["workday"] -= 13 * 60
+
+    asked = _small_refusals(monkeypatch, {"a.wd1/s": 9, "b.wd3/s": 9}, run_out)
+    rows, deferred = await _small_read(started)
+    assert asked == ["a.wd1/s", "b.wd3/s"]
+    assert rows == [(token, "deferred", "out of time") for token in ("a.wd1/s", "b.wd3/s")]
+    assert deferred == 2
+
+
+async def test_a_small_round_with_no_time_left_asks_nothing(monkeypatch):
+    asked = _small_refusals(monkeypatch, {})
+    rows, deferred = await _small_read({"workday": time.monotonic() - 13 * 60})
+    assert asked == [] and deferred == 2
+    assert rows == [(token, "deferred", "out of time") for token in ("a.wd1/s", "b.wd3/s")]
 
 
 _READ_STATE = (

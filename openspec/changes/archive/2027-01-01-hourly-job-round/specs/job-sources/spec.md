@@ -62,10 +62,15 @@ round as in a full one.
 
 ### Requirement: Admins see one message about the boards small rounds could not read
 
-A small round SHALL ask a board that refuses once. Scrape Health SHALL show one
+A small round SHALL ask the boards that refused once more after the others,
+within their hiring system's reading time. Scrape Health SHALL show one
 message with the number of boards whose newest read, in the last day, is a small
 round that could not read them, by hiring system and reason. These reads SHALL
 NOT appear in the page's other failure counts.
+
+#### Scenario: A refused board answers the second time
+- **WHEN** a Workday board refuses a small round and answers when asked again at its end
+- **THEN** its new jobs are added and the message does not count it
 
 #### Scenario: Workday refuses
 - **WHEN** 36 Workday boards refuse a small round and 5 Oracle boards run out of time

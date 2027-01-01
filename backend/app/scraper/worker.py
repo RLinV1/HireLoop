@@ -90,6 +90,7 @@ _TRANSIENT_REASONS = frozenset({"timeout", "connection", "incomplete"})
 
 REFUSED_PAUSE = 180.0
 REFUSED_LOOKS = 4
+SMALL_LOOKS = 2
 
 # Sentinel value placed on the results queue after all readers finish.
 _SENTINEL = object()
@@ -290,8 +291,6 @@ async def _reader(
             continue
         if fetch.given_up(schedule.ats, schedule.token):
             summary["boards_deferred"] += 1
-            if small:
-                await results.put(_deferred(schedule, "refused"))
             if refused is not None:
                 refused.append(schedule)
             continue
@@ -344,8 +343,6 @@ async def _reader(
 
         if result.reason == "refused":
             summary["boards_deferred"] += 1
-            if small:
-                await results.put(_deferred(schedule, "refused"))
             if refused is not None:
                 refused.append(schedule)
             continue
@@ -785,15 +782,22 @@ async def _read_boards(
     times at most and only within their provider's `budget_s`: Workday refuses in
     spells of minutes (`scraper/docs/workday.md`)."""
     started = {} if started is None else started
-    for look in range(1 if small else REFUSED_LOOKS):
+    looks, ahead = (SMALL_LOOKS, 0.0) if small else (REFUSED_LOOKS, REFUSED_PAUSE)
+    for look in range(looks):
         if look:
-            logger.info("%d boards refused; asking again in %.0fs", len(boards), REFUSED_PAUSE)
-            await _pause(REFUSED_PAUSE)
+            if not small:
+                logger.info("%d boards refused; asking again in %.0fs", len(boards), REFUSED_PAUSE)
+                await _pause(REFUSED_PAUSE)
             summary["boards_deferred"] -= len(boards)
         fetch.reset_refusals()
         refused: list = []
         await _read_once(boards, results, robots, summary, started, listed, refused, workers, small)
-        boards = [b for b in refused if not _spent(b.ats, started, REFUSED_PAUSE)]
+        last = look == looks - 1
+        boards = [] if last else [b for b in refused if not _spent(b.ats, started, ahead)]
+        if small:
+            for board in refused:
+                if board not in boards:
+                    await results.put(_deferred(board, "refused" if last else "out of time"))
         if not boards:
             break
 
