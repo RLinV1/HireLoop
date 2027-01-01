@@ -25,6 +25,11 @@ viewer is a signed-in applicant whose experience bank is non-empty, using the
 same `score_jobs` path as GET /jobs/recommended. A scoring failure is logged
 and swallowed: the feed still loads, just without scores.
 
+GET /jobs and GET /jobs/recommended/{id} also fill `openings` on a job that
+is one of several openings of one job on one board (queries/jobs/openings.py,
+#729): the page still pages and counts postings, and the Jobs page draws the
+group as one card.
+
 GET /jobs/{job_id}/match is that same score for one job, for the job's own
 page (2026-11-10): GET /jobs/{job_id} stays the same for everyone, cached
 and tokenless, since a Jobs page prefetches it for every card in view.
@@ -106,6 +111,7 @@ from app.queries.jobs.facets import (
 from app.queries.jobs.filters import RECENT_DAYS, YEARLY, JobFilters
 from app.queries.jobs.kept_options import kept_options
 from app.queries.jobs.listings import fetch_count, fetch_listing, fetch_listings
+from app.queries.jobs.openings import attach_openings
 from app.queries.jobs.recommendations import score_jobs
 from app.queries.jobs.search import every_season, read_search, terms_in
 from app.queries.jobs.similar import similar_jobs
@@ -280,6 +286,8 @@ async def list_jobs(
                         listing.highlights = hit.highlights
         except Exception:
             logger.exception("Scoring failed for applicant %s", account.id)
+    # Several openings of one job on one board, for one card (#729).
+    await attach_openings(db, listings, filters)
     return listings
 
 
@@ -402,12 +410,17 @@ async def recommended_jobs(
     (queries/jobs/kept.py)."""
     assert_applicant_owns(account, applicant_id)
     try:
-        return await fetch_recommended(
+        page = await fetch_recommended(
             db, account, filters=filters, min_match=min_match, limit=limit, offset=offset,
             keep=True,
         )
     except EmptyBank as exc:
         raise HTTPException(404, str(exc)) from exc
+    # Copies: the page's jobs are kept.BEST_MATCH's own, which a later
+    # request reads again, and its openings are read fresh each time (#729).
+    page = [job.model_copy() for job in page]
+    await attach_openings(db, page, filters)
+    return page
 
 
 async def preferred_filters(db: AsyncSession, applicant_id: uuid.UUID) -> JobFilters:
