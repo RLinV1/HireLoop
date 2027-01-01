@@ -540,12 +540,18 @@ A SmartRecruiters form (`/oneclick-ui/`) names no posting number, so it was trac
 when it is added and once a round. Never join on the title alone: a city posts many jobs with one title.
 A Jobright job its company's board lists moves to the employer's link and
 becomes the board's: `run_cycle(seen=...)` hands `refresh_lists` what the boards
-listed this round, since no table keeps a dropped title, and only for a company
-whose boards were all read (one unread board could hold the real posting).
+listed this round, since no table keeps a dropped title, for a company with any
+open list job, and only one whose boards were all read (one unread board could hold the real posting).
 A posting that names another town never fits (`Places.other_town`): the resolver
 knows only the state of a small town, so Roma, TX once agreed with Port Lavaca, TX.
 Stored jobs move sooner: `_writer` calls `link_employers` after each batch, on its own
-connection, so it never races a board import. Only a list read whole
+connection, so it never races a board import. It also joins every copy of one
+employer posting, found by posting number or link (a Jobright job by the rules
+above), through `merge_jobs` with no admin, whatever the titles say: Simplify
+left "December 2026 Graduates" out of one, so a submit landed on its copy while
+Jobright's stayed In Progress. Never widen it to a title match: two postings are
+two jobs. It runs its session inside the caller's transaction, so it never
+commits. Only a list read whole
 closes its own jobs; `import_feed`'s close step never touches a job with a
 source, and a board import that finds the same link clears the source.
 `JOBS_LISTS=0` turns it off. Rules and why: the module docstring.

@@ -867,8 +867,9 @@ async def run_cycle(
     """One full worker cycle.  Returns a summary dict.
 
     *seen* is filled with everything the boards of companies with an open
-    Jobright job listed, by `company_key`: `lists.refresh_lists` finds
-    employer links there, in titles the shortlist drops and no table keeps.
+    list job listed, by `company_key`: `lists.link_employers` and
+    `lists.refresh_lists` find the employer's posting there, in titles the
+    shortlist drops and no table keeps.
     A company with a board not read this round is left out: a posting there
     could fit as well.
 
@@ -935,7 +936,7 @@ async def run_cycle(
             if seen is not None:
                 wanted = {company_key(*row) for row in await conn.execute(
                     select(Job_Post.company_name, Job_Post.company_domain).where(
-                        Job_Post.source == "jobright", Job_Post.status == dto.job_post_status.published
+                        Job_Post.source.is_not(None), Job_Post.status == dto.job_post_status.published
                     ).distinct()
                 )}
                 for schedule in all_rows:
@@ -967,7 +968,7 @@ async def run_cycle(
                 await write_conn.commit()
                 summary["jobs_linked"] += linked
             except Exception:
-                logger.exception("Linking Jobright jobs to %d companies' boards failed", len(ready))
+                logger.exception("Linking list jobs to %d companies' boards failed", len(ready))
                 try:
                     await write_conn.rollback()
                 except Exception:

@@ -379,11 +379,13 @@ async def test_a_stored_jobright_job_in_doubt_keeps_its_link(database, postings)
     assert list(await _ids()) == [JR + "aaa"]
 
 
-async def test_a_link_another_job_holds_is_left_to_the_lists_step(database) -> None:
+async def test_a_jobright_job_joins_the_job_its_board_already_has(database) -> None:
     await refresh_lists(get_engine(), read=_reader(_jobright(JR + "aaa")))
     await _board(f"{GH}700001", "Software Engineer", "Globex", "new_grad")
     assert await _link(_seen(_on_board(700001))) == 0
-    assert set(await _ids()) == {JR + "aaa", f"{GH}700001"}
+    rows = await _rows()
+    assert rows[f"{GH}700001"][:2] == (None, "published")
+    assert rows[JR + "aaa"][1:3] == ("closed", "replaced")
 
 
 async def test_the_saved_copy_gets_the_link_when_two_stored_copies_fit(database) -> None:

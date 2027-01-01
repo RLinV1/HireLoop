@@ -28,9 +28,21 @@ Rules, each against a silent failure:
   applied jobs) and closes when the board drops it. The title is the board's,
   or an internship Jobright names without "intern" would lose its level. Two
   that fit, or none, keep the jobright.ai link: a wrong link is worse. So does
-  a posting put up after Jobright first had the job (`_can_be`). A link another
-  row holds stays that row's: a closed one opens again, and the Jobright row
-  closes as `replaced`.
+  a posting put up after Jobright first had the job (`_can_be`). In
+  `refresh_lists`, a link another row holds stays that row's: a closed one opens
+  again, and the Jobright row closes as `replaced`.
+- **Copies of one employer posting become one job** (`link_employers`), whatever
+  their titles: Simplify drops words such as "December 2026 Graduates", so a
+  submit was recorded on one copy while the other stayed In Progress. The
+  posting is the one with a list job's posting number or link on its company's
+  board, or a Jobright job's posting above. Every row naming it is a group. The
+  board's own row is kept, else one a user works with. Each other copy a user
+  works with, and Jobright's, is merged into it (`services/merge_jobs.py`, an
+  admin can restore it), hand-added ones too. An application started within the
+  hour waits for the next round, and a pair an admin kept apart stays apart. A
+  kept list job takes the posting's link and title when it is Jobright's, its
+  title names the job differently, or a merged copy held that link. Two
+  postings are two jobs.
 - **What its board closed stays closed.** Jobright names a job for days after;
   a listing first added before the close is left out.
 - **Jobright's own copies in one place are one job**, dated by the first
@@ -80,7 +92,7 @@ from dataclasses import replace
 from functools import partial
 
 from sqlalchemy import and_, delete, func, or_, select, update
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 from workit_scraper import lists
 from workit_scraper.shortlist import _REPOST_DAYS
 
@@ -88,6 +100,7 @@ from app.models import dto
 from app.models.job_roles import Job_Role_Tag
 from app.models.jobs import Job_Location, Job_Post
 from app.schemas.jobs import JobListing
+from app.scraper.board_copies import _apart, _number
 from app.scraper.constants import RECENT_DAYS
 from app.scraper.same_job import (
     BoardPostings,
@@ -107,6 +120,7 @@ from app.scripts.import_jobs import (
 )
 from app.services.form_copies import join_form_copies
 from app.services.location_resolver import LocationResolver
+from app.services.merge_jobs import CantMerge, merge_jobs
 from app.services.same_application import move_applications
 
 logger = logging.getLogger(__name__)
@@ -120,6 +134,7 @@ _FACTS = (
     "embedding", "status", "closes_at", "closed_reason",
 )
 _PART_TIME = re.compile(r"\bpart[- ]?time\b", re.IGNORECASE)
+_STUDENT_TITLE = re.compile(r"\b(?:intern(?:ship)?s?|co-?ops?)\b", re.IGNORECASE)
 WINDOW_SLACK_DAYS = 3
 CLOSE_FLOOR = 50
 SAME_JOB_DAYS = 30
@@ -368,37 +383,116 @@ def without_old(
     }
 
 
+def _name(url: str) -> tuple[str, str] | str:
+    return _number(url) or url
+
+
+def _open(row) -> bool:
+    return row.status == dto.job_post_status.published
+
+
+def _is_copy(row, used: set[str]) -> bool:
+    return row.company_id is None and row.merged_into is None and (
+        _open(row) or (row.apply_url in used and row.closed_reason in ("gone_from_board", "replaced"))
+    )
+
+
+def _misnamed(row, posting: Posting, places: Places) -> bool:
+    student = row.experience_level == dto.experience_level.student
+    if student and not _STUDENT_TITLE.search(posting.title):
+        return False
+    theirs, _ = places.read(posting.title, posting.location, student)
+    return not _stored(row, places)[0].same(theirs, any_level=True)
+
+
+async def _take_posting(conn: AsyncConnection, row, posting: Posting, holder) -> None:
+    if holder:
+        await conn.execute(update(_jobs).where(_jobs.c.id == holder.id).values(apply_url=f"{row.apply_url}#moving"))
+    await conn.execute(update(_jobs).where(_jobs.c.id == row.id).values(
+        apply_url=posting.apply_url, form_url=posting.form_url, title=posting.title, source=None,
+        posted_at=parse_posted_at(posting.posted_at) or row.posted_at, updated_at=func.now(),
+    ))
+    if holder:
+        await conn.execute(update(_jobs).where(_jobs.c.id == holder.id).values(apply_url=row.apply_url))
+
+
 async def link_employers(
     conn: AsyncConnection, seen: dict[str, BoardPostings], resolver: LocationResolver
 ) -> int:
     rows = (await conn.execute(
         select(_jobs.c.id, _jobs.c.apply_url, _jobs.c.company_name, _jobs.c.company_domain, _jobs.c.title,
-               _jobs.c.location_raw, _jobs.c.experience_level, _jobs.c.posted_at)
-        .where(_jobs.c.source == "jobright", _jobs.c.status == dto.job_post_status.published,
+               _jobs.c.location_raw, _jobs.c.experience_level, _jobs.c.posted_at, _jobs.c.source)
+        .where(_jobs.c.source.is_not(None), _jobs.c.status == dto.job_post_status.published,
                _jobs.c.added_by_student.is_(False))
     )).all()
-    waiting = [(row, company) for row in rows
-               if (company := company_key(row.company_name, row.company_domain)) in seen]
-    if not waiting:
+    listed = {row.id: (row, company) for row in rows
+              if (company := company_key(row.company_name, row.company_domain)) in seen}
+    if not listed:
         return 0
-    used = await _used(conn)
-    urls = set((await conn.scalars(select(_jobs.c.apply_url).where(_jobs.c.apply_url.is_not(None)))).all())
-    keys = {posting_key(url) for url in urls} - {None}
     places = Places(resolver)
-    employers = _Employers(places, seen)
-    linked = 0
-    for row, company in sorted(waiting, key=lambda pair: pair[0].apply_url not in used):
-        posting = employers.posting(company, *_stored(row, places), row.apply_url,
-                                    row.posted_at and row.posted_at.isoformat())
-        if posting is None or posting.apply_url in urls or posting_key(posting.apply_url) in keys:
-            continue
-        await conn.execute(update(_jobs).where(_jobs.c.id == row.id).values(
-            apply_url=posting.apply_url, form_url=posting.form_url, title=posting.title, source=None,
-            posted_at=parse_posted_at(posting.posted_at) or row.posted_at, updated_at=func.now(),
-        ))
-        urls.add(posting.apply_url)
-        keys |= {posting_key(posting.apply_url)} - {None}
-        linked += 1
+    employers = _Employers(places, {company: seen[company] for row, company in listed.values()
+                                    if row.source == "jobright"})
+    on_boards = {(company, _name(posting.apply_url)): posting
+                 for company in {company for _, company in listed.values()} for posting in seen[company].postings}
+    found: dict[tuple[str, str] | str, Posting] = {}
+    members: dict[tuple[str, str] | str, set] = defaultdict(set)
+    for row, company in listed.values():
+        posting = employers.posting(
+            company, *_stored(row, places), row.apply_url, row.posted_at and row.posted_at.isoformat()
+        ) if row.source == "jobright" else on_boards.get((company, _name(row.apply_url)))
+        if posting:
+            found[_name(posting.apply_url)] = posting
+            members[_name(posting.apply_url)].add(row.id)
+    if not found:
+        return 0
+
+    used = await _used(conn)
+    stored: dict[tuple[str, str] | str, list] = defaultdict(list)
+    for row in (await conn.execute(
+        select(_jobs.c.id, _jobs.c.apply_url, _jobs.c.source, _jobs.c.status, _jobs.c.closed_reason,
+               _jobs.c.added_by_student, _jobs.c.merged_into, _jobs.c.company_id, _jobs.c.title,
+               _jobs.c.location_raw, _jobs.c.experience_level, _jobs.c.posted_at)
+        .where(_jobs.c.apply_url.is_not(None)).order_by(_jobs.c.id)
+    )).all():
+        for name in {_name(row.apply_url)} | {name for name in members if row.id in members[name]}:
+            if name in found:
+                stored[name].append(row)
+    linked = joined = 0
+    async with AsyncSession(bind=conn, expire_on_commit=False) as db:
+        apart = await _apart(db)
+        for name, posting in found.items():
+            copies = [row for row in stored[name] if _is_copy(row, used)]
+            keep = min((row for row in copies if _open(row) and not row.added_by_student),
+                       key=lambda row: (row.source is not None, row.apply_url not in used, _rank(row)),
+                       default=None)
+            if keep is None:
+                continue
+            gone = {row.id for row in stored[name] if row.merged_into == keep.id}
+            for row in copies:
+                if row is keep or frozenset((keep.id, row.id)) in apart or not (
+                    row.apply_url in used or row.source == "jobright"
+                    or (keep.source and row.apply_url == posting.apply_url)
+                ):
+                    continue
+                try:
+                    await merge_jobs(db, keep.id, row.id, None)
+                except CantMerge as why:
+                    logger.info("Left %s beside %s: %s", row.apply_url, keep.apply_url, why)
+                    continue
+                gone.add(row.id)
+                joined += 1
+            if keep.source is None or any(row not in copies and not row.merged_into for row in stored[name]):
+                continue
+            holder = next((row for row in stored[name] if row.apply_url == posting.apply_url and row is not keep), None)
+            if holder:
+                if holder.id not in gone:
+                    continue
+            elif keep.source != "jobright" and not _misnamed(keep, posting, places):
+                continue
+            await _take_posting(conn, keep, posting, holder)
+            linked += 1
+    if joined:
+        logger.info("Joined %d copies of jobs their employers' boards list", joined)
     return linked
 
 
