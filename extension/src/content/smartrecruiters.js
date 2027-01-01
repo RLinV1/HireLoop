@@ -17,6 +17,8 @@
   const LIST_MS = 5000;
   const SAVE_MS = 5000;
   const DRAW_MS = 3000;
+  const UPLOAD_MS = 15000;
+  const REFUSED_MS = 1000;
 
   const SECTIONS = {
     experience: {
@@ -76,6 +78,8 @@
     fill.fire(el, "focusout", "FocusEvent");
   }
 
+  const shownValue = (el) => el.getAttribute("value") || "";
+
   const optionText = (option) => {
     const root = option.getRootNode();
     return (option.textContent.trim() || (root.host ? root.host.textContent : "")).replace(/\s+/g, " ").trim();
@@ -92,7 +96,7 @@
       return index >= 0 ? list[index] : null;
     };
     const option = await until(ctx, pick, LIST_MS);
-    if (option && fill.safeClick(option) && (await until(ctx, () => box.value, DRAW_MS))) return true;
+    if (option && fill.safeClick(option) && (await until(ctx, () => shownValue(box), DRAW_MS))) return true;
     fill.typeInto(input, "");
     leave(input);
     return false;
@@ -117,8 +121,8 @@
     leave(input);
     const [year, month] = day.split("-").map(Number);
     return Boolean(await until(ctx, () => {
-      const got = box.value ? new Date(box.value) : null;
-      return got && got.getFullYear() === year && got.getMonth() === month - 1;
+      const got = new Date(shownValue(box));
+      return got.getFullYear() === year && got.getMonth() === month - 1;
     }, DRAW_MS));
   }
 
@@ -209,7 +213,7 @@
     for (const phone of scan.allElements(doc).filter((n) => n.tagName === "SPL-PHONE-FIELD")) {
       const list = inside(phone, (n) => n.tagName === "SPL-SELECT");
       const button = list && inside(list, (n) => n.tagName === "BUTTON" && n.getAttribute("role") === "combobox");
-      if (!button || !["US", "CA"].includes(list.value)) continue;
+      if (!button || !["US", "CA"].includes(shownValue(list))) continue;
       results.handled.add(button);
       results.push({ d: desc(button, "listbox", "Country code"), key: "phone_country", status: "kept" });
     }
@@ -226,17 +230,41 @@
     results.push({ d, key: "resume", ...(await fill.fillOne(d, { key: "resume" }, facts, ctx)) });
   }
 
+  async function checkResume(doc, results, ctx = {}) {
+    const row = results.find((r) => r.key === "resume" && ["filled", "kept"].includes(r.status));
+    const box = row && one(doc, "resume-upload");
+    if (!box || halted(ctx)) return;
+    const ended = await until(ctx, () => !box.hasAttribute("disabled"), UPLOAD_MS);
+    const refused = await until(ctx, () => scan.allElements(doc).some((n) => n.tagName === "SPL-DIALOG" && n.hasAttribute("open")), REFUSED_MS);
+    if (halted(ctx)) return;
+    if (ended && !refused) return;
+    Object.assign(row, { status: "needs", value: undefined, reason: refused
+      ? "The site didn't take your resume. Close its message, delete the file in the Resume box, then attach it again"
+      : "The site is still uploading your resume. Check it before you go on" });
+    markAll([row], ctx);
+  }
+
+  function markAll(results, ctx) {
+    if (ctx.mark !== false) results.filter((r) => ["filled", "needs"].includes(r.status)).forEach((r) => fill.mark(r.d, r.status));
+  }
+
   async function fillSmartRecruiters(doc, data, facts, ctx = {}) {
     const results = [];
     results.handled = new Set();
     await files(doc, facts, ctx, results);
     countryCode(doc, facts, results);
-    for (const kind of Object.keys(SECTIONS)) {
-      if (!halted(ctx)) await fillSection(doc, kind, entriesOf(data, kind), facts, ctx, results);
-    }
-    if (ctx.mark !== false) results.filter((r) => ["filled", "needs"].includes(r.status)).forEach((r) => fill.mark(r.d, r.status));
+    markAll(results, ctx);
     return { results, handled: results.handled };
   }
 
-  return { isSmartRecruiters, fillSmartRecruiters, inPanel };
+  async function fillEntries(doc, data, facts, ctx = {}) {
+    const results = [];
+    for (const kind of Object.keys(SECTIONS)) {
+      if (!halted(ctx)) await fillSection(doc, kind, entriesOf(data, kind), facts, ctx, results);
+    }
+    markAll(results, ctx);
+    return results;
+  }
+
+  return { isSmartRecruiters, fillSmartRecruiters, fillEntries, checkResume, inPanel };
 });

@@ -7,6 +7,7 @@
 
   const PLAIN = /^(apply( now| online| today)?( (for|to) (this|the) (job|position|role|opening|opportunity)( online)?)?|apply for (job|position|this))$/i;
   const MAY_SEND = /^(i['’]m interested|start (your |my )?application)$/i;
+  const ONE_CLICK_FORM = /^https:\/\/jobs\.smartrecruiters\.com\/oneclick-ui\/company\/[^/?#]+\/publication\/[\w-]+([?#]|$)/;
   const SENDS_AT_ONCE = /^(easy|quick|1[- ]?click|one[- ]click) apply$/i;
   const APPLYING = /^apply\b(?! filters?\b| (with|via|using) (linkedin|indeed|seek|google|facebook|xing|glassdoor|ziprecruiter|handshake)\b)/i;
   const BOX_EDGE = "section, dialog, main, [role='main'], [role='dialog']";
@@ -92,6 +93,11 @@
     return url.href === here.href ? null : url.href;
   }
 
+  function opensForm(el) {
+    const to = destination(el);
+    return el.ownerDocument.location.hostname === "jobs.smartrecruiters.com" && /^i['’]m interested$/i.test(textOf(el)) && ONE_CLICK_FORM.test(to || "") ? to : null;
+  }
+
   function look(doc, fields, visible) {
     if (isForm(fields)) return null;
     const shown = Array.from(doc.querySelectorAll(CONTROLS)).filter((el) => visible(el) && !inSitePart(el));
@@ -101,7 +107,7 @@
       if (!(PLAIN.test(label) || MAY_SEND.test(label) || SENDS_AT_ONCE.test(label)) || inFilter(el)) return false;
       return !/^(mailto|tel):/i.test(el.getAttribute("href") || "");
     });
-    const links = controls.map((el) => (PLAIN.test(textOf(el)) ? destination(el) : null));
+    const links = controls.map((el) => (PLAIN.test(textOf(el)) ? destination(el) : opensForm(el)));
     const text = doc.body ? doc.body.innerText || doc.body.textContent || "" : "";
     const botCheck = !controls.length &&
       (CHECK_TITLE.test(doc.title) || CHECK_TEXT.test(text.slice(0, 3000)) || Boolean(doc.querySelector(CHECK_FRAME)));

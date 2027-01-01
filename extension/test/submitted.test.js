@@ -22,6 +22,36 @@ test("hiring systems' confirmation pages count as submitted", () => {
   for (const page of yes) assert.equal(isConfirmation(page), true, page.url + " " + page.text);
 });
 
+test("more ways a page says thank you count as submitted", () => {
+  for (const text of [
+    "Thank you for your submission",
+    "Thank you for completing your application",
+    "Thanks for taking the time to apply",
+    "Your submission has been received.",
+    "Thank you! We've got your application.",
+    "Your application is on its way!",
+    "Success! Your application is in.",
+    "You have successfully completed your application",
+    "Congratulations! Your application has now been submitted.",
+    "Your application for Software Engineer, New Grad has been submitted",
+    "Your application to Acme was sent",
+    "Before you go\nThank you for applying",
+  ]) assert.equal(isConfirmation({ url: "https://example.com/done", text }), true, text);
+});
+
+test("words about a later or earlier application are not this one going in", () => {
+  for (const text of [
+    "Once you've successfully submitted your application, we'll email you",
+    "If you've applied in the last 6 months, please wait",
+    "Once your application is complete, press Submit",
+    "After your application has been submitted you can't change it",
+    "You have applied to 3 jobs this month",
+    "Your application is in progress",
+    "Your application is incomplete",
+    "We received your resume",
+  ]) assert.equal(isConfirmation({ url: "https://example.com/apply/2", text }), false, text);
+});
+
 test("a form page, or words the page already had before Submit, don't count", () => {
   assert.equal(isConfirmation({ url: "https://job-boards.greenhouse.io/initech/jobs/123", text: "Apply for this job. Submit application" }), false);
   assert.equal(isConfirmation({ url: "https://jobs.lever.co/initech/0f1e2d/apply", text: "Please fix the errors below." }), false);
@@ -30,7 +60,7 @@ test("a form page, or words the page already had before Submit, don't count", ()
 });
 
 test("a page that already said it counts only when it says it again", () => {
-  const help = "Once you've successfully submitted your application, we'll email you. Name* Email*";
+  const help = "You've successfully submitted your application when this form closes. Name* Email*";
   assert.equal(saidCount(help), 1);
   assert.equal(isConfirmation({ url: "https://example.com/apply", text: help, before: help }), false);
   // The same help text plus a new thank-you after the press.
@@ -39,7 +69,7 @@ test("a page that already said it counts only when it says it again", () => {
 
 // The service worker's re-check of every frame after a press (frameConfirms).
 const pressed = { url: "https://jobs.example.test/apply", count: 1, top: "https://jobs.example.test/apply" };
-const helpText = "Once you've successfully submitted your application, we'll email you. Please fill in this field.";
+const helpText = "You've successfully submitted your application when this form closes. Please fill in this field.";
 
 test("frameConfirms: a Submit that failed validation is not an application", () => {
   assert.equal(frameConfirms({ url: pressed.url, text: helpText, frameId: 0 }, pressed), false);
@@ -250,6 +280,23 @@ test("service worker: a confirmation the page draws after loading is looked for 
   await send({ type: "submitAttempt", job: { company: "Initech", title: "Backend Intern" } });
   for (let s = 1; s <= 10; s++) assert.ok(waits.includes(s * 1000), `${s} s`);
   assert.ok(waits.includes(15000));
+});
+
+test("service worker: a pressed job whose page moved on without saying so shows Needs you", async () => {
+  const later = [];
+  const { fetchImpl } = recording();
+  const frames = [{ frameId: 0, result: { url: "https://jobs.example.test/next", text: "We will be in touch." } }];
+  const send = worker(fetchImpl, { setTimeout: (fn, ms) => { later.push({ fn, ms }); return 0; }, chromeExtra: { scripting: { executeScript: async () => frames } } });
+  const entry = (pressed) => ({ jobId: "00000000-0000-4000-8000-000000000101", url: "https://jobs.example.test/apply", state: "ready", ...(pressed ? { pressed } : {}) });
+  for (const [pressed, state] of [[true, "needs_you"], [false, "ready"]]) {
+    later.length = 0;
+    send.store.session.queueTabs = { 1: entry(pressed) };
+    await send({ type: "submitAttempt", job: { company: "Initech", title: "Backend Intern" } }, 1);
+    const last = later.filter((one) => one.ms <= 30000).sort((a, b) => a.ms - b.ms).at(-1);
+    last.fn();
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(send.store.session.queueTabs[1].state, state);
+  }
 });
 
 test("a resume sent with no answers to keep is still recorded with the application", async () => {

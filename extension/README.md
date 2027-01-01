@@ -436,8 +436,10 @@ Next** gets that resume, for its file and its AI answers:
   Submit for you (badge `↑`) when the tab's one form has exactly one final
   Submit (Submit, Submit Application, Apply) and no CAPTCHA, password box or
   further steps (Workday's are left to you). If the page doesn't say the
-  application went in within 20 seconds, or the form comes back, the tab
-  shows Needs you, and it is never pressed a second time.
+  application went in within 20 seconds (28 when the submit loaded a new
+  page), or the form comes back, the tab shows Needs you. The job is never
+  pressed a second time, not in a new tab or after Chrome restarts either
+  (`pressedJobs` in `chrome.storage.local`).
   **Auto Apply runs only after you allow it** (Settings > Auto Apply, off until
   then): without it the server gives the extension no job. The permission
   covers sending answers HireLoop AI wrote and, on Workday, pressing Save and
@@ -488,7 +490,9 @@ belongs to a form with text boxes, or sits beside typed boxes with no form,
 may be the Submit (with no form, boxes past the button's own `section`,
 `dialog` or `main` don't count): nothing is followed and you are not told to press it. The
 same goes for **Easy Apply**, **1-Click Apply** and **Quick Apply**, which
-can send an application at once. **I'm interested** is yours to press. No
+can send an application at once. **I'm interested** is yours to press, except
+on a SmartRecruiters posting, where it is a link that only opens the form
+(`ONE_CLICK_FORM`; City of New York, 2027-01-01). No
 link with `data-method` or to a document or archive is followed. Nothing is
 followed while another control that starts with "Apply" leads elsewhere
 ("Apply filters" and "Apply with/via/using" a named service such as LinkedIn
@@ -670,7 +674,7 @@ Routes (`backend/app/routers/site_accounts.py`):
 
 Some sites email you a code while you create an account. HireLoop can fill it
 if you turn on **Fill Verification Codes From Gmail** (the web app's Settings >
-Notifications, off by default). It needs Google sign-in
+Auto Apply, off by default; the envelope opens it while it is off). It needs Google sign-in
 with permission to read Gmail, never an app password, on a server with a
 Google client. With it off, the extension waits for no code
 and asks for none, and you enter it yourself. An emailed link is always
@@ -741,8 +745,9 @@ storage. The code box finder is `src/content/code.js`, the wait is
 - The access token lives in `chrome.storage.session` (cleared when the browser
   closes). The refresh token lives in the extension's own IndexedDB. Scripts
   injected into pages cannot read either. `chrome.storage.local` holds only
-  the server address, the web app's address, your email and the panel's
-  Settings. Chrome lets content scripts read and write it by
+  the server address, the web app's address, your email, the panel's
+  Settings and the ids of jobs whose Submit HireLoop pressed and no site
+  confirmed. Chrome lets content scripts read and write it by
   default, so the service worker locks it to the extension's own pages
   (`setAccessLevel`, `TRUSTED_CONTEXTS`) each time it starts: a page script,
   even one on a job site Auto Apply opened, can't read the address or point
@@ -897,7 +902,14 @@ storage. The code box finder is `src/content/code.js`, the wait is
   An entry missing a needed part is filled, left open and marked "needs you".
   Entries already there are not added twice, and nothing is added beside one
   HireLoop can't match. The site's own "autofill from resume" box is left
-  alone. The page hides its posting's number in a script: `postingOf` in
+  alone. Entries come after the contact boxes, which otherwise stay empty for
+  many seconds. Read a custom element's `value` attribute, never its `value`
+  property: a content script can't see the property, so every pick and date
+  counted as missed (2027-01-01). A fixture must not set such a property.
+  A refused upload leaves the file's name in the Resume box and opens the
+  site's own dialog, a moment after the box stops being `disabled`:
+  `checkResume` then says "needs you" instead of filled.
+  The page hides its posting's number in a script: `postingOf` in
   `background.js` reads it, so the panel and the tracker know the job. Checked
   on a real posting with made-up data, nothing sent (2026-12-31).
 - Oracle: Escape on a **closed** list clears the picked answer, so

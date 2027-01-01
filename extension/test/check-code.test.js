@@ -433,28 +433,25 @@ for (const [name, leave] of [
   });
 }
 
-test("with codes off, the envelope says to turn them on in HireLoop and opens that page", async (t) => {
+test("with codes off, the envelope opens that setting in HireLoop and says to turn it on", async (t) => {
   let answer = { ok: false, status: 409, error: "Off." };
   const p = await panel(t, { webUrl: "https://hire.example", codes: async () => ({ ok: true, data: "off" }), answer: () => answer });
-  assert.equal(p.$("turn-on-codes").hidden, true);
+  assert.deepEqual(p.opened, []);
   await p.press();
-  assert.equal(p.$("code-line").textContent, "Turn on Fill Verification Codes From Gmail in HireLoop, under Settings > Notifications.");
+  assert.equal(p.$("code-line").textContent, "Turn on Fill Verification Codes From Gmail in HireLoop, under Settings > Auto Apply.");
   assert.equal(p.$("message").textContent, "");
-  assert.equal(p.$("turn-on-codes").hidden, false);
-  p.$("turn-on-codes").click();
-  await tick();
-  assert.deepEqual(p.opened, ["https://hire.example/settings/notifications"]);
+  assert.deepEqual(p.opened, ["https://hire.example/settings/auto-apply"]);
   answer = { ok: true, data: { filled: false, code: null, sender: null, reason: "none" } };
   await p.press();
-  assert.equal(p.$("turn-on-codes").hidden, true, "gone once codes are on");
+  assert.equal(p.opened.length, 1, "with codes on, the envelope looks for a code");
 });
 
 test("with no safe web address the envelope only says where to turn codes on", async (t) => {
   for (const webUrl of ["", "javascript:alert(1)", "not an address"]) {
     const p = await panel(t, { webUrl, answer: () => ({ ok: false, status: 409, error: "Off." }) });
     await p.press();
-    assert.match(p.$("code-line").textContent, /Settings > Notifications/);
-    assert.equal(p.$("turn-on-codes").hidden, true, webUrl);
+    assert.match(p.$("code-line").textContent, /Settings > Auto Apply/);
+    assert.deepEqual(p.opened, [], webUrl);
   }
 });
 

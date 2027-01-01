@@ -1571,6 +1571,7 @@ async function notifySubmitted(job) {
 }
 
 const LOOK_AGAIN_MS = [...Array.from({ length: 10 }, (_, i) => (i + 1) * 1000), 15000, 25000];
+const STUCK_MS = 28000;
 
 /** Reads the tab (each frame Chrome still lets this extension in) for a
  *  confirmation, after a full-page submit took the content script away. */
@@ -1682,6 +1683,10 @@ const queue = jfhQueue.create({
     return on !== true ? "off" : all === true ? "all" : "complete";
   },
   confirmed: (url) => __jfh.submitted.confirmedUrl(url),
+  kept: {
+    get: async (key) => (await local.get(key))[key],
+    set: (value) => local.set(value),
+  },
   tabs: chrome.tabs,
   tabGroups: chrome.tabGroups,
   windows: chrome.windows,
@@ -2155,6 +2160,7 @@ async function handle(message, sender) {
       await notePending(sender.tab.id, job, message.answers, message.attached, attempt);
       // A form in a frame can move on without the tab loading again.
       for (const ms of LOOK_AGAIN_MS) setTimeout(() => checkTab(sender.tab.id).catch(() => {}), ms);
+      setTimeout(() => queue.stuck(sender.tab.id).catch(() => {}), STUCK_MS);
       return true;
     }
     case "draftGet":

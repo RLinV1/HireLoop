@@ -2,7 +2,7 @@
 
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
-const { load, sampleData, worker } = require("./helpers.js");
+const { compileFile, load, sampleData, worker } = require("./helpers.js");
 const { scan, allElements } = require("../src/content/scan.js");
 const fill = require("../src/content/fill.js");
 const smart = require("../src/content/smartrecruiters.js");
@@ -23,9 +23,15 @@ function open(edit = () => {}) {
   data.bank.entries[1].location = "Austin, TX";
   data.bank.entries[1].bullets = [{ position: 0, text: "Tutored 30 students." }];
   edit(data, dom.window);
-  const run = (extra = {}) => smart.fillSmartRecruiters(doc, data, buildFacts(data), { wait: () => new Promise((r) => setTimeout(r, 2)), getResume: async () => RESUME, ...extra });
+  const ctxOf = (extra = {}) => ({ wait: () => new Promise((r) => setTimeout(r, 2)), getResume: async () => RESUME, ...extra });
+  const run = async (extra = {}) => {
+    const facts = buildFacts(data);
+    const ctx = ctxOf(extra);
+    const first = await smart.fillSmartRecruiters(doc, data, facts, ctx);
+    return { ...first, results: [...first.results, ...(await smart.fillEntries(doc, data, facts, ctx))] };
+  };
   const deep = (name) => allElements(doc).find((el) => el.getAttribute("data-test") === name);
-  return { dom, doc, data, run, deep, log: dom.window.__log, saved: (kind) => Array.from(dom.window.__log.saved).filter((s) => s.kind === kind), W: dom.window };
+  return { dom, doc, data, run, ctx: ctxOf, deep, log: dom.window.__log, saved: (kind) => Array.from(dom.window.__log.saved).filter((s) => s.kind === kind), W: dom.window };
 }
 const of = (results, key) => results.filter((r) => r.key === key).map((r) => r.status);
 
@@ -99,7 +105,7 @@ describe("SmartRecruiters' own application form", () => {
     await p.run({ stopped: () => p.log.pressed.includes("add-experience") });
     assert.equal(p.log.saved.length, 0);
     assert.deepEqual(Array.from(p.log.pressed), ["add-experience"]);
-    assert.equal(p.deep("job-title-autocomplete").value, "");
+    assert.equal(p.deep("job-title-autocomplete").getAttribute("value"), "");
   });
 
   test("the resume goes to the Resume box, not to the site's own autofill box", async () => {
@@ -122,6 +128,32 @@ describe("SmartRecruiters' own application form", () => {
     assert.deepEqual(Array.from(p.log.resume), [RESUME.name]);
   });
 
+  test("a resume the site refuses is never called attached, though its name still shows", async () => {
+    for (const refused of [true, false]) {
+      const p = open();
+      const zone = p.doc.getElementById("resume");
+      const input = zone.shadowRoot.querySelector("input");
+      p.W.DataTransfer = class { constructor() { this.files = []; this.items = { add: (f) => this.files.push(f) }; } };
+      let held = [];
+      Object.defineProperty(input, "files", { get: () => held, set: (v) => { held = v; } });
+      input.addEventListener("change", () => {
+        p.W.__take_resume(held[0].name);
+        held = [];
+        zone.setAttribute("disabled", "");
+        setTimeout(() => {
+          zone.removeAttribute("disabled");
+          if (refused) setTimeout(() => p.doc.body.insertAdjacentHTML("beforeend", `<spl-dialog open title="Cannot upload resume."></spl-dialog>`), 13);
+        }, 40);
+      });
+      const { results } = await smart.fillSmartRecruiters(p.doc, p.data, buildFacts(p.data), p.ctx());
+      assert.deepEqual(of(results, "resume"), ["filled"]);
+      await smart.checkResume(p.doc, results, p.ctx());
+      assert.deepEqual(of(results, "resume"), [refused ? "needs" : "filled"]);
+      assert.equal(Boolean(answers.attachedNow(results).resume), !refused);
+      if (refused) assert.match(results.find((r) => r.key === "resume").reason, /didn't take your resume/);
+    }
+  });
+
   test("a country code the page already holds is kept, unless the phone is from elsewhere", async () => {
     const p = open();
     assert.deepEqual(of((await p.run()).results, "phone_country"), ["kept"]);
@@ -136,6 +168,32 @@ describe("SmartRecruiters' own application form", () => {
     assert.ok(boxes.length);
     assert.ok(boxes.every((d) => smart.inPanel(d.el)));
   });
+});
+
+test("the contact boxes are filled before the slow job and school entries", async () => {
+  const { dom, doc, W, log } = open();
+  Object.defineProperty(W.Element.prototype, "checkVisibility", { value: () => true });
+  doc.querySelector("h1").insertAdjacentHTML("afterend", `<label for="first">First name *</label><input id="first" required>`);
+  const ns = {};
+  for (const name of ["text", "scan", "matcher", "options", "profile", "submit", "fill", "workday", "smartrecruiters", "apply-link", "submitted", "answers", "question-button", "job"]) {
+    ns[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = { ...require(`../src/content/${name}.js`) };
+  }
+  ns.review = { show: () => {} };
+  const pressedWhenNamed = [];
+  doc.getElementById("first").addEventListener("input", () => pressedWhenNamed.push(...log.pressed));
+  let counts = null;
+  const answer = (m) => {
+    if (m.type === "queueFill") counts = m.counts;
+    return m.type === "bundle" ? sampleData() : m.type === "fillChoices" ? { tickAgreements: true } : null;
+  };
+  const chrome = { runtime: { sendMessage: (m, reply) => { const d = answer(m); setTimeout(() => reply && reply({ ok: true, data: d }), 0); } } };
+  compileFile("content/main.js", ["chrome", "globalThis", "window", "document", "location", "performance", "MutationObserver", "setTimeout"])(
+    chrome, { __jfh: ns, jfhAts: {} }, W, doc, dom.window.location, { now: () => 1e9 }, W.MutationObserver, (fn, ms) => setTimeout(fn, ms).unref());
+  for (let i = 0; i < 1000 && !counts; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(doc.getElementById("first").value, "Sam");
+  assert.deepEqual(pressedWhenNamed, []);
+  assert.ok(log.pressed.includes("add-experience"));
+  assert.deepEqual(of(ns.results, "experience"), ["filled", "filled"]);
 });
 
 test("a SmartRecruiters application page names its company, and its posting's address", () => {

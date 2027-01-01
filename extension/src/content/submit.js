@@ -82,6 +82,22 @@
 
   const HISTORY = /\b(never|previously|formerly|ever been|worked (for|at)|employed|(current|former|previous) employee|convict(ed|ion)?|felony|terminated|dismissed|fired|debarred|relative|related to)\b/i;
 
+  const CONDITIONS = /\bnights?\b|\bholidays?\b|\b(physical|medical) (exam|test|screen|check)|\bfingerprint|\bpolygraph|\blie detector|\bsalary\b|\bwages?\b|[$\u00a3\u20ac] ?\d|\brepay|\bnon[- ]?solicit|\bowns?\b|\bownership\b|\bintellectual property\b|\bunpaid\b|\bat[- ]will\b|\bown work\b|\bconflicts? of interest\b|\bdriver['\u2019]?s licen[cs]e/i;
+
+  const READING = "(?:read|reviewed|received|underst(?:an|oo)d|been (?:informed|given|provided|told)|(?:the|a) right|(?:carefully|fully|completely|now|also) )";
+  const STATES_I = new RegExp([
+    "\\bi (?!(?:(?:also|hereby|fully|freely|voluntarily|expressly|explicitly|further|carefully|completely|do|have) )*",
+    `(?:${READING}|agreed?|accept(?:ed)?|consent(?:ed)?|acknowledged?|confirm(?:ed)?|know|give|given|grant|allow|permit|authori[sz]e|provided?|submit(?:ted)?|shared?|entere?d?|upload(?:ed)?|sen[dt]|apply|click|check|tick|continue|proceed`,
+    "|may\\b|can (?:withdraw|revoke|object|opt|request|access|change|contact|unsubscribe|ask)|will be (?:contacted|asked|informed)|am (?:aware|giving|agreeing|consenting|accepting)|want to (?:create|agree|continue)))",
+  ].join(""), "i");
+  const STATES_YOU = new RegExp(`\\b(?:that|and|confirm|acknowledge|agree) you (?:are(?! aware)|have(?! ${READING})|hold|possess|live|reside|meet|speak|can(?! (?:withdraw|revoke|object|opt|request|access|change|contact|unsubscribe|ask)))\\b`, "i");
+  const STATES_AND = new RegExp(`\\band (?:am(?! aware)|hold|possess|reside|live|have(?! ${READING}))\\b`, "i");
+
+  function statesFact(words) {
+    const said = words.replace(/\b(i|you)['\u2019](m|re|ve|ll)\b/gi, (_, who, end) => `${who} ${{ m: "am", re: "are", ve: "have", ll: "will" }[end.toLowerCase()]}`);
+    return [CONDITIONS, STATES_I, STATES_YOU, STATES_AND].some((one) => one.test(said));
+  }
+
   const UNREADABLE = 3000;
 
   const BARE = /^\W*(yes|ok(ay)?|confirmed|(yes,? )?(i )?(have read and )?(agree|accept|consent|acknowledge|confirm|understand)( ?(\/|and|&) ?(i )?(agree|accept|consent|acknowledge|confirm|understand))?)\W*$/i;
@@ -106,7 +122,7 @@
   function termsBox(label, el) {
     const said = String(label || "").replace(/\s+/g, " ").trim().replace(READ_AND_ACCEPT, "I accept");
     const words = BARE.test(said) ? around(el) : said;
-    return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, HISTORY].some((no) => no.test(words)) && !REFUSAL.test(words.replace(RIGHTS, " "));
+    return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, HISTORY].some((no) => no.test(words)) && !statesFact(words) && !REFUSAL.test(words.replace(RIGHTS, " "));
   }
 
   const AGREES = /\b(agree|consent|accept|acknowledge)\b|\bi understand that .{0,60}\buses? (ai|artificial intelligence)\b/i;
@@ -124,7 +140,7 @@
 
   function onlyAgrees(words) {
     const rest = words.replace(RIGHTS, " ").replace(CAN_STOP, " ").replace(RELATED, " application ");
-    return AGREES.test(words) && ![FACT, HISTORY, MARKETING, SWORN, REFUSAL, OWN_AI].some((no) => no.test(rest));
+    return AGREES.test(words) && ![FACT, HISTORY, MARKETING, SWORN, REFUSAL, OWN_AI].some((no) => no.test(rest)) && !statesFact(rest);
   }
 
   /** Whether a box only agrees to something the person must accept to apply or sign up: never a fact, a refusal or marketing. */

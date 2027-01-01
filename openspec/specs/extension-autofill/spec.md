@@ -1447,6 +1447,13 @@ On a Workday step, a date asked only as "Date", "Today's Date", "Current Date", 
 - **WHEN** a Workday date is labelled "Date of Birth" or "Available start date"
 - **THEN** its boxes stay empty
 
+### Requirement: A pass code is a verification code
+HireLoop SHALL read a code an email calls a "pass code", in one word or two, and SHALL know a box with that label as a code box.
+
+#### Scenario: Oracle's identity check
+- **WHEN** a tracked company's email says "using the one-time pass code: 482913" and the person presses the envelope
+- **THEN** the code is found
+
 ### Requirement: The closest option is picked when none matches
 When no option says the saved school, degree, major, location, graduation date or "how did you hear" answer, the extension SHALL pick the closest option and mark it for the applicant to check, naming the saved answer. It SHALL leave the field when no option is alike. It SHALL NOT do this for work authorization, sponsorship, country or self-identification answers.
 
@@ -1638,7 +1645,7 @@ The address SHALL be followed only on the page's own host name and company (and 
 
 ### Requirement: Nothing is followed past a control that may send
 
-Nothing SHALL be followed when an Apply control may send: a button of a form with text boxes or beside typed boxes with no form, or a one-click or easy apply, or any other control starting with "Apply" that leads elsewhere ("Apply filters" and "Apply with/via/using" a named service aside). "I'm interested" and links with `data-method` or to a document or archive SHALL not be followed. A form the extension filled SHALL never be left.
+Nothing SHALL be followed when an Apply control may send: a form button with or beside typed boxes, a one-click or easy apply, or another control starting with "Apply" that leads elsewhere ("Apply filters" and "Apply with/via/using" a named service aside). "I'm interested" SHALL be followed only from a SmartRecruiters posting to its own form. Links with `data-method` or to a document or archive SHALL not be followed. A form the extension filled SHALL never be left.
 
 #### Scenario: A one-page form
 
@@ -1647,13 +1654,17 @@ Nothing SHALL be followed when an Apply control may send: a button of a form wit
 
 #### Scenario: A link that may send the application
 
-- **WHEN** the only Apply control reads "I'm interested"
+- **WHEN** the only Apply control reads "I'm interested" on any site but SmartRecruiters
 - **THEN** the tab is not navigated and says to press Apply
 
 #### Scenario: A button that may send at once
 
 - **WHEN** the only Apply control reads "1-Click Apply", or submits boxes that can be typed in
 - **THEN** the tab is not navigated and is not told to press it
+
+#### Scenario: A SmartRecruiters posting
+- **WHEN** a queued job's SmartRecruiters page has "I'm interested" links that all lead to its own application form
+- **THEN** the tab opens that form and fills it
 
 ### Requirement: A waiting queue tab says why
 
@@ -2366,6 +2377,18 @@ With "Tick Agreement Boxes for Me" on (the default), a fill SHALL tick a box, or
 - **WHEN** an account form has a box "I consent to creating an account." and the site does not mark it required
 - **THEN** it is ticked and marked to check
 
+#### Scenario: A fact behind "I acknowledge"
+- **WHEN** a required box says "I acknowledge that I am legally entitled to work in the United States"
+- **THEN** it is left blank, whatever the applicant saved, and Auto Apply does not submit the form
+
+#### Scenario: A box that says what the applicant is, has, holds or can do
+- **WHEN** a box or list agrees and also says "I hold a bachelor's degree" or "I can lift 50 pounds"
+- **THEN** it is left to the applicant
+
+#### Scenario: A box that sets the job's conditions
+- **WHEN** a box agrees to nights, pay, a medical exam, fingerprints, at-will employment or who owns the work
+- **THEN** it is left to the applicant
+
 ### Requirement: Texts about the application follow the saved answer
 A fill SHALL answer a question or box that only asks about texts on the application from the Text Messages answer: Yes agrees, whatever Tick Agreement Boxes for Me says; No answers No and SHALL NOT tick a box for texts. After a No, a required box, or one the site ticked, SHALL be left to the applicant. With none saved, the agreement rules above SHALL apply. A fill SHALL NOT agree to marketing or job alert texts, whatever is saved.
 
@@ -2707,7 +2730,7 @@ The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gm
 
 #### Scenario: The switch is off
 - **WHEN** the person presses the envelope with the switch off
-- **THEN** the page's address is not sent, and the panel says to turn on Fill Verification Codes From Gmail in HireLoop, with a button that opens Settings > Notifications there
+- **THEN** the page's address is not sent, Settings > Auto Apply opens in HireLoop, and the panel says to turn on Fill Verification Codes From Gmail there
 
 #### Scenario: The server does not offer codes
 - **WHEN** the server does not offer codes, is too old to say, or the setting cannot be read
@@ -2954,7 +2977,7 @@ With Replace What the Site Filled In on, the extension SHALL turn each Work Expe
 - **THEN** the panel keeps everything Workday put there
 
 ### Requirement: SmartRecruiters' experience and education entries are added and saved
-On SmartRecruiters' own application form the extension SHALL add each saved job and school as an entry, pick its list answers, and press that entry's own Save, which sends nothing. It SHALL NOT add an entry twice, nor add any beside an entry it can't match. An entry it can't complete SHALL stay open and be marked as needing the user.
+On SmartRecruiters' own application form the extension SHALL add each saved job and school as an entry, pick its list answers, and press that entry's own Save, which sends nothing. It SHALL NOT add an entry twice, nor add any beside an entry it can't match. It SHALL fill the name, email and phone before it adds entries. An entry it can't complete SHALL stay open and be marked as needing the user.
 
 #### Scenario: Two saved jobs and a school
 - **WHEN** the user presses Fill on the form with two jobs and a school saved in HireLoop
@@ -2968,12 +2991,20 @@ On SmartRecruiters' own application form the extension SHALL add each saved job 
 - **WHEN** a saved job has no start month
 - **THEN** its entry is filled, left open and marked, after the complete jobs are saved
 
+#### Scenario: Contact details come first
+- **WHEN** the user presses Fill on the form
+- **THEN** the name, email and phone are filled before the first entry is opened
+
 ### Requirement: SmartRecruiters' form gets the resume in its Resume box
-On SmartRecruiters' own application form the extension SHALL attach the resume to the Resume box, SHALL count it as attached when the box shows its name, and SHALL leave the site's own autofill upload alone.
+On SmartRecruiters' own application form the extension SHALL attach the resume to the Resume box, SHALL count it as attached when the box shows its name and the site reports no error, and SHALL leave the site's own autofill upload alone.
 
 #### Scenario: Both upload boxes on the page
 - **WHEN** the form shows an autofill upload and a Resume upload
 - **THEN** only the Resume upload gets the file
+
+#### Scenario: The site refuses the upload
+- **WHEN** the site opens its error message after the resume is attached
+- **THEN** the resume is marked as needing the user, even though its name still shows in the box
 
 ### Requirement: SmartRecruiters' application page is known as its posting
 The extension SHALL read the posting's number from SmartRecruiters' application page and SHALL use the posting's own address to look the job up and to track it. When the page names no single number, it SHALL use the page's address.
@@ -3103,9 +3134,18 @@ The panel SHALL show the job's title on an Eightfold application page, and Fill 
 - **WHEN** the applicant opens PayPal's Eightfold application for Software Engineer, iOS
 - **THEN** the panel shows that title, not "Open a job to fill it."
 
-### Requirement: A pass code is a verification code
-HireLoop SHALL read a code an email calls a "pass code", in one word or two, and SHALL know a box with that label as a code box.
+### Requirement: An unconfirmed submit is never sent twice
+After Auto Apply presses Submit, a job no page confirms within 30 seconds SHALL show Needs you with the reason `submit_unsure`, also when the submit loaded another page. The extension SHALL record the press before it presses, SHALL NOT press when it cannot, and SHALL NOT press Submit for that job again, in any tab or after Chrome restarts, until the site confirms it.
 
-#### Scenario: Oracle's identity check
-- **WHEN** a tracked company's email says "using the one-time pass code: 482913" and the person presses the envelope
-- **THEN** the code is found
+#### Scenario: A thank-you page with unknown words
+- **WHEN** Auto Apply presses Submit and the next page says only "We will be in touch"
+- **THEN** the job shows Needs you and says to look for a confirmation before submitting again
+- **AND** the next Auto Apply run does not open it
+
+#### Scenario: The job is opened again
+- **WHEN** the person opens such a job again and its form is filled
+- **THEN** HireLoop leaves Submit to the person
+
+#### Scenario: Words about another application
+- **WHEN** a page says "If you've applied in the last 6 months, please wait"
+- **THEN** it does not count as a confirmation
