@@ -8,6 +8,7 @@ import { CONTAINER, PANEL, PANEL_INSET, TYPE } from "./layout-parts";
 import { Scene } from "./scene";
 import { at } from "./scene-at";
 import { SignUpSwap } from "./sign-up-swap";
+import { Stage3D } from "./stage-3d";
 import { WaitlistButton } from "./waitlist-button";
 
 /**
@@ -103,28 +104,33 @@ export function SelfHostSection() {
               }
             />
           </div>
-          <ul className="grid gap-3">
-            {FACTS.map(([icon, title, body], i) => (
-              <li
-                key={title}
-                className="scene-lift flex gap-4 rounded-[18px] border border-[#262c3d] bg-[#141a29] p-4 hover:border-[#34405a]"
-              >
-                {/* Each fact's mark glows in turn (a `Scene` of its own). */}
-                <Scene loop={6} className="flex-none">
-                  <span
-                    className="sc sc-glow text-mint grid size-9 place-items-center rounded-xl bg-[#1d2436] [--glow:rgb(122_240_200/.25)] [--glyph-accent:var(--color-mint)]"
-                    style={at(0.4 + i * 0.9)}
-                  >
-                    {icon}
-                  </span>
-                </Scene>
-                <div>
-                  <h3 className="text-base font-semibold text-white">{title}</h3>
-                  <p className="mt-1 text-sm text-[#9aa2b5]">{body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="grid gap-4">
+            <Stage3D name="server" className="h-28 sm:h-32">
+              <ServerGlyph className="text-mint absolute inset-0 m-auto size-14 [--glyph-accent:var(--color-mint)]" />
+            </Stage3D>
+            <ul className="grid gap-3">
+              {FACTS.map(([icon, title, body], i) => (
+                <li
+                  key={title}
+                  className="scene-lift flex gap-4 rounded-[18px] border border-[#262c3d] bg-[#141a29] p-4 hover:border-[#34405a]"
+                >
+                  {/* Each fact's mark glows in turn (a `Scene` of its own). */}
+                  <Scene loop={6} className="flex-none">
+                    <span
+                      className="sc sc-glow text-mint grid size-9 place-items-center rounded-xl bg-[#1d2436] [--glow:rgb(122_240_200/.25)] [--glyph-accent:var(--color-mint)]"
+                      style={at(0.4 + i * 0.9)}
+                    >
+                      {icon}
+                    </span>
+                  </Scene>
+                  <div>
+                    <h3 className="text-base font-semibold text-white">{title}</h3>
+                    <p className="mt-1 text-sm text-[#9aa2b5]">{body}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </Arrive>
     </section>

@@ -1464,6 +1464,29 @@ html:has(.landing) {
   }
 }
 
+.stage-3d-live {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.stage-3d-live canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stage-3d-flat {
+  position: absolute;
+  inset: 0;
+  transition: opacity 300ms var(--ease-glide);
+}
+.stage-3d[data-live] .stage-3d-live {
+  opacity: 1;
+  transition: opacity 500ms var(--ease-glide);
+}
+.stage-3d[data-live] .stage-3d-flat {
+  opacity: 0;
+}
 @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
   .lean {
     transform: perspective(1400px) var(--lean, rotateX(5deg) rotateY(-13deg));
@@ -1508,6 +1531,38 @@ html:has(.landing) {
   inset: 44px;
   border-radius: 72px;
   background: var(--mk-page);
+}
+.loop-ring {
+  position: absolute;
+  inset: -48px;
+  opacity: 0;
+  pointer-events: none;
+}
+.loop-ring canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.loop-tilt {
+  position: absolute;
+  inset: 0;
+}
+.loop-stage[data-live] {
+  perspective: 1400px;
+}
+.loop-stage[data-live] .loop-ring {
+  opacity: 1;
+  transition: opacity 500ms var(--ease-glide);
+}
+.loop-stage[data-live] .loop-track {
+  opacity: 0;
+  transition: opacity 300ms var(--ease-glide) 300ms;
+}
+.loop-stage[data-live] .loop-marker {
+  opacity: 0;
+}
+.loop-stage[data-live] .loop-icon {
+  filter: drop-shadow(0 1.5px 2px rgb(15 23 42 / 0.3));
 }
 .loop-stop {
   position: absolute;
