@@ -1,6 +1,8 @@
 package io.github.rlinv1.hireloop.android
 
 import android.app.Application
+import android.app.DownloadManager
+import android.content.Context
 import android.os.SystemClock
 import android.webkit.CookieManager
 import android.webkit.WebStorage
@@ -29,6 +31,7 @@ import io.github.rlinv1.hireloop.core.SwipeSender
 import io.github.rlinv1.hireloop.core.Unreachable
 import io.github.rlinv1.hireloop.core.WebAddress
 import io.github.rlinv1.hireloop.core.WebSignIn
+import io.github.rlinv1.hireloop.core.WebSignOut
 import io.github.rlinv1.hireloop.core.autoApplySource
 import io.github.rlinv1.hireloop.core.deckSource
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +46,9 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 private val swipeSender = SwipeSender(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+
+/** Where the website's sign-out goes: not the view model's scope, which a closed screen would cancel. */
+private val webSignOuts = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 sealed interface Screen {
     data object Starting : Screen
@@ -491,6 +497,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * The website tabs' own session (from the hand-over or a password sign-in
+     * in a tab) ends at the website too, as the desktop app's does (#694):
+     * their cookies are read before [leave] clears them and sent to
+     * `POST /api/sign-out` in the background, with a 5 second limit
+     * ([WebSignOut]). A website that is off or slow changes nothing here:
+     * Sign out has already finished. Downloads still waiting in the phone's
+     * DownloadManager carry the same cookies (`WebScreen.download`), so they
+     * are removed; a finished download is kept.
+     */
+    private fun endWebsiteSession() {
+        val web = _webAddress.value
+        val cookie = web?.let {
+            try {
+                CookieManager.getInstance().getCookie(it)
+            } catch (_: Exception) {
+                // No WebView on this phone: there are no website cookies.
+                null
+            }
+        }
+        if (web != null && !cookie.isNullOrBlank()) webSignOuts.launch { WebSignOut.send(web, cookie) }
+        removePendingDownloads()
+    }
+
+    /** The app's own downloads not yet finished: DownloadManager lists only this app's. */
+    private fun removePendingDownloads() {
+        try {
+            val downloads = getApplication<Application>().getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
+            val waiting = DownloadManager.Query().setFilterByStatus(
+                DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING or DownloadManager.STATUS_PAUSED,
+            )
+            val ids = downloads.query(waiting)?.use { rows ->
+                val column = rows.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
+                buildList { while (rows.moveToNext()) add(rows.getLong(column)) }
+            }.orEmpty()
+            if (ids.isNotEmpty()) downloads.remove(*ids.toLongArray())
+        } catch (_: Exception) {
+            // A phone with no download service has nothing waiting.
+        }
+    }
+
     /** Signed out here: the HireLoop tab's website session goes too. */
     private fun leave() {
         clientStore?.retire()
@@ -509,6 +556,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         filterReads++
         _filterOptions.value = FilterOptions()
         logos.clear()
+        endWebsiteSession()
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()
