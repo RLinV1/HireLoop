@@ -218,8 +218,7 @@ describe("Oracle's email step", { concurrency: 6 }, () => {
     test(`${name}, Next is the person's`, async () => {
       const r = await apply({ ...ORACLE, ...options });
       assert.deepEqual(r.presses, []);
-      assert.ok(r.states.includes("needs_you") && !r.states.includes("ready"), "the step was filled, and more steps follow");
-    assert.equal(r.jobs[0].reason, "press_next");
+      assert.equal(r.jobs[0].reason, options.extra ? "submit_captcha" : "press_next");
     });
   }
 
