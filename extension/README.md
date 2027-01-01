@@ -903,6 +903,9 @@ storage. The code box finder is `src/content/code.js`, the wait is
   many seconds. Read a custom element's `value` attribute, never its `value`
   property: a content script can't see the property, so every pick and date
   counted as missed (2027-01-01). A fixture must not set such a property.
+  A refused upload leaves the file's name in the Resume box and opens the
+  site's own dialog, a moment after the box stops being `disabled`:
+  `checkResume` then says "needs you" instead of filled.
   The page hides its posting's number in a script: `postingOf` in
   `background.js` reads it, so the panel and the tracker know the job. Checked
   on a real posting with made-up data, nothing sent (2026-12-31).

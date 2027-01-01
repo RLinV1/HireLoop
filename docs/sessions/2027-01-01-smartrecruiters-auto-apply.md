@@ -13,6 +13,7 @@ Raymond reported that Auto Apply, and then Fill by hand, did nothing on a City o
 - "I'm interested" is followed only from `jobs.smartrecruiters.com` to its own `/oneclick-ui/` form. The general rule stays.
 - Contact boxes first, entries after.
 - Picks and dates are read from the `value` attribute.
+- The resume is checked again after the entries: a refused upload leaves the file's name in the box, and only the site's dialog tells. That dialog opens about 13 ms after the upload ends, so the check waits up to a second for it. An upload still going after 15 seconds is marked too.
 
 ## Checked
 
@@ -20,5 +21,6 @@ On the real form in the built-in browser with made-up data: contact boxes, two j
 
 ## Left
 
+- After a refused upload, if the person closes the site's message but leaves the file there, a second Fill sees its name and calls it kept.
 - City is typed but not picked from its list, and is marked to check. It is optional on this form.
 - The steps after Next are not tried. Submit for me never presses Next, so the person finishes these forms.

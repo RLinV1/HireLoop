@@ -23,14 +23,15 @@ function open(edit = () => {}) {
   data.bank.entries[1].location = "Austin, TX";
   data.bank.entries[1].bullets = [{ position: 0, text: "Tutored 30 students." }];
   edit(data, dom.window);
+  const ctxOf = (extra = {}) => ({ wait: () => new Promise((r) => setTimeout(r, 2)), getResume: async () => RESUME, ...extra });
   const run = async (extra = {}) => {
     const facts = buildFacts(data);
-    const ctx = { wait: () => new Promise((r) => setTimeout(r, 2)), getResume: async () => RESUME, ...extra };
+    const ctx = ctxOf(extra);
     const first = await smart.fillSmartRecruiters(doc, data, facts, ctx);
     return { ...first, results: [...first.results, ...(await smart.fillEntries(doc, data, facts, ctx))] };
   };
   const deep = (name) => allElements(doc).find((el) => el.getAttribute("data-test") === name);
-  return { dom, doc, data, run, deep, log: dom.window.__log, saved: (kind) => Array.from(dom.window.__log.saved).filter((s) => s.kind === kind), W: dom.window };
+  return { dom, doc, data, run, ctx: ctxOf, deep, log: dom.window.__log, saved: (kind) => Array.from(dom.window.__log.saved).filter((s) => s.kind === kind), W: dom.window };
 }
 const of = (results, key) => results.filter((r) => r.key === key).map((r) => r.status);
 
@@ -125,6 +126,32 @@ describe("SmartRecruiters' own application form", () => {
     assert.equal(answers.attachedNow(results).resume, true);
     assert.deepEqual(of((await p.run()).results, "resume"), ["kept"]);
     assert.deepEqual(Array.from(p.log.resume), [RESUME.name]);
+  });
+
+  test("a resume the site refuses is never called attached, though its name still shows", async () => {
+    for (const refused of [true, false]) {
+      const p = open();
+      const zone = p.doc.getElementById("resume");
+      const input = zone.shadowRoot.querySelector("input");
+      p.W.DataTransfer = class { constructor() { this.files = []; this.items = { add: (f) => this.files.push(f) }; } };
+      let held = [];
+      Object.defineProperty(input, "files", { get: () => held, set: (v) => { held = v; } });
+      input.addEventListener("change", () => {
+        p.W.__take_resume(held[0].name);
+        held = [];
+        zone.setAttribute("disabled", "");
+        setTimeout(() => {
+          zone.removeAttribute("disabled");
+          if (refused) setTimeout(() => p.doc.body.insertAdjacentHTML("beforeend", `<spl-dialog open title="Cannot upload resume."></spl-dialog>`), 13);
+        }, 40);
+      });
+      const { results } = await smart.fillSmartRecruiters(p.doc, p.data, buildFacts(p.data), p.ctx());
+      assert.deepEqual(of(results, "resume"), ["filled"]);
+      await smart.checkResume(p.doc, results, p.ctx());
+      assert.deepEqual(of(results, "resume"), [refused ? "needs" : "filled"]);
+      assert.equal(Boolean(answers.attachedNow(results).resume), !refused);
+      if (refused) assert.match(results.find((r) => r.key === "resume").reason, /didn't take your resume/);
+    }
   });
 
   test("a country code the page already holds is kept, unless the phone is from elsewhere", async () => {

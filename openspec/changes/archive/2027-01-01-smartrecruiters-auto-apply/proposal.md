@@ -10,6 +10,7 @@ Raymond ran Auto Apply on a City of New York posting and the form stayed empty; 
 
 - On `jobs.smartrecruiters.com`, an "I'm interested" link to SmartRecruiters' own application form is followed like a plain Apply link. It only opens the form. Everywhere else the wording is still left to the user.
 - The contact boxes are filled before the job and school entries.
+- A resume the site refuses is marked as needing the user. The site keeps its name in the box after a failed upload, so HireLoop called it filled.
 - Picks, dates and the country code are read from the element's `value` attribute, which the site keeps in step.
 
 ## Impact

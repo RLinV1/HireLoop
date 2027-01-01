@@ -41,3 +41,14 @@ On SmartRecruiters' own application form the extension SHALL add each saved job 
 #### Scenario: Contact details come first
 - **WHEN** the user presses Fill on the form
 - **THEN** the name, email and phone are filled before the first entry is opened
+
+### Requirement: SmartRecruiters' form gets the resume in its Resume box
+On SmartRecruiters' own application form the extension SHALL attach the resume to the Resume box, SHALL count it as attached when the box shows its name and the site reports no error, and SHALL leave the site's own autofill upload alone.
+
+#### Scenario: Both upload boxes on the page
+- **WHEN** the form shows an autofill upload and a Resume upload
+- **THEN** only the Resume upload gets the file
+
+#### Scenario: The site refuses the upload
+- **WHEN** the site opens its error message after the resume is attached
+- **THEN** the resume is marked as needing the user, even though its name still shows in the box
