@@ -678,7 +678,7 @@ export const SITE_QUESTIONS: {
       {
         key: "workday_never_worked_here",
         question: "Have you worked here before?",
-        note: "Pick No and HireLoop answers No for you, except for a company in your experience.",
+        note: "Pick No and HireLoop answers No for you, except for a company in your experience. It also answers No to \"Have you applied here before?\" when your tracker has no application there.",
         unset: null,
         labels: { yes: "No", no: "Ask Me Each Time" },
       },
