@@ -18,9 +18,9 @@ HireLoop SHALL read a user's Gmail only after the user turns on suggested stage 
 - **THEN** HireLoop reads Gmail for codes only and suggests no stage change
 
 #### Scenario: The live site
-- **WHEN** a user of the live site opens Settings > Notifications
+- **WHEN** a user of the live site opens Settings > Auto Apply
 - **THEN** Fill Verification Codes From Gmail is offered, off, when the server has a Google client
-- **AND** Suggest Stage Changes From Gmail is not offered
+- **AND** Suggest Stage Changes From Gmail is not offered in Notifications
 
 ### Requirement: An email suggests a stage change and never makes one
 For an email that matches exactly one application, HireLoop SHALL suggest Rejected when it says the application was turned down, and Applied when it confirms an application not yet marked as applied. The stage SHALL change only when the user accepts. Each email SHALL be suggested at most once.
@@ -209,7 +209,7 @@ Fill Verification Codes From Gmail SHALL show a Connect button, which opens Sett
 - **THEN** codes stay on
 
 ### Requirement: Gmail is connected in Integrations
-Settings > Integrations SHALL hold the Gmail connection, first in its list, and SHALL say what Gmail is used for. On the live site that is verification codes only. Settings > Notifications SHALL hold the switches in this order: Fill Verification Codes From Gmail, Follow-Up Suggestions, Application Submitted, New Matches, Needs Your Input, Errors.
+Settings > Integrations SHALL hold the Gmail connection, first in its list, and SHALL say what Gmail is used for. On the live site that is verification codes only. Settings > Notifications SHALL hold the switches in this order: Follow-Up Suggestions, Application Submitted, New Matches, Needs Your Input, Errors. Settings > Auto Apply SHALL hold Fill Verification Codes From Gmail, and Notifications SHALL link to it.
 
 #### Scenario: The live site
 - **WHEN** a person on the live site opens Settings > Integrations
@@ -220,5 +220,5 @@ Settings > Integrations SHALL hold the Gmail connection, first in its list, and 
 - **THEN** Integrations shows one Gmail row with Allow Verification Codes, not a second connection
 
 #### Scenario: Gmail is disconnected
-- **WHEN** a person disconnects Gmail in Integrations and opens Notifications
+- **WHEN** a person disconnects Gmail in Integrations and opens Settings > Auto Apply
 - **THEN** the verification codes row asks them to connect Gmail in Integrations

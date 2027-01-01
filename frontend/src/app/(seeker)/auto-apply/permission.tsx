@@ -95,7 +95,7 @@ export function AutoApplyPermission({ children }: { children: ReactNode }) {
             </p>
             <p>
               Some sites email you a code. For those, also turn on{" "}
-              <TextLink href="/settings/notifications" onClick={() => finish(false)}>
+              <TextLink href="/settings/auto-apply" onClick={() => finish(false)}>
                 Fill Verification Codes From Gmail
               </TextLink>
               . Without it, those jobs wait for you.

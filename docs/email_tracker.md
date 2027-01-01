@@ -157,7 +157,7 @@ The Inbox stays hidden (`INBOX_LIVE`).
 ## Verification codes
 
 `services/gmail_codes.py`, behind **Fill Verification Codes From Gmail**
-(Settings > Notifications, `gmail_connections.read_codes`), off by default. It
+(Settings > Auto Apply, `gmail_connections.read_codes`), off by default. It
 has the same limits as above: `gmail.readonly` through Google sign-in, never an app
 password. The live site offers it (Raymond's call, 2026-12-28) but not Suggest
 Stage Changes. Until Google verifies the app, each person there sees Google's
