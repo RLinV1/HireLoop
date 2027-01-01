@@ -12,7 +12,13 @@ from sqlalchemy import text
 from app.db import get_engine
 from app.deps import get_signed_in_applicant_id
 from app.main import app
-from app.queries.jobs.openings import MAX_LISTED, Row, group_openings, number_of, opening_key
+from app.queries.jobs.openings import (
+    MAX_LISTED,
+    Row,
+    group_openings,
+    number_of,
+    opening_key,
+)
 from app.schemas.jobs import JobListing
 from app.scripts.import_jobs import import_feed
 
