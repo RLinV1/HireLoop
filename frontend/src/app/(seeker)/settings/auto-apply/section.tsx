@@ -5,21 +5,8 @@ import { TextLink } from "@/components/ui/text-link";
 import { getAutoApplySettings } from "@/lib/auto-apply-settings-actions";
 
 import { AutoApplyPermission } from "../../auto-apply/permission";
-import { AllowSwitch } from "./allow-switch";
+import { AllowButton } from "./allow-button";
 import { SettingSwitch } from "./setting-switch";
-
-const ROWS = [
-  {
-    name: "enabled",
-    title: "Auto Apply",
-    line: "HireLoop does each queued job for you: it creates the account, signs in, fills every step and answers written questions. CAPTCHAs and questions it can't answer wait for you.",
-  },
-  {
-    name: "submit_for_me",
-    title: "Submit for Me",
-    line: "Auto Apply also presses Submit, without you reading the application first. Turn this off to press Submit yourself. You can't take an application back once it is sent.",
-  },
-] as const;
 
 /**
  * Settings > Auto Apply: the student's permission for Auto Apply to run, off
@@ -33,50 +20,46 @@ export async function AutoApplySection() {
   const settings = await getAutoApplySettings();
   return (
     <Card as="section" aria-labelledby="auto-apply-settings" className="flex flex-col gap-4">
-      <SectionHeading as="h3" id="auto-apply-settings">
-        Auto Apply
-      </SectionHeading>
-      <p className="text-body text-ink-meta">
-        How HireLoop finishes the jobs in your queue. Some sites email you a code: turn on{" "}
-        <TextLink href="/settings/notifications">Fill Verification Codes From Gmail</TextLink> for
-        those.
-      </p>
+      <div className="flex items-center gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <SectionHeading as="h3" id="auto-apply-settings">
+            Auto Apply
+          </SectionHeading>
+          <p className="text-note text-ink-meta">
+            HireLoop creates the account, signs in, fills every step and answers written questions
+            for each job in your queue. CAPTCHAs and questions it can&apos;t answer wait for you. If
+            a site emails you a code, it needs{" "}
+            <TextLink href="/settings/notifications">Fill Verification Codes From Gmail</TextLink>.
+          </p>
+        </div>
+        {settings && (
+          <AutoApplyPermission>
+            <AllowButton key={String(settings.enabled)} initial={settings.enabled} />
+          </AutoApplyPermission>
+        )}
+      </div>
       {settings == null ? (
         <LoadFailed title="Your Auto Apply Settings Aren't Loading Right Now" compact>
           We couldn&apos;t reach your settings. Try again in a few minutes.
         </LoadFailed>
       ) : (
-        <ul className="divide-border-subtle flex flex-col divide-y">
-          {ROWS.map(({ name, title, line }) => (
-            <li key={name} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-              <div className="min-w-0 flex-1">
-                <p id={`${name}-label`} className="text-label text-ink font-semibold">
-                  {title}
-                </p>
-                <p id={`${name}-line`} className="text-note text-ink-meta">
-                  {line}
-                </p>
-              </div>
-              {name === "enabled" ? (
-                <AutoApplyPermission>
-                  <AllowSwitch
-                    key={String(settings.enabled)}
-                    initial={settings.enabled}
-                    labelledBy={`${name}-label`}
-                    describedBy={`${name}-line`}
-                  />
-                </AutoApplyPermission>
-              ) : (
-                <SettingSwitch
-                  initial={settings[name]}
-                  name={name}
-                  labelledBy={`${name}-label`}
-                  describedBy={`${name}-line`}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="border-border-subtle flex items-center gap-4 border-t pt-4">
+          <div className="min-w-0 flex-1">
+            <p id="submit_for_me-label" className="text-label text-ink font-semibold">
+              Submit for Me
+            </p>
+            <p id="submit_for_me-line" className="text-note text-ink-meta">
+              Auto Apply also presses Submit, without you reading the application first. Turn this
+              off to press Submit yourself. You can&apos;t take an application back once it is sent.
+            </p>
+          </div>
+          <SettingSwitch
+            initial={settings.submit_for_me}
+            name="submit_for_me"
+            labelledBy="submit_for_me-label"
+            describedBy="submit_for_me-line"
+          />
+        </div>
       )}
     </Card>
   );

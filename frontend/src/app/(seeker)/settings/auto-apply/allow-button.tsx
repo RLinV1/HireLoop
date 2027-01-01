@@ -3,20 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { Switch } from "@/components/shadcn/switch";
+import { Button } from "@/components/ui/button";
 import { saveAutoApplySetting } from "@/lib/auto-apply-settings-actions";
 
 import { useAskAutoApply } from "../../auto-apply/permission";
 
-export function AllowSwitch({
-  initial,
-  labelledBy,
-  describedBy,
-}: {
-  initial: boolean;
-  labelledBy: string;
-  describedBy: string;
-}) {
+export function AllowButton({ initial }: { initial: boolean }) {
   const ask = useAskAutoApply();
   const router = useRouter();
   const [on, setOn] = useState(initial);
@@ -42,13 +34,15 @@ export function AllowSwitch({
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Switch
-        checked={on}
+      <Button
+        variant={on ? "secondary" : "default"}
+        size="sm"
         disabled={pending}
-        onCheckedChange={change}
-        aria-labelledby={labelledBy}
-        aria-describedby={describedBy}
-      />
+        onClick={() => change(!on)}
+        aria-label={on ? "Disable Auto Apply" : "Enable Auto Apply"}
+      >
+        {on ? "Disable" : "Enable"}
+      </Button>
       {error && (
         <p role="alert" className="text-note text-danger">
           {error}
