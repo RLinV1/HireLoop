@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AtsScorePanel } from "@/components/ats-score/ats-score-panel";
 import { cn } from "@/lib/cn";
 import { hasConnections } from "@/lib/connections";
+import { getCurrentAccount } from "@/lib/session";
 
 import { getApplication } from "../../auto-apply/applications";
 import { SEEKER_GUTTER } from "../../gutter";
@@ -47,7 +48,10 @@ export async function JobPage({
   listed?: boolean;
   fromList?: FromList;
 }) {
-  const view = await loadJobView(jobId, { fromList });
+  const [view, account] = await Promise.all([
+    loadJobView(jobId, { fromList }),
+    getCurrentAccount(),
+  ]);
   const { job, error } = view;
 
   if (error != null) {
@@ -94,7 +98,14 @@ export async function JobPage({
           header={
             <JobViewHeader
               job={job}
-              actions={<JobCardActions view={view} job={job} notInterested />}
+              actions={
+                <JobCardActions
+                  view={view}
+                  job={job}
+                  notInterested
+                  admin={account?.is_admin === true}
+                />
+              }
               titleAs={listed ? "h2" : "h1"}
               match={view.match}
               companyKey={view.company?.key}

@@ -45,7 +45,8 @@ Settings (environment): JOBS_REFRESH_HOURS (default 3, the quiet-board
 stagger's slot; 0 runs one round, then idles until stopped), JOBS_REFRESH_FULL_FIRST (default off:
 "1" makes the first round a --full read), JOBS_KEYWORDS_PER_ROUND (default
 100; 0 skips keywords), JOBS_OLLAMA_URL, JOBS_OLLAMA_MODEL. With
-JOBS_LISTS (default on; "0" skips the Simplify, SpeedyApply, coawp, CareerKernel and Jobright lists). With
+JOBS_LISTS (default on; "0" skips the Simplify, SpeedyApply, coawp, CareerKernel and Jobright lists),
+JOBS_CLOSED_CHECK (default on; "0" never asks a job's own page whether it closed). With
 JOBS_OLLAMA_MODEL unset, the model picked in Settings > AI Models
 (`ai_settings`) is used, then qwen3.5:4b.
 Keywords run only while Local AI is turned on in Settings > AI Models
@@ -68,6 +69,7 @@ from workit_scout.settings import Endpoint
 from app.db import get_engine
 from app.scraper import board_copies
 from app.scraper.descriptions import describe_lists
+from app.scraper.gone_links import close_gone_links
 from app.scraper.lists import refresh_lists
 from app.scraper.logo_backfill import backfill_logos
 from app.scraper.snapshot import add_missing, seed, snapshot_on, sweep
@@ -147,6 +149,10 @@ async def local_on(conn) -> bool:
         await conn.rollback()
 
 
+def closed_check_on() -> bool:
+    return os.environ.get("JOBS_CLOSED_CHECK", "").strip().lower() not in {"0", "off", "false", "no"}
+
+
 def lists_on() -> bool:
     return os.environ.get("JOBS_LISTS", "").strip().lower() not in {"0", "off", "false", "no"}
 
@@ -192,6 +198,11 @@ async def one_round(*, full: bool, keywords_limit: int, lists: bool = True) -> d
                 summary["list_details"] = await describe_lists(engine)
             except Exception:
                 logger.exception("Reading the public lists' job pages failed")
+        if closed_check_on() and not summary.get("lease_held"):
+            try:
+                summary["gone_links"] = await close_gone_links(engine)
+            except Exception:
+                logger.exception("Checking jobs for closed postings failed")
         if not summary.get("lease_held"):
             # Seeded snapshot jobs no board read has found again close here.
             try:

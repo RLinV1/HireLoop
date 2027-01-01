@@ -27,6 +27,7 @@ import { SaveJobButton } from "../save-job-button";
 import { factText, toPosting } from "../to-posting";
 import { ApplySplitButton } from "../apply-split-button";
 import { JobMoreMenu } from "../job-more-menu";
+import { CloseJobButton } from "../close-job";
 import { ReportJobButton } from "../report-button";
 import { ApplyButton } from "../apply-button";
 import { JobDescription } from "./description";
@@ -230,10 +231,12 @@ export function JobCardActions({
   view,
   job,
   notInterested = false,
+  admin = false,
 }: {
   view: JobView;
   job: JobListing;
   notInterested?: boolean;
+  admin?: boolean;
 }) {
   return (
     <div className="flex items-center gap-4">
@@ -243,6 +246,7 @@ export function JobCardActions({
       {view.applied != null && (
         <ReportJobButton jobId={job.id} title={job.title} company={job.company} />
       )}
+      {admin && <CloseJobButton job={{ id: job.id, title: job.title, company: job.company }} />}
       <JobMoreMenu
         jobId={job.id}
         title={job.title}

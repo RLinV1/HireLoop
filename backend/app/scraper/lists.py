@@ -456,6 +456,8 @@ async def refresh_lists(
         employers = _Employers(places, seen or {})
         used = await _used(conn)
         merged = set((await conn.scalars(select(_jobs.c.apply_url).where(_jobs.c.merged_into.is_not(None)))).all())
+        shut = {row.apply_url for row in rows if row.status == dto.job_post_status.closed
+                and row.closed_reason in ("link_gone", "closed_by_admin")}
         now = dt.datetime.now(dt.UTC)
 
         def has(url: str) -> bool:
@@ -487,9 +489,12 @@ async def refresh_lists(
                     if link not in used and link not in takes.values() and places.surely_agree(location, place):
                         takes[url] = link
             elif job.source != "jobright":
-                kept[url] = job
+                if url not in shut:
+                    kept[url] = job
                 on_direct.add(company, title, location, url, (url, location), early=early)
                 direct_keys.add(posting_key(url) or (url, ""))
+            elif url in shut:
+                replaced.add(url)
             elif posting := employers.posting(company, title, location, url, job.posted_at):
                 replaced.add(url)
                 link = posting.apply_url

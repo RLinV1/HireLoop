@@ -302,6 +302,22 @@ a Workday posting that was already older than the window at the board's last rea
 (or has no date) is not closed as gone. A board that fails to
 load keeps its postings as they were.
 
+**Then each job's own page is asked** (`backend/app/scraper/gone_links.py`,
+`scraper/workit_scraper/gone.py`). A public list can name a job for weeks after it
+closes, and a board that stops answering closes nothing. Each round opens up to 1,500
+jobs' links, tracked ones first and the lists' jobs before the boards', at most 150 on one
+site. Only "not found" (404 or 410) or Greenhouse's and Workable's marked error page closes
+a job (reason `link_gone`). It is asked about again, and opens when its page is back. Lists
+cannot reopen it; a board read can. Dover answers 200 for a closed job, so its jobs are
+looked up in its sitemap of open jobs (on 2027-01-01, 3 of SpeedyApply's 28 Dover jobs were
+missing from it). A site that calls more than half of four or more jobs closed is not
+believed that round. Jobright's and Workday's pages are never asked, and a site that answers
+200 for a closed job goes unnoticed. `JOBS_CLOSED_CHECK=0` turns it off.
+
+**An admin can close a job** from its page, the Tracker or a report (reason
+`closed_by_admin`, `backend/app/services/close_jobs.py`). No import opens it again; only
+the Undo in the message does.
+
 ### Logos
 
 A company's logo is read once per board from its own page (in the stack, by the

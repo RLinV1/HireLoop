@@ -156,7 +156,7 @@ class Job_Post(BaseModel):
         ),
         CheckConstraint(
             "closed_reason IS NULL OR closed_reason IN"
-            " ('gone_from_board','board_gone','filtered_out','replaced','unknown')",
+            " ('gone_from_board','board_gone','filtered_out','replaced','unknown','link_gone','closed_by_admin')",
             name="job_postings_closed_reason"
         ),
         CheckConstraint(

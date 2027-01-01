@@ -11,12 +11,15 @@ from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.duplicates import (
     DuplicateOption,
     DuplicatesPage,
+    JobIds,
     JobReport,
+    JobsClosed,
     JobsMerge,
     JobsMerged,
     Shown,
 )
 from app.services import duplicate_reports as reports
+from app.services.close_jobs import close_jobs, reopen_jobs
 from app.services.daily_caps import Capped, take_daily
 from app.services.merge_jobs import CantMerge, merge_jobs, restore_job
 
@@ -121,3 +124,27 @@ async def post_restore(
         raise HTTPException(status.HTTP_409_CONFLICT, "That job was already restored. Load the page again.")
     await db.commit()
     logger.info("Admin %s restored merge %s", admin.id, merge_id)
+
+
+@router.post("/admin/jobs/close", response_model=JobsClosed)
+async def post_close(
+    body: JobIds,
+    admin: AuthenticatedAccount = Depends(get_admin),
+    db: AsyncSession = Depends(get_session),
+) -> JobsClosed:
+    closed = await close_jobs(db, body.job_ids)
+    await db.commit()
+    logger.info("Admin %s closed jobs %s", admin.id, closed)
+    return JobsClosed(closed=closed)
+
+
+@router.post("/admin/jobs/reopen", status_code=status.HTTP_204_NO_CONTENT)
+async def post_reopen(
+    body: JobIds,
+    admin: AuthenticatedAccount = Depends(get_admin),
+    db: AsyncSession = Depends(get_session),
+) -> None:
+    if not await reopen_jobs(db, body.job_ids):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That job is already open. Load the page again.")
+    await db.commit()
+    logger.info("Admin %s reopened jobs %s", admin.id, body.job_ids)

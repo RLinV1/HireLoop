@@ -81,6 +81,16 @@ class MergeEntry(BaseModel):
     created_at: datetime.datetime
 
 
+class JobIds(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+
+
+class JobsClosed(BaseModel):
+    closed: list[uuid.UUID]
+
+
 class DuplicatesPage(BaseModel):
     reports: list[ReportEntry]
     merges: list[MergeEntry]

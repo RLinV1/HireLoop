@@ -9,7 +9,7 @@ import { OPTION_ROW, Radio } from "@/components/ui/radio-row";
 import { useToast } from "@/components/ui/toast";
 import { adminHref } from "@/lib/admin-accounts";
 import { API_UNREACHABLE } from "@/lib/api-answer";
-import { dismissReport, mergeJobs, restoreJob } from "@/lib/duplicate-actions";
+import { closeJobs, dismissReport, mergeJobs, restoreJob } from "@/lib/duplicate-actions";
 import {
   DUPLICATES_SHOWN,
   firstToKeep,
@@ -164,6 +164,15 @@ function Report({ report }: { report: ReportEntry }) {
           >
             {duplicate ? "Not Duplicates" : "Mark as Reviewed"}
           </Button>
+          {!duplicate && report.jobs[0]?.open && (
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => act(() => closeJobs([report.jobs[0].id]), "Job closed for everyone.")}
+            >
+              Close Job
+            </Button>
+          )}
           {duplicate && (
             <Button
               key="keep"

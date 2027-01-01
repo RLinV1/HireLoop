@@ -14,7 +14,7 @@ import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { hasConnections } from "@/lib/connections";
 import { getInterviewPrep } from "@/lib/interview-prep-actions";
-import { getApplicantSession } from "@/lib/session";
+import { getApplicantSession, getCurrentAccount } from "@/lib/session";
 
 import { hasApplied } from "../../applied";
 import { getApplication } from "../../auto-apply/applications";
@@ -22,6 +22,7 @@ import { BackLink } from "../../back-link";
 import { SEEKER_GUTTER } from "../../gutter";
 import { INBOX_LIVE } from "../../inbox/live";
 import { JobActionBar } from "../../jobs/[jobId]/action-bar";
+import { CloseJobButton } from "../../jobs/close-job";
 import {
   JOB_PAGE_WIDTH,
   JobViewActions,
@@ -152,16 +153,19 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
       appliedAt: row.appliedOn,
     };
   });
-  const [{ applications, error }, view, emails, answers, connections, company] = await Promise.all([
-    tracker,
-    // About the Role alone on its tab, so no Key Requirements read.
-    loadJobView(jobId, { descriptionOnly: true, application: known }),
-    // No emails are read while the Inbox is archived (KAN-428).
-    INBOX_LIVE ? getJobEmails(jobId) : null,
-    getSentAnswers(jobId),
-    getConnections(jobId),
-    getCompany(jobId),
-  ]);
+  const [{ applications, error }, view, emails, answers, connections, company, account] =
+    await Promise.all([
+      tracker,
+      // About the Role alone on its tab, so no Key Requirements read.
+      loadJobView(jobId, { descriptionOnly: true, application: known }),
+      // No emails are read while the Inbox is archived (KAN-428).
+      INBOX_LIVE ? getJobEmails(jobId) : null,
+      getSentAnswers(jobId),
+      getConnections(jobId),
+      getCompany(jobId),
+      getCurrentAccount(),
+    ]);
+  const admin = account?.is_admin === true;
   const { job } = view;
 
   if (applications == null) {
@@ -221,7 +225,13 @@ export default async function ApplicationPage({ params }: PageProps<"/applicatio
           header={
             <JobViewHeader
               job={job}
-              actions={actionable ? <JobCardActions view={view} job={job} /> : undefined}
+              actions={
+                actionable ? (
+                  <JobCardActions view={view} job={job} admin={admin} />
+                ) : admin ? (
+                  <CloseJobButton job={{ id: job.id, title: job.title, company: job.company }} />
+                ) : undefined
+              }
               match={view.match}
               companyKey={company?.key}
             />

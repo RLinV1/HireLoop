@@ -242,10 +242,12 @@ not say company or scraped: that is `company_id IS NULL`.
 - **`status` defaults to `published`.** `unlisted` is in the enum but unused
   (a job a user adds by link is `added_by_student`; ADR 0008).
 - **`closed_reason`** is text with a CHECK (`gone_from_board`, `board_gone`,
-  `filtered_out`, `replaced`, `unknown`), written by the import, the
+  `filtered_out`, `replaced`, `unknown`, `link_gone`, `closed_by_admin`), written by the import, the
   scraper's closures, the lists (`../scraper/lists.py`) and the snapshot seed
   (`../scraper/snapshot.py`). A reason added to the CHECK joins the import's
-  `CLOSED_REASONS` too.
+  `CLOSED_REASONS` too. `closed_by_admin` (`../services/close_jobs.py`) is the one
+  reason no import undoes; `link_gone` (`../scraper/gone_links.py`) yields to a
+  board read, never to a public list.
 - **`company_domain`** is the employer's own registered domain, for its logo.
   The CHECK allows only a bare lower-case host name, since it goes into an image
   URL. Never a careers subdomain or a hiring system's host.

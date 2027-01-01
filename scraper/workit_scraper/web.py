@@ -118,6 +118,16 @@ def get(
     return _send(request, timeout, opener)
 
 
+def landed(url: str, *, timeout: float) -> str:
+    """GET `url` and return the address it ended at, without reading the body."""
+    global _requests
+    with _lock:
+        _requests += 1
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with _OPENER.open(request, timeout=timeout) as response:
+        return response.geturl()
+
+
 def post(
     url: str,
     payload: object,
