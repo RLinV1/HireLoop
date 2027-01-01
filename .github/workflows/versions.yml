@@ -21,7 +21,7 @@ jobs:
       - name: Every version field matches the release manifest
         run: node .github/scripts/check-version.mjs
       - name: The release scripts' tests
-        run: node --test .github/scripts/dedupe-release-notes.test.mjs .github/scripts/whats-new.test.mjs .github/scripts/run-release-checks.test.mjs
+        run: node --test .github/scripts/dedupe-release-notes.test.mjs .github/scripts/whats-new.test.mjs .github/scripts/run-release-checks.test.mjs .github/scripts/npm-audit.test.mjs
       - name: A feature says what's new in plain English
         if: github.event_name == 'pull_request'
         run: node .github/scripts/whats-new.mjs check
