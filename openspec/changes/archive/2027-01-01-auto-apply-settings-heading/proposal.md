@@ -6,7 +6,8 @@ Settings > Auto Apply said "Auto Apply" twice, each time with a description of t
 
 ## What Changes
 
-- The section's title carries the Auto Apply switch, with one description. Submit for Me follows under it.
+- The section's title carries the Auto Apply button, with one description. Submit for Me follows under it.
+- Auto Apply is turned on and off with one button, Enable or Disable. Submit for Me stays the only switch.
 
 ## Impact
 

@@ -5,7 +5,7 @@ import { TextLink } from "@/components/ui/text-link";
 import { getAutoApplySettings } from "@/lib/auto-apply-settings-actions";
 
 import { AutoApplyPermission } from "../../auto-apply/permission";
-import { AllowSwitch } from "./allow-switch";
+import { AllowButton } from "./allow-button";
 import { SettingSwitch } from "./setting-switch";
 
 /**
@@ -25,7 +25,7 @@ export async function AutoApplySection() {
           <SectionHeading as="h3" id="auto-apply-settings">
             Auto Apply
           </SectionHeading>
-          <p id="enabled-line" className="text-note text-ink-meta">
+          <p className="text-note text-ink-meta">
             HireLoop creates the account, signs in, fills every step and answers written questions
             for each job in your queue. CAPTCHAs and questions it can&apos;t answer wait for you. If
             a site emails you a code, it needs{" "}
@@ -34,12 +34,7 @@ export async function AutoApplySection() {
         </div>
         {settings && (
           <AutoApplyPermission>
-            <AllowSwitch
-              key={String(settings.enabled)}
-              initial={settings.enabled}
-              labelledBy="auto-apply-settings"
-              describedBy="enabled-line"
-            />
+            <AllowButton key={String(settings.enabled)} initial={settings.enabled} />
           </AutoApplyPermission>
         )}
       </div>
