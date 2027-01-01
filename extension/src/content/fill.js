@@ -107,10 +107,12 @@
       event.stopImmediatePropagation();
     };
     W.addEventListener("submit", stop, true);
+    globalThis.__jfhOwnClick = true;
     try {
       if (pressed) fire(el, "click", "MouseEvent", { button: 0, detail: 1, view: W });
       else el.click();
     } finally {
+      globalThis.__jfhOwnClick = false;
       W.removeEventListener("submit", stop, true);
     }
     return true;

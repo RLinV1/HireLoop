@@ -83,7 +83,7 @@ test("src/ never submits a form, and clicks only in safeClick and the checked pr
   assert.match(main, /handsOff = maySubmit && choice\.submit_for_me === true && choice\.submit_without_review === true;/, "off unless the server says the person turned it on");
   assert.match(main, /submitFor = maySubmit && \(handsOff \|\| !workday\);/);
   assert.equal((main.match(/pressNext\(/g) || []).length, 1);
-  assert.match(main, /if \(!handsOff \|\| !workday \|\| state !== "ready"[^;]*!complete\(counts\)[^;]*\) return false;[\s\S]{0,200}pressNext\(document\)/, "only in a Ready queue tab, with nothing left on the step");
+  assert.match(main, /const email = !workday && ns\.submit\.emailStep\(document\);\s*if \(!handsOff \|\| !\(workday \|\| email\) \|\| state !== "ready"[^;]*!complete\(counts\)[^;]*\) return false;[\s\S]{0,250}pressNext\(document\)/, "only in a Ready queue tab, with nothing left on the step");
   assert.match(main, /counts\.submit = submitFor && [^;]*!unread\(results\) && [^;]*canSubmit\(document, handsOff\);/);
   assert.match(main, /if \(!submitFor [^;]*unread\(ns\.results\)\) return false;/, "an answer HireLoop AI wrote is submitted only with Submit Without Review");
   assert.match(main, /const unread = \(results\) => \(handsOff \? ns\.questionButton\.holdsGaps\(results\) \|\| odd\(results\) : ns\.questionButton\.holdsWritten\(results\)\);/);

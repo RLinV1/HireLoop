@@ -549,7 +549,9 @@ submitting shows as **Tab Closed** on the Auto Apply page; Remove there
 closes the tab without that. **Auto Apply** again fills the free tabs from
 the queue. The queue takes no Workday jobs for now (`NOT_YET` in
 `backend/app/auto_apply/hosts.py`): open one yourself, press Fill, and each next
-step fills itself once you press Save and Continue. The extension never presses Next for
+step fills itself once you press Save and Continue. On an Oracle job, Auto Apply with Submit for me
+on presses Next once on the first page, which asks only for your email and the terms, and fills the
+page after it. Any emailed code and every later Next are yours. The extension never presses Next for
 you outside Auto Apply's tabs, presses Create Account only as Create Accounts and Sign In for Me says, and Submit
 only as Submit for me says above.
 
@@ -798,6 +800,9 @@ storage. The code box finder is `src/content/code.js`, the wait is
   worker, which keeps sign-in, server and token requests side-panel-only
   (`test/no-remote.test.js` checks all of this).
 - "Open form" links in the panel accept only `http` and `https` addresses.
+- **A scripted click's input event is trusted.** `el.click()` on a checkbox reports `isTrusted` true, so click
+  only through `safeClick`, which tells `watchTyping` the click is HireLoop's. Without that, Auto Apply takes its
+  own tick for the person typing and never presses Submit.
 - **A real person presses Submit, unless Submit for me does it.** Outside
   that one checked press (`pressSubmit` in `src/content/submit.js`, asked
   for by the queue only for a Ready tab, and only when the page has one
