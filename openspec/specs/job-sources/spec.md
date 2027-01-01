@@ -507,7 +507,7 @@ A round SHALL refuse to close removed board postings only when they are more tha
 - **THEN** none of them closes
 
 ### Requirement: Jobs can be filtered by job site
-The Jobs page and a company's page SHALL offer one multi-select Job Site filter in All Filters, of Simplify, Jobright, the hiring systems and Company Site, with Select All, kept in the address. A job matching any pick SHALL be listed. An unknown value SHALL be refused.
+The Jobs page and a company's page SHALL offer one multi-select Job Site filter in All Filters, of Simplify, Jobright, the hiring systems and Company Site, with Select All, kept in the address. It SHALL be a search field with a dropdown list. A job matching any pick SHALL be listed. An unknown value SHALL be refused.
 
 #### Scenario: Picking a list
 - **WHEN** the user picks Simplify
@@ -520,6 +520,10 @@ The Jobs page and a company's page SHALL offer one multi-select Job Site filter 
 #### Scenario: A source and a site
 - **WHEN** the user picks Simplify and Ashby
 - **THEN** jobs found through Simplify and jobs on Ashby are listed
+
+#### Scenario: Every site picked
+- **WHEN** the user presses Select All
+- **THEN** one line says "All job sites" in place of a pick for each site
 
 ### Requirement: A user can turn job sites off
 Settings > Job Preferences SHALL list the job sources (Company Job Boards, Simplify and Jobright), all ticked until the user unticks one. A job whose source is unticked SHALL be left out of the Jobs page, its counts, Best Match, Home's matches, job alerts and auto apply's matches. Saved and applied jobs and a job's own page SHALL be unaffected. A Job Site pick on the Jobs page SHALL win over the setting for that view.
