@@ -1,0 +1,8 @@
+# 2027-01-01: Android, dark mode and a font size keep the website tabs (#695)
+
+- The manifest's `configChanges` gained `uiMode`, `fontScale` and `fontWeightAdjustment`, so those changes no longer recreate `MainActivity`; the Documents and Profile views, a half-filled form, their history and a pending file chooser stay.
+- What Compose can't redo by itself: `WindowColors` (`ui/Theme.kt`, called from `MainActivity`) recolors the status bar (color and icons) and the window background, which `values-night/themes.xml` sets only at start; `WebScreen` sets `textZoom` from `LocalConfiguration.fontScale`, since a WebView takes the font size as its text zoom only when it is made.
+- Recreation that still happens (a new language): `SignedIn`'s dispose, when `isChangingConfigurations`, calls `WebHolder.keep()` (`WebView.saveState`) into `AppViewModel.keptPages`; the next `SignedIn` passes them to the new holders, whose first load calls `restoreState` instead of opening the tab's page. Memory only, never the saved instance state, since a page's history can hold the `/app-session` one-time hand-off; a kept page that would open `/app-session` or another site opens the tab's page instead. Sign-out clears it.
+- Tests: `WebTabTest.darkModeAndAFontSizeKeepThePageAndWhatWasTyped` (same activity and view, the typed email kept, the website sees dark without a reload, the app and status bar turn dark, text zoom equals a fresh view's at font scale 1.3) and `aRecreatedActivityOpensTheSamePagesAgain` (a `pushState` entry survives `scenario.recreate()`).
+
+Not run locally (no Gradle here); the Android and Android emulator workflows run them.

@@ -1,5 +1,6 @@
 package io.github.rlinv1.hireloop.android.ui
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,8 +56,10 @@ private fun SignedIn(model: AppViewModel, screen: Screen.SignedIn) {
     // the main screen"); the bottom tabs are how the user moves between views.
     var tab by rememberSaveable { mutableStateOf(Tab.SWIPE) }
     // One in-app view for each website tab, for as long as this screen lives, so a tab change keeps its page.
-    val documents = remember { WebHolder() }
-    val profile = remember { WebHolder() }
+    // An activity Android recreated left its tabs' pages in the view model (keptPages); they open again here.
+    val documents = remember { WebHolder(model.keptPages.remove(Tab.DOCUMENTS.name)) }
+    val profile = remember { WebHolder(model.keptPages.remove(Tab.PROFILE.name)) }
+    val activity = LocalContext.current as? Activity
     // Back on another tab goes to Swipe first, as in most tabbed apps; a website tab's own Back
     // steps through its pages (WebScreen) before that.
     BackHandler(enabled = tab != Tab.SWIPE) { tab = Tab.SWIPE }
@@ -72,10 +76,15 @@ private fun SignedIn(model: AppViewModel, screen: Screen.SignedIn) {
         }
     }
     // Leaving the signed-in screen (Sign out, a session that ended) ends the views too, with their
-    // history of the website's pages. A rotation keeps this screen (configChanges), so they stay then.
+    // history of the website's pages. A rotation, dark mode or a font size keeps this screen
+    // (configChanges), so they stay then. Any other change recreates the activity: each view's
+    // pages and history are kept in the view model for the next activity's views, and the view
+    // itself goes, since it belongs to the old activity.
     DisposableEffect(documents, profile) {
         onDispose {
-            for (holder in listOf(documents, profile)) {
+            val recreating = activity?.isChangingConfigurations == true
+            for ((tab, holder) in listOf(Tab.DOCUMENTS to documents, Tab.PROFILE to profile)) {
+                if (recreating) holder.keep()?.let { model.keptPages[tab.name] = it }
                 holder.view?.apply {
                     stopLoading()
                     destroy()

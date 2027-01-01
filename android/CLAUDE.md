@@ -52,7 +52,8 @@ launch (Try again, Sign out) and one the server ends mid-session, swiping
 right and left and Undo, the buttons, Date Posted, the Filters (kept across
 a relaunch), Swipe as the main screen with its four tabs, the Auto Apply
 tab's statistics, the Documents tab signing in to the website, a rotation
-keeping its page, a pull down that reloads it, Back on another tab, a server that goes away after
+keeping its page, dark mode and a font size keeping its page and what was
+typed, a recreated activity opening the same pages again, a pull down that reloads it, Back on another tab, a server that goes away after
 sign-in (the app signs in through `Relay`, a port the test closes: the
 swipe comes back on top and Undo stays), Undo after the app closes, and a
 swipe a killed app never sent (sent at the next launch). `.github/workflows/android-emulator.yml` runs them:
@@ -202,11 +203,19 @@ to find by something other than its text has a `testTag` (`swipe-card`,
   the switch that changed, since the server keeps the rest; a read that overlapped a save is dropped, so it can't flip a
   switch back, and so is a read that a newer read overtook (as iOS's);
   sign-out drops whatever is on its way.
-- **A rotation keeps the activity.** `MainActivity` handles size and
-  orientation changes itself (`android:configChanges` in the manifest), so
-  the website tabs' WebViews and a form half filled in one survive; Compose
-  redraws for the new size. Don't drop a value from that list: Android
-  would recreate the activity, and the page would reload from `/home`.
+- **A rotation, dark mode or a font size keeps the activity.** `MainActivity`
+  handles size, orientation, `uiMode`, `fontScale` and font weight changes
+  itself (`android:configChanges` in the manifest), so the website tabs'
+  WebViews, a form half filled in one, their history and a file being picked
+  survive (#695); Compose redraws for the new size, theme and font. What
+  Compose can't redo is done by hand: `WindowColors` (`ui/Theme.kt`)
+  recolors the status bar and the window, which the XML themes set only at
+  start, and `WebScreen` sets each view's `textZoom` to the font size, as a
+  view made then would have it. Don't drop a value from that list: Android
+  would recreate the activity. When it still does (a new language), each
+  tab's pages and history are kept in the view model (`keptPages`,
+  `WebHolder.keep`), in memory only, never the activity's saved state, and
+  open again in the new views; the page itself reloads.
 - **Back:** on Documents or Profile it steps back through the website's
   pages, only the current website's: when the address changes, the new
   site's first page to load clears the view's history
