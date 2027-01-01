@@ -235,13 +235,16 @@ jobs:
         env:
           HIRELOOP_KEYSTORE: ${{ runner.temp }}/hireloop.jks
           HIRELOOP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          # Optional: only for a key made with another alias or its own password.
+          HIRELOOP_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HIRELOOP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          base64 -d <<<"$KEYSTORE" > "$HIRELOOP_KEYSTORE"
-          ./gradlew --no-daemon --console=plain :app:assembleRelease
-          rm "$HIRELOOP_KEYSTORE"
+          trap 'rm -f "$HIRELOOP_KEYSTORE"' EXIT
+          (umask 077; base64 -d <<<"$KEYSTORE" > "$HIRELOOP_KEYSTORE")
+          ./gradlew --no-daemon --console=plain :app:assembleDebug :app:assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/HireLoop-android.apk"
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify "$RUNNER_TEMP/HireLoop-android.apk"
+          scripts/check-release-apk.sh "$RUNNER_TEMP/HireLoop-android.apk" app/build/outputs/apk/debug/app-debug.apk --signed
       - name: Attach it to the release
         if: env.KEYSTORE != ''
         env:
