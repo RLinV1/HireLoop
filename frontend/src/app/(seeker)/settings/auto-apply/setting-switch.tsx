@@ -16,11 +16,13 @@ export function SettingSwitch({
   name,
   labelledBy,
   describedBy,
+  disabled = false,
 }: {
   initial: boolean;
   name: keyof AutoApplySettings;
   labelledBy: string;
   describedBy: string;
+  disabled?: boolean;
 }) {
   const [enabled, setEnabled] = useStagedSetting(initial, async (next) => {
     const { settings, error } = await saveAutoApplySetting(name, next);
@@ -30,6 +32,7 @@ export function SettingSwitch({
   return (
     <Switch
       checked={enabled}
+      disabled={disabled}
       onCheckedChange={setEnabled}
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}

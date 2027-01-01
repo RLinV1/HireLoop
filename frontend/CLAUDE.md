@@ -460,7 +460,7 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 - **Auto Apply's settings are the student's own** (`lib/auto-apply-settings*.ts`,
   Settings > Auto Apply and Experimental Features): Auto Apply is off until
   the student agrees to `auto-apply/permission.tsx`'s dialog, Submit for Me is on
-  until turned off, and the Swipe tab is off until ticked on. A switch saves
+  until turned off and locked while Auto Apply is off, and the Swipe tab is off until ticked on. A switch saves
   through `saveAutoApplySetting`, which sends that one value. Open queued jobs
   only through `useOpenApplications`, which asks first. Inside Settings, itself a
   dialog, wrap the switch in its own `AutoApplyPermission`, or a click in the
