@@ -56,7 +56,11 @@ You stay in charge of every application.
   untick stays unticked on that page. A box that refuses something (do not,
   opt out, decline), signs you up for messages or says something about your
   past (never worked for, convicted) is left for you, as is a very long one. A bare "I agree" is ticked only when the
-  words around it are about terms or privacy. It also presses
+  words around it, or the question above it, are about terms, privacy or the site's own
+  policy. An agreement to arbitrate, to use no AI, or that your answers are correct
+  is left for you. Workday's terms boxes are known by their own names
+  (`acceptTermsAndAgreements`, `agreementCheckbox`, `createAccountCheckbox`), and a
+  sworn one is still left. It also presses
   **I Agree** on a privacy or terms notice the site opens over the page, once,
   and lists it (never a cookie banner, or a notice that asks or states anything
   else). It never ticks a box that states a fact
@@ -219,7 +223,9 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
    Application Answers > **By Site**. Workday has two. "Have you worked here
    before?" is left for you, under **Needs you**, until you pick **No**
    there, and always when the company is in your experience. A question whether the
-   company ever gave you an employee ID (Cisco's wording) follows the same answer. Your skills are
+   company ever gave you an employee ID (Cisco's wording) follows the same answer.
+   Workday's own field for it (`candidateIsPreviousWorker`) is known by name,
+   whatever the company writes there; elsewhere on the form the wording decides. Your skills are
    filled in until you pick No; a skills switch turned off in an older version
    of this panel still counts until you save an answer. Each answer to a question has an **Edit** link in the
    panel that opens the place in HireLoop where you change it. A field marked

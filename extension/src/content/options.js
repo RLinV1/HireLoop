@@ -394,7 +394,7 @@
 
     if (Array.isArray(value)) value = value[0];
 
-    if (key === "agreement") return only(real, (w) => /^(yes\b|(i )?(have read (and understand )?(and )?)?(i )?(agree|accept|consent|acknowledge)\b)/.test(w) && !/\b(not|no)\b/.test(w));
+    if (key === "agreement") return only(real, (w) => /^(yes\b|(i )?(have read (and understand )?(and )?)?(i )?(agree|accept|consent|acknowledge|confirm)\b|(ok|okay|confirmed)$)/.test(w) && !/\b(not|no)\b/.test(w));
     if (profile.YES_NO.has(key)) {
       if (real.some((w) => /\backnowledge\b/.test(w))) return -1;
       if ((key === "us_work_unsponsored" || key === "needs_sponsorship") && real.some((w) => NO_SPONSOR.test(w)) && real.some((w) => SPONSOR.test(w) && !NO_SPONSOR.test(w))) {

@@ -34,7 +34,13 @@
   const TERMS = new RegExp([
     "\\bterms\\b",
     "\\bconditions of use\\b",
-    "\\bprivacy (policy|notice|statement|terms)\\b",
+    "\\bprivacy (polic(y|ies)|notice|statement|terms|acknowledge?ment|consent)\\b",
+    "\\b(user|candidate|applicant|customer|service|site|website|account) agreement\\b",
+    "\\bacceptable use\\b",
+    "\\blegal (notice|terms)\\b",
+    "\\bdisclaimer\\b",
+    "\\belectronic communications? policy\\b",
+    "\\bmy (personal )?data (will|may) be\\b",
     "\\b(candidate|applicant|recruitment|recruiting) privacy\\b",
     "\\bdata (processing|protection|privacy|retention)\\b",
     "\\b(processing|storage|retention|collection|use) of (my |your )?(personal )?(data|information)\\b",
@@ -46,7 +52,7 @@
 
   // A fact about the applicant, an answer only they can give.
   const FACT = new RegExp([
-    "\\bcertif", "\\battest", "\\baccura(te|cy)\\b", "\\btrue\\b", "\\btruthful", "\\bcorrect and complete\\b", "\\bcomplete and correct\\b",
+    "\\bcertif", "\\battest", "\\baccura(te|cy)\\b", "\\btrue\\b", "\\btruthful", "\\b(information|answers?|details|statements?|everything)\\b.{0,40}\\bcorrect\\b", "\\bcontrolled substance", "\\bliabilit", "\\bweekends?\\b", "\\bovertime\\b", "\\bcorrect and complete\\b", "\\bcomplete and correct\\b",
     "\\bfalsif", "\\bmisrepresent", "\\bomission",
     "\\bauthori[sz]ed to work\\b", "\\bright to work\\b", "\\b(meet|satisfy|fulfil+)\\b.{0,40}\\b(requirement|qualification|criteria)", "\\bconsumer report", "\\bauthori[sz]e\\b(?! ((\\S+ ){1,6}?to (process|collect|store|use|retain|keep)|(the )?(processing|collection|storage|use) of)\\b)", "\\bauthori[sz]ation to\\b", "\\b(previous|former|past|prior) employers?\\b", "\\bauthori[sz]e\\b.*\\b(releas|verif|obtain|contact|investigat)", "\\beligib", "\\bsponsor", "\\bvisa\\b", "\\bcitizen",
     "\\b(18|eighteen|21)\\b", "\\bage\\b", "\\bover the age\\b",
@@ -78,7 +84,7 @@
 
   const UNREADABLE = 3000;
 
-  const BARE = /^(yes,? )?i (agree|accept|consent|acknowledge)\W*$/i;
+  const BARE = /^\W*(yes|ok(ay)?|confirmed|(yes,? )?(i )?(have read and )?(agree|accept|consent|acknowledge|confirm|understand)( ?(\/|and|&) ?(i )?(agree|accept|consent|acknowledge|confirm|understand))?)\W*$/i;
 
   /** The box's words as a person reads them. */
   function labelOf(d) {
@@ -103,16 +109,17 @@
     return words.length <= UNREADABLE && TERMS.test(words) && ![FACT, OPT_IN, HISTORY].some((no) => no.test(words)) && !REFUSAL.test(words.replace(RIGHTS, " "));
   }
 
-  const AGREES = /\b(agree|consent|accept|acknowledge)\b/i;
+  const AGREES = /\b(agree|consent|accept|acknowledge)\b|\bi understand that .{0,60}\buses? (ai|artificial intelligence)\b/i;
   const MARKETING = /\bmarketing\b|\bnewsletter|\bpromotion|\boffers\b|\bjob alerts?\b|\btalent (community|network|pool|pipeline)|\b(future|other) (opportunit|job|role|position|opening|vacanc)|\bthird[- ]part|\b(our|other|trusted) partners?\b|\bremember me\b|\b(keep|stay) (me )?(signed|logged) ?in\b/i;
   const ABOUT_APPLYING = /\b(your|my|this|the) (job |employment )?(application|candidacy)\b/i;
   const ABOUT_ACCOUNT = /\b(creat(e|ing)|creation of|open(ing)?|set(ting)? up|register(ing)? for) (an?|my|this|the|your) ([\w-]+ ){0,2}(account|profile)\b/i;
-  const ACCOUNT_BOX = "[data-automation-id='createAccountCheckbox']";
+  const NAMED_TERMS = /(createAccountCheckbox|agreementCheckbox|acceptTermsAndAgreements)$/;
+  const namedTerms = (el) => Boolean(el) && [el.id, el.getAttribute("name"), el.getAttribute("data-automation-id")].some((name) => NAMED_TERMS.test(name || ""));
   const CAN_STOP = /\b(reply|text|send|you (may|can)|to)\b[^.;]*\b(stop|opt[- ]?out|unsubscribe)\b[^.;]*|\b(consent|this) is not (a |an )?(condition|require)[^.;]*/gi;
   const RELATED = /\brelated to (my|your|this|the) (job |employment )?(application|candidacy)\b/gi;
-  const SWORN = /\bcertif|\battest|\bunder penalty\b|\bsignature\b|\barbitration\b|\bwaive|\bbackground (check|screen|investigation)|\bnon[- ]?(compete|disclosure)\b/i;
+  const SWORN = /\bcertif|\battest|\bunder penalty\b|\bsignature\b|\barbitrat|\bwaive|\bbackground (check|screen|investigation)|\bnon[- ]?(compete|disclosure)\b/i;
 
-  const OWN_AI = /\b(your|my) (own )?(ai\b|use of (generative |gen )?(ai|artificial|llm|chatgpt)\b)|\b(ai|llm|chatgpt)[- ](generated|written|assisted)\b|\b(without|not|never|avoid|minimi[sz]e|refrain|no)\b[^.]{0,60}\b(ai|llms?|chatgpt|artificial intelligence)\b/i;
+  const OWN_AI = /\b(your|my) own words\b|\b(rules|guidelines?|policy) (for|on|about) (using|the use of) (ai|artificial)|\buse of (ai|artificial)\b.{0,80}\b(disqualif|prohibit|reject)|\b(your|my) (own )?(ai\b|use of (generative |gen )?(ai|artificial|llm|chatgpt)\b)|\b(ai|llm|chatgpt)[- ](generated|written|assisted)\b|\b(without|not|never|avoid|minimi[sz]e|refrain|no)\b[^.]{0,60}\b(ai|llms?|chatgpt|artificial intelligence)\b/i;
 
   function onlyAgrees(words) {
     const rest = words.replace(RIGHTS, " ").replace(CAN_STOP, " ").replace(RELATED, " application ");
@@ -120,18 +127,33 @@
   }
 
   /** Whether a box only agrees to something the person must accept to apply or sign up: never a fact, a refusal or marketing. */
-  function agreementBox(label, el, required) {
-    if (OWN_AI.test(String(label || ""))) return false;
-    if (termsBox(label, el)) return true;
+  function agreementBox(label, el, required, asked = "") {
     const said = String(label || "").replace(/\s+/g, " ").trim();
+    const above = String(asked || "").replace(/\s+/g, " ").trim();
+    if (OWN_AI.test(said) || [SWORN, OWN_AI].some((no) => no.test(above))) return false;
     const bare = BARE.test(said);
+    if (bare && above && (termsBox(above) || (required && SAYS_AGREE.test(said) && SITE_RULE.test(above) && onlyAgrees(`${above} ${AGREES.test(said) ? said : "I accept"}`)))) return true;
+    if (termsBox(label, el)) return true;
     const words = bare ? around(el) : said;
-    return words.length <= UNREADABLE && onlyAgrees(words) && (((required || (el && el.matches(ACCOUNT_BOX))) && !bare) || ABOUT_APPLYING.test(words) || ABOUT_ACCOUNT.test(words));
+    const must = required || namedTerms(el);
+    return words.length <= UNREADABLE && onlyAgrees(words) && ((must && !bare) || ABOUT_APPLYING.test(words) || ABOUT_ACCOUNT.test(words));
   }
+
+  const SAYS_AGREE = /\b(agree|accept|consent|acknowledge|confirm)\b/i;
+  const SITE_RULE = /\b(policy|notice|data|collect information)\b/i;
+  const TERMS_TITLE = /^(\w+ ){0,4}(privacy|terms)( (and|of|policy|notice|statement|consent|acknowledge?ment|conditions|use|service|terms|privacy))*\W*$/i;
+  const READ_TERMS = /\b(confirm|acknowledge|agree|accept|consent|have read|receipt)\b/i;
 
   /** The same for an agreement asked as a list with Yes and No. */
   function agreementQuestion(label) {
-    return onlyAgrees(String(label || ""));
+    const said = String(label || "");
+    return onlyAgrees(said) || ((TERMS_TITLE.test(said) || READ_TERMS.test(said)) && !OWN_AI.test(said) && !SWORN.test(said) && termsBox(said));
+  }
+
+  /** Whether a list or a box that only says Yes asks about the site's terms or privacy policy. */
+  function asksTerms(label) {
+    const said = String(label || "");
+    return TERMS.test(said) && (TERMS_TITLE.test(said) || READ_TERMS.test(said));
   }
 
   const TEXTS = /\bsms\b|\btext(ing)?[- ]?(messag\w*|updates?|communications?|notifications?|alerts?|reminders?|me|you)\b|\btexts\b|\b(via|by|or|and) text\b/i;
@@ -379,7 +401,7 @@
     const wrong = notSavedAccount(doc, found, saved, boxes);
     if (wrong) return wrong;
     const mine = (results || []).filter((r) => r.d && r.d.el && found.scope.contains(r.d.el));
-    if (mine.some((r) => r.key === "consent" && agreementBox(labelOf(r.d), r.d.el, r.d.required) && !r.d.el.checked)) return "the terms box isn't ticked";
+    if (mine.some((r) => r.key === "consent" && agreementBox(labelOf(r.d), r.d.el, r.d.required, r.d.section) && !r.d.el.checked)) return "the terms box isn't ticked";
     if (boxes.some((el) => (el.required || el.getAttribute("aria-required") === "true") && empty(el, found.scope))
       || mine.some((r) => r.d.required && ["needs", "question"].includes(r.status) && emptyField(r.d, found.scope))
       || found.scope.querySelector("input:invalid, select:invalid, textarea:invalid")) return "a required box is still empty or wrong";
@@ -446,5 +468,5 @@
     return alert ? alert.textContent.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   }
 
-  return { termsBox, agreementBox, agreementQuestion, textsAnswer, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, typed, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
+  return { termsBox, agreementBox, agreementQuestion, asksTerms, bare: (label) => BARE.test(label), textsAnswer, noticeButton, labelOf, blocked, finalSubmit, canSubmit, pressSubmit, canContinue, pressNext, createBlocked, pressCreateAccount, signInBlocked, pressSignIn, pageSays, watchTyping, typed, asksCode, boxWords, verifyBlocked, pressVerify, onScreen, disabled, PHRASE, MAX_LABEL };
 });

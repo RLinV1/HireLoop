@@ -775,6 +775,10 @@
       : { status: "filled", value: "Left unchecked" };
   }
 
+  function asksTerms(d) {
+    return d.kind === "checkbox" ? submit.bare(submit.labelOf(d)) && submit.asksTerms(d.section) : LIST_ANSWERS.has(d.kind) && submit.asksTerms(submit.labelOf(d));
+  }
+
   const WORKED_HERE = [
     /^((have|did|were|are) you|(are|do) your?\b.{0,80} or have you)\b.*\b(ever|previously|previous|formerly|former|past|before)\b.*\b((work(ed)?|employed|interned|hired)( as an? \w+| or \w+| (full|part) time)? (for|at|by)|(employed|interned) with|(employee|contractor|intern) (of|at|for|with)|held an? (position|role|job) (at|with)|worked here)\b/,
     /^(have|did|were) you\b.*\b(work(ed)?|employed|interned) (for|at|by|with|here)\b.*\b(previously|before|in the past)$/,
@@ -908,7 +912,7 @@
       const ours = { status: "review", value: "Ticked", ticked: label.slice(0, submit.MAX_LABEL), reason: "Ticked for you: it agrees to something this site asks for. Untick it if you don't agree" };
       if (tickedHere.has(box)) return box.checked ? ours : { status: "needs", reason: "You unticked this box, so HireLoop left it" };
       if (d.filled && d.required) return heldAnswer(d);
-      if (m.via === "saved" || (ctx.tickAgreements !== false && submit.agreementBox(label, box, d.required))) {
+      if (m.via === "saved" || (ctx.tickAgreements !== false && submit.agreementBox(label, box, d.required, d.section))) {
         if (d.filled) return { status: "kept" };
         if (!check(box)) return { status: "needs", reason: "This box wouldn't take a click; tick it yourself" };
         tickedHere.add(box);
@@ -925,6 +929,7 @@
       if (!d.required && !text.words(asked).replace(UNNAMED_FILE, "").trim()) return { status: "never" };
       return { status: "needs", reason: `Not your resume: attach this document yourself (${uploadName(asked) || "upload"})` };
     }
+    if (key === null && m.via !== "other-person" && asksTerms(d)) return fillOne(d, { key: "consent", via: "rule" }, facts, ctx);
     if (key === null) {
       if (d.filled && d.required) return heldAnswer(d);
       if (!d.filled && facts.never_worked_here != null && m.via !== "other-person" && LIST_ANSWERS.has(d.kind) && asksWorkedHere(d.label, facts.past_employers, m.via === "previous-worker")) {
