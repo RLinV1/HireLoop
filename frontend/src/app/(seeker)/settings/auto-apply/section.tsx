@@ -3,6 +3,7 @@ import { LoadFailed } from "@/components/ui/load-failed";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { TextLink } from "@/components/ui/text-link";
 import { getAutoApplySettings } from "@/lib/auto-apply-settings-actions";
+import { cn } from "@/lib/cn";
 
 import { AutoApplyPermission } from "../../auto-apply/permission";
 import { AllowButton } from "./allow-button";
@@ -44,7 +45,7 @@ export async function AutoApplySection() {
         </LoadFailed>
       ) : (
         <div className="border-border-subtle flex items-center gap-4 border-t pt-4">
-          <div className="min-w-0 flex-1">
+          <div className={cn("min-w-0 flex-1", !settings.enabled && "opacity-50")}>
             <p id="submit_for_me-label" className="text-label text-ink font-semibold">
               Submit for Me
             </p>
@@ -58,6 +59,7 @@ export async function AutoApplySection() {
             name="submit_for_me"
             labelledBy="submit_for_me-label"
             describedBy="submit_for_me-line"
+            disabled={!settings.enabled}
           />
         </div>
       )}
