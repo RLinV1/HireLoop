@@ -1,4 +1,12 @@
 {
+  "eightfold/qualcomm/qualcomm.com": {
+    "decision": "rejected",
+    "reason": "Qualcomm's terms bar extracting the site's information and mirroring it to another server (checked 2027-01-01)"
+  },
+  "eightfold/microsoft/microsoft.com": {
+    "decision": "rejected",
+    "reason": "Microsoft's terms allow its sites' information for personal, non-commercial use only (checked 2027-01-01)"
+  },
   "greenhouse/loop": {
     "decision": "rejected"
   },
