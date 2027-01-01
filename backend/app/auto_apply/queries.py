@@ -14,6 +14,7 @@ import json
 import uuid
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from sqlalchemy import (
     DateTime,
@@ -23,6 +24,7 @@ from sqlalchemy import (
     case,
     cast,
     delete,
+    exists,
     func,
     literal,
     not_,
@@ -34,6 +36,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.application_events import Application_Event
 from app.models.applications import Job_Application, Sent_Application
 from app.models.built_resume import Built_Resume
 from app.models.closed_reports import Closed_Report
@@ -352,19 +355,62 @@ async def pass_application(db: AsyncSession, applicant_id: uuid.UUID, job_id: uu
     return passed is not None
 
 
-async def remove_skipped(db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID) -> bool:
-    """Deletes this application if it is skipped (the Android app's Undo on a
-    left swipe); answers whether it did. The job can then be matched again."""
+def _holds_own(applicant_id: uuid.UUID, job_id: uuid.UUID):
+    """True while this application holds something of the applicant's that
+    deleting its row would lose: what the Tracker keeps on it (notes, Apply
+    By, an offer, interview prep, an added job's typed company, title and
+    description, the resume it went out with, a review, ticked boxes) or a
+    row that hangs on it and goes with it (an event, what it sent, a written
+    answer). A left swipe's own row holds none of these."""
+    def hangs_on(model):
+        return exists().where(model.applicant_id == applicant_id, model.job_id == job_id)
+
+    return or_(
+        func.coalesce(Job_Application.notes, "") != "",
+        Job_Application.apply_by.is_not(None),
+        Job_Application.offer.is_not(None),
+        Job_Application.interview_prep.is_not(None),
+        Job_Application.company_name.is_not(None),
+        Job_Application.title.is_not(None),
+        Job_Application.description.is_not(None),
+        Job_Application.sent_resume_id.is_not(None),
+        Job_Application.answer_review.is_not(None),
+        func.cardinality(Job_Application.ticked_consents) > 0,
+        hangs_on(Application_Event),
+        hangs_on(Sent_Application),
+        hangs_on(Written_Answer),
+    )
+
+
+async def remove_skipped(
+    db: AsyncSession, applicant_id: uuid.UUID, job_id: uuid.UUID
+) -> Literal["removed", "saved"] | None:
+    """Undo on a skip (a left swipe, or Not Interested on the Jobs page):
+    the job can be matched again. A skipped row that holds nothing of the
+    applicant's is deleted ("removed"). One that holds something (_holds_own:
+    Not Interested on a saved job keeps its notes, Apply By and offer on the
+    row) goes back to saved instead ("saved"), so Undo never loses them (#699).
+    None when the application isn't skipped. Each statement checks the stage
+    itself, so a change in between is never undone."""
+    mine = and_(
+        Job_Application.applicant_id == applicant_id,
+        Job_Application.job_id == job_id,
+        Job_Application.stage == application_stage.skipped,
+    )
     removed = await db.scalar(
         delete(Job_Application)
-        .where(
-            Job_Application.applicant_id == applicant_id,
-            Job_Application.job_id == job_id,
-            Job_Application.stage == application_stage.skipped,
-        )
+        .where(mine, not_(_holds_own(applicant_id, job_id)))
         .returning(Job_Application.job_id)
     )
-    return removed is not None
+    if removed is not None:
+        return "removed"
+    saved = await db.scalar(
+        update(Job_Application)
+        .where(mine)
+        .values(stage=application_stage.saved, applied_at=None)
+        .returning(Job_Application.job_id)
+    )
+    return "saved" if saved is not None else None
 
 
 MAX_TICKED = 30

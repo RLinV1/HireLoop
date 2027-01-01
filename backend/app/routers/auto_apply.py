@@ -353,7 +353,8 @@ async def unpass_job(
     account: AuthenticatedAccount = Depends(get_current_account),
     db: AsyncSession = Depends(get_session),
 ) -> Response:
-    """Takes back a left swipe: the skipped job has no application again."""
+    """Takes back a skip: the job has no application again, or is saved again
+    when its row holds something of the applicant's (notes, Apply By, offer)."""
     assert_applicant_owns(account, applicant_id)
     await pipeline.unpass_job(db, applicant_id, job_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -13,12 +13,13 @@ import { Button } from "@/components/ui/button";
 import { companyList } from "@/lib/companies";
 
 import { keep, keepSnapshot, readKept, readSnapshot, subscribe } from "./feed-pages";
-import { onFeed, stagesNow, withoutHidden } from "./feed-stages";
+import { leavesFeed, onFeed, stagesNow, withoutHidden } from "./feed-stages";
 import { PAGE_SIZE } from "./filter-query";
 import type { ApplicationStage } from "../auto-apply/actions";
 import { ListingCard } from "./listing-card";
 import { useHydrated } from "../local-time";
 import { nextPage, type ListSource } from "./list-pages";
+import { oneCardEach, openingsKey, openingsLeft } from "./openings";
 import type { JobListing } from "./listings";
 import {
   readHidden,
@@ -78,6 +79,13 @@ import {
  * shows a job saved since as gone. Load More asks from the offset less every
  * job that has left: more than the API moved up at worst, and a role it
  * sends twice is dropped by id.
+ *
+ * SEVERAL OPENINGS OF ONE JOB ARE ONE CARD (#729, ./openings): the first one
+ * met, with "4 Openings" to pick another, and the rest are left out of the
+ * drawing only. The offset, the kept pages and the rail's list still hold
+ * every posting the API handed over, so Load More asks from where it did, and
+ * when the card's opening leaves (saved, applied), the next one loaded takes
+ * its place.
  */
 /** Cards drawn before the rest on a client arrival: more than a tall
  *  screen holds (a desktop card is about 250px). */
@@ -128,6 +136,11 @@ export function FeedList({
   // before dropping repeats, so a repeat doesn't shift the next page back.
   const offset = mine?.offset ?? initial.length;
   const more = mine ? mine.more : initialMore;
+  // One card for each job's openings, the first met, across every page.
+  const drawn = new Set<string>();
+  const firstCards = oneCardEach(first, drawn);
+  const loadedCards = oneCardEach(loaded, drawn);
+  const offFeed = (id: string) => applied.has(id) || leavesFeed(now[id]);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState("");
   const [pending, start] = useTransition();
@@ -183,7 +196,7 @@ export function FeedList({
   }, [focusId]);
 
   function markedApplied(job: JobListing) {
-    const shown = [...first, ...loaded];
+    const shown = [...firstCards, ...loadedCards];
     const at = shown.findIndex((other) => other.id === job.id);
     setApplied((ids) => new Set(ids).add(job.id));
     keep({
@@ -230,7 +243,11 @@ export function FeedList({
           ? "No more jobs."
           : `${fresh.length} more ${fresh.length === 1 ? "job" : "jobs"} loaded.`,
       );
-      setFocusId(fresh[0]?.id ?? null);
+      // The first new card: an opening of a job already shown draws none.
+      const shownJobs = new Set(
+        [...first, ...loaded].map(openingsKey).filter((key): key is string => key !== null),
+      );
+      setFocusId((oneCardEach(fresh, shownJobs)[0] ?? fresh[0])?.id ?? null);
     });
   }
 
@@ -241,13 +258,14 @@ export function FeedList({
       tailored={tailoredIds.has(job.id)}
       canMarkApplied={canMarkApplied}
       onApplied={() => markedApplied(job)}
+      openings={openingsLeft(job, offFeed)}
     />
   );
 
   return (
     <>
       <ul ref={list} className="mt-4 flex flex-col gap-3">
-        {(whole ? first : first.slice(0, FIRST_DRAW)).map((job, i) => (
+        {(whole ? firstCards : firstCards.slice(0, FIRST_DRAW)).map((job, i) => (
           // The cards rise in as the feed arrives, 50ms apart and capped at
           // the sixth, about a screenful, so the list never makes anyone wait.
           <li
@@ -260,7 +278,7 @@ export function FeedList({
             {card(job)}
           </li>
         ))}
-        {(whole ? loaded : []).map((job, i) => (
+        {(whole ? loadedCards : []).map((job, i) => (
           // A loaded page rises in the same way, counted within its own page.
           <li
             key={job.id}

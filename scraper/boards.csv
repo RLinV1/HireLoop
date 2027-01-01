@@ -3095,7 +3095,6 @@ successfactors,careers.agcocorp.com,AGCO
 successfactors,careers.amtrak.com,Amtrak
 successfactors,careers.anglogoldashanti.com,AngloGold Ashanti
 successfactors,careers.aps.com,Arizona Public Service
-successfactors,careers.bauschlomb.com,Bausch Lomb
 successfactors,careers.belden.com,Belden
 successfactors,careers.bv.com,Black & Veatch
 successfactors,careers.bwxt.com,BWXT
@@ -3103,7 +3102,6 @@ successfactors,careers.capgemini.com,Capgemini
 successfactors,careers.celestica.com,Celestica
 successfactors,careers.chsinc.com,CHS
 successfactors,careers.cintas.com,Cintas
-successfactors,careers.consumersenergy.com,CMS Energy
 successfactors,careers.dominionenergy.com,Dominion Energy
 successfactors,careers.dovercorporation.com,Dover
 successfactors,careers.duke.edu,Duke University
@@ -3114,7 +3112,6 @@ successfactors,careers.jetblue.com,JetBlue
 successfactors,careers.kodak.com,Kodak
 successfactors,careers.leggett.com,Leggett & Platt
 successfactors,careers.ll.mit.edu,MIT Lincoln Laboratory
-successfactors,careers.mediaocean.com,Mediaocean
 successfactors,careers.mohawkind.com,Mohawk
 successfactors,careers.northeastgrocery.com,Price Chopper Supermarkets-Market 32
 successfactors,careers.nrgenergy.com,NRG Energy
@@ -3125,7 +3122,6 @@ successfactors,careers.partnerre.com,PartnerRe
 successfactors,careers.pcl.com,PCL Construction
 successfactors,careers.pge.com,PG&E
 successfactors,careers.phillips66.com,Phillips 66
-successfactors,careers.qorvo.com,Qorvo
 successfactors,careers.qualitestgroup.com,Qualitest
 successfactors,careers.quality-ai.com,Qualitest
 successfactors,careers.safran-dsi.com,Safran
@@ -3145,18 +3141,12 @@ successfactors,jobs.atos.net,Atos
 successfactors,jobs.bmwgroup.com,Rolls Royce
 successfactors,jobs.bunge.com,Bunge
 successfactors,jobs.cmc.com,Commercial Metals
-successfactors,jobs.commscope.com,CommScope
 successfactors,jobs.dana.com,Dana Incorporated
-successfactors,jobs.entergy.com,Entergy
 successfactors,jobs.erieinsurance.com,Erie Insurance Group
 successfactors,jobs.exxonmobil.com,ExxonMobil
-successfactors,jobs.farmersinsurance.com,Farmers Insurance
 successfactors,jobs.grainger.com,W.W. Grainger
 successfactors,jobs.gxo.com,GXO Logistics
-successfactors,jobs.halliburton.com,Halliburton
 successfactors,jobs.hatch.com,Hatch
-successfactors,jobs.l3harris.com,L3Harris Technologies
-successfactors,jobs.lear.com,Lear
 successfactors,jobs.lincolnelectric.com,Lincoln Electric
 successfactors,jobs.lincolnfinancial.com,Lincoln Financial
 successfactors,jobs.mcdonalds.com,McDonald's
@@ -3165,15 +3155,11 @@ successfactors,jobs.netapp.com,NetApp
 successfactors,jobs.newellbrands.com,Newell Brands
 successfactors,jobs.nexteraenergy.com,NextEra Energy
 successfactors,jobs.nscorp.com,Norfolk Southern
-successfactors,jobs.nucor.com,Nucor
 successfactors,jobs.paccar.com,Paccar
 successfactors,jobs.pseg.com,Public Service Enterprise Group
 successfactors,jobs.royalcaribbeangroup.com,Royal Caribbean Group
-successfactors,jobs.sephora.com,SEPHORA
 successfactors,jobs.supermicro.com,Super Micro Computer
 successfactors,jobs.teradyne.com,Teradyne
-successfactors,jobs.ulalaunch.com,United Launch Alliance
-successfactors,jobs.xpo.com,XPO
 successfactors,kiewitcareers.kiewit.com,Kiewit
 successfactors,mann-hummel-careers.com,MANN+HUMMEL
 successfactors,mhicareers.com,Primetals Technologies
@@ -3182,7 +3168,6 @@ successfactors,recruiting.southernglazers.com,Southern Glazer's Wine & Spirits
 successfactors,seagatecareers.com,Seagate Technology
 successfactors,www.careerprofile.epiroc.com,Epiroc
 successfactors,www.careers.zurich.com,Zurich Insurance
-successfactors,www.optimumcareers.com,Altice USA
 directapply,echostar.directapply.one,EchoStar
 talentbrew,careers.maximhealthcare.com,Maxim Healthcare
 talentbrew,jobs.intuit.com,Intuit

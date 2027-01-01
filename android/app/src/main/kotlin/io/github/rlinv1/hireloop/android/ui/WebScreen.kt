@@ -554,7 +554,8 @@ private fun safeName(name: String): String =
  * A plain link to a file on the website: the phone's downloads fetch it with
  * the website's cookies. A `blob:` file (the page's own, such as View
  * Resume's PDF in a frame, which a web view can't draw) is read from the
- * page instead ([showBlob]).
+ * page instead ([showBlob]). Sign out removes the downloads still waiting, so
+ * the cookies don't outlive it (`AppViewModel.removePendingDownloads`, #694).
  */
 private fun download(
     context: Context,

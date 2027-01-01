@@ -14,8 +14,8 @@ const INITIAL_STATE: ConsentState = { error: null };
 /**
  * Allow and Deny: one form, the pressed button's `choice` says which. In
  * the auth frame's buttons (KAN-935): Allow is the frame's main button
- * (`AuthSubmit`) and Deny the marketing pages' secondary, a soft grey
- * fill with no border (`SecondaryButton` in buttons.tsx, which is a link).
+ * (`AuthSubmit`) and Deny the marketing pages' secondary, white
+ * with the app's edge (`SecondaryButton` in buttons.tsx, which is a link).
  * `pressed` keeps which one was clicked, so Allow's arrows turn only while
  * Allow is the one running.
  */
@@ -52,7 +52,7 @@ export function ConsentForm({ requestId }: { requestId: string }) {
         className={cn(
           BUTTON_SHAPE,
           BUTTON_SIZES.lg,
-          "text-ink bg-ink/[0.06] hover:bg-ink/[0.1] w-full transition-colors disabled:cursor-progress",
+          "border-border-surface text-ink bg-panel hover:bg-hover w-full border transition-colors disabled:cursor-progress",
         )}
       >
         Deny

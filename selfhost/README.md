@@ -57,9 +57,13 @@ python3 selfhost/smoke_test.py
 It needs only Python 3. It checks the API, the web app and Supabase Auth,
 signs up a throwaway user, confirms it through Mailpit if required, signs in, calls a
 few signed-in routes and the Claude connection (`/mcp`), then deletes the
-user. It prints PASS or FAIL for each check and exits 1 if any fail. Flags:
-`--api`, `--web`, `--supabase`, `--mailpit` (URLs), `--env-file`, and
-`--keep-user`. Two more need the internet: `--jobs-wait 600` waits for the
+user. If sign-in fails it deletes the user through the Supabase admin API
+with `SERVICE_ROLE_KEY` from `.env` (never printed). It prints PASS or FAIL
+for each check and exits 1 if any fail. Flags: `--api`, `--web`,
+`--supabase`, `--mailpit` (URLs), `--env-file`, `--keep-user`, and
+`--require-email-confirm`, which fails when the new user can sign in before
+opening the emailed link (for a stack with `AUTH_AUTOCONFIRM=false`). Two
+more need the internet: `--jobs-wait 600` waits for the
 Jobs page to fill and checks its postings, and `--logos` reads a real
 company's logo through the web app. CI runs it with both on every pull
 request (`docs/ci.md`).

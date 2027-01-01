@@ -260,7 +260,9 @@ jobs:
         # selfhost/smoke_test.py over the running stack, plus the Jobs page
         # filled from the postings snapshot and a real company's logo read
         # through the web app (both need the internet, which runners have).
-        run: python3 selfhost/smoke_test.py --jobs-wait 600 --logos
+        # --require-email-confirm: the stack started with AUTH_AUTOCONFIRM=false,
+        # so the new account must not sign in before its emailed link.
+        run: python3 selfhost/smoke_test.py --jobs-wait 600 --logos --require-email-confirm
       - name: Optional monitoring starts and every dashboard panel has data
         run: |
           COMPOSE_PROFILES=observability $COMPOSE up -d --no-deps alloy prometheus loki grafana
