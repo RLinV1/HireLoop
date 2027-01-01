@@ -48,15 +48,12 @@ function show(id) {
     claudeText = "";
   }
   drawConnect(id === "ready");
-  drawCodes(id === "ready");
   drawAccounts(id === "ready");
   showReviews(id === "ready");
 }
 
 let envelopeView = 0;
 let connectView = 0;
-let codesView = 0;
-let codesSaving = false;
 const SETTINGS_MS = 5000;
 let accountsView = 0;
 let accountsSaving = false;
@@ -121,7 +118,7 @@ function draw(status) {
       ai.hidden = false;
       autoApply.href = new URL("/auto-apply", web).href;
       autoApply.hidden = false;
-      codesUrl = new URL("/settings/notifications?turn_on=codes", web).href;
+      codesUrl = new URL("/settings/notifications", web).href;
     } else {
       link.hidden = true;
       ai.hidden = true;
@@ -278,28 +275,9 @@ async function drawConnect(ready) {
   $("chatgpt-state").textContent = open ? "Signs in on the website." : "Needs a server with a public https address.";
 }
 
-const FINISH = "Finish in the Google window to turn it on.";
-
-async function drawCodes(ready) {
-  if (ready && codesSaving) return;
-  const view = ++codesView;
-  const box = $("fill-codes");
-  if (!ready) {
-    $("codes-setting").hidden = true;
-    return;
-  }
-  const reply = await send({ type: "gmailCodes" });
-  if (view !== codesView) return;
-  const known = reply.ok && ["on", "off"].includes(reply.data);
-  $("codes-setting").hidden = !known;
-  box.disabled = !known;
-  box.checked = known && reply.data === "on";
-  if (box.checked && $("message").textContent === FINISH) say("");
-}
-
 function refreshSettings() {
   if (!document.hidden && !$("ready").hidden && !$("home").hidden) {
-    return Promise.all([drawCodes(true), drawAccounts(true)]);
+    return drawAccounts(true);
   }
 }
 
@@ -336,24 +314,6 @@ $("create-accounts").addEventListener("change", async () => {
   box.checked = reply.ok ? reply.data === true : !on;
   box.disabled = false;
   say(reply.ok ? "" : reply.error, !reply.ok);
-});
-
-$("fill-codes").addEventListener("change", async () => {
-  const view = ++codesView;
-  const box = $("fill-codes");
-  const on = box.checked;
-  box.disabled = true;
-  codesSaving = true;
-  const reply = await send({ type: "setGmailCodes", on });
-  codesSaving = false;
-  if (view !== codesView) return;
-  box.checked = reply.ok ? reply.data === "on" : !on;
-  box.disabled = false;
-  if (!reply.ok) return say(reply.error, true);
-  if (reply.data !== "google") return say("");
-  if (!codesUrl) return say("Turn it on in HireLoop's Settings > Notifications.");
-  say(FINISH);
-  chrome.windows.create({ url: codesUrl, type: "popup", width: 560, height: 760 });
 });
 
 async function copyPrompt(text, app) {
@@ -423,6 +383,7 @@ function showCode(line = "", code = "", link = null) {
   $("copy-code").hidden = !code;
   $("link-host").textContent = link ? `Opens ${new URL(link).hostname}` : "";
   $("open-link").hidden = !link;
+  $("turn-on-codes").hidden = true;
 }
 
 async function drawCodeStatus() {
@@ -455,7 +416,11 @@ $("check-code").addEventListener("click", (event) => {
     const view = codeView;
     const reply = await send({ type: "codeCheckNow", tabId: codeTab });
     if (view !== codeView) return;
-    if (reply.status === 409) return say("Turn on Fill Verification Codes From Gmail in HireLoop's Settings, under Notifications.", true);
+    if (reply.status === 409) {
+      showCode("Turn on Fill Verification Codes From Gmail in HireLoop, under Settings > Notifications.");
+      $("turn-on-codes").hidden = !codesUrl;
+      return;
+    }
     if (!reply.ok) return say(reply.error, true);
     const { filled, code, sender, reason, link } = reply.data;
     if (filled) showCode(`Filled the code from ${sender}`);
@@ -464,6 +429,8 @@ $("check-code").addEventListener("click", (event) => {
     else showCode(NO_CODE[reason] || NO_CODE.none);
   });
 });
+
+$("turn-on-codes").addEventListener("click", () => chrome.tabs.create({ url: codesUrl }));
 
 $("open-link").addEventListener("click", (event) => {
   busy(event.currentTarget, async () => {

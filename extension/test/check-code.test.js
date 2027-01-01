@@ -285,14 +285,15 @@ test("a press that found nothing leaves the automatic wait alone, and so does on
   assert.ok((await late.send({ type: "codePending" }, 1, SITE)).data);
 });
 
-async function panel(t, { signedIn = true, codes = async () => ({ ok: true, data: "on" }), answer = () => ({ ok: true, data: { filled: false, code: null, sender: null, reason: "none" } }), opens = () => ({ ok: true, data: true }), statuses = {}, clipboard = async () => {} } = {}) {
+async function panel(t, { signedIn = true, webUrl = "", codes = async () => ({ ok: true, data: "on" }), answer = () => ({ ok: true, data: { filled: false, code: null, sender: null, reason: "none" } }), opens = () => ({ ok: true, data: true }), statuses = {}, clipboard = async () => {} } = {}) {
   const dom = new JSDOM(src("popup/popup.html").replace(/<script[^>]*><\/script>/g, ""), { runScripts: "outside-only", url: "https://panel.example/" });
   t.after(() => dom.window.close());
   const { window } = dom;
   const sent = [];
   const copied = [];
+  const opened = [];
   const on = { activated: [], updated: [], storage: [] };
-  let account = { apiUrl: "https://a.example", webUrl: "", email: "sam@example.com", connected: true, signedIn };
+  let account = { apiUrl: "https://a.example", webUrl, email: "sam@example.com", connected: true, signedIn };
   const reply = async (message) => {
     if (message.type === "codeCheckNow") return answer(message);
     if (message.type === "codeLinkOpen") return opens(message);
@@ -305,7 +306,7 @@ async function panel(t, { signedIn = true, codes = async () => ({ ok: true, data
     runtime: { id: "me", getManifest: () => ({ version: "1.0.0" }), onMessage: { addListener() {} },
       sendMessage: (message, done) => { sent.push(message); reply(message).then(done); } },
     storage: { local: { get: async () => ({}), set: async () => {} }, session: { get: async () => ({}) }, onChanged: listen(on.storage) },
-    tabs: { query: async () => [{ id: 1, windowId: 1 }], getCurrent: async () => undefined, get: async (id) => ({ id, windowId: 1, url: SITE }),
+    tabs: { create: async ({ url }) => { opened.push(url); }, query: async () => [{ id: 1, windowId: 1 }], getCurrent: async () => undefined, get: async (id) => ({ id, windowId: 1, url: SITE }),
       sendMessage: async () => {}, onActivated: listen(on.activated), onUpdated: listen(on.updated), onRemoved: { addListener() {} } },
   };
   Object.defineProperty(window.navigator, "clipboard", { value: { writeText: async (text) => { await clipboard(); copied.push(text); } } });
@@ -313,7 +314,7 @@ async function panel(t, { signedIn = true, codes = async () => ({ ok: true, data
   window.eval(["shared/server.js", "queue.js", "popup/sidebar.js", "popup/connect-prompt.js", "popup/popup.js"].map(src).join("\n"));
   await tick(30);
   const $ = (id) => window.document.getElementById(id);
-  return { $, sent, copied, statuses, window,
+  return { $, sent, copied, opened, statuses, window,
     checks: () => sent.filter((m) => m.type === "codeCheckNow"),
     text: () => $("code-line").closest("[role='status']").textContent.replace(/\s+/g, " ").trim(),
     press: async () => { $("check-code").click(); await tick(); },
@@ -432,6 +433,36 @@ for (const [name, leave] of [
   });
 }
 
+test("with codes off, the envelope says to turn them on in HireLoop and opens that page", async (t) => {
+  let answer = { ok: false, status: 409, error: "Off." };
+  const p = await panel(t, { webUrl: "https://hire.example", codes: async () => ({ ok: true, data: "off" }), answer: () => answer });
+  assert.equal(p.$("turn-on-codes").hidden, true);
+  await p.press();
+  assert.equal(p.$("code-line").textContent, "Turn on Fill Verification Codes From Gmail in HireLoop, under Settings > Notifications.");
+  assert.equal(p.$("message").textContent, "");
+  assert.equal(p.$("turn-on-codes").hidden, false);
+  p.$("turn-on-codes").click();
+  await tick();
+  assert.deepEqual(p.opened, ["https://hire.example/settings/notifications"]);
+  answer = { ok: true, data: { filled: false, code: null, sender: null, reason: "none" } };
+  await p.press();
+  assert.equal(p.$("turn-on-codes").hidden, true, "gone once codes are on");
+});
+
+test("with no safe web address the envelope only says where to turn codes on", async (t) => {
+  for (const webUrl of ["", "javascript:alert(1)", "not an address"]) {
+    const p = await panel(t, { webUrl, answer: () => ({ ok: false, status: 409, error: "Off." }) });
+    await p.press();
+    assert.match(p.$("code-line").textContent, /Settings > Notifications/);
+    assert.equal(p.$("turn-on-codes").hidden, true, webUrl);
+  }
+});
+
+test("the panel's Settings holds no switch for verification codes", () => {
+  assert.doesNotMatch(src("popup/popup.html"), /Fill Verification Codes/);
+  assert.doesNotMatch(src("background.js"), /setGmailCodes/);
+});
+
 test("each empty answer and refusal has its own short line", async (t) => {
   let answer;
   const p = await panel(t, { answer: () => answer });
@@ -441,7 +472,6 @@ test("each empty answer and refusal has its own short line", async (t) => {
     assert.equal(p.$("code-line").textContent, line);
   }
   for (const [status, error, line] of [
-    [409, "Off.", "Turn on Fill Verification Codes From Gmail in HireLoop's Settings, under Notifications."],
     [429, "Too many tries. Wait 2 minutes and try again."], [502, "Gmail could not be reached (OSError)."],
   ]) {
     answer = { ok: false, status, error };
