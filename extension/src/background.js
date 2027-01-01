@@ -1362,11 +1362,11 @@ async function sendAnswers(tabId, jobId, answers, files = {}) {
         method: "PUT",
         body: { answers: withoutBankMarks(answers), ...(files.resume ? { resume: files.resume } : {}), ...(files.letter ? { cover_letter: { id: files.letter } } : {}) },
       });
-      await saveToBank(jobId, answers, asked);
+      saveToBank(jobId, answers, asked);
       return true;
     } catch (err) {
       if (err && err.status === 409) {
-        await saveToBank(jobId, answers, asked);
+        saveToBank(jobId, answers, asked);
         return true;
       }
       last = err;

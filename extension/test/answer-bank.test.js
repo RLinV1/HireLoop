@@ -166,11 +166,14 @@ const sent = [
   { question: "Full name", answer: "Sam Seeker", ai: false },
 ];
 
+const settled = () => new Promise((resolve) => setTimeout(resolve, 60));
+
 async function submit(opts, list = sent) {
   const s = server(opts);
   const send = worker(s.fetchImpl);
   await send({ type: "submitAttempt", job, answers: list });
   const done = await send({ type: "submitConfirmed", job });
+  await settled();
   return { ...s, send, done };
 }
 
@@ -203,8 +206,16 @@ test("a failing bank save leaves the application recorded, once and with no badg
   const send = worker(s.fetchImpl, { chromeExtra: { action: { setBadgeText: async (b) => { badges.push(b.text); } } } });
   await send({ type: "submitAttempt", job, answers: sent });
   assert.equal((await send({ type: "submitConfirmed", job })).data, true);
+  await settled();
   assert.equal(patches(s.seen).length, 1);
   assert.equal(badges.includes("!"), false);
+});
+
+test("a bank that never answers does not hold up the record", async () => {
+  const s = server();
+  const send = worker((url, init) => (url === BANK ? new Promise(() => {}) : s.fetchImpl(url, init)));
+  await send({ type: "submitAttempt", job, answers: sent });
+  assert.equal((await send({ type: "submitConfirmed", job })).data, true);
 });
 
 test("the page gets the bank with its bundle, cached, and only when it asks", async () => {
@@ -221,6 +232,7 @@ test("the page gets the bank with its bundle, cached, and only when it asks", as
   assert.equal("bank" in send.store.local, false);
   await send({ type: "submitAttempt", job, answers: sent });
   await send({ type: "submitConfirmed", job });
+  await settled();
   assert.equal("bank" in send.store.session, false);
   await send({ type: "bundle", bank: true });
   assert.equal((await send({ type: "signOut" }, 1, "chrome-extension://me/src/popup/popup.html", { tab: undefined })).ok, true);
