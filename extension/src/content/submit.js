@@ -106,6 +106,8 @@
   const AGREES = /\b(agree|consent|accept|acknowledge)\b/i;
   const MARKETING = /\bmarketing\b|\bnewsletter|\bpromotion|\boffers\b|\bjob alerts?\b|\btalent (community|network|pool|pipeline)|\b(future|other) (opportunit|job|role|position|opening|vacanc)|\bthird[- ]part|\b(our|other|trusted) partners?\b|\bremember me\b|\b(keep|stay) (me )?(signed|logged) ?in\b/i;
   const ABOUT_APPLYING = /\b(your|my|this|the) (job |employment )?(application|candidacy)\b/i;
+  const ABOUT_ACCOUNT = /\b(creat(e|ing)|creation of|open(ing)?|set(ting)? up|register(ing)? for) (an?|my|this|the|your) ([\w-]+ ){0,2}(account|profile)\b/i;
+  const ACCOUNT_BOX = "[data-automation-id='createAccountCheckbox']";
   const CAN_STOP = /\b(reply|text|send|you (may|can)|to)\b[^.;]*\b(stop|opt[- ]?out|unsubscribe)\b[^.;]*|\b(consent|this) is not (a |an )?(condition|require)[^.;]*/gi;
   const RELATED = /\brelated to (my|your|this|the) (job |employment )?(application|candidacy)\b/gi;
   const SWORN = /\bcertif|\battest|\bunder penalty\b|\bsignature\b|\barbitration\b|\bwaive|\bbackground (check|screen|investigation)|\bnon[- ]?(compete|disclosure)\b/i;
@@ -124,7 +126,7 @@
     const said = String(label || "").replace(/\s+/g, " ").trim();
     const bare = BARE.test(said);
     const words = bare ? around(el) : said;
-    return words.length <= UNREADABLE && onlyAgrees(words) && ((required && !bare) || ABOUT_APPLYING.test(words));
+    return words.length <= UNREADABLE && onlyAgrees(words) && (((required || (el && el.matches(ACCOUNT_BOX))) && !bare) || ABOUT_APPLYING.test(words) || ABOUT_ACCOUNT.test(words));
   }
 
   /** The same for an agreement asked as a list with Yes and No. */
@@ -377,7 +379,7 @@
     const wrong = notSavedAccount(doc, found, saved, boxes);
     if (wrong) return wrong;
     const mine = (results || []).filter((r) => r.d && r.d.el && found.scope.contains(r.d.el));
-    if (mine.some((r) => r.key === "consent" && termsBox(labelOf(r.d), r.d.el) && !r.d.el.checked)) return "the terms box isn't ticked";
+    if (mine.some((r) => r.key === "consent" && agreementBox(labelOf(r.d), r.d.el, r.d.required) && !r.d.el.checked)) return "the terms box isn't ticked";
     if (boxes.some((el) => (el.required || el.getAttribute("aria-required") === "true") && empty(el, found.scope))
       || mine.some((r) => r.d.required && ["needs", "question"].includes(r.status) && emptyField(r.d, found.scope))
       || found.scope.querySelector("input:invalid, select:invalid, textarea:invalid")) return "a required box is still empty or wrong";

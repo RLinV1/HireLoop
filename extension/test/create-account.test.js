@@ -41,6 +41,13 @@ test("a plain button with no filter over it is pressed itself", () => {
   assert.deepEqual(p.presses, ["createAccountSubmitButton"]);
 });
 
+function unmarked(doc, label) {
+  const box = doc.getElementById("wd-terms");
+  box.removeAttribute("aria-required");
+  doc.querySelector("label[for='wd-terms']").textContent = label;
+  return box;
+}
+
 const GUARDS = {
   "a CAPTCHA box": [(doc) => dialog(doc).insertAdjacentHTML("beforeend", '<div class="g-recaptcha"></div>'), /CAPTCHA/],
   "a bot check frame": [(doc) => doc.body.insertAdjacentHTML("beforeend", '<iframe src="https://challenges.cloudflare.com/x"></iframe>'), /CAPTCHA/],
@@ -48,6 +55,7 @@ const GUARDS = {
   "an empty required box": [(doc) => dialog(doc).insertAdjacentHTML("afterbegin", '<label for="n">Name</label><input id="n" type="text" aria-required="true">'), /required/],
   "an unticked terms box": [(doc) => { doc.getElementById("wd-terms").checked = false; }, /terms|required/],
   "an unticked optional terms box": [(doc) => { const t = doc.getElementById("wd-terms"); t.checked = false; t.removeAttribute("aria-required"); }, /terms/],
+  "an unticked box that only consents to the account": [(doc) => unmarked(doc, "I consent to creating an account.").checked = false, /terms/],
   "another email in the box": [(doc) => { doc.getElementById("wd-email").value = "other@example.com"; }, /saved account/],
   "another password in the box": [(doc) => { doc.getElementById("wd-pw2").value = "nope"; }, /saved account/],
   "two Create Account buttons": [(doc) => dialog(doc).insertAdjacentHTML("beforeend", "<button type='button'>Create Account</button>"), /one Create Account button/],
@@ -83,6 +91,24 @@ test("what the page says after the press is read from its alert", () => {
   assert.equal(submit.pageSays(p.doc), "");
   dialog(p.doc).insertAdjacentHTML("afterbegin", '<div role="alert">  An account   already exists. </div>');
   assert.equal(submit.pageSays(p.doc), "An account already exists.");
+});
+
+test("a consent box on the account form is ticked though the site does not mark it required, and the account is created", async () => {
+  const { fillAll } = require("../src/content/fill.js");
+  const run = async (label, edit = () => {}) => {
+    const doc = load("workday-create-account.html").window.document;
+    doc.querySelector(".captcha").remove();
+    fill(find(scan(doc), doc), ACCOUNT, setText);
+    const box = unmarked(doc, label);
+    edit(box);
+    const results = await fillAll(scan(doc).filter((d) => d.kind === "checkbox"), buildFacts(sampleData()), { wait: () => Promise.resolve() });
+    return [box.checked, submit.pressCreateAccount(doc, find(scan(doc), doc), ACCOUNT, results)];
+  };
+  assert.deepEqual(await run("I consent to creating an account."), [true, true]);
+  assert.deepEqual(await run("I consent to creating an account.", (box) => box.removeAttribute("data-automation-id")), [true, true]);
+  assert.deepEqual(await run("I consent to this notice."), [true, true]);
+  assert.equal((await run("I consent to creating an account and to marketing emails."))[0], false);
+  assert.equal((await run("I do not consent to creating an account."))[0], false);
 });
 
 const fieldAt = (p, id) => p.doc.getElementById(id);
