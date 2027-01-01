@@ -12,22 +12,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/shadcn/dialog";
-import { ConfirmButtons } from "@/components/ui/confirm-buttons";
+import { TextAreaField } from "@/components/text-area-field";
+import { Button } from "@/components/ui/button";
 import { RadioRow } from "@/components/ui/radio-row";
 import { useToast } from "@/components/ui/toast";
 import { API_UNREACHABLE } from "@/lib/api-answer";
-import { mergeJobs } from "@/lib/duplicate-actions";
-import { deletedMessage } from "@/lib/duplicates";
+import { mergeJobs, reportJob } from "@/lib/duplicate-actions";
+import { DUPLICATE_NOTE_MAX, keptMessage } from "@/lib/duplicates";
 
 import type { Application } from "../tracker";
 
 export type Mergeable = Pick<Application, "id" | "role" | "company" | "location" | "source">;
 
 export function MergeDialog({
+  admin,
   rows,
   onClose,
   onMerged,
 }: {
+  admin: boolean;
   rows: Mergeable[];
   onClose: () => void;
   onMerged: () => void;
@@ -35,55 +38,99 @@ export function MergeDialog({
   const router = useRouter();
   const toast = useToast();
   const [keep, setKeep] = useState(rows[0].id);
+  const [note, setNote] = useState("");
+  const [sure, setSure] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
-  const drop = rows.filter((row) => row.id !== keep).map((row) => row.id);
+  const kept = rows.find((row) => row.id === keep) ?? rows[0];
+  const others = rows.filter((row) => row.id !== keep).map((row) => row.id);
 
-  function merge() {
+  function send() {
     if (busy) return;
     start(async () => {
-      const answer = await mergeJobs(keep, drop).catch(() => ({ error: API_UNREACHABLE }));
+      const answer = await (
+        admin
+          ? mergeJobs(keep, others)
+          : reportJob(keep, { reason: "duplicate", jobIds: others, keepId: keep, note })
+      ).catch(() => ({ error: API_UNREACHABLE }));
       setError(answer.error);
       if (answer.error) return;
       onMerged();
-      router.refresh();
-      toast.show({ message: deletedMessage(drop.length) });
+      if (admin) router.refresh();
+      toast.show({
+        message: admin ? keptMessage(others.length) : "Reported. An admin will look at it.",
+      });
     });
   }
+
+  const alert = (
+    <p role="alert" className="text-body text-danger empty:hidden">
+      {error}
+    </p>
+  );
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Which One Do You Keep?</DialogTitle>
+          <DialogTitle>{sure ? "Are You Sure?" : "Select the Job to Keep"}</DialogTitle>
           <DialogDescription>
-            The other {drop.length === 1 ? "job is" : "jobs are"} deleted for everyone, and
-            everyone&apos;s applications move to the one you keep. You can restore it in Admin,
-            Duplicates.
+            {sure
+              ? `You keep ${kept.role} at ${kept.company}. Everyone's applications move to it, and the other ${others.length === 1 ? "copy leaves" : `${others.length} copies leave`} HireLoop. You can undo this in Admin, Job Reports for 90 days.`
+              : admin
+                ? "These are copies of one job. Pick the one that stays."
+                : "Pick the one that should stay. An admin looks at your report, and nothing changes until then."}
           </DialogDescription>
         </DialogHeader>
-        <DialogBody>
-          <div role="radiogroup" aria-label="Job to Keep" className="flex flex-col gap-2">
-            {rows.map((row) => (
-              <RadioRow
-                key={row.id}
-                name="keep-job"
-                checked={row.id === keep}
-                onChange={() => setKeep(row.id)}
-              >
-                {row.role}
-                <span className="text-note text-ink-meta block">
-                  {[row.company, row.location, row.source].filter(Boolean).join(" · ")}
-                </span>
-              </RadioRow>
-            ))}
-          </div>
-          <p role="alert" className="text-body text-danger empty:hidden">
-            {error}
-          </p>
-        </DialogBody>
+        {sure ? (
+          error && <DialogBody>{alert}</DialogBody>
+        ) : (
+          <DialogBody>
+            <div role="radiogroup" aria-label="Job to Keep" className="flex flex-col gap-2">
+              {rows.map((row) => (
+                <RadioRow
+                  key={row.id}
+                  name="keep-job"
+                  checked={row.id === keep}
+                  onChange={() => setKeep(row.id)}
+                >
+                  {row.role}
+                  <span className="text-note text-ink-meta block">
+                    {[row.company, row.location, row.source].filter(Boolean).join(" · ")}
+                  </span>
+                </RadioRow>
+              ))}
+            </div>
+            {!admin && (
+              <TextAreaField
+                id="merge-note"
+                label="Note (Optional)"
+                rows={2}
+                maxLength={DUPLICATE_NOTE_MAX}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            )}
+            {alert}
+          </DialogBody>
+        )}
         <DialogFooter>
-          <ConfirmButtons act={`Delete ${drop.length}`} onKeep={onClose} onAct={merge} />
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          {sure ? (
+            <Button key="sure" onClick={send} disabled={busy}>
+              {busy ? "Keeping…" : "Yes, Keep This Job"}
+            </Button>
+          ) : admin ? (
+            <Button key="keep" onClick={() => setSure(true)}>
+              Keep This Job
+            </Button>
+          ) : (
+            <Button key="report" onClick={send} disabled={busy}>
+              {busy ? "Sending…" : "Send Report"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -14,6 +14,10 @@ class Duplicate_Report(Base):
     __table_args__ = (
         CheckConstraint("status IN ('open', 'merged', 'dismissed')", name="duplicate_reports_status_check"),
         CheckConstraint("char_length(note) <= 500", name="duplicate_reports_note_length"),
+        CheckConstraint(
+            "reason IN ('duplicate', 'closed', 'broken_link', 'wrong_details', 'scam', 'other')",
+            name="duplicate_reports_reason_check"),
+        Index("duplicate_reports_keep_idx", "keep_id"),
         Index("duplicate_reports_job_idx", "job_id"),
         Index("duplicate_reports_one_open", "applicant_id", "job_id", unique=True,
               postgresql_where=text("status = 'open'")),
@@ -23,6 +27,8 @@ class Duplicate_Report(Base):
         primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()"))
     applicant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("applicant_profiles.id", ondelete="CASCADE"))
     job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("job_postings.id", ondelete="CASCADE"))
+    reason: Mapped[str] = mapped_column(Text, server_default=text("'duplicate'"))
+    keep_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("job_postings.id", ondelete="SET NULL"))
     note: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default=text("'open'"))
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

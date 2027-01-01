@@ -10,8 +10,8 @@ from app.queries import duplicates
 from app.schemas.auth import AccountType, AuthenticatedAccount
 from app.schemas.duplicates import (
     DuplicateOption,
-    DuplicateReport,
     DuplicatesPage,
+    JobReport,
     JobsMerge,
     JobsMerged,
     Shown,
@@ -46,13 +46,13 @@ async def list_options(
 @router.post("/jobs/{job_id}/duplicates", status_code=status.HTTP_204_NO_CONTENT)
 async def post_report(
     job_id: uuid.UUID,
-    body: DuplicateReport,
+    body: JobReport,
     account: AuthenticatedAccount = Depends(_applicant),
     db: AsyncSession = Depends(get_session),
 ) -> None:
     await take_daily(db, account.id, Capped.DUPLICATE_REPORT)
     try:
-        await reports.report_duplicates(db, account.id, job_id, set(body.job_ids), body.note)
+        await reports.report_job(db, account.id, job_id, body)
     except reports.CantReport as why:
         raise HTTPException(status.HTTP_409_CONFLICT, str(why)) from why
     await db.commit()

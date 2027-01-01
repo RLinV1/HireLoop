@@ -27,6 +27,7 @@ import { SaveJobButton } from "../save-job-button";
 import { factText, toPosting } from "../to-posting";
 import { ApplySplitButton } from "../apply-split-button";
 import { JobMoreMenu } from "../job-more-menu";
+import { ReportJobButton } from "../report-button";
 import { ApplyButton } from "../apply-button";
 import { JobDescription } from "./description";
 import { getCompany, getConnections, type JobCompany } from "./company-tab";
@@ -224,7 +225,7 @@ export function TailorLink({ jobId, tailored }: { jobId: string; tailored: boole
 }
 
 /** The job card's bare glyphs, at its top right, in the compact card's order:
- *  Ask Scout, then Not Interested on the job's own page and Save. gap-4 clears each glyph's tap area. */
+ *  Ask Scout, then Not Interested on the job's own page, Save and Report Job. gap-4 clears each glyph's tap area. */
 export function JobCardActions({
   view,
   job,
@@ -239,6 +240,9 @@ export function JobCardActions({
       <AskScoutButton id={job.id} title={job.title} company={job.company} quiet />
       {notInterested && <NotInterestedButton jobId={job.id} title={job.title} stage={view.stage} />}
       <SaveJobButton jobId={job.id} title={job.title} stage={view.stage} quiet />
+      {view.applied != null && (
+        <ReportJobButton jobId={job.id} title={job.title} company={job.company} />
+      )}
       <JobMoreMenu
         jobId={job.id}
         title={job.title}

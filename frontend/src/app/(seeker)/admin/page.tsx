@@ -64,7 +64,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           },
           {
             value: "duplicates",
-            label: "Duplicates",
+            label: "Job Reports",
             count: counts.duplicates,
             href: adminHref({ tab: "duplicates" }),
           },

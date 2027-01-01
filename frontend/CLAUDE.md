@@ -347,6 +347,11 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
   job's menu and on the company's page, for a signed-in applicant. The API
   leaves the jobs out; `rememberHidden` takes them off the lists already on
   screen. Settings > Job Preferences lists them with Show Again.
+- **Report Job** (`(seeker)/jobs/report-job.tsx`) only sends a report. Merging
+  (`applications/merge-dialog.tsx` with `admin`, Admin > Job Reports) is for admins, and
+  the API refuses anyone else. Every window of the kind asks which job to **keep**, with
+  Cancel and Keep This Job, never what to delete: Raymond found "Which One Do You
+  Keep?" over a red Delete button contradictory (2026-12-31).
 - **Follow** (`components/follow-button.tsx`) is drawn only for a signed-in
   applicant. A directory card is not one big link: its name's link covers the
   card and the button sits above it, since a button cannot go inside a link.
@@ -510,7 +515,7 @@ in Mailpit (the stack's mail catcher). Delete test uploads when you finish.
 ## Admin pages
 
 `(seeker)/admin/` is the Admin page (profile menu > Admin): Users, Waitlist,
-Feedback, Duplicates, Admins and App Health among others, one `?tab=` each, in the app's own shell. What each
+Feedback, Job Reports, Admins and App Health among others, one `?tab=` each, in the app's own shell. What each
 admin may do to whom is `rightsOver` (`lib/admin-accounts.ts`); the API checks
 it again. App Health, for the main admin only, links to the older pages below.
 

@@ -1,17 +1,30 @@
 import datetime
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Shown = Literal["open", "deleted"]
+Reason = Literal["duplicate", "closed", "broken_link", "wrong_details", "scam", "other"]
 
 
-class DuplicateReport(BaseModel):
+class JobReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    job_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+    reason: Reason = "duplicate"
+    job_ids: list[uuid.UUID] = Field(default=[], max_length=10)
+    keep_id: uuid.UUID | None = None
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^[^\x00]*$")] = ""
+
+    @model_validator(mode="after")
+    def fits_its_reason(self) -> Self:
+        if self.reason == "duplicate" and not self.job_ids:
+            raise ValueError("Pick at least one other job.")
+        if self.reason != "duplicate" and (self.job_ids or self.keep_id):
+            raise ValueError("Only a duplicate report names other jobs.")
+        if self.reason == "other" and not self.note:
+            raise ValueError("Say what is wrong with this job.")
+        return self
 
 
 class DuplicateOption(BaseModel):
@@ -19,6 +32,8 @@ class DuplicateOption(BaseModel):
     title: str
     company: str
     location: str | None
+    posted_at: datetime.datetime | None
+    apply_url: str
 
 
 class JobsMerge(BaseModel):
@@ -49,6 +64,8 @@ class DuplicateJob(BaseModel):
 
 class ReportEntry(BaseModel):
     id: uuid.UUID
+    reason: Reason
+    keep_id: uuid.UUID | None
     note: str | None
     full_name: str
     email: str

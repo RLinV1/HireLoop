@@ -6,23 +6,9 @@ How people report copies of one job, and how admins keep one, delete the others 
 
 ## Requirements
 
-### Requirement: People can report duplicate jobs
-
-A signed-in job seeker SHALL be able to pick Report as Duplicate in a job's menu, choose 1 to 10 other jobs that are the same, and add a note of up to 500 characters. The form SHALL first offer the same company's jobs and SHALL search the jobs they can see. One account SHALL have one open report for a job and send at most 20 a day.
-
-#### Scenario: A report is sent
-
-- **WHEN** a person picks the other copies and presses Report
-- **THEN** the report is kept and they are told an admin will look at it
-
-#### Scenario: The same job again
-
-- **WHEN** a person reports a job they already have an open report for
-- **THEN** it is refused with a sentence that says so
-
 ### Requirement: Admins hear about reports
 
-Every admin SHALL get a notification when duplicates are reported, which opens the Duplicates tab. An admin with an unread one SHALL NOT get another.
+Every admin SHALL get a notification when a job is reported, which opens the Job Reports tab. An admin with an unread one SHALL NOT get another.
 
 #### Scenario: Two reports in a row
 
@@ -30,40 +16,36 @@ Every admin SHALL get a notification when duplicates are reported, which opens t
 - **THEN** that admin has one notification
 
 ### Requirement: Admins choose which job to keep
-
-The Admin page's Duplicates tab SHALL list open reports with each job's title, company, place, site and how many people track it. The admin SHALL choose one to keep. The others SHALL be deleted for everyone, and every application, its events, answers and documents SHALL move to the kept job. A person with both SHALL keep one application, at the further stage with both notes. Not Duplicates SHALL close the report and change no job.
+The Admin page's Job Reports tab SHALL list open reports with their reason and each job's title, company, place, site and how many people track it. For duplicates the admin SHALL select the job to keep, starting from the reporter's pick, and confirm once. The buttons SHALL name keeping, not deleting. Not Duplicates, or Mark as Reviewed for another reason, SHALL close the report and change no job.
 
 #### Scenario: The other copy is deleted
-
-- **WHEN** an admin picks a job to keep and presses Delete the Other
+- **WHEN** an admin selects a job, presses Keep This Job and confirms
 - **THEN** the other leaves every list, people who tracked it track the kept job, and the report is settled
 
-#### Scenario: The deleted copy is scraped again
+#### Scenario: The admin is not sure
+- **WHEN** an admin presses Cancel at Are You Sure?
+- **THEN** nothing changes
 
+#### Scenario: The deleted copy is scraped again
 - **WHEN** a company's board or a public list still names the deleted copy
 - **THEN** it stays deleted, and its link leads to the kept job
 
 #### Scenario: A choice that would lose the job
-
 - **WHEN** an admin keeps a closed or hand-added job over an open listed one, or picks a company's own posting
 - **THEN** it is refused with the reason and nothing changes
 
 #### Scenario: Someone is applying to it
-
 - **WHEN** another person started or filled an application to the copy within the last hour
 - **THEN** it is refused and the admin is told to try again in an hour
 
 ### Requirement: A deleted duplicate can be restored
-
-The Duplicates tab SHALL list deleted copies, and an admin SHALL be able to restore one for 90 days. The job SHALL come back as it was, and each person SHALL have their own applications again, with changes made since kept. A copy whose kept job was itself deleted later SHALL be restored only after that one.
+The Job Reports tab SHALL list deleted copies, and an admin SHALL be able to restore one for 90 days. The job SHALL come back as it was, and each person SHALL have their own applications again, with changes made since kept. A copy whose kept job was itself deleted later SHALL be restored only after that one.
 
 #### Scenario: A mistake is undone
-
 - **WHEN** an admin presses Restore
 - **THEN** both jobs are listed again and a person who had applied to both has both applications
 
 #### Scenario: Work done after the merge
-
 - **WHEN** a person moved the joined application to another stage before the restore
 - **THEN** that stage stays
 
@@ -75,6 +57,49 @@ The API SHALL refuse anyone who is not an admin.
 
 - **WHEN** any other user asks the API to merge, restore or list reports
 - **THEN** the API refuses
+
+### Requirement: People can report a job
+A signed-in job seeker SHALL be able to report a job from a button on its page and from its menu on the Jobs page. They SHALL pick a reason: a duplicate, no longer open, a link that doesn't work, wrong details, a scam or misleading, or something else. A note of up to 500 characters SHALL be optional, and required for something else. A duplicate report SHALL name 1 to 10 other jobs.
+
+#### Scenario: A duplicate is reported
+- **WHEN** a person picks Duplicate of Another Job, picks the other copies and presses Send Report
+- **THEN** the report is kept, they are told an admin will look at it, and both jobs stay
+
+#### Scenario: Another reason
+- **WHEN** a person picks Something Else
+- **THEN** Send Report waits until they write a note
+
+### Requirement: A report changes nothing by itself
+A report SHALL change no job and no application. One account SHALL have one open report for a job and send at most 20 a day.
+
+#### Scenario: The same job again
+- **WHEN** a person reports a job they already have an open report for
+- **THEN** it is refused with a sentence that says so
+
+### Requirement: The other copy is easy to find
+The duplicate search SHALL first offer the same company's jobs and jobs with the same title at any company, closest title first. A search SHALL match titles, companies and places, allow a small typo, and find a job by its pasted link. Each result SHALL show its company, place, site and posting date. It SHALL offer only jobs the person can see.
+
+#### Scenario: The copy names the company differently
+- **WHEN** a person reports a Venmo job that PayPal also lists under the same title
+- **THEN** PayPal's job is offered before they type
+
+#### Scenario: A link is pasted
+- **WHEN** a person pastes the other posting's link
+- **THEN** that job is the result
+
+### Requirement: Picked Tracker rows can be reported as copies
+With 2 to 11 rows picked in the Tracker, someone who is not an admin SHALL get Report Duplicates, where they pick the job to keep and may add a note. It SHALL send a report and change nothing.
+
+#### Scenario: Two rows are reported
+- **WHEN** a person picks two rows, selects the job to keep and presses Send Report
+- **THEN** both applications stay, and admins see the report with that job marked as the reporter's pick
+
+### Requirement: The kept job takes over everything
+When an admin confirms, the other copies SHALL be deleted for everyone, and every application, its events, answers and documents SHALL move to the kept job. A person with both SHALL keep one application, at the further stage with both notes.
+
+#### Scenario: One person had both
+- **WHEN** a person saved one copy and applied to the other
+- **THEN** they keep one application, marked applied, with both notes
 
 ### Requirement: A SmartRecruiters form joins the job it belongs to
 When a person tracks one listed job and a SmartRecruiters form of the same company and title, HireLoop SHALL keep the listed job and move the form's application to it. It SHALL do so when the form is added, and in a jobs round for a pair already tracked that nobody worked on in the last hour. With no such job, or more than one, both SHALL stay. An admin SHALL be able to restore a joined form, and it SHALL NOT be joined again.
