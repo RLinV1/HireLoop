@@ -674,7 +674,7 @@ Routes (`backend/app/routers/site_accounts.py`):
 
 Some sites email you a code while you create an account. HireLoop can fill it
 if you turn on **Fill Verification Codes From Gmail** (the web app's Settings >
-Notifications, off by default). It needs Google sign-in
+Auto Apply, off by default; the envelope opens it while it is off). It needs Google sign-in
 with permission to read Gmail, never an app password, on a server with a
 Google client. With it off, the extension waits for no code
 and asks for none, and you enter it yourself. An emailed link is always

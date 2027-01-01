@@ -2723,7 +2723,7 @@ The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gm
 
 #### Scenario: The switch is off
 - **WHEN** the person presses the envelope with the switch off
-- **THEN** the page's address is not sent, and the panel says to turn on Fill Verification Codes From Gmail in HireLoop, with a button that opens Settings > Notifications there
+- **THEN** the page's address is not sent, Settings > Auto Apply opens in HireLoop, and the panel says to turn on Fill Verification Codes From Gmail there
 
 #### Scenario: The server does not offer codes
 - **WHEN** the server does not offer codes, is too old to say, or the setting cannot be read

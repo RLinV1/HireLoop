@@ -94,7 +94,7 @@ only when you press **Autofill with HireLoop AI** in a question's box.
 ## Verification codes from Gmail
 
 The extension never connects to Gmail. Your server does, and only if you turn on
-**Fill Verification Codes From Gmail** (Settings > Notifications on your
+**Fill Verification Codes From Gmail** (Settings > Auto Apply on your
 HireLoop, off by default) and sign in with Google. Where the
 server does not offer it, the panel has no envelope button. The
 extension asks your server whether the setting is on, which reads no email. Google

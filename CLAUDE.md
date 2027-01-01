@@ -131,7 +131,7 @@ Python tooling.
   I Agree on a site's own privacy or terms notice, never on anything else
   (`noticeButton`; Raymond's call, 2026-12-27). It fills an emailed
   verification code only while **Fill Verification Codes From Gmail** is on
-  (the website's Settings > Notifications, off by default, on the live site too;
+  (the website's Settings > Auto Apply, off by default, on the live site too;
   Raymond's call, 2026-12-28). The server reads Gmail for a code at two
   times only: after HireLoop filled a Create Account form (same tab and
   hostname, within 15 minutes, while the page shows a code box, every 5 seconds
