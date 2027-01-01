@@ -57,7 +57,8 @@ const payOf = (answers: AutofillAnswers) =>
  * questions.tsx says why), with Settings' Save row pinned to the foot of
  * the screen, since the form runs past one. Groups: Availability, Start
  * Window, Relocation, Address, Languages, Age and Pay, More About You (role
- * interests, X profile, citizenship), Communities, Screener Facts and Text Messages. Pay is
+ * interests, X profile, citizenship), Communities, Screener Facts and Text Messages. Software Jobs
+ * is a section of its own under them, for people who picked software jobs. Pay is
  * only ever the student's own figure.
  *
  * Languages lists English until the student says otherwise: a suggestion,
@@ -392,25 +393,6 @@ export function ApplicationAnswers({
             <ScreenerCard answers={draft} set={set} />
           </Group>
 
-          {showSoftware && (
-            <Group title="Software Work" answered={answeredSoftware}>
-              {SOFTWARE_QUESTIONS.map((q) => (
-                <Question key={q.key} id={`answers-${q.key}-label`} label={q.question}>
-                  <YesNoChips
-                    labelledBy={`answers-${q.key}-label`}
-                    value={draft[q.key]}
-                    onChange={(next) => set({ [q.key]: next })}
-                  />
-                  {q.note && (
-                    <div className="mt-2">
-                      <Note>{q.note}</Note>
-                    </div>
-                  )}
-                </Question>
-              ))}
-            </Group>
-          )}
-
           <Group title="Text Messages" answered={groups[9]}>
             <Question
               id="answers-text-messages-label"
@@ -425,6 +407,31 @@ export function ApplicationAnswers({
             <Note>HireLoop never agrees to marketing or job alert texts for you.</Note>
           </Group>
         </div>
+
+        {showSoftware && (
+          <section aria-labelledby="section-answers-software">
+            <h3 id="section-answers-software" className={cn(GROUP_HEADING, "mt-6 scroll-mt-6")}>
+              Software Jobs
+            </h3>
+            <Note>Only software job applications ask these. HireLoop uses them nowhere else.</Note>
+            <div className="mt-3 grid gap-4 @xl/main:max-w-2xl">
+              {SOFTWARE_QUESTIONS.map((q) => (
+                <Question key={q.key} id={`answers-${q.key}-label`} label={q.question}>
+                  <YesNoChips
+                    labelledBy={`answers-${q.key}-label`}
+                    value={draft[q.key]}
+                    onChange={(next) => set({ [q.key]: next })}
+                  />
+                  {q.note && (
+                    <div className="mt-2">
+                      <Note>{q.note}</Note>
+                    </div>
+                  )}
+                </Question>
+              ))}
+            </div>
+          </section>
+        )}
 
         <h3 id="section-answers-by-site" className={cn(GROUP_HEADING, "mt-6 scroll-mt-6")}>
           By Site
