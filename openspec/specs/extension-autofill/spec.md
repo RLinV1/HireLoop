@@ -3031,6 +3031,10 @@ On Workday, a fill SHALL follow the two answers saved on My Profile. It SHALL an
 - **WHEN** the skills switch was off in the panel and no answer is saved on My Profile
 - **THEN** skills stay off until the applicant picks Yes there
 
+#### Scenario: Asked as an employee ID
+- **WHEN** a Workday form asks "Have you ever been issued a Cisco Employee ID or Cisco email address?" and the applicant picked No
+- **THEN** it is answered No and marked to check, and the applicant's email is not tried as the answer
+
 ### Requirement: The panel's Settings turns verification codes on
 The side panel's Settings SHALL show Fill Verification Codes From Gmail with the state the server gives, where the server offers it. Turning it on SHALL open Google's sign-in through the user's HireLoop website in a small window when Google's consent is needed, and the box SHALL be on only once the server says so. Turning it off SHALL save in the panel. Only the side panel SHALL change it. The extension SHALL NOT ask for a password or start Google's sign-in itself.
 

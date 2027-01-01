@@ -776,10 +776,11 @@
   }
 
   const WORKED_HERE = /^(have|did|were|are) you\b.*\b(ever|previously|previous|formerly|former|past|before)\b.*\b((work(ed)?|employed|interned)( as an? \w+)? (for|at|by)|(employee|contractor|intern) (of|at|for))\b/;
+  const HAD_STAFF_ID = /^have you\b.*\b(ever|previously|before)\b.*\b(issued|assigned|given)\b.*\b(employee|associate|contractor|worker|staff) (id|identification|number|badge)\b/;
   const ANY_EMPLOYER = /\b(for|at|by|of) (an?|any|the (us|u s|united states|federal|government))\b|\bgovernment\b|\bcompetitors?\b|\bterminated\b|\bdischarged\b/;
   function asksWorkedHere(label, employers = []) {
     const asked = text.words(label);
-    return WORKED_HERE.test(asked) && !ANY_EMPLOYER.test(asked)
+    return (WORKED_HERE.test(asked) || HAD_STAFF_ID.test(asked)) && !ANY_EMPLOYER.test(asked)
       && !employers.some((name) => ` ${asked} `.includes(` ${text.words(name).replace(/ (inc|llc|corp|ltd|co)$/, "")} `));
   }
 

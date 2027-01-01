@@ -235,6 +235,22 @@ test("worked here before with no saved Yes is listed as needing the person, requ
   }
 });
 
+test("a question about an employee ID the company gave you is worked here before, in buttons and lists", async () => {
+  const CISCO = "Have you ever been issued a Cisco Employee ID or Cisco email address? This includes individuals who were Interns, Co-Ops, Temporary, and Contractors at Cisco.";
+  const pick = async (label, facts) => {
+    const { document } = new JSDOM(`<form>${list("q", label, ["Yes", "No"])}</form>`, { pretendToBeVisual: true }).window;
+    const [r] = await fillAll(scan(document), { ...buildFacts(sampleData()), ...facts }, { wait: () => Promise.resolve() });
+    const box = document.getElementById("q");
+    return [box.selectedOptions[0].textContent, r.status, r.key];
+  };
+  assert.deepEqual(await worked(CISCO), [false, true, "review"]);
+  assert.deepEqual(await pick(CISCO, { never_worked_here: true }), ["No", "review", "worked_here"]);
+  assert.equal((await pick(CISCO, { never_worked_here: false }))[1], "needs");
+  assert.equal((await pick(CISCO, { never_worked_here: true, past_employers: ["Cisco"] }))[1], "needs");
+  assert.deepEqual(await worked("Have you ever been issued a government employee ID?"), [false, false, "needs"]);
+  assert.deepEqual(await worked("Have you ever been issued a driver license number?"), [false, false, "needs"]);
+});
+
 test("a field the person answered turns green, at once and on the next Fill", async () => {
   const fills = require("../src/content/fill.js");
   const { window } = new JSDOM(`<form>${list("q", "Which office is closest to you?", ["Reno", "Provo"])}<label for="b">Badge number*</label><input id="b" required></form>`, { pretendToBeVisual: true });
