@@ -474,7 +474,7 @@ async def test_id_token_accepts_the_bare_google_issuer(oauth, monkeypatch):
 async def test_refresh_without_an_access_token_is_refused(oauth, monkeypatch):
     monkeypatch.setattr(gmail, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={}))))
     with pytest.raises(gmail.GmailRefused):
-        await gmail._access_token("rt")
+        await gmail.access_token("rt")
 
 
 def test_state_lives_five_minutes():

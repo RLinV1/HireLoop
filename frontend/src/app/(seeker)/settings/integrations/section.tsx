@@ -1,46 +1,27 @@
-import { Suspense, type ComponentType } from "react";
+import { Suspense } from "react";
 
-import { GoogleCalendarIcon, SparkleIcon } from "@/components/icons";
+import { SparkleIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { getCalendarStatus } from "@/lib/calendar-actions";
 import { claudeConnectorLink } from "@/lib/claude-connector";
 import { getClaudeConnected } from "@/lib/connector-actions";
 import { getGmailStatus } from "@/lib/gmail-actions";
 
 import { SettingRow } from "../setting-row";
+import { CalendarCard } from "./calendar-card";
 import { ClaudeButton } from "./claude-button";
 import { GmailCard } from "./gmail-card";
 import { LinkedInConnections } from "./linkedin-connections";
-
-/** The apps a student can connect, each with what it does for them in one
- *  line. Each line is a claim of docs/email_tracker.md, so change it with
- *  the design. */
-const APPS: {
-  key: string;
-  name: string;
-  Icon: ComponentType<{ className?: string }>;
-  line: string;
-}[] = [
-  {
-    key: "google-calendar",
-    name: "Google Calendar",
-    Icon: GoogleCalendarIcon,
-    line: "Puts your interviews and deadlines on your calendar.",
-  },
-];
 
 /**
  * Integrations (KAN-413, docs/email_tracker.md, "Where it lives"): the apps
  * a student connects, after Claude's connectors list. One row per app,
  * drawn as Sign-In & Security draws its sign-in methods (../setting-row):
- * the app's own logo, its name, one line on what it does, and Connect. The
- * design only, like Notifications: each Connect is disabled and marked
- * Coming Soon until its Google sign-in is built (build step 3; a Google
- * Cloud project on the team's account). Then a connected row shows
- * Connected, with Disconnect in place of Connect, and what HireLoop reads goes
- * in the Connect flow, not on this page.
+ * the app's own logo, its name, one line on what it does, and Connect, or
+ * Disconnect once connected. Google Calendar (./calendar-card.tsx) says Not
+ * Set Up where the operator has it off.
  *
  * Gmail comes first (./gmail-card.tsx). Claude (KAN-571; it sat in Sign-In &
  * Security's Connected Apps, so a student had two places to look):
@@ -50,7 +31,11 @@ const APPS: {
  * Add to Claude when it isn't. A failed read says so and offers neither.
  */
 export async function IntegrationsSection() {
-  const [claude, { status: gmail }] = await Promise.all([getClaudeConnected(), getGmailStatus()]);
+  const [claude, { status: gmail }, { data: calendar }] = await Promise.all([
+    getClaudeConnected(),
+    getGmailStatus(),
+    getCalendarStatus(),
+  ]);
 
   return (
     <>
@@ -83,24 +68,12 @@ export async function IntegrationsSection() {
                 <ClaudeButton connected={claude.added} claudeLink={claudeConnectorLink()} />
               )}
             </SettingRow>
-            {APPS.map(({ key, name, Icon, line }) => (
-              <SettingRow
-                key={key}
-                Icon={Icon}
-                label={
-                  <>
-                    {name}
-                    <Badge tone="inert">Coming Soon</Badge>
-                  </>
-                }
-                value={line}
-              >
-                <Button variant="secondary" size="sm" disabled>
-                  Connect
-                </Button>
-              </SettingRow>
-            ))}
           </ul>
+          <div className="border-border-subtle mt-3 border-t pt-3">
+            <Suspense fallback={null}>
+              <CalendarCard initial={calendar} />
+            </Suspense>
+          </div>
         </div>
       </Card>
       <LinkedInConnections />

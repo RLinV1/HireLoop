@@ -497,6 +497,9 @@ an upload replaces the whole import. Rules: `../../../docs/connections.md`,
   writer): one row per fill or press, holding the job, the page text and the written questions;
   Claude's saved answers and cover letter land on the same row for the panel
   to read back (`routers/claude_requests.py`, `../../../docs/claude-mcp.md`).
+- **`calendar_connections`** is one row per applicant for Google Calendar
+  (`../../../docs/google-calendar.md`): the token as a Fernet token, HireLoop's
+  own calendar's id, and `synced`, the fingerprint of each event last sent.
 - **`gmail_connections`** is one row per applicant for Gmail notifications
   (`../../../docs/gmail-notifications.md`). The app password or OAuth token is
   stored only as a Fernet token under `GMAIL_ENCRYPTION_KEY`; no schema

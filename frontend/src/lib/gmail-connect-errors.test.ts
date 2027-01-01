@@ -25,7 +25,7 @@ test("any other text in the address bar shows HireLoop's own sentence", () => {
 });
 
 test("the API still says each sentence word for word", () => {
-  const api = ["routers/gmail.py", "services/gmail.py"]
+  const api = ["routers/gmail.py", "services/gmail.py", "services/google_calendar.py"]
     .map((file) => readFileSync(new URL(`../../../backend/app/${file}`, import.meta.url), "utf8"))
     .join("\n");
   for (const sentence of GMAIL_ERROR_SENTENCES)

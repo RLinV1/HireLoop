@@ -274,7 +274,7 @@ async def look(
     tracked = await gmail_reading._tracked(db, row.applicant_id) if wide else None
     await db.commit()
     messages = [one async for one in gmail_reading._new_messages(
-        await gmail._access_token(refresh), since, set(), query=query, most=20)]
+        await gmail.access_token(refresh), since, set(), query=query, most=20)]
     found = pick(messages, host, since, tracked)
     if wide and found == "none":
         return await asyncio.to_thread(link_for, messages, host, since) or found

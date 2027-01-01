@@ -331,6 +331,7 @@ class Settings(BaseSettings):
     # <CONNECTOR_API_URL>/gmail/oauth/callback.
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = ""
+    google_calendar_enabled: bool = False
     # Tests only: "host:port" of a local mail catcher such as Mailpit. Set,
     # app-password notices go there over plain SMTP instead of to
     # smtp.gmail.com, so CI can read the emails the routes send. Only a

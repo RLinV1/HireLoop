@@ -237,7 +237,7 @@ async def check(db: AsyncSession, row: GmailConnection) -> int:
     refresh = gmail.decrypt(row.secret)
     await db.commit()
     found = 0
-    async for message in _new_messages(await gmail._access_token(refresh), since, known):
+    async for message in _new_messages(await gmail.access_token(refresh), since, known):
         said = classify(message)
         job = match(message, tracked) if said else None
         if said is None or job is None or not fits(said[0], message, job):

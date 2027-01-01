@@ -178,6 +178,9 @@ Steps:
   Settings with an error, and nothing is linked (login CSRF). A nonce cookie
   was not used because the API and web app may sit on different hosts, so
   the web app cannot set a cookie the API's callback would receive.
+- Google Calendar shares this client, callback and finish step
+  (`google-calendar.md`), and Disconnect revokes at Google only when it does
+  not use the same account.
 - The finish route puts only a short code in `?gmail_error=`, never text, so a
   crafted link can't put its own sentence on Settings.
   `frontend/src/lib/gmail-connect-errors.ts` turns the API's sentence into the

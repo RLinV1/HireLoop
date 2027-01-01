@@ -4,8 +4,8 @@ const PAGE =
   /^\/(home|jobs|applications|auto-apply|calendar|companies|cover-letters|experiences|help|inbox|profile|resumes|search|settings)(\/[\w.~%:-]+)*$/;
 
 // A segment the URL parser or the website reads as "." or ".." (%2e counts,
-// as URL() resolves it), or the Gmail sign-in's finish page.
-const REFUSED = new Set([".", "..", "gmail-finish"]);
+// as URL() resolves it), or a Google sign-in's finish page.
+const REFUSED = new Set([".", "..", "gmail-finish", "calendar-finish"]);
 
 /** A page of the website's own, by its path under the site (`/jobs/42`), or null. */
 export function parseLastPage(value: unknown): string | null {
