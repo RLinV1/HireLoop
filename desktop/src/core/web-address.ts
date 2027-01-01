@@ -19,6 +19,28 @@ export function sameSite(url: string, web: string): boolean {
   return a.protocol === b.protocol && a.host === b.host;
 }
 
+/**
+ * The path of `url` inside the website at `web`, as the website's own pages
+ * name it: with the site's own path taken off when it is served under one
+ * (`https://host/hireloop/login` is `/login`). Only a whole segment counts, so
+ * `/hireloopx/login` is not under `/hireloop`. Null for another site, or a
+ * page of the same host outside the site's path.
+ */
+export function pathOnSite(url: string, web: string): string | null {
+  if (!sameSite(url, web)) return null;
+  let page: string;
+  let base: string;
+  try {
+    page = new URL(url).pathname;
+    base = new URL(web).pathname.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+  if (!base) return page;
+  if (page === base) return "/";
+  return page.startsWith(`${base}/`) ? page.slice(base.length) : null;
+}
+
 /** Only an http or https address with a host opens in the browser. */
 export function isWebAddress(url: string): boolean {
   try {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isMailLink, isWebAddress, sameSite } from "../src/core/web-address.ts";
+import { isMailLink, isWebAddress, pathOnSite, sameSite } from "../src/core/web-address.ts";
 
 test("same site means same scheme, host and port", () => {
   const web = "http://localhost:3000";
@@ -31,4 +31,27 @@ test("an email link opens the mail app only with an address and plain message fi
   assert.ok(!isMailLink("https://example.com/mailto:a@example.com"));
   assert.ok(!isMailLink("tel:+16315550100"));
   assert.ok(!isMailLink("nonsense"));
+});
+
+test("a page's path is read under the site's own path, a whole segment at a time", () => {
+  assert.equal(pathOnSite("http://localhost:3000/login?next=%2Fjobs", "http://localhost:3000"), "/login");
+  assert.equal(pathOnSite("http://localhost:3000/", "http://localhost:3000"), "/");
+  const web = "https://host.example/hireloop";
+  assert.equal(pathOnSite("https://host.example/hireloop/login", web), "/login");
+  assert.equal(pathOnSite("https://host.example/hireloop/jobs/42", web), "/jobs/42");
+  assert.equal(pathOnSite("https://host.example/hireloop", web), "/");
+  assert.equal(pathOnSite("https://host.example/hireloop/", web), "/");
+  assert.equal(pathOnSite("https://host.example/hireloop/a/b", "https://host.example/hireloop/a"), "/b");
+  for (const url of [
+    "https://host.example/hireloopx/login",
+    "https://host.example/login",
+    "https://host.example/",
+    "https://host.example/HireLoop/login",
+    "https://host.example/other/hireloop/login",
+    "https://elsewhere.example/hireloop/login",
+    "http://host.example/hireloop/login",
+    "not a url",
+  ]) {
+    assert.equal(pathOnSite(url, web), null, url);
+  }
 });

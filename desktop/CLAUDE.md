@@ -74,7 +74,9 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
 
 - Unit tests (`test/`): addresses, the tray's words and notifications, when
   it looks next, the settings file, autostart, the one-look-at-a-time runner.
-- End to end (`e2e/app.spec.ts`): the built app against `e2e/stand-in.mjs`:
+- End to end (`e2e/app.spec.ts`): the built app against `e2e/stand-in.mjs`
+  (served under `/hireloop` too, `startStandIn(0, "/hireloop")`, for the last
+  page and the tray's sign-out under a path):
   the website filling the window, links leaving the app (recorded by
   replacing `shell.openExternal`, never opened), refused addresses, the tray
   following the website's sign-in, its sooner retries (its timers recorded by
@@ -189,7 +191,12 @@ then `apt-get install ./release/HireLoop-*-linux-amd64.deb` and
   path, never what follows `?`. Any other page, the sign-in page too, clears it,
   so the next person to sign in never opens someone else's. A page the website
   answers with an error opens `/go-home`. A new top-level website page needs its
-  name in the list there.
+  name in the list there. Every page's path is read under the server's own path
+  first (`pathOnSite` in `core/web-address.ts`: `https://host/hireloop/login` is
+  `/login`, one whole segment at a time, so `/hireloopx` is not under it), for
+  the last page and for `onMoved`'s `/login` alike. A kept page opens only when it
+  stays on the website's origin and under its path (`startPageAt`); a segment
+  that reads as `.` or `..`, `%2e` included, is never kept.
 - **Find in Page** (Edit > Find): Electron has no find bar, so the app's own page
   draws one and the website's view moves down 48 px under it (`FIND_BAR_HEIGHT`,
   the bar's height in `styles.css`). It is the one thing of the app's own beside
