@@ -7,13 +7,13 @@ import { useRef, useState, useTransition } from "react";
 import { CheckIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { showRunTab, useBrowserJobs } from "@/lib/autofill-extension";
+import { openNextApplication, showRunTab, useBrowserJobs } from "@/lib/autofill-extension";
 
 import { hasApplied } from "../applied";
 import { rememberStage } from "../jobs/shown-list";
 import { dequeueJob, queueJob, type ApplicationStage, type RunStage } from "./actions";
 import { openedNote } from "./opened-note";
-import { useOpenApplications } from "./permission";
+import { useAskAutoApply } from "./permission";
 
 /** Taking a queued job out, by one name wherever it shows: the Queued
  *  toggle's hover, the combined Apply button's menu (../jobs/
@@ -58,6 +58,9 @@ const STAGE_LABEL: Record<RunStage, string> = {
  * the job's other buttons and every list follow: a saved job queued here
  * empties its bookmark and comes back to the Jobs page.
  *
+ * Until the user allows Auto Apply, a click asks first (./permission.tsx),
+ * and Not Now leaves the job out of the queue (Raymond's call, 2027-01-01).
+ *
  * THEN THE SAME PIPELINE AS START AUTO APPLY, without the matching: a click
  * that leaves the job queued asks the extension to open the oldest queued
  * job in its background tab beside this one (openNextApplication). That is
@@ -85,7 +88,7 @@ export function useAutoApply({
   stage: ApplicationStage | null;
 }) {
   const toast = useToast();
-  const openNextApplication = useOpenApplications();
+  const ask = useAskAutoApply();
   // A stage after applied (interviewing, offer, rejected; KAN-413) reads
   // as Applied here: the button only says whether auto apply has it.
   const [stage, setStage] = useState<RunStage | null>(
@@ -169,6 +172,7 @@ export function useAutoApply({
           say("is removed from the queue.", requeue);
           return;
         }
+        if (!(await ask())) return;
         const result = await queueJob(jobId);
         setError(result.error);
         if (!result.stage) return;
