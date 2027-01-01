@@ -239,7 +239,7 @@ to the server, signing in, the review with its Fill button, and Settings.
 
 #### Scenario: What Settings offers
 - **WHEN** the user opens Settings in the panel
-- **THEN** it offers Connect Your AI, the fill choices, Fill Verification Codes From Gmail where the server offers it, the appearance, where HireLoop opens and the account links
+- **THEN** it offers Connect Your AI, the fill choices, the appearance, where HireLoop opens and the account links
 
 #### Scenario: Open from the toolbar
 - **WHEN** the user clicks the HireLoop toolbar icon and never changed where it opens
@@ -2699,7 +2699,7 @@ The panel's top bar SHALL have an envelope that checks the last 15 minutes of Gm
 
 #### Scenario: The switch is off
 - **WHEN** the person presses the envelope with the switch off
-- **THEN** the panel says which setting to turn on, and the page's address is not sent
+- **THEN** the page's address is not sent, and the panel says to turn on Fill Verification Codes From Gmail in HireLoop, with a button that opens Settings > Notifications there
 
 #### Scenario: The server does not offer codes
 - **WHEN** the server does not offer codes, is too old to say, or the setting cannot be read
@@ -3022,22 +3022,3 @@ On Workday, a fill SHALL follow the two answers saved on My Profile. It SHALL an
 #### Scenario: Turned off before the switches moved
 - **WHEN** the skills switch was off in the panel and no answer is saved on My Profile
 - **THEN** skills stay off until the applicant picks Yes there
-
-### Requirement: The panel's Settings turns verification codes on
-The side panel's Settings SHALL show Fill Verification Codes From Gmail with the state the server gives, where the server offers it. Turning it on SHALL open Google's sign-in through the user's HireLoop website in a small window when Google's consent is needed, and the box SHALL be on only once the server says so. Turning it off SHALL save in the panel. Only the side panel SHALL change it. The extension SHALL NOT ask for a password or start Google's sign-in itself.
-
-#### Scenario: Turning it on
-- **WHEN** the switch is off and the user ticks the box
-- **THEN** a small window opens Google's sign-in, and the box is ticked within a few seconds of the user agreeing
-
-#### Scenario: Turned on beside the open panel
-- **WHEN** the user changes the switch on the website while the panel's Settings is open
-- **THEN** the box follows within a few seconds
-
-#### Scenario: Not offered or not readable
-- **WHEN** the server has no Google client or does not answer
-- **THEN** the setting is not shown
-
-#### Scenario: A refused change
-- **WHEN** the server refuses the change
-- **THEN** the box goes back and the panel says why

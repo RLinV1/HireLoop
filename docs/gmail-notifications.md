@@ -31,10 +31,11 @@ characters, with no user name or password in it, no space or control character
 and a plain ASCII host (`schemas/gmail.py` `check_link`; else 422). The email
 prints "Link goes to: <host>" above the link, so the user sees where it leads.
 
-The extension's Settings show no email switches. They have **Fill Verification
-Codes From Gmail**, whose Google sign-in always finishes on the website
-(`/settings/notifications?turn_on=codes`), never in the extension
-(`extension/README.md`, "Verification codes from Gmail").
+The extension's Settings show no email switches, and no switch for **Fill
+Verification Codes From Gmail**: the envelope sends the person to HireLoop. Google's
+sign-in always finishes on the website, never in the extension
+(`/settings/notifications?turn_on=codes` stays for older installed extensions;
+`extension/README.md`, "Verification codes from Gmail").
 
 Each user picks which of the three kinds they get in Settings > Notifications, and can send a test email
 (`POST .../gmail/test`, up to 10 a day by `GMAIL_TEST_DAILY_CAP`; past it, 429).

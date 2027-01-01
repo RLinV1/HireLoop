@@ -150,7 +150,6 @@ nothing on a Chrome Web Store install.
 | `GET /autofill/resumes`, `GET /autofill/resumes/{kind}/{id}/file` | Your resumes, the one this page's form gets (tailored for this job, else starred), and its file, for the form and for **View**. A built resume comes as a PDF. |
 | `POST /autofill/ats-score` | The ATS score of that resume for this job: the saved posting this page belongs to, else the page's own text. |
 | `GET /applicants/{id}/applications/next`, `PUT .../{job_id}/fill`, `POST .../{job_id}/finish` | Auto Apply's queue: the next jobs to open, each tab's fill state, and how a run ended (`src/queue.js`). |
-| `PATCH /applicants/{id}/gmail` | **Fill Verification Codes From Gmail** in Settings, sent only when you change it. Your server answers 404 or 409 when Google has to ask you first, and the panel then opens your HireLoop website for that. |
 | `POST /applicants/{id}/gmail/notify` | Asks your server to email you from your own Gmail about a tab that needs you or failed. Quietly not sent when Gmail is not connected or past `GMAIL_NOTICE_DAILY_CAP`. |
 | `POST /applicants/{id}/gmail/code` | Asks your server to look in your Gmail once for the verification code, or on an envelope press the verification link, of the page at an address (see "Verification codes from Gmail"). 409 while the switch is off. |
 | `POST /site-accounts/typed` | The email and password you typed on a Create Account form yourself, sent when you press its button. |
@@ -674,18 +673,16 @@ Your server reads Gmail for a code at two times only:
   types no code by itself: their emails look alike. Press the envelope instead.
 - **When you press the envelope** in the panel's top bar: one check of the last
   15 minutes. Use it for a code the first way missed, such as a resent one.
-  With the switch off, a press only says which setting to turn on. Where the
+  With the switch off, a press says to turn it on in HireLoop, and **Open
+  HireLoop** opens that page of Settings. Where the
   server does not offer the switch, because it has no Google client, there is no envelope.
 
 The extension learns the switch from `gmail_codes` in `GET /autofill/me`: `on`,
 `off`, or null when the server does not offer it. That read never checks Gmail.
 
-The panel's Settings has the same switch. Turning it on opens
-`/settings/notifications?turn_on=codes` on your HireLoop website in a small
-window, which goes straight to Google. The box is on once you agree. Turning it
-off saves in the panel. While Settings is open the panel reads the switch
-every 5 seconds, so a change on the website shows. Never call the Google sign-in
-route from the extension: the sign-in is checked against the website's session
+The switch itself is only in HireLoop (Raymond's call, 2027-01-01): the panel's
+Settings has no row for it. Never call the Google sign-in route from the
+extension: the sign-in is checked against the website's session
 (`../docs/gmail-notifications.md`).
 
 A code is typed only when its email's sender matches the page: the site's own

@@ -201,8 +201,8 @@ Fill Verification Codes From Gmail SHALL show a Connect button, which opens Sett
 - **THEN** the setting shows Connect again
 
 #### Scenario: The extension after Google took it back
-- **WHEN** Google no longer accepts the permission and the extension's Settings are open
-- **THEN** its Fill Verification Codes From Gmail box is not ticked, and ticking it opens Google
+- **WHEN** Google no longer accepts the permission and the person presses the extension's envelope
+- **THEN** it says to turn the setting on in HireLoop
 
 #### Scenario: Google is only busy
 - **WHEN** Google refuses a code check because of too many requests or an outage
