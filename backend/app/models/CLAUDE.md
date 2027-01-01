@@ -299,7 +299,9 @@ not say company or scraped: that is `company_id IS NULL`.
 - **The resolver** (`../services/location_resolver.py`) is pure: free text to
   places, built from the `countries` and `states` tables plus
   `data/places.tsv` (a GeoNames gazetteer, CC BY 4.0, whose attribution line
-  must stay; build it with `scripts/build_geonames.py`, never by hand). **Add a
+  must stay; build it with `scripts/build_geonames.py`, never by hand; the same
+  script builds `data/us_city_points.tsv`, where `near_city.py` finds each US
+  town). **Add a
   failing string to `tests/test_location_resolver.py` before changing a rule**:
   the rules interact. Unresolved postings are stored anyway with no rows, and
   `location_raw` keeps the text for a later re-resolve. A

@@ -50,6 +50,7 @@ import {
   type FeedFilters,
   type Sort,
 } from "./filter-query";
+import { NearCity } from "./near-city";
 import type { JobFacets, JobLocationOption } from "./listings";
 
 /**
@@ -175,6 +176,7 @@ function PanelBody({
           values={draft.places}
           onChange={(next) => set({ places: next })}
         />
+        <NearCity key={`near-${cleared}`} near={draft.near} miles={draft.miles} onChange={set} />
       </FilterSection>
 
       {/* Full width, as Location: its names are long, and the row puts it

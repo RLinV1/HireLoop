@@ -9,7 +9,7 @@ import type { JobType, WorkStyle } from "./data";
  *
  * The URL's names are `GET /jobs`' own (backend/app/routers/jobs.py), so a
  * page passes its query to the API as it stands: ?location= (repeated ISO
- * codes), ?work_style=, ?role=, ?experience=, ?job_type= and ?job_site= (repeated, any of),
+ * codes), ?near= (a US city, "New York, NY") with ?miles= around it, ?work_style=, ?role=, ?experience=, ?job_type= and ?job_site= (repeated, any of),
  * ?posted_within= (days), ?min_pay= and ?max_pay= with ?pay_per= (hour or
  * year, a range either end of which may be open), ?start_term= (seasons,
  * "summer-2027", repeated), ?visa= (sponsors) and
@@ -30,6 +30,8 @@ export type Visa = "sponsors";
 
 export type FeedFilters = {
   places: string[];
+  near: string | null;
+  miles: number;
   workStyles: WorkStyle[];
   /** `job_roles` slugs ("software_engineer"), any of them; none is every
    *  role. */
@@ -61,6 +63,8 @@ export type FeedFilters = {
 
 export const NO_FILTERS: FeedFilters = {
   places: [],
+  near: null,
+  miles: 50,
   workStyles: [],
   roles: [],
   customRoles: [],
@@ -171,6 +175,8 @@ export const PAY_OPTIONS = Object.fromEntries(
 /** Every query key a filter writes, so a change can clear the old values. */
 export const FILTER_KEYS = [
   "location",
+  "near",
+  "miles",
   "work_style",
   "role",
   "custom_role",
@@ -190,6 +196,15 @@ export const FILTER_KEYS = [
 /** The API's ceiling on ?location= (routers/jobs.py) and its code shape. */
 const MAX_PLACES = contractFilter("location").max;
 const PLACE = /^[A-Z]{2}(-[A-Z0-9]{1,3})?$/;
+const NEAR_CITY = /^[^,;]+, [A-Z]{2}$/;
+
+export const isNearCity = (city: string) => city.length <= 100 && NEAR_CITY.test(city);
+
+export const MILES_OPTIONS = [10, 25, 50, 100, 200].map((miles) => ({
+  value: String(miles),
+  label: `${miles} Miles`,
+}));
+
 const MAX_PAY = contractFilter("salary").max_amount;
 /** The API's shape and limit for ?start_term= (routers/jobs.py SeasonKey). */
 const SEASON = /^((winter|spring|summer|fall)-)?20[0-9]{2}$/;
@@ -300,6 +315,8 @@ export function readFilters(params: Params): FeedFilters {
   );
   return {
     places: [...new Set(all(params.location).filter((p) => PLACE.test(p)))].slice(0, MAX_PLACES),
+    near: all(params.near).find(isNearCity) ?? null,
+    miles: Number(pick(params.miles, MILES_OPTIONS)[0] ?? NO_FILTERS.miles),
     workStyles: pick(params.work_style, WORKPLACE_OPTIONS),
     roles: [...new Set(all(params.role).filter((r) => ROLE.test(r)))].slice(0, MAX_ROLES),
     customRoles: tidyCustomRoles(all(params.custom_role)),
@@ -325,6 +342,12 @@ export function readFilters(params: Params): FeedFilters {
 export function filterEntries(filters: FeedFilters): [string, string][] {
   return [
     ...filters.places.map((p): [string, string] => ["location", p]),
+    ...(filters.near != null
+      ? ([
+          ["near", filters.near],
+          ["miles", String(filters.miles)],
+        ] as [string, string][])
+      : []),
     ...filters.workStyles.map((w): [string, string] => ["work_style", w]),
     ...filters.roles.map((r): [string, string] => ["role", r]),
     ...filters.customRoles.map((r): [string, string] => ["custom_role", r]),
@@ -349,7 +372,8 @@ export function filterEntries(filters: FeedFilters): [string, string][] {
 /**
  * A seeker's saved preferences as the API holds them (KAN-231,
  * backend/app/schemas/preferences.py): GET /jobs' own query names, so they
- * map to and from `FeedFilters` with the readers above. Date Posted is never
+ * map to and from `FeedFilters` with the readers above. Near a City is not
+ * saved: the API has no column for it. Date Posted is never
  * saved, since a fixed "past 24 hours" would empty the feed within days.
  */
 export type SavedPreferences = {
@@ -481,7 +505,7 @@ export function isFiltered(filters: FeedFilters): boolean {
 export function facetsOn(filters: FeedFilters): number {
   const f = filters;
   return [
-    f.places.length,
+    f.places.length || f.near != null,
     f.workStyles.length,
     // One Role filter, whether picked or typed.
     f.roles.length + f.customRoles.length,
