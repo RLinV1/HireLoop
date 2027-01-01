@@ -212,13 +212,17 @@ It starts HireLoop the way a new user does (`README.md`):
 3. `docker compose up -d --wait` starts every service and waits for each health
    check. Ollama and the monitoring sit behind Compose profiles, so they are
    left out.
-4. `selfhost/smoke_test.py --jobs-wait 600 --logos` checks the running stack
+4. `selfhost/smoke_test.py --jobs-wait 600 --logos --require-email-confirm` checks the running stack
    through its public addresses: the API, web and Supabase health, the
    sign-in and sign-up pages, the Jobs page filled from the postings
    snapshot, a real company's logo read through the web app and kept by the
    stack, a refused logo for a domain no posting names, then sign-up, the
    emailed confirmation link (Mailpit), sign-in, the signed-in API routes, the
-   MCP server and deleting the account.
+   MCP server and deleting the account. The stack starts with
+   `AUTH_AUTOCONFIRM=false`, and `--require-email-confirm` fails the run if
+   the new account can sign in before its link is opened. When sign-in fails,
+   the account is deleted through the Supabase admin API with
+   `SERVICE_ROLE_KEY`, which is never printed.
 5. `selfhost/observability_test.py` turns on the optional monitoring and waits
    until every panel of its dashboard has data (`docs/observability.md`).
 6. `extension/test/browser/real.mjs` loads the extension in Chrome for
@@ -233,8 +237,8 @@ for testing, not the one that holds your own applications:
 
 ```bash
 sh selfhost/supabase/generate-keys.sh
-docker compose -f selfhost/docker-compose.yml up -d --build --wait
-python3 selfhost/smoke_test.py --jobs-wait 600 --logos
+AUTH_AUTOCONFIRM=false docker compose -f selfhost/docker-compose.yml up -d --build --wait
+python3 selfhost/smoke_test.py --jobs-wait 600 --logos --require-email-confirm
 AUTH_AUTOCONFIRM=true docker compose -f selfhost/docker-compose.yml up -d --wait --no-deps api
 CHROME_PATH=/path/to/chrome-for-testing npm --prefix extension run test:e2e
 ```
