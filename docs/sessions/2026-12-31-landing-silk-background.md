@@ -7,8 +7,9 @@
   Safari's engine and reduced motion get a still blend (`.hero-silk` in
   `landing.css`).
 - Grey shadows looked dirty, so a fold's shadow is a deeper step of its own colour.
-- Lowest contrast over 60 moments of motion and mouse positions: 4.54:1 light,
-  8.17:1 dark ("Already approved?"). The silk alone costs about 0.8ms a frame at
-  1920 wide on AMD built-in graphics.
+- Lowest contrast over 300 moments of motion and mouse positions at six sizes:
+  5.28:1 light, 7.92:1 dark ("Already approved?"). Sample where the letters are:
+  that line's box is as wide as the page. The silk alone costs about 0.8ms a
+  frame on AMD built-in graphics, up to 2560 wide.
 - Checked by drawing it over the live home page in Chrome. Not checked: a real
   iPhone, Firefox, or the built page before it is deployed.
