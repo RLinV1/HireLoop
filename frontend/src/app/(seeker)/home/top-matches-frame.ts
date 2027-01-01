@@ -10,19 +10,18 @@
  * A TALLER WINDOW IS FILLED (2026-12-26): five rows left a band of empty
  * page under them. Beside the profile (from @4xl/main) a sixth to eighth
  * row show once the window is tall enough for each (a row and its gap
- * are 104px) over Activity. A row there is at least 96px (Raymond, 2026-12-31: both
- * cards read too short at 64px), and the rows share what height is left, up to 112px each.
+ * are about 72px) over Activity, and the rows share what height is left, up to 96px each.
  */
 export const LIST = "mt-4 flex flex-1 flex-col gap-2";
 
 const TALLER = [
-  "hidden [@media(min-height:1324px)]:@4xl/main:flex",
-  "hidden [@media(min-height:1428px)]:@4xl/main:flex",
-  "hidden [@media(min-height:1532px)]:@4xl/main:flex",
+  "hidden [@media(min-height:1132px)]:@4xl/main:flex",
+  "hidden [@media(min-height:1204px)]:@4xl/main:flex",
+  "hidden [@media(min-height:1276px)]:@4xl/main:flex",
 ];
 
 export function rowClasses(index: number): string {
-  return `@4xl/main:max-h-28 @4xl/main:min-h-24 @4xl/main:flex-1 ${TALLER[index - 5] ?? "flex"}`;
+  return `@4xl/main:max-h-24 @4xl/main:flex-1 ${TALLER[index - 5] ?? "flex"}`;
 }
 
 /** The heading's way onward, to the whole Best Match list on the Jobs page:
