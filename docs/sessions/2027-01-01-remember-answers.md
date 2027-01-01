@@ -14,6 +14,7 @@ The extension now reads the Answer Bank for a fill and adds to it when an applic
 - A box the site had filled before HireLoop's fill is saved only if its value changed.
 - The mark for a reusable answer is removed before `/sent`, since older servers refuse unknown fields.
 - A saved draft for this job beats the bank: the bank leaves that text box to the draft.
+- The save runs in the background: awaited, it held the Application Submitted pop-up on "Saving".
 - A written pick on buttons or a searchable list now holds the form like written text (`holdsWritten`).
 
 ## Left
