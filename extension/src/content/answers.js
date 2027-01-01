@@ -95,11 +95,61 @@
     if (!out.length) return null;
     return out.length === 1 ? out[0] : out;
   }
-  function read(doc, written) {
+  function wording(q) {
+    return String(q || "").toLowerCase().replace(/\u2019/g, "'").replace(/[\u201c\u201d]/g, '"')
+      .replace(/\s+/g, " ").trim().replace(/^[ *]+|[ *]+$/g, "");
+  }
+
+  const ONE_OFF = /\b(refer(s|red|ral|rer|ring|ences?)?|relatives?|related to|spouse|family members?|name of (the |an? |your )?(employee|person|contact|recruiter)|employee'?s? name|(know|knows) (any|some)one|who do you know|(former|current|previous|past) (employee|intern|contractor)|(worked|employed|interned)( as (an? )?\w+)? (for|at|by|with|here)|worked here|applied (here|to|with|before|previously)|interviewed|why (us|this|our|do you want|are you (interested|applying)))\b/;
+  const BANK_KINDS = new Set(["text", "number", "url", "select", "radio", "buttons", "checkboxes", "combobox", "listbox"]);
+  const BANK_PICKS = new Set(["select", "radio", "buttons", "checkboxes", "combobox", "listbox"]);
+  const BANK_SCREENERS = new Set(["involuntary_discharge", "outside_work", "prior_government_work", "non_compete", "criminal_record", "enterprise_software"]);
+  const BANK_MAX = 300;
+  const OPTION_MAX = 500;
+  const OPTIONS_MAX = 200;
+
+  const botCheck = (label) => (typeof require === "function" ? require("./question-button.js") : globalThis.__jfh.questionButton).botCheck(label);
+
+  function optionsOf(d) {
+    const { cleanLabel, isPlaceholder } = dep("text");
+    const labels = d.kind === "select"
+      ? Array.from(d.el.options).map((o) => cleanLabel(o.textContent || "")).filter((l) => !isPlaceholder(l))
+      : (d.options || []).map((o) => o.label);
+    return labels.filter((l) => l && l.length <= OPTION_MAX).slice(0, OPTIONS_MAX);
+  }
+
+  const screener = (m) => ["screener", "screener-no"].includes(m.via) && BANK_SCREENERS.has(m.key);
+  const oneOff = (asked, m) => !screener(m) && ONE_OFF.test(asked);
+
+  function bankMark(d, m, answer, unsaved) {
+    const keyless = [null, "question"].includes(m.key) && !["other-person", "repeat"].includes(m.via);
+    if (!(keyless || (screener(m) && unsaved && unsaved(m.key))) || !BANK_KINDS.has(d.kind)) return null;
+    if (d.kind === "checkboxes" && d.options.length < 2) return null;
+    const label = d.label || d.aria || "";
+    const asked = wording(dep("text").display(label));
+    if (asked.split(" ").length < 3 || oneOff(asked, m) || botCheck(label)) return null;
+    const submit = dep("submit");
+    if (submit.agreementQuestion(submit.labelOf(d)) || submit.asksTerms(submit.labelOf(d))) return null;
+    if ([].concat(answer).join("; ").length > BANK_MAX) return null;
+    if (!BANK_PICKS.has(d.kind)) return { choice: false };
+    const options = optionsOf(d);
+    return { choice: true, ...(options.length ? { options } : {}) };
+  }
+
+  function remember(fields, before, typed) {
+    for (const d of fields) {
+      if (!d.el || d.kind === "password" || before.has(d.el) || (typed && (d.els || [d.el]).some(typed))) continue;
+      before.set(d.el, JSON.stringify(valueOf(d)));
+    }
+  }
+
+  function read(doc, written, { unsaved, before } = {}) {
     const { scan } = dep("scan");
     const answers = [];
     const asked = new Set();
-    for (const d of scan(doc)) {
+    const fields = scan(doc);
+    const matches = dep("matcher").matchAll(fields);
+    for (const [i, d] of fields.entries()) {
       if (!d.el || d.siteAutofill || d.kind === "password") continue;
       const q = question(d);
       if (!q || sensitiveField(d)) continue;
@@ -107,12 +157,14 @@
       if (answers.length >= MAX_ANSWERS) continue;
       const answer = valueOf(d);
       if (answer == null) continue;
-      answers.push({ question: q, answer, ai: Boolean(written && written.has(d.el)) });
+      const theirs = !before || before.get(d.el) !== JSON.stringify(answer);
+      const bank = theirs ? bankMark(d, matches[i], answer, unsaved) : null;
+      answers.push({ question: q, answer, ai: Boolean(written && written.has(d.el)), ...(bank ? { bank } : {}) });
     }
     return { answers, asked };
   }
 
-  const collect = (doc, written) => read(doc, written).answers;
+  const collect = (doc, written, opts) => read(doc, written, opts).answers;
 
   const RESTORABLE = new Set(["textarea", "editable", "text"]);
   function restore(doc, saved, { fillAnswer, written, isBot }) {
@@ -153,7 +205,7 @@
   }
 
   const DRAFT_MS = 3000;
-  function autosave(doc, { send, written, delay = DRAFT_MS, trusted = (e) => e.isTrusted }) {
+  function autosave(doc, { send, written, unsaved, before, delay = DRAFT_MS, trusted = (e) => e.isTrusted }) {
     const win = doc.defaultView;
     const seen = new Set();
     let last = JSON.stringify([[], []]);
@@ -167,7 +219,7 @@
       }
       busy = true;
       try {
-        const { answers, asked } = read(doc, written);
+        const { answers, asked } = read(doc, written, { unsaved, before });
         const now = new Set(answers.map((a) => a.question));
         const emptied = [...seen].filter((q) => asked.has(q) && !now.has(q));
         const key = JSON.stringify([answers, emptied]);
@@ -227,7 +279,11 @@
       const given = Array.isArray(item.answer) ? item.answer : [item.answer];
       const a = given.filter((v) => typeof v === "string" && v.trim()).map((v) => v.slice(0, MAX_ANSWER));
       if (!q || !a.length || sensitiveText(q)) continue;
-      out.push({ question: q, answer: Array.isArray(item.answer) ? a : a[0], ai: item.ai === true });
+      const bank = item.bank && typeof item.bank === "object" ? {
+        choice: item.bank.choice === true,
+        ...(Array.isArray(item.bank.options) ? { options: item.bank.options.filter((o) => typeof o === "string" && o && o.length <= OPTION_MAX).slice(0, OPTIONS_MAX) } : {}),
+      } : null;
+      out.push({ question: q, answer: Array.isArray(item.answer) ? a : a[0], ai: item.ai === true, ...(bank ? { bank } : {}) });
     }
     return out;
   }
@@ -245,5 +301,5 @@
     return Array.from(all.values()).slice(-MAX_ANSWERS);
   }
 
-  return { collect, read, restore, attachedNow, autosave, clean, merge, starts, sensitiveText, MAX_ANSWERS, DRAFT_MS };
+  return { wording, oneOff, remember, question, sensitiveField, collect, read, restore, attachedNow, autosave, clean, merge, starts, sensitiveText, MAX_ANSWERS, DRAFT_MS };
 });
