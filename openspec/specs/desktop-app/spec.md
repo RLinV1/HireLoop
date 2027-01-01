@@ -62,7 +62,7 @@ The desktop app SHALL accept an `https://` address anywhere and an `http://` add
 - **THEN** the app asks the website to end the session at the server, clears the website's sign-in here and asks for an address
 
 ### Requirement: The desktop app opens on the last page
-The desktop app SHALL remember the path of the last page of the applicant's own on the website and open it at the next start. It SHALL never remember a sign-in, session, saved password or admin page, nor anything after `?` or `#` in an address, and SHALL forget the page on sign-out and Change Server. For a website served under a path, such as `https://host/hireloop`, the page SHALL be read under that path, a whole segment at a time, and a remembered page SHALL open only on the website's own origin and under its path.
+The desktop app SHALL remember the path of the last page of the applicant's own on the website and open it at the next start. It SHALL never remember a sign-in, session, saved password or admin page, nor anything after `?` or `#` in an address, and SHALL forget the page on sign-out and Change Server.
 
 #### Scenario: Still signed in
 - **WHEN** a person quits the app on their Applications page and starts it again while signed in
@@ -76,9 +76,16 @@ The desktop app SHALL remember the path of the last page of the applicant's own 
 - **WHEN** the website answers the remembered page with an error
 - **THEN** the app opens Home
 
-#### Scenario: A website served under a path
+### Requirement: The desktop app works with a website served under a path
+For a website served under a path, such as `https://host/hireloop`, the desktop app SHALL read each page's path under that path, one whole segment at a time, for the last page and for noticing a sign-in or sign-out. A remembered page SHALL open only on the website's own origin and under its path.
+
+#### Scenario: The last page under a path
 - **WHEN** a person quits the app on `https://host/hireloop/applications` and starts it again while signed in
 - **THEN** the app opens `https://host/hireloop/applications`
+
+#### Scenario: Signed out under a path
+- **WHEN** the applicant signs out on the website at `https://host/hireloop`
+- **THEN** the tray says signed out at once
 
 #### Scenario: A page that would leave the path
 - **WHEN** the remembered page has a segment that reads as `..`, such as `%2e%2e`
@@ -113,11 +120,6 @@ While signed in, the desktop app SHALL look at the queue's counts in the backgro
 
 - **WHEN** the applicant signs out on the website
 - **THEN** the tray says signed out and clears the count
-
-#### Scenario: Signed out on a website served under a path
-
-- **WHEN** the applicant signs out on a website served under a path, such as `https://host/hireloop`
-- **THEN** the tray says signed out at once, as at the root of a host
 
 ### Requirement: The desktop app can open at login
 The installed desktop app SHALL offer Open at Login in its tray menu, using the system's own login item. On Mac, Windows and Linux, a start at login with a server saved SHALL wait behind the tray icon without opening the window.
