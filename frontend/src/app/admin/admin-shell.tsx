@@ -1,10 +1,10 @@
 "use client";
 
 import { ArrowLeftIcon, SidebarSimpleIcon } from "@phosphor-icons/react/ssr";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 
+import Link from "@/components/intent-link";
 import { Logo } from "@/components/logo";
 import { Tip } from "@/components/ui/tip";
 import {

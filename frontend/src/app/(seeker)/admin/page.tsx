@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { refuse } from "@/app/admin/refuse";
 import { PageLinks } from "@/components/page-links";
 import { PAGE_SEARCH, SearchField } from "@/components/ui/search-field";
-import { TabRow } from "@/components/ui/tab-row";
 import {
   getAdminActions,
-  getAdminCounts,
   getAdminStats,
   getAdminUsers,
   getDuplicates,
@@ -15,15 +14,14 @@ import {
   getWaitlist,
 } from "@/lib/admin-account-queries";
 import { adminHref, readAdminQuery, type AdminQuery } from "@/lib/admin-accounts";
-import type { AuthenticatedAccount } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { getCurrentAccount } from "@/lib/session";
 
-import { SEEKER_GUTTER } from "../gutter";
 import { Activity } from "./activity";
 import { Duplicates } from "./duplicates";
 import { FeedbackList } from "./feedback";
 import { HealthLinks } from "./health-links";
+import { AdminSkeleton } from "./skeleton";
 import { Stats } from "./stats";
 import { UsersTable } from "./users-table";
 import { Waitlist } from "./waitlist";
@@ -32,78 +30,31 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const query = readAdminQuery(await searchParams);
-  const [account, { data: counts, status }] = await Promise.all([
-    getCurrentAccount(),
-    getAdminCounts(),
-  ]);
-  if (!counts) refuse(status);
-  if (!account) refuse(401);
-  if ((query.tab === "health" || query.tab === "activity") && !account.is_owner)
-    redirect(adminHref({}));
-
   return (
-    <div className={cn("max-w-app mx-auto w-full flex-1 py-5", SEEKER_GUTTER)}>
-      <TabRow
-        label="Admin"
-        value={query.tab}
-        className="mb-4"
-        options={[
-          { value: "users", label: "Users", count: counts.users, href: adminHref({}) },
-          {
-            value: "waitlist",
-            label: "Waitlist",
-            count: counts.waiting,
-            href: adminHref({ tab: "waitlist" }),
-          },
-          { value: "stats", label: "Stats", href: adminHref({ tab: "stats" }) },
-          {
-            value: "feedback",
-            label: "Feedback",
-            count: counts.feedback,
-            href: adminHref({ tab: "feedback" }),
-          },
-          {
-            value: "duplicates",
-            label: "Job Reports",
-            count: counts.duplicates,
-            href: adminHref({ tab: "duplicates" }),
-          },
-          {
-            value: "admins",
-            label: "Admins",
-            count: counts.admins,
-            href: adminHref({ tab: "admins" }),
-          },
-          ...(account.is_owner
-            ? [
-                { value: "activity", label: "Activity", href: adminHref({ tab: "activity" }) },
-                { value: "health", label: "App Health", href: adminHref({ tab: "health" }) },
-              ]
-            : []),
-        ]}
-      />
-      {query.tab === "waitlist" ? (
-        <WaitlistTab query={query} />
-      ) : query.tab === "stats" ? (
-        <StatsTab />
-      ) : query.tab === "feedback" ? (
-        <FeedbackTab query={query} />
-      ) : query.tab === "duplicates" ? (
-        <DuplicatesTab query={query} />
-      ) : query.tab === "activity" ? (
-        <ActivityTab query={query} />
-      ) : query.tab === "health" ? (
-        <HealthLinks />
-      ) : (
-        <UsersTab query={query} me={account} />
-      )}
-    </div>
+    <Suspense key={adminHref(query)} fallback={<AdminSkeleton />}>
+      <OpenTab query={query} />
+    </Suspense>
   );
 }
 
-async function UsersTab({ query, me }: { query: AdminQuery; me: AuthenticatedAccount }) {
-  const { data, status } = await getAdminUsers(query);
+async function OpenTab({ query }: { query: AdminQuery }) {
+  if (query.tab === "health" || query.tab === "activity") {
+    const account = await getCurrentAccount();
+    if (!account) refuse(503);
+    if (!account.is_owner) redirect(adminHref({}));
+    return query.tab === "health" ? <HealthLinks /> : <ActivityTab query={query} />;
+  }
+  if (query.tab === "waitlist") return <WaitlistTab query={query} />;
+  if (query.tab === "stats") return <StatsTab />;
+  if (query.tab === "feedback") return <FeedbackTab query={query} />;
+  if (query.tab === "duplicates") return <DuplicatesTab query={query} />;
+  return <UsersTab query={query} />;
+}
+
+async function UsersTab({ query }: { query: AdminQuery }) {
+  const [me, { data, status }] = await Promise.all([getCurrentAccount(), getAdminUsers(query)]);
   if (!data) refuse(status);
+  if (!me) refuse(503);
   const pages = Math.max(1, Math.ceil(data.total / data.page_size));
   if (query.page > pages) redirect(adminHref({ ...query, page: pages }));
 

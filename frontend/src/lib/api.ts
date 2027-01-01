@@ -24,13 +24,13 @@ export function apiUpload(
  *  data cache is off, so a `revalidate` here reached
  *  the API every time and was taken out (KAN-916). A public answer that is
  *  slow to make is kept by the API (backend app/queries/jobs/kept_options.py)
- *  or read once per visit in a layout. It gives up after 10 seconds
+ *  or read once per visit in a layout. It gives up after 10 seconds, or `ms`
  *  (./api-timeout.ts), so a slow API fails the read instead of holding the
  *  page. */
-export function apiGet(path: string, accessToken?: string): Promise<Response> {
+export function apiGet(path: string, accessToken?: string, ms?: number): Promise<Response> {
   return fetch(
     `${API_URL}${path}`,
-    withReadTimeout({ headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} }),
+    withReadTimeout({ headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} }, ms),
   );
 }
 

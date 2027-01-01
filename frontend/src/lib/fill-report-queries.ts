@@ -19,10 +19,16 @@ import { getAccessToken } from "@/lib/session";
 
 export type Read<T> = { data: T; status: 200 } | { data: null; status: number };
 
-export async function readAdmin<T>(path: string, as: "json" | "text" = "json"): Promise<Read<T>> {
+const SCRAPE_HEALTH_TIMEOUT_MS = 30_000;
+
+export async function readAdmin<T>(
+  path: string,
+  as: "json" | "text" = "json",
+  ms?: number,
+): Promise<Read<T>> {
   const token = await getAccessToken();
   if (!token) return { data: null, status: 401 };
-  const response = await apiGet(path, token);
+  const response = await apiGet(path, token, ms);
   if (!response.ok) return { data: null, status: response.status };
   return {
     data: (as === "json" ? await response.json() : await response.text()) as T,
@@ -69,7 +75,7 @@ export function getFillHealth(query: string): Promise<Read<FillHealth>> {
 
 /** The scraper's health (KAN-879): GET /admin/scrape-health for the last `days` days. */
 export function getScrapeHealth(days: number): Promise<Read<ScrapeHealth>> {
-  return readAdmin(`/admin/scrape-health?days=${days}`);
+  return readAdmin(`/admin/scrape-health?days=${days}`, "json", SCRAPE_HEALTH_TIMEOUT_MS);
 }
 
 /** Who read each uploaded resume (KAN-953): GET /admin/resume-reading for the last `days` days. */
