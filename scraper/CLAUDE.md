@@ -484,6 +484,12 @@ An AI company's board of its own staff jobs is fine.
   holds back the employer links of that company's Jobright jobs. For one that
   moved, replace its row once the new board is proved the company's
   (`docs/workday.md`, "A board that is gone has usually moved").
+- **A SuccessFactors careers site on a company's own host is added by hand**: its
+  links carry no `ats=successfactors`, so discovery never proposes it. Add one only
+  when its search page lists rows ("Results 1 – 25 of N"; the newer site that
+  lists by script reads from `/services/`, which robots.txt disallows) and the
+  terms it links allow robots. A site whose terms forbid them is `rejected` with
+  its reason (`docs/coverage.md`, "Checked 2027-01-01").
 - `discovery-review.md` is generated from that ledger; never hand-edit it.
 
 How to run discovery by hand, and its rules: `docs/discovery.md`.

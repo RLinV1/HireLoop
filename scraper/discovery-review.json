@@ -115,5 +115,29 @@
   },
   "greenhouse/prolificacademicltd": {
     "decision": "rejected"
+  },
+  "successfactors/careers.hubbell.com": {
+    "decision": "rejected",
+    "reason": "Its terms of use forbid robots and scrapers (checked 2027-01-01)"
+  },
+  "successfactors/careers.amrize.com": {
+    "decision": "rejected",
+    "reason": "Its terms of use forbid robots and scrapers (checked 2027-01-01)"
+  },
+  "successfactors/careers.criver.com": {
+    "decision": "rejected",
+    "reason": "Its terms of use forbid robots and scrapers (checked 2027-01-01)"
+  },
+  "successfactors/careers.leonardodrs.com": {
+    "decision": "rejected",
+    "reason": "Its terms of use forbid robots and scrapers (checked 2027-01-01)"
+  },
+  "successfactors/jobs.bostonscientific.com": {
+    "decision": "rejected",
+    "reason": "Its terms of use forbid robots and scrapers (checked 2027-01-01)"
+  },
+  "successfactors/careers.mccormick.com": {
+    "decision": "rejected",
+    "reason": "Its terms of use forbid robots and scrapers (checked 2027-01-01)"
   }
 }
