@@ -94,7 +94,12 @@ export function FeaturePanels({ panels }: { panels: FeaturePanel[] }) {
                 Learn more
               </Link>
             </p>
-            <Visual shown={i === active && inView}>{panel.visual}</Visual>
+            <Visual
+              shown={i === active && inView}
+              play={i !== active || reduced !== false ? undefined : inView ? "run" : "wait"}
+            >
+              {panel.visual}
+            </Visual>
           </div>
         </li>
       ))}
@@ -102,10 +107,18 @@ export function FeaturePanels({ panels }: { panels: FeaturePanel[] }) {
   );
 }
 
-function Visual({ shown, children }: { shown: boolean; children: ReactNode }) {
+function Visual({
+  shown,
+  play,
+  children,
+}: {
+  shown: boolean;
+  play?: "run" | "wait";
+  children: ReactNode;
+}) {
   const box: RefObject<HTMLDivElement | null> = useRef(null);
   return (
-    <div ref={box} data-shown={shown} className="panel-visual">
+    <div ref={box} data-shown={shown} data-play={play} className="panel-visual">
       <Fit box={box}>{children}</Fit>
     </div>
   );

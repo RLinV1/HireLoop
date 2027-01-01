@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 
 import { FaviconLogo } from "../../favicon-logo";
 import { candidate, followedJob, matchingFeature } from "../../feature-data";
+import { at } from "../../scene-at";
 import { GroundNote, Label, Vignette } from "./parts";
 
 /** The Resume Builder page's deep dives, with the tour's student and the
@@ -51,16 +52,17 @@ export function BankVisual() {
       <div className="surface-card rounded-2xl p-4">
         <div className="flex items-center justify-between">
           <p className="text-ink text-[13px] font-semibold">Experience Bank</p>
-          <span className="bg-positive-tint text-positive-ink inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold">
+          <span className="step bg-positive-tint text-positive-ink inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold">
             <CheckIcon className="size-3" weight="bold" />
             Read from Alex_Morgan_Resume.pdf
           </span>
         </div>
         <div className="mt-2.5 grid gap-1">
-          {BANK.map(({ section, icon: Icon, title, detail }) => (
+          {BANK.map(({ section, icon: Icon, title, detail }, i) => (
             <div
               key={title}
-              className="bg-panel flex items-center gap-2.5 rounded-xl px-2.5 py-1 ring-1 ring-slate-900/5"
+              className="step bg-panel flex items-center gap-2.5 rounded-xl px-2.5 py-1 ring-1 ring-slate-900/5"
+              style={at(0.15 + i * 0.13)}
             >
               <span className="bg-advanced-tint text-advanced grid size-7 shrink-0 place-items-center rounded-lg">
                 <Icon className="size-4" />
@@ -75,10 +77,11 @@ export function BankVisual() {
         </div>
         <div className="mt-2.5 flex items-center gap-1.5">
           <WrenchIcon className="text-ink-meta size-3.5" />
-          {matchingFeature.profile.skills.map((skill) => (
+          {matchingFeature.profile.skills.map((skill, i) => (
             <span
               key={skill}
-              className="text-ink rounded-full bg-slate-50 px-2 py-0.5 text-[10px] font-medium ring-1 ring-slate-900/5"
+              className="step text-ink rounded-full bg-slate-50 px-2 py-0.5 text-[10px] font-medium ring-1 ring-slate-900/5"
+              style={at(0.65 + i * 0.05)}
             >
               {skill}
             </span>

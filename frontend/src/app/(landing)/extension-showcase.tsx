@@ -50,7 +50,7 @@ export function ExtensionShowcase() {
       <div className="mx-auto max-w-2xl">
         <BrowserMock />
       </div>
-      <ul className="mt-10 grid gap-6 sm:grid-cols-3 sm:gap-8">
+      <ul className="mt-14 grid gap-6 sm:mt-20 sm:grid-cols-3 sm:gap-8">
         {POINTS.map(({ title, body }) => (
           <li key={title}>
             <h3 className={cn(TYPE.item, "text-ink")}>{title}</h3>

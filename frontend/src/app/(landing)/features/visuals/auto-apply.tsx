@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 
 import { FaviconLogo } from "../../favicon-logo";
 import { autoApplyFeature, followedJob, matchingFeature } from "../../feature-data";
+import { at } from "../../scene-at";
 import { GroundNote, Label, Score, Vignette } from "./parts";
 
 /** The Auto Apply page's deep dives: Up Next's queue, then the tour's
@@ -92,13 +93,15 @@ export function QueueVisual() {
 }
 
 /** One filled field, as the tour's form draws it. */
-function Field({ id, className }: { id: string; className?: string }) {
+function Field({ id, className, fillAt = 0 }: { id: string; className?: string; fillAt?: number }) {
   const { label, value } = field(id);
   return (
     <div className={className}>
       <p className="text-ink-muted text-[10px] font-medium">{label}</p>
       <p className="text-ink bg-positive-tint/50 ring-positive/30 mt-0.5 truncate rounded-md px-2 py-1 text-[11px] ring-1 ring-inset">
-        {value}
+        <span className="step step-type block truncate" style={at(fillAt)}>
+          {value}
+        </span>
       </p>
     </div>
   );
@@ -131,15 +134,18 @@ export function FillVisual() {
       <Window>
         <div className="grid grid-cols-2 gap-x-3 gap-y-2">
           <Field id="first" />
-          <Field id="last" />
-          <Field id="email" />
-          <Field id="school" />
-          <Field id="sponsorship" className="col-span-2" />
+          <Field id="last" fillAt={0.15} />
+          <Field id="email" fillAt={0.3} />
+          <Field id="school" fillAt={0.45} />
+          <Field id="sponsorship" fillAt={0.6} className="col-span-2" />
         </div>
         <div className="mt-2">
           <p className="text-ink-muted flex items-center justify-between text-[10px] font-medium">
             {field("why").label}
-            <span className="text-warning inline-flex items-center gap-1 font-semibold">
+            <span
+              className="step text-warning inline-flex items-center gap-1 font-semibold"
+              style={at(0.9)}
+            >
               <WarningIcon className="size-3" />
               Needs You
             </span>

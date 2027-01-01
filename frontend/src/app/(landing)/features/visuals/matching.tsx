@@ -7,6 +7,7 @@ import { matchTier } from "@/lib/match";
 import { hiringSystems } from "../../data";
 import { FaviconLogo } from "../../favicon-logo";
 import { candidate, matchingFeature, type MatchFactor } from "../../feature-data";
+import { at } from "../../scene-at";
 import { GroundNote, Score, Vignette } from "./parts";
 
 /** The Job Matching page's deep dives. The jobs and the factors are the
@@ -29,10 +30,11 @@ export function ScoreVisual() {
         <div className="min-w-0 flex-1">
           <p className="text-ink text-[13px] font-semibold">{candidate.name}&rsquo;s bank</p>
           <div className="mt-1 flex flex-wrap gap-1">
-            {profile.skills.slice(0, 4).map((skill) => (
+            {profile.skills.slice(0, 4).map((skill, i) => (
               <span
                 key={skill}
-                className="bg-brand-tint text-brand-ink rounded-full px-2 py-0.5 text-[10px] font-medium"
+                className="step bg-brand-tint text-brand-ink rounded-full px-2 py-0.5 text-[10px] font-medium"
+                style={at(i * 0.06)}
               >
                 {skill}
               </span>
@@ -48,18 +50,20 @@ export function ScoreVisual() {
             <p className="text-ink truncate text-[13px] font-semibold">{best.title}</p>
             <p className="text-ink-meta text-[11px]">{best.company}</p>
           </div>
-          <Score score={best.score} className="text-[13px]" />
+          <span className="step" style={at(0.85)}>
+            <Score score={best.score} className="text-[13px]" />
+          </span>
         </div>
         <div className="mt-4 grid gap-2">
-          {factors.map((factor) => (
+          {factors.map((factor, i) => (
             <div key={factor} className="flex items-center gap-3">
               <span className="text-ink-muted w-20 shrink-0 text-[11px]">
                 {factorLabels[factor]}
               </span>
               <span className="bg-brand-tint h-2 flex-1 overflow-hidden rounded-full">
                 <span
-                  className="bg-brand block h-full rounded-full"
-                  style={{ width: `${best.factors[factor] * 100}%` }}
+                  className="step step-grow bg-brand block h-full origin-left rounded-full"
+                  style={{ width: `${best.factors[factor] * 100}%`, ...at(0.25 + i * 0.1) }}
                 />
               </span>
             </div>
