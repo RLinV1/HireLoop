@@ -39,20 +39,41 @@ in GitHub Actions. Nothing here runs inside the HireLoop stack.
 ## The Android app
 
 Each release attaches `HireLoop-android.apk`, signed with HireLoop's own key.
-Without the key the `android-apk` job says so and attaches nothing. To set it up
-once, in an empty folder outside the repository:
+Without the key the `android-apk` job says so and attaches nothing. The Android
+app workflow also signs the release build of each push to `main` that changes
+`android/` and keeps it as the run's **hireloop-android-release** artifact, for
+trying on a phone before a release. Pull requests build it unsigned: they never
+get the key, since their code could copy it. Both check that Android can't
+debug the app (`android/scripts/check-release-apk.sh`).
 
-```bash
-keytool -genkeypair -keystore hireloop.jks -alias hireloop -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=HireLoop"
-base64 -w0 hireloop.jks > hireloop.jks.txt
-```
+To set the key up once, with a JDK installed (`keytool` comes with it), in an
+empty folder outside the repository:
 
-Under Settings > Secrets and variables > Actions, add
-`ANDROID_KEYSTORE_BASE64` (the text file's contents) and
-`ANDROID_KEYSTORE_PASSWORD` (the password you typed), then delete the text file.
+1. Make the key. It asks for a password twice; use a long one.
+
+   ```bash
+   keytool -genkeypair -keystore hireloop.jks -alias hireloop -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=HireLoop"
+   ```
+
+2. Turn it into text: `base64 -w0 hireloop.jks > hireloop.jks.txt` (on a Mac,
+   `base64 -i hireloop.jks -o hireloop.jks.txt`).
+3. On GitHub, open the repository's Settings > Secrets and variables > Actions
+   and add two repository secrets with New repository secret:
+   - `ANDROID_KEYSTORE_BASE64`: the contents of `hireloop.jks.txt`
+   - `ANDROID_KEYSTORE_PASSWORD`: the password you typed
+4. Delete `hireloop.jks.txt`.
+5. Check it: Actions > Android app > Run workflow on `main`. The run's
+   artifacts list **hireloop-android-release**, and its "Check the release
+   build" step says the app is signed with HireLoop's key.
+
+Two more secrets are only for a key made another way: `ANDROID_KEY_ALIAS`
+when its alias is not `hireloop`, and `ANDROID_KEY_PASSWORD` when the key has a
+password of its own (a `keytool` key as above uses the keystore's).
+
 **Keep `hireloop.jks` and its password somewhere safe, with a copy.** An update
 signed with another key does not install over the app: with the key lost, every
-user must uninstall it first. Never commit it.
+user must uninstall it first. Never commit it (`.gitignore` leaves out
+`*.jks`).
 
 ## The images each release publishes
 

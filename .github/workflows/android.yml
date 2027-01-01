@@ -2,8 +2,12 @@ name: Android app
 
 # The Android companion app (android/): core's unit tests on any JDK, then a
 # debug APK built with the runner's Android SDK, kept as this run's artifact
-# so it can be installed on a phone (android/README.md). The app talks only
-# to a HireLoop server its user types; nothing here reaches one.
+# so it can be installed on a phone (android/README.md), and a release build
+# checked to be one Android can't debug. On main, once the signing key is in
+# the repository's secrets (docs/releases.md, "The Android app"), the release
+# build is signed and kept too. Pull requests never get the key: their code
+# could copy it. The app talks only to a HireLoop server its user types;
+# nothing here reaches one.
 
 on:
   pull_request:
@@ -25,6 +29,10 @@ jobs:
     name: Android (core tests, debug APK)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Empty on pull requests and on any branch but main, so those build the
+      # release unsigned.
+      KEYSTORE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
     defaults:
       run:
         working-directory: android
@@ -41,11 +49,47 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
-      - name: Core tests, the debug APK and an unsigned release build
+      - name: Say why the release build is unsigned
+        if: env.KEYSTORE == ''
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::notice::The release build is unsigned here: only main gets the signing key."
+          else
+            echo "::notice::No ANDROID_KEYSTORE_BASE64 secret, so the release build is unsigned (docs/releases.md, \"The Android app\")."
+          fi
+      - name: Unpack the signing key
+        if: env.KEYSTORE != ''
+        run: |
+          umask 077
+          base64 -d <<<"$KEYSTORE" > "$RUNNER_TEMP/hireloop.jks"
+          echo "HIRELOOP_KEYSTORE=$RUNNER_TEMP/hireloop.jks" >> "$GITHUB_ENV"
+      - name: Core tests, the debug APK and the release build
+        env:
+          HIRELOOP_KEYSTORE_PASSWORD: ${{ env.KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          HIRELOOP_KEY_ALIAS: ${{ env.KEYSTORE != '' && secrets.ANDROID_KEY_ALIAS || '' }}
+          HIRELOOP_KEY_PASSWORD: ${{ env.KEYSTORE != '' && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: ./gradlew --no-daemon --console=plain :core:test :core:jacocoTestCoverageVerification :app:assembleDebug :app:assembleRelease
+      - name: Remove the signing key
+        if: always() && env.KEYSTORE != ''
+        run: rm -f "$RUNNER_TEMP/hireloop.jks"
+      - name: Check the release build
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/HireLoop-android.apk"
+            scripts/check-release-apk.sh "$RUNNER_TEMP/HireLoop-android.apk" app/build/outputs/apk/debug/app-debug.apk --signed
+          else
+            scripts/check-release-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk app/build/outputs/apk/debug/app-debug.apk
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hireloop-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.KEYSTORE != ''
+        with:
+          name: hireloop-android-release
+          path: ${{ runner.temp }}/HireLoop-android.apk
           retention-days: 14
           if-no-files-found: error

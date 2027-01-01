@@ -32,8 +32,13 @@ typed; the in-app view shows one site, the HireLoop website. How to use it:
 (`settings.gradle.kts`). Without it, Gradle needs the Android SDK and
 Google's Maven repository (`dl.google.com`), which some sandboxes block.
 CI (`.github/workflows/android.yml`) runs both, keeps the debug APK as
-the run's artifact and builds an unsigned release, so a shrinking error shows
-there. The Release workflow signs one (`docs/releases.md`, "The Android app").
+the run's artifact and builds the release, so a shrinking error shows
+there. On `main`, once the key is in the secrets, it signs the release and keeps it as
+`hireloop-android-release`; pull requests never get the key and build it
+unsigned. The Release workflow signs one for each release (`docs/releases.md`, "The Android app").
+`scripts/check-release-apk.sh` fails either when Android could debug the
+release, when it lost `app-contract.json`, or when a signed one carries
+Android's debug key.
 The release build is shrunk but keeps its class names
 (`app/proguard-rules.pro`). The version comes from
 `.release-please-manifest.json`; never set it by hand.
