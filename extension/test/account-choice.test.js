@@ -64,3 +64,9 @@ test("an older server without the setting hides it", async (t) => {
   const p = await panel(t, { on: null });
   assert.equal(p.$("account-settings").hidden, true);
 });
+
+test("it sits in one box with the other fill choices", async (t) => {
+  const p = await panel(t, { on: true });
+  const box = p.$("create-accounts").closest(".tracking");
+  assert.deepEqual([...box.querySelectorAll("input")].map(({ id }) => id), ["create-accounts", "answer-on-fill", "overwrite-site", "tick-agreements"]);
+});
