@@ -93,7 +93,8 @@ async def _client():
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
 
 
-FOUR = [KONG.format(n) for n in (1001, 1002, 1003, 1004)]
+# Greenhouse posting numbers, as a board writes them.
+FOUR = [KONG.format(n) for n in (7412001, 7412002, 7412003, 7412004)]
 
 
 @pytest.mark.anyio
@@ -112,7 +113,7 @@ async def test_the_feed_names_each_opening_and_still_counts_postings(database):
     by_url = {job["apply_url"]: job for job in jobs}
     openings = by_url[FOUR[0]]["openings"]
     assert [o["apply_url"] for o in openings] == FOUR  # newest first, as the feed
-    assert [o["number"] for o in openings] == ["1001", "1002", "1003", "1004"]
+    assert [o["number"] for o in openings] == ["7412001", "7412002", "7412003", "7412004"]
     assert all(by_url[url]["openings"] == openings and by_url[url]["openings_total"] == 4 for url in FOUR)
     # Another place, another board: other jobs, each alone.
     for url in (KONG.format(2001), "https://job-boards.greenhouse.io/kongcampus/jobs/3001"):
