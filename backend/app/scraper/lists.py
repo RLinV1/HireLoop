@@ -62,6 +62,9 @@ Rules, each against a silent failure:
 - **A title that states no level is not a new grad's.** CareerKernel's full-time
   list mixes levels (`Listed.level`, None when unstated). "Engineer" and
   "Engineer, New Grad" are one job only where both are known to be early career.
+- **A Jobright internship never closes for leaving its list.** Each internship
+  list names its newest 100 jobs, so leaving it says nothing. It closes after
+  `lists.MAX_AGE_DAYS`, and the Jobs page hides it after two weeks.
 - **Only this step writes or closes a job with a source.** The feed import's
   close step leaves them alone (`_close_missing`).
 
@@ -77,6 +80,7 @@ import re
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -112,6 +116,7 @@ from app.services.same_application import move_applications
 logger = logging.getLogger(__name__)
 
 _jobs = Job_Post.__table__
+ONE_READ = 100 * sum(student for _, student in lists.JOBRIGHT)
 ORDER = ("simplify", "speedyapply", "coawp", "careerkernel", "usajobs", "jobright")
 EARLY = frozenset({"student", "new_grad"})
 _FACTS = (
@@ -184,6 +189,8 @@ def _numbered_apart(one: str, other: str) -> bool:
 
 
 def _aged_out(row, now: dt.datetime) -> bool:
+    if row.source == "jobright" and row.experience_level == dto.experience_level.student and row.posted_at:
+        return now - row.posted_at <= dt.timedelta(days=lists.MAX_AGE_DAYS)
     if row.source != "careerkernel" or row.posted_at is None:
         return False
     age = now - row.posted_at
@@ -399,6 +406,20 @@ async def link_employers(
     return linked
 
 
+async def history_since(engine: AsyncEngine) -> dt.datetime:
+    """From when to read past versions of Jobright's internship lists: since the
+    last round, or two weeks back while no more are stored than one read names."""
+    async with engine.connect() as conn:
+        stored, newest = (await conn.execute(
+            select(func.count(), func.max(_jobs.c.created_at))
+            .where(_jobs.c.source == "jobright", _jobs.c.status == dto.job_post_status.published,
+                   _jobs.c.experience_level == dto.experience_level.student)
+        )).one()
+    now = dt.datetime.now(dt.UTC)
+    first = now - dt.timedelta(days=RECENT_DAYS - 1)
+    return max(first, newest - dt.timedelta(hours=6)) if stored > ONE_READ else first
+
+
 def usajobs_credentials() -> tuple[str, str] | None:
     """This stack's own USAJOBS key and email, or None: unset, or the live site."""
     settings = get_settings()
@@ -408,14 +429,18 @@ def usajobs_credentials() -> tuple[str, str] | None:
     return key, email
 
 
-def read_lists() -> lists.ListRead:
-    return lists.read(usajobs=usajobs_credentials())
+def round_read(since: dt.datetime) -> Callable[[], lists.ListRead]:
+    """A round's read: Jobright's past versions since `since`, and USAJOBS with
+    this stack's own key."""
+    return partial(lists.read, since=since, usajobs=usajobs_credentials())
 
 
 async def refresh_lists(
-    engine: AsyncEngine, *, read: Callable[[], lists.ListRead] = read_lists,
+    engine: AsyncEngine, *, read: Callable[[], lists.ListRead] | None = None,
     seen: dict[str, BoardPostings] | None = None,
 ) -> dict:
+    if read is None:
+        read = round_read(await history_since(engine))
     found = await asyncio.to_thread(read)
     for url, why in found.failed.items():
         logger.warning("List not read: %s (%s)", url, why)

@@ -1,6 +1,7 @@
 """USAJOBS as a list (app/scraper/lists.py): read only with the stack's own key
 and email, and never on the live site, whose one key would be shared."""
 
+import datetime as dt
 import re
 
 import pytest
@@ -34,10 +35,11 @@ def test_each_round_passes_the_key_to_the_reader(monkeypatch):
         seen.update(kwargs)
         return "read"
 
+    since = dt.datetime(2026, 12, 31, tzinfo=dt.UTC)
     monkeypatch.setattr(job_lists.lists, "read", read)
     monkeypatch.setattr(job_lists, "usajobs_credentials", lambda: ("k3y", "me@example.com"))
-    assert job_lists.read_lists() == "read"
-    assert seen == {"usajobs": ("k3y", "me@example.com")}
+    assert job_lists.round_read(since)() == "read"
+    assert seen == {"since": since, "usajobs": ("k3y", "me@example.com")}
 
 
 def test_usajobs_is_a_source_and_its_own_job_site():

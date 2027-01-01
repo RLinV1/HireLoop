@@ -5,6 +5,7 @@ import datetime as dt
 import json
 import urllib.error
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -286,6 +287,61 @@ class TestRead:
         monkeypatch.setattr(lists.web, "get", get)
         found = lists.read(now=NOW, robots=self._Robots())
         assert found.complete == set() and found.jobs == []
+
+
+class TestPastVersions:
+    HOUR = dt.timedelta(hours=1)
+
+    def _read(self, monkeypatch, since, *, versions=5, broken=()):
+        asked = []
+
+        def row(n):
+            link = f"https://jobright.ai/jobs/info/{n}"
+            return f"| Acme | [Intern {n}]({link}) | Remote | Remote | Dec 11 |"
+
+        def get(url, *, timeout):
+            asked.append(url)
+            if "2026-Engineer-Internship" not in url:
+                return b""
+            if url.startswith("https://api.github.com/"):
+                page = int(parse_qs(urlsplit(url).query)["page"][0])
+                mine = range(versions)[(page - 1) * 100:page * 100]
+                return json.dumps([{"sha": f"v{n}"} for n in mine]).encode()
+            name = url.split("/")[-2]
+            if name in broken:
+                raise urllib.error.HTTPError(url, 429, "slow down", {}, None)
+            return (row(0) if name == "master" else f"{row(name[1:])}\n{row(0)}").encode()
+
+        monkeypatch.setattr(lists.web, "get", get)
+        found = lists.read(now=NOW, robots=TestRead._Robots(), since=since)
+        return [job.title for job in found.jobs], asked, found
+
+    def test_jobs_pushed_off_an_internship_list_are_read(self, monkeypatch):
+        titles, asked, found = self._read(monkeypatch, NOW - 5 * self.HOUR)
+        assert titles == ["Intern 0", "Intern 1", "Intern 2", "Intern 3", "Intern 4"]
+        listing = next(url for url in asked if url.startswith("https://api.github.com/"))
+        assert parse_qs(urlsplit(listing).query)["since"] == ["2026-12-11T15:00:00Z"]
+        assert all(job.student for job in found.jobs)
+
+    def test_only_internship_lists_have_their_past_read(self, monkeypatch):
+        _, asked, _ = self._read(monkeypatch, NOW - 5 * self.HOUR)
+        repos = [url.split("/")[5] for url in asked if url.startswith("https://api.github.com/")]
+        assert len(repos) == 17 and all(name.endswith("-Internship") for name in repos)
+
+    def test_nothing_older_is_read_unless_asked(self, monkeypatch):
+        titles, asked, _ = self._read(monkeypatch, None)
+        assert titles == ["Intern 0"]
+        assert not any("api.github.com" in url for url in asked)
+
+    def test_a_first_fill_reads_every_third_version_of_three_pages(self, monkeypatch):
+        _, asked, _ = self._read(monkeypatch, NOW - dt.timedelta(days=13), versions=400)
+        read = [url.split("/")[-2] for url in asked if "/2026-Engineer-Internship/v" in url]
+        assert sorted(read) == sorted(f"v{n}" for n in range(0, 300, 3))
+
+    def test_a_version_that_fails_keeps_the_rest_and_the_list_whole(self, monkeypatch):
+        titles, _, found = self._read(monkeypatch, NOW - 5 * self.HOUR, broken=("v2",))
+        assert titles == ["Intern 0", "Intern 1", "Intern 3", "Intern 4"]
+        assert any("1 of 5" in why for why in found.failed.values())
 
 
 class TestEveryMajor:

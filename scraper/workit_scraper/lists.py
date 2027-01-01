@@ -46,6 +46,7 @@ import datetime as dt
 import html
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -72,6 +73,9 @@ JOBRIGHT = tuple(
         *((f"{field}-New-Grad", False) for field in (*_FIELDS, "Engineering")),
     )
 )
+VERSIONS = "https://api.github.com/repos/jobright-ai/{repo}/commits?path=README.md&per_page=100&page={page}&since={since}"
+VERSION_PAGES = 3
+FIRST_FILL_STEP = 3
 SPEEDYAPPLY = tuple(
     (f"{RAW}/speedyapply/2027-{field}-College-Jobs/main/{name}", student)
     for field in ("SWE", "AI")
@@ -500,9 +504,12 @@ def _read_usajobs(
 def read(
     now: dt.datetime | None = None,
     robots: polite.Robots | None = None,
+    since: dt.datetime | None = None,
     usajobs: tuple[str, str] | None = None,
 ) -> ListRead:
     """Read every list once. Never raises for one list: it lands in `failed`.
+    `since` also reads the versions of Jobright's internship lists from then on:
+    each names only its newest 100 jobs, and some fields add more in a few hours.
     `usajobs` is the stack's own (key, email); without it USAJOBS is not read."""
     now = now or dt.datetime.now(dt.UTC)
     robots = robots or polite.Robots()
@@ -539,6 +546,29 @@ def read(
         parse = parse_speedyapply if source == "speedyapply" else parse_jobright
         return parse(text, student=student, today=now.date())
 
+    def past(address: str) -> list[Listed]:
+        repo, shas = address.split("/")[4], []
+        for page in range(1, VERSION_PAGES + 1):
+            found = json.loads(fetch(VERSIONS.format(
+                repo=repo, page=page, since=since.strftime("%Y-%m-%dT%H:%M:%SZ"))))
+            shas += [version["sha"] for version in found]
+            if len(found) < 100:
+                break
+        if now - since > dt.timedelta(days=2):
+            shas = shas[::FIRST_FILL_STEP]
+
+        def version(sha: str) -> list[Listed] | None:
+            try:
+                return parsed("jobright", address.replace("/master/", f"/{sha}/"), True)
+            except (OSError, ValueError):
+                return None
+
+        with ThreadPoolExecutor(8) as pool:
+            versions = list(pool.map(version, shas))
+        if missed := versions.count(None):
+            result.failed[f"{address} (past versions)"] = f"{missed} of {len(shas)} not read"
+        return [job for jobs in versions for job in jobs or ()]
+
     def failed(source: str, url: str, error: Exception) -> None:
         ok[source] = False
         result.failed[url] = str(error) or type(error).__name__
@@ -562,6 +592,18 @@ def read(
                 result.jobs.extend(jobs)
             except (OSError, ValueError) as error:
                 failed(source, url, error)
+    if since:
+        named = {job.apply_url for job in result.jobs}
+        for address, student in JOBRIGHT:
+            if not student:
+                continue
+            try:
+                for job in past(address):
+                    if job.apply_url not in named:
+                        named.add(job.apply_url)
+                        result.jobs.append(job)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                result.failed[f"{address} (past versions)"] = str(error) or type(error).__name__
     if usajobs is not None:
         ok["usajobs"] = True
         try:

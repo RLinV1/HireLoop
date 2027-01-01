@@ -203,6 +203,13 @@ Jobright's links are never opened.
   copy (an application started, or answers saved, in the last hour).
 - "Engineer" and "Engineer, New Grad" are one job only when both are known to be early
   career. A job with no level, or an experienced one, needs the same title.
+- **Jobright's 17 internship lists name only their newest 100 jobs** and change every hour; the
+  engineering one adds up to 50 an hour. So each round also reads the versions GitHub kept since
+  the last round (`lists.read(since=...)`, `history_since`). While no more internships are stored
+  than one read names, it goes 13 days back instead and reads every third version. A Jobright
+  internship never closes for leaving its list, only after 120 days; until 2026-12-31 it closed
+  within hours of being pushed off. Jobright's web tables (Airtable) hold the same jobs, but
+  Airtable's robots.txt disallows `/embed/` and `/shr`: never read them.
 - CareerKernel drops every job after 14 days, open or not, so a job it stops naming closes
   only if it was posted under 11 days ago, or over 120.
 - Two posting numbers on one site are two jobs, whatever their titles. `posting_key` reads the
