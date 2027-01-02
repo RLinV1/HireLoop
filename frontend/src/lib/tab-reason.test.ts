@@ -11,6 +11,7 @@ test("a reason the extension sends has its own words", () => {
   );
   assert.equal(tabReason("press_fill")?.label, "Press Fill");
   assert.equal(tabReason("site_down")?.label, "Site Not Answering");
+  assert.equal(tabReason("press_next")?.label, "Press Next");
   assert.equal(tabReason("submit_captcha")?.label, "CAPTCHA: Press Submit");
   assert.equal(tabReason("submit_answers")?.label, "Read Answers, Then Submit");
   assert.equal(tabReason("submit_odd")?.label, "Check AI Answer, Then Submit");

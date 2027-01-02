@@ -243,6 +243,15 @@ test("a Ready tab says why its Submit is left to the person, and a later empty p
   assert.equal((await w.q.status()).jobs[0].reason, undefined);
 });
 
+test("a filled step with more steps after it is not ready: it asks for Next", async () => {
+  const w = world({ queued: 1 });
+  await w.q.open({});
+  const [tab] = w.tabs.keys();
+  assert.equal(await w.q.filled(tab, { total: 9, needs: 0, questions: 0, more: true }), "needs_you");
+  assert.deepEqual((await w.q.status()).jobs, [{ jobId: job(1), state: "needs_you", reason: "press_next" }]);
+  assert.equal(await w.q.filled(tab, { total: 4, needs: 0, questions: 0, more: false }), "ready");
+});
+
 test("the worker passes on only the reasons it knows", async () => {
   const send = worker(serverFake([]));
   for (const [waits, reason] of [["submit_captcha", "submit_captcha"], ["<b>x</b>", undefined]]) {
