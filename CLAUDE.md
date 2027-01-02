@@ -132,21 +132,30 @@ Python tooling.
   (`noticeButton`; Raymond's call, 2026-12-27). It fills an emailed
   verification code only while **Fill Verification Codes From Gmail** is on
   (the website's Settings > Auto Apply, off by default, on the live site too;
-  Raymond's call, 2026-12-28). The server reads Gmail for a code at two
-  times only: after HireLoop filled a Create Account form (same tab and
+  Raymond's call, 2026-12-28). The server reads Gmail for a code at three
+  times only: (1) after HireLoop filled a Create Account form (same tab and
   hostname, within 15 minutes, while the page shows a code box, every 5 seconds
-  for at most 2 minutes, one code for each sign-up), and once for each press of
+  for at most 2 minutes, one code for each sign-up); (2) the same way after HireLoop
+  filled Oracle's email step (one code for each step; Raymond's call, 2027-01-01);
+  (3) once for each press of
   the envelope in the panel's top bar. It types only a code whose email matches
-  the page, and none by itself while two tabs signed up on one hiring system
+  the page (on an `oraclecloud.com` page also an email from the company of the
+  tracked application whose posting link has that host and, where both name one,
+  that `/sites/<site>/`, and only when those applications name one company;
+  the sender must show the company, never the subject alone: `page_jobs` and
+  `_from_company` in `gmail_codes.py`), and none by itself while two tabs signed up on one hiring system
   within 15 minutes (`sharedSystem` in `background.js`: they send from one
   address, so the codes could cross). For the envelope, the panel can also show a code from another hiring
   system or a company on the tracker, to copy. When no code matched, the envelope
   can show a verification link the page's own site emailed (`link_for` in
   `gmail_codes.py`, checked again by `linkFor` in `background.js`): its sender, its
   host and a button. Only the person's press opens it, never HireLoop, and the
-  server never fetches it. It presses Verify only in Auto
+  server never fetches it. It presses Verify in Auto
   Apply's own tabs, once for each tab and site, with Submit for me on, on a form that asks for nothing but the code
-  (`pressVerify`), never for the envelope. With the switch off
+  (`pressVerify`). On Oracle's code step it also presses it in a tab where the
+  person pressed Fill, after the wait or the envelope typed the code, once for
+  each tab and site, only while **Create Accounts and Sign In for Me** allows it;
+  Keep me signed in is left alone (Raymond's call, 2027-01-01). Elsewhere the envelope presses nothing. With the switch off
   the extension neither waits nor asks for a code; where the server does not
   offer the switch, the envelope is hidden (`gmail_codes` in `/autofill/me`).
   Never store or log a code or an emailed link, nor save a code as an answer (`isCodeBox` in

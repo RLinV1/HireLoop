@@ -384,7 +384,8 @@ test("the button waits for the answer, so a second press checks nothing", async 
   done({ ok: true, data: { filled: true, code: null, sender: "Acme <no-reply@acme.example>", reason: null } });
   await tick();
   assert.equal(p.$("check-code").disabled, false);
-  assert.equal(p.text(), "Filled the code from Acme <no-reply@acme.example>");
+  assert.equal(p.text(), "Filled the code from acme.example");
+  assert.equal(p.$("code-line").title, "Acme <no-reply@acme.example>");
   assert.equal(p.$("copy-code").hidden, true);
 });
 
@@ -393,7 +394,8 @@ const HANDED = { ok: true, data: { filled: false, code: "482913", sender: "Evil 
 test("a code that wasn't filled shows after its sender, as plain text, with Copy", async (t) => {
   const p = await panel(t, { answer: () => HANDED });
   await p.press();
-  assert.equal(p.text(), "Code from Evil <img src=x> <a@b.example>: 482913");
+  assert.equal(p.text(), "Code from b.example: 482913");
+  assert.equal(p.$("code-line").title, "Evil <img src=x> <a@b.example>");
   assert.equal(p.$("copy-code").hidden, false);
   assert.equal(p.$("code-result").querySelector("img"), null);
   assert.ok(p.$("code-value").closest("[role='status']"));
@@ -490,10 +492,10 @@ test("the automatic wait shows for the panel's own tab, and not once it is over"
   await p.press();
   assert.equal(p.$("code-line").textContent, "No verification code in the last 15 minutes.");
   await p.status(1, { state: "filled", sender: "no-reply@acme.example", at: now + 1 });
-  assert.equal(line(), "Filled the code from no-reply@acme.example");
+  assert.equal(line(), "Filled the code from acme.example");
   assert.equal(p.$("code-line").textContent, "", "an older press's answer gives way");
   await p.status(1, { state: "verified", sender: "no-reply@acme.example", at: now + 2 });
-  assert.equal(line(), "Filled the code from no-reply@acme.example");
+  assert.equal(line(), "Filled the code from acme.example");
   await p.go(3);
   assert.equal(line(), "");
   p.statuses[2] = { state: "waiting", sender: "", at: now - 3 * MINUTE };
@@ -529,7 +531,7 @@ test("a page that waits again keeps the shown code, and one that filled its own 
     assert.match(p.text(), /^Code from .*: 482913$/);
     assert.equal(p.$("copy-code").hidden, false);
     await p.status(1, { state, sender: "no-reply@acme.example", at: now + 2 });
-    assert.equal(p.$("code-status").textContent, "Filled the code from no-reply@acme.example");
+    assert.equal(p.$("code-status").textContent, "Filled the code from acme.example");
     assert.equal(p.text(), "");
     assert.equal(p.$("copy-code").hidden, true);
   }
@@ -628,7 +630,7 @@ test("the panel shows the email's sender, the link's host and a button, and open
   const p = await panel(t, { answer: () => EMAILED });
   assert.equal(p.$("open-link").hidden, true);
   await p.press();
-  assert.equal(p.text(), "Here's the email from Workday <img src=x> <a@b.example>. Opens acme.wd5.myworkdayjobs.com");
+  assert.equal(p.text(), "Here's the email from b.example. Opens acme.wd5.myworkdayjobs.com");
   assert.equal(p.$("code-result").querySelector("img"), null);
   assert.equal(p.$("open-link").hidden, false);
   assert.equal(p.$("open-link").textContent, "Open Verification Link");

@@ -22,6 +22,17 @@
     }
   }
 
+  async function press(box, live = () => true) {
+    if (submit.verifyBlocked(document, box)) return false;
+    const reply = await ask({ type: "codePress", pins: code.isPins(box) });
+    if (!live() || !reply.ok || reply.data !== "" || !box.els.every((el) => el.isConnected)) return false;
+    return submit.pressVerify(document, box);
+  }
+
+  function pressFilled(box) {
+    return new Promise((done) => setTimeout(() => done(press(box)), SETTLE_MS));
+  }
+
   function stop() {
     ask({ type: "codeClose" });
     if (state.run) state.run.end();
@@ -110,10 +121,7 @@
     }
 
     async function verify(sender) {
-      if (submit.verifyBlocked(document, box)) return;
-      const reply = await ask({ type: "codePress" });
-      if (!live() || !reply.ok || reply.data !== "" || !box.els.every((el) => el.isConnected)) return;
-      if (submit.pressVerify(document, box)) say("verified", sender);
+      if (await press(box, live)) say("verified", sender);
     }
 
     const reply = await ask({ type: "codePending" });
@@ -136,5 +144,5 @@
     check();
   }
 
-  return { start, stop };
+  return { start, stop, pressFilled };
 });
