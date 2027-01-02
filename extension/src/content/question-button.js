@@ -19,6 +19,9 @@
   const MAX_ASKED = 40;
   const KINDS = ["textarea", "editable", "text"];
   const LABEL = "Autofill with HireLoop AI";
+  const CLAUDE_URL = "https://claude.ai/new?q=Answer%20my%20HireLoop%20questions";
+  const WAITS = 'Waiting for your Claude. In Claude, say "Answer my HireLoop questions".';
+  const WAITS_ON = 'To cover your next forms too, say "Keep answering my HireLoop questions".';
   const HAS_TEXT = "This box already has text. Clear it to have HireLoop AI write one.";
   const CSS = `
     *, *::before, *::after { box-sizing: border-box; }
@@ -33,6 +36,8 @@
     .n { position: fixed; padding: 4px 8px; border: 1px solid #d5d7e0; border-radius: 6px; background: #fff; color: #0e1320;
       font: 12px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
     .n:empty { display: none; }
+    .n a { color: #4b3df5; font-weight: 600; text-decoration: underline; }
+    .n a:focus-visible { outline: 2px solid #4b3df5; outline-offset: 2px; }
     .n .gap { margin-top: 2px; color: #92400e; }
     .n .warn { margin-top: 2px; color: #b42318; font-weight: 600; }
   `;
@@ -235,7 +240,10 @@
         state.batches.add(batch);
         for (const q of items) {
           q.batch = batch;
-          say(q, 'HireLoop AI is writing... Open Claude and say "Answer my HireLoop questions".');
+          say(q, WAITS, [WAITS_ON, ""]);
+          q.note.appendChild(Object.assign(doc.createElement("a"), {
+            href: CLAUDE_URL, target: "_blank", rel: "noopener noreferrer", textContent: "Open Claude",
+          }));
           paint(q);
         }
         poll(batch);

@@ -151,6 +151,26 @@ test("a form that holds an answer HireLoop AI wrote is known, until that box is 
   qb.remove();
 });
 
+test("while Claude is waited for, each note says so and links to Claude with nothing but the phrase", async () => {
+  let state = { answers: {}, done: false };
+  const f = await draw({ aiStatus: async () => CLAUDE, answers: async () => state });
+  await qb.answerAll();
+  const links = [...f.shadow.querySelectorAll("[role=status] a")];
+  assert.equal(links.length, 3);
+  for (const link of links) {
+    assert.equal(link.href, "https://claude.ai/new?q=Answer%20my%20HireLoop%20questions");
+    assert.equal(link.target, "_blank");
+    assert.equal(link.rel, "noopener noreferrer", "Claude never learns which job page it came from");
+  }
+  assert.match(f.notes()[0], /^Waiting for your Claude\./);
+  assert.doesNotMatch(f.notes()[0], /is writing/);
+  assert.match(f.notes()[0], /Keep answering my HireLoop questions/);
+  state = { answers: { q1: "A.", q2: "B.", q3: "C." }, done: true };
+  await tick(30);
+  assert.equal(f.shadow.querySelectorAll("[role=status] a").length, 0, "the link goes once the answer is in");
+  qb.remove();
+});
+
 const json = (body) => ({ ok: true, status: 200, json: async () => body, headers: new Map() });
 
 test("service worker: answering on fill is on unless it was turned off", async () => {

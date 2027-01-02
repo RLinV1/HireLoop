@@ -17,8 +17,8 @@ API key saved in Settings > AI Models is used first. The live site
 | Tool | Kind | What it does |
 | --- | --- | --- |
 | `get_my_profile` | read | Your name, contact details, links, saved Application answers, experience bank (each entry with dates and bullets, then skills) and uploaded resumes. |
-| `get_pending_questions` | read | The forms you sent from the extension (all of a form's empty written questions when you fill it, or one per press of **Autofill with HireLoop AI**) that still wait: the job, the job page's text, and each written question with its id and length limit. Forms older than 24 hours drop off. |
-| `save_question_answers` | write | Answers to one form's questions, by question id. |
+| `get_pending_questions` | read | The writing rules, and the forms you sent from the extension (all of a form's empty written questions when you fill it, or one per press of **Autofill with HireLoop AI**) that still wait: the job, the job page's text, and each written question with its id and length limit. Each form carries the resume it attaches. Forms older than 24 hours drop off. `wait_seconds` (at most 45) holds the call until a form arrives. |
+| `save_question_answers` | write | Answers to one form's questions, by question id. Each is cleaned and checked ("How answers are kept natural" below). |
 | `save_cover_letter` | write | A cover letter for that form's job. It is also saved to the Cover Letters page. |
 | `get_pending_tailoring` | read | Tailor runs you started on the Jobs page with My Claude as your writer: the instructions, the posting and your resume's bullets by handle. Runs older than 24 hours drop off. |
 | `save_tailored_resume` | write | Claude's rewordings and skill placements for one run. HireLoop checks each against your resume (the truth rule), drops any that adds a fact or loses a number, and saves the job's tailored resume. |
@@ -49,7 +49,11 @@ Claude").
    HireLoop as one request, and each button turns into **Stop waiting**. With
    **Answer Written Questions Automatically** off in the extension's
    Settings, a question goes only when you press its button.
-3. In Claude, say "Answer my HireLoop questions" (or pick the prompt).
+3. In Claude, say "Answer my HireLoop questions" (or pick the prompt). The
+   note under each box has an **Open Claude** link that puts the phrase in a
+   new claude.ai chat; you send it. Say "Keep answering my HireLoop questions"
+   instead and Claude waits for your next forms too, until ten waits in a row
+   find nothing (about eight minutes) or you stop it.
 4. The extension polls your HireLoop and types the answer into the box as
    Claude saves it, with a note under it that HireLoop AI wrote it. Edit it
    yourself.
@@ -58,6 +62,36 @@ Nothing is sent until you fill a page, and a form with an answer Claude wrote
 is never submitted for you. **Stop waiting** takes that request's questions
 back from Claude, and so does closing the page. The extension asks for
 no cover letter; write one on the Cover Letters page.
+
+HireLoop can't start Claude: a connection lets Claude call HireLoop, never the
+other way round. Only your own API key answers with no chat open.
+
+## How answers are kept natural
+
+- **The rules travel with the questions.** `RULES` in `connector/hireloop.py`
+  is in the prompt and in what `get_pending_questions` returns. It was only in
+  the prompt once, and typing the phrase in a chat never loads a prompt, so
+  Claude wrote with no rules at all.
+- **Each form's facts come from the resume it attaches**: the one picked, else
+  the one tailored to the job, else the default (`picked_resume.pick`).
+- **Every answer and letter is cleaned** (`services/plain_text.py`): hidden
+  characters go, and odd spaces, curly quotes, long dashes and bold marks
+  become what a person types. Emoji, flags and scripts that need joiners keep
+  them. Drafts from an API key or a local model are cleaned too.
+- **Every answer is checked** (`auto_apply/checks.py`): machine-sounding words,
+  sentences over 30 words, more than two numbers, a number your facts don't
+  hold, another employer's name. One that fails is not saved and comes back in
+  `rewrite`. Claude may save it with `final` when what was flagged is right.
+- **Text from the page is stripped of hidden characters** before Claude reads
+  it, so a posting can't carry instructions nobody can see.
+- This makes an answer read well. It doesn't promise to pass an AI detector,
+  and a question that asks whether AI helped is left for you.
+
+The hidden-character rules are adapted from
+[claude-watermark-remover](https://github.com/haidrrrry/claude-watermark-remover)
+(MIT, commit `306daa9`, `service/scripts/text_unicode.py`;
+`THIRD_PARTY_NOTICES.md`). Only those rules were taken: its rewriting, image,
+metadata and server code was not, and nothing of it was run.
 
 ## Copy the prompt
 

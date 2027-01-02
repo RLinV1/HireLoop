@@ -2184,6 +2184,17 @@ Leaving the page SHALL end the request.
 - **WHEN** the applicant leaves the page while Claude has its questions
 - **THEN** Claude no longer sees them
 
+### Requirement: A box that waits for Claude says so
+While a question waits for the applicant's Claude, its note SHALL say that it waits and what to say, and SHALL offer an Open Claude link. The link SHALL open only when the applicant presses it and SHALL carry only the phrase, with no referrer.
+
+#### Scenario: Claude is the writer
+- **WHEN** a fill sends a form's questions to Claude
+- **THEN** each note says it waits for Claude and links to a new Claude chat with "Answer my HireLoop questions" in its box
+
+#### Scenario: The answer arrives
+- **WHEN** Claude saves the answer
+- **THEN** the note says HireLoop AI wrote it and the link is gone
+
 ### Requirement: An answer HireLoop AI wrote is never submitted for the applicant
 Submit for me SHALL NOT submit a form that holds an answer HireLoop AI wrote,
 drafted now or brought back from last time, unless the applicant allowed Auto Apply and the form is in one of its tabs. A queued form that is ready to

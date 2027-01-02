@@ -54,6 +54,7 @@ def build_server() -> MCPServer:
         title="HireLoop",
         description="Your self-hosted HireLoop: your profile and experience, the application questions you send "
         "from the browser extension, and the answers and cover letters you save for them.",
+        instructions=hireloop.SERVER_INSTRUCTIONS,
         website_url=get_settings().connector_web_url,
         auth_server_provider=Provider(),
         auth=AuthSettings(

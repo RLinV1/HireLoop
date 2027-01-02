@@ -46,7 +46,8 @@ request:
 - `POST /autofill/claude/requests` takes `resume_kind` and `resume_id`,
   kept on the form (`claude_requests`, only when the resume is the
   applicant's). `get_pending_questions` gives Claude each form's `resume`
-  (name and experience), and the answer prompt says to write from it.
+  (name and experience), and the writing rules say to write from it. With none
+  named, or one deleted since, it is the resume `/me` would pick for the page.
   `get_my_profile` still gives the whole profile.
 
 An uploaded resume with no entries of its own uses shared experiences and skills.
