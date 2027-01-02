@@ -463,6 +463,10 @@
         if (found.length) return found;
       }
     }
+    for (let root = el.getRootNode(); root.host; root = root.host.getRootNode()) {
+      const list = ids.map((id) => root.getElementById(id)).find(Boolean);
+      if (list) return scan.allElements(list).filter((n) => n.getAttribute("role") === "option" && shown(n));
+    }
     const otherOpen = Array.from(doc.querySelectorAll("[role='combobox'][aria-expanded='true'], [aria-haspopup='listbox'][aria-expanded='true']")).some((n) => n !== el && shown(n) && !n.contains(el) && !ownToggle(n, el));
     if (el.getAttribute("aria-expanded") === "false" && otherOpen) return [];
     const unsure = ctx.lists && ctx.lists.slow && (otherOpen || el.getAttribute("aria-expanded") !== "true");
@@ -474,7 +478,7 @@
   }
 
   function optionText(o) {
-    return text.cleanLabel(o.getAttribute("aria-label") || o.innerText || o.textContent || "");
+    return text.cleanLabel(o.getAttribute("aria-label") || o.innerText || o.textContent || (o.getRootNode().host ? o.getRootNode().host.textContent : ""));
   }
 
   function typeInto(el, value) {
