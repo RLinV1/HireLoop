@@ -263,9 +263,17 @@
     return { company: j.company || "", title: j.title || "", url: location.href };
   }
 
+  const unsavedScreener = (key) => Boolean(ns.facts) && (ns.facts.screeners || {})[key] == null;
+
+  function scanNow() {
+    const fields = ns.scan.scan(document);
+    if (ns.answers) ns.answers.remember(fields, (ns.before ||= new WeakMap()), ns.submit && ns.submit.typed);
+    return fields;
+  }
+
   function answersNow() {
     try {
-      return ns.answers ? ns.answers.collect(document, ns.questionButton && ns.questionButton.written) : [];
+      return ns.answers ? ns.answers.collect(document, ns.questionButton && ns.questionButton.written, { unsaved: unsavedScreener, before: ns.before }) : [];
     } catch {
       return [];
     }
@@ -417,7 +425,8 @@
     stopAwaitingForm();
     const step = ns.workday && ns.workday.isWorkday(document) ? ns.workday.stepName(document) : null;
     if (step !== null) ns.filledStep = step;
-    const fields = isForm ? await fieldsSoon() : ns.scan.scan(document);
+    if (isForm) await fieldsSoon();
+    const fields = scanNow();
     // A frame with no form says nothing; the top page always answers.
     if (!isTop && !fields.length) return;
     if (!ns.unfilled || ns.unfilled.url !== location.href) ns.unfilled = { url: location.href, text: ns.job.jobText(document) };
@@ -444,7 +453,7 @@
     };
     const page = ns.applyLink && isTop && !base.embedded.length ? ns.applyLink.look(document, fields, ns.scan.visible) : null;
 
-    const [bundle, chosen] = await Promise.all([ask({ type: "bundle", fresh: !followed }), ask({ type: "fillChoices" })]);
+    const [bundle, chosen] = await Promise.all([ask({ type: "bundle", fresh: !followed, bank: true }), ask({ type: "fillChoices" })]);
     const choices = (chosen.ok && chosen.data) || {};
     if (ctl !== ns.control) return;
     if (!bundle.ok) {
@@ -453,7 +462,7 @@
       return;
     }
     const data = bundle.data;
-    const facts = ns.profile.buildFacts(data);
+    const facts = (ns.facts = ns.profile.buildFacts(data));
     facts.form_company = job.company;
     const never = (data.answers || {}).workday_never_worked_here === "yes";
     if (never || (ns.workday && ns.workday.isWorkday(document))) facts.never_worked_here = never;
@@ -483,11 +492,22 @@
     const results = [
       ...(workday ? workday.results : []),
       ...(smart ? smart.results : []),
-      ...(await ns.fill.fillPage(() => ns.scan.scan(document).filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickAgreements: choices.tickAgreements, overwrite })),
+      ...(await ns.fill.fillPage(() => scanNow().filter(own), facts, { abroad: ns.matcher.abroad(pageText(), fields.map((d) => d.label)), getResume, getCoverLetter: () => findLetter(false), getCoverLetterFile: getLetterFile, stopped, tickAgreements: choices.tickAgreements, overwrite })),
     ];
     if (smart && ctl === ns.control && !ctl.stopped) {
       results.push(...(await ns.smartrecruiters.fillEntries(document, data, facts, { stopped })));
       await ns.smartrecruiters.checkResume(document, results, { stopped });
+    }
+    const bank = data.answer_bank;
+    if (bank && Object.keys(bank).length && !account && ns.answers && ctl === ns.control && !ctl.stopped) {
+      const kept = await ask({ type: "draftGet", job: trackJob() });
+      await ns.fill.fillFromBank(results, bank, facts, {
+        stopped,
+        written: ns.questionButton.written,
+        draft: kept.ok && Array.isArray(kept.data) ? kept.data : [],
+        skip: (d) => ns.questionButton.isFollowUp(d) || [d.label, d.aria, d.placeholder].some(ns.questionButton.botCheck)
+          || Boolean(workday && ns.workday.inPanel(d.el)) || Boolean(smart && ns.smartrecruiters.inPanel(d.el)),
+      });
     }
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);
@@ -743,6 +763,8 @@
       if (ns.stopDrafts) ns.stopDrafts();
       ns.stopDrafts = ns.answers.autosave(document, {
         written: ns.questionButton.written,
+        unsaved: unsavedScreener,
+        before: ns.before,
         send: async (draft) => (await ask({ type: "draftSave", job: trackJob(), ...draft })).data === true,
       });
     } catch {

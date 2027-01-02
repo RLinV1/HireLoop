@@ -416,8 +416,10 @@
 
   const answerAll = async () => active && active.answerAll();
 
+  const PRESSED = ["buttons", "combobox", "listbox"];
+
   function holdsWritten(results) {
-    return (results || []).some((r) => r.d && r.d.el && written.has(r.d.el) && Boolean(boxText(r.d.el)));
+    return (results || []).some((r) => r.d && r.d.el && written.has(r.d.el) && (PRESSED.includes(r.d.kind) || Boolean(boxText(r.d.el))));
   }
 
   function holdsGaps(results) {

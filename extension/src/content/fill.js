@@ -543,7 +543,8 @@
     const typed = searchable && !profile.CHOICE_KEYS.has(key) && key !== "degree" && !/^graduation|_(year|month)$/.test(key) && typeof value === "string" ? value : "";
     const close = () => closeList(el);
     const pick = async (found, near = false) => {
-      const index = options[near ? "closest" : "choose"](key, value, found.map((o) => ({ label: optionText(o) })), facts);
+      const index = ctx.exact ? (near ? -1 : found.findIndex((o) => sameWords(optionText(o), value)))
+        : options[near ? "closest" : "choose"](key, value, found.map((o) => ({ label: optionText(o) })), facts);
       if (index < 0) return null;
       const label = optionText(found[index]);
       if (!pointerClick(found[index])) return null;
@@ -588,6 +589,11 @@
         if (done) return done;
         const index = options.closest(key, value, found.map((o) => ({ label: optionText(o) })), facts);
         if (nearSearch === null && index >= 0 && !options.isOther(optionText(found[index]))) nearSearch = search;
+      }
+      if (ctx.exact) {
+        typeInto(el, "");
+        close();
+        return { status: "needs" };
       }
       // No option to pick. Some boxes keep free text; others (react-select)
       // drop it when they lose focus. Leave the words only where they stay.
@@ -1233,6 +1239,81 @@
     }
   }
 
+  const sameWords = (a, b) => String(a).toLowerCase().replace(/\s+/g, " ").trim() === String(b).toLowerCase().replace(/\s+/g, " ").trim();
+  const NOT_FROM_BANK = new Set(["never", "consent", "resume", "cover_letter", "cover_letter_file", "worked_here", "applied_here", "notice", "licenses"]);
+  const NOT_THEIRS = new Set(["other-person", "repeat", "follow-up", "personal", "signature"]);
+
+  function unanswered(r, facts) {
+    if (r.status === "question") return !r.coverLetter && !NOT_FROM_BANK.has(r.key);
+    if (r.status !== "needs" && r.status !== "unmatched") return false;
+    if (!r.key) return !NOT_THEIRS.has(r.via);
+    return !NOT_FROM_BANK.has(r.key) && (facts.screeners || {})[r.key] == null && options.factFor(r.key, facts) == null;
+  }
+
+  async function fromBank(d, answer, ctx) {
+    const list = [].concat(answer);
+    const optionFor = (a) => d.options.find((o) => sameWords(o.label, a));
+    if (d.kind === "checkboxes") {
+      if (d.options.length < 2) return null;
+      const picks = list.map(optionFor);
+      if (!picks.length || !picks.every(Boolean) || !picks.every((o) => check(o.el))) return null;
+      return picks.map((o) => o.label).join("; ");
+    }
+    if (list.length !== 1) return null;
+    const [value] = list;
+    if (d.kind === "select") {
+      const option = Array.from(d.el.options).find((o) => !o.disabled && sameWords(text.cleanLabel(o.textContent || ""), value));
+      if (!option) return null;
+      selectOption(d.el, option);
+      return text.cleanLabel(option.textContent || "");
+    }
+    if (d.kind === "radio" || d.kind === "buttons") {
+      const option = optionFor(value);
+      return option && (d.kind === "radio" ? check(option.el) : pointerClick(option.el)) ? option.label : null;
+    }
+    if (LIST_KINDS.has(d.kind)) {
+      const out = await pickFromList(d, null, value, { ...ctx, exact: true });
+      return out.status === "filled" ? out.value : null;
+    }
+    if (!TEXT_KINDS.has(d.kind) || d.picker) return null;
+    const max = d.maxLength || d.el.maxLength;
+    if ((max > 0 && value.length > max) || (d.kind === "number" && !/^-?\d+(\.\d+)?$/.test(value))) return null;
+    setText(d.el, value);
+    return boxValue(d.el) ? value : null;
+  }
+
+  async function fillFromBank(results, bank, facts, ctx) {
+    const answers = typeof require === "function" ? require("./answers.js") : globalThis.__jfh.answers;
+    const askedAs = (d) => answers.wording(answers.question(d));
+    const asked = new Map();
+    for (const r of results) if (r.d && r.d.el) asked.set(askedAs(r.d), (asked.get(askedAs(r.d)) || new Set()).add(r.d.el));
+    for (const r of results) {
+      if (ctx.stopped && ctx.stopped()) return;
+      const d = r.d;
+      if (!d || !d.el || !d.el.isConnected || !unanswered(r, facts)) continue;
+      if (["password", "file", "checkbox"].includes(d.kind) || d.filled || holdsAnswer(d) || answers.sensitiveField(d) || ctx.skip(d)) continue;
+      const label = submit.labelOf(d);
+      if (submit.agreementQuestion(label) || submit.asksTerms(label)) continue;
+      const key = askedAs(d);
+      if (!key || answers.oneOff(key, r) || asked.get(key).size > 1 || !Object.hasOwn(bank, key)) continue;
+      const { answer, own } = bank[key];
+      if (TEXT_KINDS.has(d.kind) && (ctx.draft || []).some((a) => a.question === answers.question(d) && a.answer !== answer)) continue;
+      let value = null;
+      try {
+        value = await fromBank(d, answer, ctx);
+      } catch {
+        continue;
+      }
+      if (value === null) continue;
+      if (own !== true) ctx.written.add(d.el);
+      Object.assign(r, {
+        status: "review", value, soft: undefined,
+        reason: own === true ? "From your Answer Bank: you answered this on an earlier application" : "From your Answer Bank: HireLoop AI or Claude wrote this, so check it",
+      });
+      mark(d, "review");
+    }
+  }
+
   /**
    * Fills the page, then looks again: answering one question often shows
    * another (sponsorship after authorization, race after "not Hispanic"),
@@ -1365,7 +1446,7 @@
   }
 
   return {
-    countLeft, clearFilled, answered, watchAnswers, fillAll, fillPage, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
+    countLeft, clearFilled, answered, watchAnswers, fillAll, fillPage, fillFromBank, fillOne, applyLetter, letterFile, describeLetter, isSubmitControl, safeClick, pointerClick, check,
     setText, setNativeValue, cutTo, typeInto, fire, shown, changedSince, optionText, selectOption, setFile, attach, showsUpload: (input, name) => showsFile(uploadBox(input), name), mark, fillAnswer, clearMarks, targetOf, ensureStyle, wait,
   };
 });

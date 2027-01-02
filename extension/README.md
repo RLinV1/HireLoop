@@ -151,6 +151,7 @@ any update, either kind of install says once "HireLoop was updated to ...".
 | `POST /autofill/session`, `POST /autofill/session/refresh` | Email and password sign-in, and token refresh, through the API to Supabase Auth. |
 | `POST /autofill/session/logout` | Sign out. Ends the session at Auth so the stored refresh token stops working. |
 | `GET /autofill/me` | Your profile, Application answers, experience bank, the resume to attach, and whether Fill Verification Codes From Gmail is on. |
+| `GET`/`PATCH /applicants/{id}/answer-bank` | Your Answer Bank: read for a fill, and added to when an application is recorded as sent. |
 | `POST /autofill/draft` | A drafted answer to one written question. Counts against `AI_AUTOFILL_CAP`, a daily limit, unless your own API key wrote it. |
 | `GET /autofill/ai` | Which model can write answers now (your own API key, your Settings > AI Models writer, the local model answering, your Claude connected, drafts left today), for the **Autofill with HireLoop AI** button. Asks no model. |
 | `POST /autofill/claude/requests`, `GET`/`DELETE .../{id}` | The Claude path: hand one written question to your own Claude through the MCP server, poll for its answer, stop waiting. |
@@ -360,6 +361,22 @@ as `SUPABASE_ANON_KEY`, the key it sends to Auth when you sign in.
      with which resume and cover letter the form took. They show under
      **What You Sent** on its page. The save is
      tried twice. If it fails, the toolbar icon shows `!` and the reason.
+   - **Answer Bank.** The answers worth reusing are also saved to your Answer
+     Bank (`PATCH /applicants/{id}/answer-bank`), where you edit or remove
+     them under Documents > Application Info. An answer goes there when your
+     profile has nothing for the question, the question has at least three
+     words, the answer is at most 300 characters, and it is not about one
+     company or person. That includes the screening questions you answered by
+     hand about being let go, outside work, government work, non-competes,
+     convictions and business software; once your profile holds an answer,
+     it is not saved to the bank. Essays (long-answer boxes) stay on the
+     application. Dates and months are not saved, and neither is a value the
+     site had already put in a box unless you changed it. A later form that
+     asks in the same words (case, spacing, curly quotes and an asterisk
+     aside) and has no saved answer gets it, marked to check; a list, radio,
+     button or checkbox only when an option reads exactly the same. One
+     HireLoop AI or Claude wrote counts as written for you, as below. Nothing
+     is kept in the extension beyond a short cache for the session.
    - **Never collected:** passwords, emailed codes (every box
      `isCodeBox` in `src/content/code.js` calls a code box, whoever filled it, and
      every box HireLoop put a code in), government ids and tax numbers, birth dates, bank and card

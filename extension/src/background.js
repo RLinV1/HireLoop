@@ -211,7 +211,7 @@ async function storeSession(s) {
 
 async function startSession(s) {
   await storeSession(s);
-  await session.remove(["bundle", "bundleAt"]);
+  await session.remove(["bundle", "bundleAt", "bank", "bankAt"]);
   try {
     await bundle({ fresh: true }); // checks the account is an applicant's
   } catch (err) {
@@ -255,7 +255,7 @@ async function clearSession() {
   const { fieldsLeft = {} } = await session.get("fieldsLeft");
   for (const id of new Set([...Object.keys(queueTabs), ...Object.keys(fieldsLeft)])) badge(Number(id), "", "HireLoop");
   await session.remove([
-    "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "resume", "resumeChoice",
+    "accessToken", "expiresAt", "bundle", "bundleAt", "bundleKey", "bank", "bankAt", "resume", "resumeChoice",
     "pendingSubmits", "trackedLinks", "startedLinks", "startedJobs", "drafts", "lettersGiven",
     "fieldsLeft", "queueTabs", "queueClosed", "queueDown", "signInVerifier", "signInPressed", "codeSignUps", ...CODE_KEYS,
     // Workday tabs a fill follows from step to step: signed out, a reload
@@ -348,6 +348,45 @@ async function bundle({ fresh = false, tabId = null, pageUrl = "" } = {}) {
   await session.set({ bundle: data, bundleAt: Date.now(), bundleKey: key });
   return data;
 }
+
+async function answerBank(applicant, fresh) {
+  const cached = await session.get(["bank", "bankAt"]);
+  if (!fresh && cached.bank && Date.now() - cached.bankAt < BUNDLE_TTL_MS) return cached.bank;
+  const asked = sessionsEnded;
+  try {
+    const bank = await api(`/applicants/${applicant}/answer-bank`);
+    if (asked !== sessionsEnded || !bank || typeof bank !== "object" || Array.isArray(bank)) return null;
+    await session.set({ bank, bankAt: Date.now() });
+    return bank;
+  } catch {
+    return null;
+  }
+}
+
+async function saveToBank(jobId, answers, asked) {
+  try {
+    const picked = new Map();
+    for (const a of answers || []) {
+      if (!a.bank) continue;
+      picked.set(__jfh.answers.wording(a.question), { question: a.question, answer: a.answer, review: a.ai === true, ...a.bank, job_id: jobId });
+    }
+    if (!picked.size) return;
+    const applicant = await applicantId();
+    const held = await answerBank(applicant, true);
+    if (!held || asked !== sessionsEnded) return;
+    const set = [...picked]
+      .filter(([key, e]) => !(Object.hasOwn(held, key) && JSON.stringify(held[key].answer) === JSON.stringify(e.answer)))
+      .map(([, e]) => e)
+      .slice(0, 100);
+    if (!set.length) return;
+    await api(`/applicants/${applicant}/answer-bank`, { method: "PATCH", body: { set } });
+    await session.remove(["bank", "bankAt"]);
+  } catch {
+    return;
+  }
+}
+
+const withoutBankMarks = (answers) => (answers || []).map(({ bank, ...answer }) => answer);
 
 function toBase64(buffer) {
   const bytes = new Uint8Array(buffer);
@@ -877,7 +916,7 @@ function saveDraft(tabId, job, reported, emptied) {
     const body = JSON.stringify(answers);
     if (body !== mine.last) {
       try {
-        await api(`/applicants/${applicant}/applications/${jobId}/sent`, { method: "PUT", body: { answers, draft: true } });
+        await api(`/applicants/${applicant}/applications/${jobId}/sent`, { method: "PUT", body: { answers: withoutBankMarks(answers), draft: true } });
       } catch (err) {
         if (err && err.status === 409) return true;
         throw err;
@@ -1315,16 +1354,21 @@ async function trackApplied(job) {
 async function sendAnswers(tabId, jobId, answers, files = {}) {
   if (!REQUEST_ID.test(String(jobId || ""))) return false;
   let last = null;
+  const asked = sessionsEnded;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const applicant = await applicantId();
       await api(`/applicants/${applicant}/applications/${jobId}/sent`, {
         method: "PUT",
-        body: { answers, ...(files.resume ? { resume: files.resume } : {}), ...(files.letter ? { cover_letter: { id: files.letter } } : {}) },
+        body: { answers: withoutBankMarks(answers), ...(files.resume ? { resume: files.resume } : {}), ...(files.letter ? { cover_letter: { id: files.letter } } : {}) },
       });
+      saveToBank(jobId, answers, asked);
       return true;
     } catch (err) {
-      if (err && err.status === 409) return true;
+      if (err && err.status === 409) {
+        saveToBank(jobId, answers, asked);
+        return true;
+      }
       last = err;
     }
   }
@@ -2006,7 +2050,9 @@ async function handle(message, sender) {
     case "bundle": {
       const tabId = tabOf(message, sender);
       const data = await bundle({ fresh: Boolean(message.fresh), tabId, pageUrl: await pageOf(message, sender) });
-      return { ...data, auto_apply: await choicesFor(tabId, data) };
+      const id = data.applicant_id || (data.profile && data.profile.id);
+      const bank = message.bank && sender.tab && REQUEST_ID.test(String(id || "")) ? await answerBank(id, Boolean(message.fresh)) : null;
+      return { ...data, auto_apply: await choicesFor(tabId, data), ...(bank ? { answer_bank: bank } : {}) };
     }
     case "fillChoices": {
       const names = ["overwriteSite", "tickAgreements", "workdaySkills"];
