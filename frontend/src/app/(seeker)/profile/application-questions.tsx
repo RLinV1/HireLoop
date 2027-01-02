@@ -18,7 +18,7 @@ import { SaveRow } from "../auto-apply/info/save-row";
 
 /** The picker's value for an unanswered question: Base UI's Select shows its
  *  placeholder for "", and clearing an answer needs an item to pick. */
-const UNANSWERED = "unanswered";
+export const UNANSWERED = "unanswered";
 
 /**
  * A card of the questions most job applications ask (KAN-269), with the

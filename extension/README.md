@@ -901,7 +901,9 @@ storage. The code box finder is `src/content/code.js`, the wait is
   us" gets your saved answer when Workday's search has it (on Adobe's
   Workday, Enter lists LinkedIn twice; the first is picked, 2026-12-12);
   "previously worked here" is left for you unless you picked **No** for it
-  (above), and so are felony, relatives, earlier employment, confidentiality and salary range
+  (above). That No also answers "applied here before", to check, but only
+  when your tracker has no application to that company
+  (`asksAppliedHere`; Raymond, 2027-01-01). Left for you too are felony, relatives, earlier employment, confidentiality and salary range
   questions. "18 or older" is Yes when you saved no answer, to check, and
   "16 or older" (14 and 15 too) is always Yes.
   Sponsorship asked as "I do not need any sponsorship" is answered from your
@@ -934,6 +936,14 @@ storage. The code box finder is `src/content/code.js`, the wait is
   The page hides its posting's number in a script: `postingOf` in
   `background.js` reads it, so the panel and the tracker know the job. Checked
   on a real posting with made-up data, nothing sent (2026-12-31).
+  Its second step's labels hold a `<slot>` and the words sit outside the field,
+  so read labels through `labelText`, never a label's own `textContent`:
+  before, each box was an "Unlabelled field" and no agreement was ticked
+  (2027-01-01). That step fills by itself once the person presses Next.
+- A filled page that ends in Next or Continue, with no Submit, is **Press
+  Next** (`moreSteps`), never Ready: a job said Ready to Submit after the first
+  of two steps (Raymond, 2027-01-01). Auto Apply's own Workday and Oracle steps
+  stay Ready, since that is what moves them on.
 - Oracle: Escape on a **closed** list clears the picked answer, so
   `closeList` sends it only to an open one. Before that, Country and City
   were picked, wiped and still shown as filled (Raymond, 2026-12-28). Its address

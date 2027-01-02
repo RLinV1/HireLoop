@@ -238,6 +238,15 @@
     };
   }
 
+  function followSmart() {
+    if (ns.stopFollowing) return;
+    const stop = ns.workday.followSteps(document, () => run(true), { name: ns.smartrecruiters.stepName, busy: () => Boolean(ns.running) });
+    ns.stopFollowing = () => {
+      stop();
+      ns.stopFollowing = null;
+    };
+  }
+
   const oracleStep = () => (ns.submit.emailStep(document) ? "email" : location.pathname);
 
   function followOracle(from) {
@@ -454,6 +463,7 @@
     }
     const data = bundle.data;
     const facts = (ns.facts = ns.profile.buildFacts(data));
+    facts.form_company = job.company;
     const never = (data.answers || {}).workday_never_worked_here === "yes";
     if (never || (ns.workday && ns.workday.isWorkday(document))) facts.never_worked_here = never;
     let profileUrl = null;
@@ -502,6 +512,7 @@
     if (ctl !== ns.control) return;
     if (account) account.ticked = results.some((r) => r.ticked);
     if (workday && isTop && !ctl.stopped) followWorkday();
+    if (smart && isTop && !ctl.stopped) followSmart();
     if (account && account.mode === "signup" && data.auto_apply && data.auto_apply.create_account_for_me && !ctl.stopped) await createForThem(ctl, account, results);
     if (account && account.mode === "signin" && data.auto_apply && data.auto_apply.create_account_for_me && !ctl.stopped) await signInForThem(ctl, account);
 
@@ -646,6 +657,7 @@
       if (ctl.stopped) counts.needs = Math.max(counts.needs, 1);
       counts.submit = submitFor && !results.some((r) => r.preset) && !unread(results) && ns.submit.canSubmit(document, handsOff);
       counts.waits = submitFor && !counts.submit ? whyWaits(results) : null;
+      counts.more = !(handsOff && (workday || ns.submit.emailStep(document))) && ns.submit.moreSteps(document);
       if (handsOff && workday) {
         counts.account = false;
         if (!counts.total && (counts.submit || ns.submit.canContinue(document))) counts.total = 1;

@@ -41,6 +41,7 @@
     press_fill: "HireLoop won't fill this page on its own. Press Fill in the HireLoop side panel.",
     site_down: "This site isn't answering. Try again later.",
     updated: "HireLoop was updated on this computer. Press Restart HireLoop in the HireLoop side panel, then press Fill.",
+    press_next: "This step is filled, and more steps follow. Check it, then press Next on the page.",
     submit_captcha: "This site has a CAPTCHA, so HireLoop can't press Submit for you. Check the form and press Submit yourself.",
     submit_answers: "HireLoop AI wrote answers on this form. Read them, then press Submit yourself.",
     submit_odd: "An answer HireLoop AI wrote has a link, an email address, a phone number or words copied from the page. Check it, then press Submit yourself.",
@@ -633,6 +634,10 @@
         if (!state) {
           if (entry.state !== "filling" && (!entry.reason || SUBMIT_WAITS.has(entry.reason))) return entry.state;
           state = "needs_you";
+        }
+        if (state === "ready" && Object.values(frames).some((c) => c && c.total > 0 && c.more)) {
+          state = "needs_you";
+          reason = "press_next";
         }
         if (state === "ready") reason = Object.values(frames).map((c) => c && c.total > 0 && c.waits).find((w) => SUBMIT_WAITS.has(w));
         // A Submit pressed for the applicant whose page then shows its form

@@ -463,6 +463,10 @@
         if (found.length) return found;
       }
     }
+    for (let root = el.getRootNode(); root.host; root = root.host.getRootNode()) {
+      const list = ids.map((id) => root.getElementById(id)).find(Boolean);
+      if (list) return scan.allElements(list).filter((n) => n.getAttribute("role") === "option" && shown(n));
+    }
     const otherOpen = Array.from(doc.querySelectorAll("[role='combobox'][aria-expanded='true'], [aria-haspopup='listbox'][aria-expanded='true']")).some((n) => n !== el && shown(n) && !n.contains(el) && !ownToggle(n, el));
     if (el.getAttribute("aria-expanded") === "false" && otherOpen) return [];
     const unsure = ctx.lists && ctx.lists.slow && (otherOpen || el.getAttribute("aria-expanded") !== "true");
@@ -474,7 +478,7 @@
   }
 
   function optionText(o) {
-    return text.cleanLabel(o.getAttribute("aria-label") || o.innerText || o.textContent || "");
+    return text.cleanLabel(o.getAttribute("aria-label") || o.innerText || o.textContent || (o.getRootNode().host ? o.getRootNode().host.textContent : ""));
   }
 
   function typeInto(el, value) {
@@ -796,18 +800,31 @@
   ];
   const HAD_STAFF_ID = /^have you\b.*\b(ever|previously|before)\b.*\b(issued|assigned|given)\b.*\b(employee|associate|contractor|worker|staff) (id|identification|number|badge)\b/;
   const ANY_EMPLOYER = /\b(for|at|by|of|with) (an?|any(?! (time|of (our|its))\b)|the (us|u s|united states|federal|government))\b|\bgovernment\b|\bcompetitors?\b|\bterminated\b|\bdischarged\b|\bfederal\b|\bmilitary\b|\bat (least|heights?|nights?|sea)\b|\b(relatives?|spouse|family members?|applied|interviewed)\b/;
+  const NAMED_ENTITY = /\b(for|at|by|of|with) an? (?=[A-Z])((?:[\w&.'\u2019-]+ ){1,4}(?:entity|affiliate|subsidiary)\b)/g;
+  const companyWords = (name) => text.words(name || "").replace(/ (inc|llc|corp|ltd|co)$/, "");
+  const says = (asked, name) => Boolean(name) && ` ${asked} `.includes(` ${name} `);
+
   function asksWorkedHere(label, employers = [], known = false) {
-    const asked = text.words(label).replace(/^(\d+ )+/, "");
+    const asked = text.words(String(label).replace(NAMED_ENTITY, "$1 $2")).replace(/^(\d+ )+/, "");
     return (known || ([...WORKED_HERE, HAD_STAFF_ID].some((said) => said.test(asked)) && !ANY_EMPLOYER.test(asked)))
-      && !employers.some((name) => ` ${asked} `.includes(` ${text.words(name).replace(/ (inc|llc|corp|ltd|co)$/, "")} `));
+      && !employers.some((name) => says(asked, companyWords(name)));
+  }
+
+  const APPLIED_HERE = /^have you (?:(?:ever|previously|already|before) )*applied (?:(?:to|with|at)|for (?:an? |any )?(?:\w+ )?(?:position|job|role|internship|employment|work)) /;
+  const MORE_THAN_APPLIED = /\b(interview\w*|worked|employed|another|other|competitors?)\b/;
+  const THIS_COMPANY = /\b(us|here|our (company|organi[sz]ation|firm|team)|this (company|organi[sz]ation|firm|employer))\b/;
+
+  function asksAppliedHere(label, company) {
+    const asked = text.words(label).replace(/^(\d+ )+/, "");
+    return Boolean(company) && APPLIED_HERE.test(asked) && !MORE_THAN_APPLIED.test(asked) && (says(asked, company) || THIS_COMPANY.test(asked));
   }
 
   const tickedHere = (globalThis.__jfhTicked = globalThis.__jfhTicked || new WeakSet());
 
   function ownLinkRefused(d, facts) {
     if (!["text", "url"].includes(d.kind) || !d.filled || !d.el.closest("[aria-invalid='true'], .input-row--invalid")) return null;
-    const plain = (link) => String(link).trim().replace(/^https?:\/\//i, "").replace(/\/$/, "").toLowerCase();
-    if (/^https?:/i.test(d.el.value.trim())) return null;
+    const plain = (link) => String(link).trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "").toLowerCase();
+    if (/^https?:\/\/(?!linkedin\.com\/)/i.test(d.el.value.trim())) return null;
     return Object.keys(facts).filter((key) => /_url$/.test(key)).map((key) => facts[key]).find((link) => /^https?:/i.test(link) && plain(link) === plain(d.el.value)) || null;
   }
 
@@ -913,7 +930,7 @@
     const link = ownLinkRefused(d, facts);
     if (link) {
       setText(d.el, link);
-      return { status: "review", value: link, reason: "Added https:// to your link, which this site asks for" };
+      return { status: "review", value: link, reason: "Wrote your link in full, as this site asks for" };
     }
     if (key === "work_location") {
       const location = facts.work_location || facts.location;
@@ -976,6 +993,15 @@
         const r = facts.never_worked_here ? await fillOne(d, { ...m, key: "worked_here" }, { ...facts, worked_here: "no" }, ctx) : {};
         if (r.status === "filled") return { ...r, key: "worked_here", status: "review", reason: "Answered No, as set in HireLoop: change it if you have worked here" };
         return { key: "worked_here", status: "needs", reason: r.reason || "Needs your input: answer it here, or set your answer in HireLoop" };
+      }
+      const company = companyWords(facts.form_company);
+      if (!d.filled && facts.never_worked_here && facts.applied_companies && m.via !== "other-person" && LIST_ANSWERS.has(d.kind) && asksAppliedHere(d.label, company)) {
+        if (facts.applied_companies.map(companyWords).some((name) => says(company, name) || says(name, company))) {
+          return { key: "applied_here", status: "needs", reason: "Your tracker has an application to this company: answer it yourself" };
+        }
+        const r = await fillOne(d, { ...m, key: "applied_here" }, { ...facts, applied_here: "no" }, ctx);
+        if (r.status === "filled") return { ...r, key: "applied_here", status: "review", reason: "Answered No: your tracker has no application to this company. Change it if you applied elsewhere" };
+        return { ...r, key: "applied_here" };
       }
       return d.required ? { status: "needs", reason: BLANK_REASONS[m.via] || "Required, and not in your saved data" } : { status: "unmatched" };
     }

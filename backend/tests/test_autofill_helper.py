@@ -100,6 +100,26 @@ async def test_me_bundles_profile_answers_bank_and_no_resume(student):
     assert body["web_url"] == get_settings().web_url
 
 
+async def test_me_names_the_companies_already_applied_to(student):
+    sent, saved = uuid.uuid4(), uuid.uuid4()
+    async with student.database() as session:
+        for job, company in ((sent, "Acme"), (saved, "Globex")):
+            await session.execute(
+                text(
+                    "INSERT INTO job_postings (id, title, status, company_name, apply_url, experience_level)"
+                    " VALUES (:id, 'Engineer', 'published', :company, :url, 'student')"
+                ),
+                {"id": job, "company": company, "url": f"https://example.com/{job}"},
+            )
+            await session.execute(
+                text("INSERT INTO job_applications (applicant_id, job_id, stage) VALUES (:me, :job, :stage)"),
+                {"me": student.applicant_id, "job": job, "stage": "applied" if job == sent else "saved"},
+            )
+        await session.commit()
+
+    assert (await student.get("/autofill/me")).json()["applied_companies"] == ["Acme"]
+
+
 async def test_me_gives_the_saved_phone_country_and_work_location(student):
     patched = await student.patch(
         f"/applicants/{student.applicant_id}/profile",

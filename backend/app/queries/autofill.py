@@ -10,7 +10,9 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
+from app.models.applications import Job_Application
 from app.models.built_resume import Built_Resume
+from app.models.dto import BEFORE_APPLIED
 from app.models.jobs import Job_Post
 from app.models.profiles import Applicant_Profile
 from app.models.resume import Resume
@@ -21,7 +23,7 @@ from app.services.autofill import (
     named_form_links,
     page_url_candidates,
 )
-from app.services.postings import LISTED, tracked_by
+from app.services.postings import LISTED, tracked_by, typed_text
 
 
 async def uploads_newest_first(db: AsyncSession, applicant_id: uuid.UUID) -> list[UploadRow]:
@@ -31,6 +33,16 @@ async def uploads_newest_first(db: AsyncSession, applicant_id: uuid.UUID) -> lis
         .order_by(Resume.created_at.desc(), Resume.id)
     )
     return [UploadRow(id=r.id, filename=r.original_filename, storage_path=r.storage_path) for r in rows]
+
+
+async def applied_companies(db: AsyncSession, applicant_id: uuid.UUID) -> list[str]:
+    company = typed_text(Job_Post.company_name, Job_Application.company_name)
+    return list(await db.scalars(
+        select(company)
+        .join(Job_Application, Job_Application.job_id == Job_Post.id)
+        .where(Job_Application.applicant_id == applicant_id, Job_Application.stage.not_in(BEFORE_APPLIED), company.is_not(None))
+        .distinct()
+    ))
 
 
 async def default_upload_id(db: AsyncSession, applicant_id: uuid.UUID) -> uuid.UUID | None:

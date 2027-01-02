@@ -13,6 +13,7 @@ import {
 import { DateField } from "@/components/date-field";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { SelectField } from "@/components/ui/select-field";
 import { SuggestField } from "@/components/ui/suggest-field";
 import { TextField } from "@/components/ui/text-field";
 import { suggestPlaces } from "@/lib/place-actions";
@@ -35,6 +36,7 @@ import { saveAutofillAnswers } from "@/lib/autofill-answers-actions";
 import { cn } from "@/lib/cn";
 
 import { AddressFields } from "./address-fields";
+import { UNANSWERED } from "./application-questions";
 import { GROUP_HEADING } from "./field-styles";
 import { useUnsavedChanges } from "../settings/unsaved-changes";
 import { AnsweredCount } from "../auto-apply/info/answered-count";
@@ -420,10 +422,19 @@ export function ApplicationAnswers({
             <div className="mt-3 grid gap-4 @xl/main:max-w-2xl">
               {SOFTWARE_QUESTIONS.map((q) => (
                 <Question key={q.key} id={`answers-${q.key}-label`} label={q.question}>
-                  <YesNoChips
-                    labelledBy={`answers-${q.key}-label`}
-                    value={draft[q.key]}
-                    onChange={(next) => set({ [q.key]: next })}
+                  <SelectField
+                    id={`answers-${q.key}`}
+                    label={q.question}
+                    hideLabel
+                    value={draft[q.key] ?? UNANSWERED}
+                    onValueChange={(next) =>
+                      set({ [q.key]: next === "yes" || next === "no" ? next : null })
+                    }
+                    options={[
+                      { value: UNANSWERED, label: "Not Answered" },
+                      { value: "yes", label: "Yes" },
+                      { value: "no", label: "No" },
+                    ]}
                   />
                   {q.note && (
                     <div className="mt-2">

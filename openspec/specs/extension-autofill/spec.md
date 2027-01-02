@@ -3231,3 +3231,43 @@ After an application is recorded as sent, the extension SHALL add to the Answer 
 #### Scenario: Save fails
 - **WHEN** the Answer Bank refuses the save
 - **THEN** the application stays recorded and no error is shown
+
+### Requirement: Applied here before follows the saved No and the tracker
+When the applicant saved No to "Have you worked here before?", a fill SHALL answer No to a question that only asks whether they applied to the form's own company before, marked to check, when their tracker holds no application to it. It SHALL leave the question blank when the tracker holds one, when the company is not known, or when the question asks more.
+
+#### Scenario: No earlier application
+- **WHEN** a Ryan form asks "Have you ever applied for a position at a Ryan entity?" and the tracker has no application to Ryan
+- **THEN** the answer is No, marked to check
+
+#### Scenario: Applied before
+- **WHEN** the tracker has an application to that company
+- **THEN** the question is left for the applicant, who is told why
+
+#### Scenario: A wider question
+- **WHEN** the question is "Have you ever applied or interviewed at Ryan?"
+- **THEN** it is left for the applicant
+
+### Requirement: LinkedIn links are written in full
+The extension SHALL write a saved linkedin.com link as `https://www.linkedin.com/...`, and SHALL replace the same link in a shorter form when the site marks it as wrong.
+
+#### Scenario: A site that wants www
+- **WHEN** a Workday form refuses `https://linkedin.com/in/sam`
+- **THEN** the next Fill writes `https://www.linkedin.com/in/sam`
+
+### Requirement: Questions whose words sit outside their field are read
+The extension SHALL read a label, a list's options and a group of circles through the slots of open shadow roots, and SHALL fill them like any other question.
+
+#### Scenario: SmartRecruiters' question step
+- **WHEN** the second step asks "How did you hear about this job?" and has a privacy notice box, each with its words in a slot
+- **THEN** each has its own words in the panel, the list is filled, and the privacy box is ticked
+
+#### Scenario: The truth of the answers
+- **WHEN** a box certifies that all entries are true
+- **THEN** it is left for the applicant, under its own words
+
+### Requirement: A filled step with more steps after it is not Ready
+A queue tab whose filled page has a Next or Continue button and no Submit SHALL be Needs You with the reason `press_next`, unless Auto Apply presses that step's button itself. On SmartRecruiters the extension SHALL fill the question step when the applicant reaches it.
+
+#### Scenario: The first of two steps
+- **WHEN** everything on SmartRecruiters' first step is filled
+- **THEN** the job says Press Next, not Ready to Submit

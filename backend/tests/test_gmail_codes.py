@@ -466,6 +466,7 @@ async def test_the_helper_says_whether_codes_are_on(oauth, inbox, monkeypatch, v
     monkeypatch.setattr(helper_routes.picked_resume, "pick", lambda *args: answer(None))
     monkeypatch.setattr(helper_routes.picked_resume, "bank_for", lambda *args: answer((bank, bank)))
     monkeypatch.setattr(helper_routes, "fetch_bank", lambda *args: answer({}))
+    monkeypatch.setattr(helper_routes, "applied_companies", lambda *args: answer([]))
     monkeypatch.setattr(helper_routes.auto_apply_settings, "read", lambda *args: answer(AutoApplySettings()))
     async with _client(me) as client:
         app.dependency_overrides[get_session] = lambda: Db(row)

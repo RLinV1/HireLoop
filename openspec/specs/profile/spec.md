@@ -209,3 +209,10 @@ Application Answers SHALL show a Software Jobs section, apart from the general g
 #### Scenario: A nurse
 - **WHEN** the user's only role is Nurse and they picked no kind of work
 - **THEN** Software Jobs is not shown
+
+### Requirement: Software Jobs questions are dropdowns
+Each Software Jobs question SHALL be a dropdown with Not Answered, Yes and No, showing Not Answered until the user picks. Picking Not Answered SHALL clear the saved answer.
+
+#### Scenario: Clear an answer
+- **WHEN** the user changes a saved Yes to Not Answered and saves
+- **THEN** HireLoop holds no answer, and leaves that question on forms to them
