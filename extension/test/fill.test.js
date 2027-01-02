@@ -50,7 +50,7 @@ test("greenhouse-like: fills facts, picks EEO options, leaves the rest", async (
   assert.equal(v("email"), "sam@example.com");
   assert.equal(v("phone"), "631-555-0100");
   assert.equal(v("job_application_location"), "Stony Brook, NY");
-  assert.equal(v("q_linkedin"), "https://linkedin.com/in/sam-seeker-made-up-test-applicant");
+  assert.equal(v("q_linkedin"), "https://www.linkedin.com/in/sam-seeker-made-up-test-applicant");
   assert.equal(v("q_website"), "", "no website saved: blank");
   assert.equal(status["Website"], "unmatched", "optional and not saved: listed, not flagged");
   assert.equal(v("q_auth"), "1");
@@ -147,7 +147,7 @@ test("smartrecruiters-like: inputs inside shadow roots are filled", async () => 
   assert.equal(input("email").value, "sam@example.com");
   assert.equal(input("confirm-email").value, "sam@example.com");
   assert.equal(input("city").value, "Stony Brook");
-  assert.equal(input("linkedin").value, "https://linkedin.com/in/sam-seeker-made-up-test-applicant");
+  assert.equal(input("linkedin").value, "https://www.linkedin.com/in/sam-seeker-made-up-test-applicant");
 });
 
 test("generic form: selects, dates, groups; unknowns, others' contacts and filled fields left", async () => {
@@ -1180,4 +1180,15 @@ test("a list button that shows its pick late is filled and picked once", async (
   assert.equal(page.button.textContent, "Yes");
   assert.equal(result.status, "filled");
   assert.equal(page.picks(), 1);
+});
+
+test("a LinkedIn link gets the www. some sites insist on, also when they refused the one in the box", async () => {
+  const { document } = new JSDOM('<label for="a">LinkedIn</label><input id="a" aria-invalid="true" value="https://linkedin.com/in/sam"><label for="b">LinkedIn profile</label><input id="b">').window;
+  for (const linkedin_url of ["linkedin.com/in/sam", "http://linkedin.com/in/sam", "https://www.linkedin.com/in/sam"]) {
+    const facts = buildFacts({ profile: { linkedin_url }, answers: {} });
+    assert.equal(facts.linkedin_url, "https://www.linkedin.com/in/sam");
+  }
+  assert.equal(buildFacts({ profile: { linkedin_url: "https://uk.linkedin.com/in/sam" }, answers: {} }).linkedin_url, "https://uk.linkedin.com/in/sam");
+  await fillAll(scan(document), buildFacts({ profile: { linkedin_url: "linkedin.com/in/sam" }, answers: {} }), { mark: false });
+  assert.deepEqual(["a", "b"].map((id) => document.getElementById(id).value), ["https://www.linkedin.com/in/sam", "https://www.linkedin.com/in/sam"]);
 });

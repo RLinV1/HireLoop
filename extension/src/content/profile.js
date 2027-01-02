@@ -227,6 +227,8 @@
     return /^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(link || "") ? `https://${link}` : link;
   }
 
+  const linkedIn = (link) => (fullLink(link) || "").replace(/^https?:\/\/(www\.)?linkedin\.com\//i, "https://www.linkedin.com/") || link;
+
   function buildFacts(data) {
     const p = data.profile || {};
     const a = data.answers || {};
@@ -262,7 +264,7 @@
       // The phone without the code a separate country code box holds.
       phone_national: dial && nationalNumber(p.phone_number, dial.code),
       phone_type: p.phone_number ? "Mobile" : null,
-      linkedin_url: fullLink(p.linkedin_url),
+      linkedin_url: linkedIn(p.linkedin_url),
       github_url: fullLink(p.github_url),
       portfolio_url: fullLink(p.portfolio_url || p.other_url),
       other_url: fullLink(p.other_url),
@@ -300,6 +302,7 @@
       today: todayLocal(),
       needs_accommodation: noNeed ? "no" : null,
       accommodation_details: noNeed ? "N/A" : null,
+      applied_companies: data.applied_companies,
       past_employers: entries.filter((e) => e.section === "experience" && e.organization).map((e) => e.organization),
       work_authorized_us: a.work_authorized_us,
       needs_sponsorship: a.needs_sponsorship,
@@ -348,7 +351,7 @@
   const YES_NO = new Set([
     "work_authorized_us", "needs_sponsorship", "willing_to_relocate", "onsite_ok", "age_18_or_over", "age_16_or_over", "located_in_us",
     "us_work_unsponsored", "us_citizen", "us_citizen_or_resident", "us_person", "near_or_relocate", "is_student",
-    "needs_accommodation", "worked_here", "text_messages", "weekends_ok", "weeknights_ok", "overtime_ok", "contact_current_employer", ...SCREENERS,
+    "needs_accommodation", "worked_here", "applied_here", "text_messages", "weekends_ok", "weeknights_ok", "overtime_ok", "contact_current_employer", ...SCREENERS,
   ]);
   const CHOICE_KEYS = new Set([
     ...YES_NO, "agreement", "work_authorization_status", "security_clearance", "pronouns", "transgender",
@@ -373,7 +376,7 @@
     "/profile#section-answers-screener-facts": SCREENERS,
     "/profile#section-answers-software-work": ["role_tech_stack", "enterprise_software"],
     "/profile#section-answers-text-messages": ["text_messages"],
-    "/profile#section-answers-every-site": ["worked_here"],
+    "/profile#section-answers-every-site": ["worked_here", "applied_here"],
     "/profile#section-answers-workday": ["workday_fill_skills"],
     "/experiences#section-skills": ["skills"],
   }).flatMap(([place, keys]) => keys.map((key) => [key, place])));
@@ -399,7 +402,7 @@
     prior_government_work: "Government work", non_compete: "Agreements with an employer", pending_offers: "Other offers",
     involuntary_discharge: "Asked to leave a job", outside_work: "Outside work", criminal_record: "Criminal record",
     role_tech_stack: "Experience with the tech stack", enterprise_software: "Enterprise software",
-    text_messages: "Text messages", worked_here: "Worked here before",
+    text_messages: "Text messages", worked_here: "Worked here before", applied_here: "Applied here before",
     race: "Race", veteran_status: "Veteran status", disability_status: "Disability status",
     expected_pay: "Pay expectation", languages: "Languages", how_heard: "How you heard", how_heard_detail: "How you heard, details",
     resume: "Resume", cover_letter: "Cover letter", cover_letter_file: "Cover letter file",
