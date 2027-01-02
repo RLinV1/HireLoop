@@ -125,6 +125,7 @@ class HelperData(BaseModel):
     # extension submits a queued job's filled form and ticks its terms boxes.
     auto_apply: AutoApplySettings = AutoApplySettings()
     gmail_codes: Literal["on", "off"] | None = None
+    applied_companies: list[str] = []
 
 
 class DraftRequest(BaseModel):

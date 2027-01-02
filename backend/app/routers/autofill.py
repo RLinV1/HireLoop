@@ -122,7 +122,7 @@ from app.models.ai_settings import AI_Key
 from app.models.gmail_connection import GmailConnection
 from app.models.profiles import Applicant_Profile
 from app.queries import cover_letters as letter_queries
-from app.queries.autofill import upload_text
+from app.queries.autofill import applied_companies, upload_text
 from app.queries.autofill_answers import fetch_bank
 from app.routers.cover_letters import generated, letter_file
 from app.schemas.auth import AccountType, AuthenticatedAccount
@@ -350,6 +350,7 @@ async def get_me(
         bank_from_resume=from_resume,
         auto_apply=await auto_apply_settings.for_extension(session, applicant_id),
         gmail_codes=gmail_codes.setting(await session.get(GmailConnection, applicant_id)),
+        applied_companies=await applied_companies(session, applicant_id),
     )
 
 

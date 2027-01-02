@@ -454,6 +454,7 @@
     }
     const data = bundle.data;
     const facts = ns.profile.buildFacts(data);
+    facts.form_company = job.company;
     const never = (data.answers || {}).workday_never_worked_here === "yes";
     if (never || (ns.workday && ns.workday.isWorkday(document))) facts.never_worked_here = never;
     let profileUrl = null;

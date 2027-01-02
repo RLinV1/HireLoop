@@ -281,6 +281,45 @@ test("worked here before is read in the many ways sites ask it", async () => {
   ]) assert.deepEqual(await worked(label), [false, false, "needs"], label);
 });
 
+test("one named entity of the company is the company", async () => {
+  assert.deepEqual(await worked("Have you ever been employed at a Ryan entity?"), [false, true, "review"]);
+  assert.deepEqual(await worked("Have you ever worked for an Initech Group affiliate?"), [false, true, "review"]);
+  assert.deepEqual(await worked("Have you ever been employed at an Acme entity?"), [false, false, "needs"]);
+  assert.deepEqual(await worked("Have you ever been employed at a government entity?"), [false, false, "needs"]);
+  assert.deepEqual(await worked("Have you ever been employed at a Federal entity?"), [false, false, "needs"]);
+});
+
+test("applied here before is No only with the saved No and a tracker that holds no application there", async () => {
+  const ask = async (label, facts = {}) => {
+    const { document } = new JSDOM(`<form>${radios(label)}</form>`, { pretendToBeVisual: true }).window;
+    const [r] = await fillAll(scan(document), { ...buildFacts(sampleData()), never_worked_here: true, applied_companies: ["Globex"], form_company: "Ryan", ...facts }, { wait: () => Promise.resolve() });
+    return [document.querySelectorAll(":checked").length, r.status, r.key];
+  };
+  for (const label of [
+    "Have you ever applied for a position at a Ryan entity?",
+    "Have you previously applied to Ryan?",
+    "Have you applied for a job with us before?",
+    "Have you ever applied for employment here?",
+    "Have you applied for a role at Ryan, LLC in the past?",
+  ]) {
+    assert.deepEqual(await ask(label), [1, "review", "applied_here"], label);
+    assert.deepEqual(await ask(label, { applied_companies: ["Ryan LLC"] }), [0, "needs", "applied_here"], label);
+    assert.deepEqual(await ask(label, { applied_companies: undefined }), [0, "needs", null], label);
+    assert.deepEqual(await ask(label, { form_company: "" }).then((r) => r[0]), 0, label);
+    assert.deepEqual(await ask(label, { never_worked_here: false }).then((r) => r[0]), 0, label);
+  }
+  for (const label of [
+    "Have you ever applied for a security clearance?",
+    "Have you ever applied for a visa to the United States?",
+    "Have you ever applied for a position at Globex?",
+    "Have you ever applied or interviewed at Ryan?",
+    "Have you ever applied for a patent?",
+    "Have you already applied for a position with another company?",
+    "Have you never applied for a position at Ryan?",
+    "Has a family member ever applied for a position at Ryan?",
+  ]) assert.equal((await ask(label))[0], 0, label);
+});
+
 test("Workday's own previous worker field is worked here before, whatever the company writes there", async () => {
   const run = async (legend, never = true, edit = () => {}) => {
     const html = `<form><div data-automation-id="formField-candidateIsPreviousWorker"><fieldset><legend>${legend}*</legend>${["true", "false"].map((v) => `<div><input type="radio" name="candidateIsPreviousWorker" id="${v}" value="${v}" required><label for="${v}">${v === "true" ? "Yes" : "No"}</label></div>`).join("")}</fieldset></div></form>`;

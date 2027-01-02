@@ -2184,6 +2184,17 @@ Leaving the page SHALL end the request.
 - **WHEN** the applicant leaves the page while Claude has its questions
 - **THEN** Claude no longer sees them
 
+### Requirement: A box that waits for Claude says so
+While a question waits for the applicant's Claude, its note SHALL say that it waits and what to say, and SHALL offer an Open Claude link. The link SHALL open only when the applicant presses it and SHALL carry only the phrase, with no referrer.
+
+#### Scenario: Claude is the writer
+- **WHEN** a fill sends a form's questions to Claude
+- **THEN** each note says it waits for Claude and links to a new Claude chat with "Answer my HireLoop questions" in its box
+
+#### Scenario: The answer arrives
+- **WHEN** Claude saves the answer
+- **THEN** the note says HireLoop AI wrote it and the link is gone
+
 ### Requirement: An answer HireLoop AI wrote is never submitted for the applicant
 Submit for me SHALL NOT submit a form that holds an answer HireLoop AI wrote,
 drafted now or brought back from last time, unless the applicant allowed Auto Apply and the form is in one of its tabs. A queued form that is ready to
@@ -3195,16 +3206,27 @@ After Auto Apply presses Submit, a job no page confirms within 30 seconds SHALL 
 - **WHEN** a page says "If you've applied in the last 6 months, please wait"
 - **THEN** it does not count as a confirmation
 
-### Requirement: A box that waits for Claude says so
-While a question waits for the applicant's Claude, its note SHALL say that it waits and what to say, and SHALL offer an Open Claude link. The link SHALL open only when the applicant presses it and SHALL carry only the phrase, with no referrer.
+### Requirement: Applied here before follows the saved No and the tracker
+When the applicant saved No to "Have you worked here before?", a fill SHALL answer No to a question that only asks whether they applied to the form's own company before, marked to check, when their tracker holds no application to it. It SHALL leave the question blank when the tracker holds one, when the company is not known, or when the question asks more.
 
-#### Scenario: Claude is the writer
-- **WHEN** a fill sends a form's questions to Claude
-- **THEN** each note says it waits for Claude and links to a new Claude chat with "Answer my HireLoop questions" in its box
+#### Scenario: No earlier application
+- **WHEN** a Ryan form asks "Have you ever applied for a position at a Ryan entity?" and the tracker has no application to Ryan
+- **THEN** the answer is No, marked to check
 
-#### Scenario: The answer arrives
-- **WHEN** Claude saves the answer
-- **THEN** the note says HireLoop AI wrote it and the link is gone
+#### Scenario: Applied before
+- **WHEN** the tracker has an application to that company
+- **THEN** the question is left for the applicant, who is told why
+
+#### Scenario: A wider question
+- **WHEN** the question is "Have you ever applied or interviewed at Ryan?"
+- **THEN** it is left for the applicant
+
+### Requirement: LinkedIn links are written in full
+The extension SHALL write a saved linkedin.com link as `https://www.linkedin.com/...`, and SHALL replace the same link in a shorter form when the site marks it as wrong.
+
+#### Scenario: A site that wants www
+- **WHEN** a Workday form refuses `https://linkedin.com/in/sam`
+- **THEN** the next Fill writes `https://www.linkedin.com/in/sam`
 
 ### Requirement: Questions whose words sit outside their field are read
 The extension SHALL read a label, a list's options and a group of circles through the slots of open shadow roots, and SHALL fill them like any other question.

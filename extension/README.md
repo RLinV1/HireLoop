@@ -886,7 +886,9 @@ storage. The code box finder is `src/content/code.js`, the wait is
   us" gets your saved answer when Workday's search has it (on Adobe's
   Workday, Enter lists LinkedIn twice; the first is picked, 2026-12-12);
   "previously worked here" is left for you unless you picked **No** for it
-  (above), and so are felony, relatives, earlier employment, confidentiality and salary range
+  (above). That No also answers "applied here before", to check, but only
+  when your tracker has no application to that company
+  (`asksAppliedHere`; Raymond, 2027-01-01). Left for you too are felony, relatives, earlier employment, confidentiality and salary range
   questions. "18 or older" is Yes when you saved no answer, to check, and
   "16 or older" (14 and 15 too) is always Yes.
   Sponsorship asked as "I do not need any sponsorship" is answered from your
