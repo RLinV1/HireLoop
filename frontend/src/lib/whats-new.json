@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.20.0",
+    "date": "2027-01-02",
+    "changes": [
+      "Host HireLoop yourself? You can now see its speed, errors and logs on one dashboard.",
+      "The Android app will come as a proper signed download with each HireLoop release, instead of a test build.",
+      "On Android, pull a Documents or Profile page down from the top to reload it.",
+      "The phone apps now have every Auto Apply switch the website has.",
+      "Say once if you want texts about your applications, and HireLoop answers it on job forms."
+    ],
+    "fixes": [
+      "Admin pages respond right away. Each admin tab and App Health page now shows a loading outline as soon as you open it, and fills in when its numbers arrive.",
+      "Android: no doubled card after Undo. A job you took back with Undo right after reopening the app no longer shows up twice in Swipe.",
+      "Android: View Resume opens the PDF. Viewing a sent resume saves the PDF to Downloads and opens it in your phone's PDF app instead of a blank frame.",
+      "HireLoop now deletes old records on time, such as notifications you read more than 90 days ago.",
+      "Steadier cover letters and Tracker updates. Making two letters the default at once, or pasting text with a hidden null character, no longer shows an error."
+    ]
+  },
+  {
     "version": "0.19.0",
     "date": "2026-12-29",
     "changes": [
