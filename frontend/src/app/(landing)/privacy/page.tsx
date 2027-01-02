@@ -145,10 +145,13 @@ export default function PrivacyPage() {
           an email it matches to an application.
         </li>
         <li>
-          <strong>Fill Verification Codes From Gmail</strong> looks for a code at two times only:
+          <strong>Fill Verification Codes From Gmail</strong> looks for a code at three times only:
           while a page asks for one after HireLoop filled its Create Account form (for at most 2
-          minutes), and when you press the envelope in the extension. The first way reads only
-          emails from that site or its hiring system. The envelope reads up to 20 of the newest
+          minutes), the same way after HireLoop filled Oracle&apos;s email step, and when you press
+          the envelope in the extension. The first two read only emails from that site or its hiring
+          system, except on an Oracle page for a job on your tracker: there it reads up to 20 of the
+          newest emails since the step and takes only a code whose sender is that company, by its
+          name or domain, never by the subject alone. The envelope reads up to 20 of the newest
           emails from the last 15 minutes. If it finds no code but the site emailed you a
           verification link, the extension shows you a button that opens it. HireLoop never opens
           the link itself, and never stores or logs the code, the link, the subject or the text.
@@ -174,21 +177,23 @@ export default function PrivacyPage() {
         account saved for you: it presses Create Account once for each account and Sign In once. On
         a page you fill yourself, it does the same with Create Accounts and Sign In for Me on in the
         extension (on until you turn it off). With Fill Verification Codes From Gmail on, it types
-        only a code whose email matches the page. When you press the envelope, it can also show you
-        a code from another hiring system or a company on your tracker, for you to copy. It presses
+        only a code whose email matches the page (on an Oracle page, also one from the company of
+        your tracked application for that page). When you press the envelope, it can also show you a
+        code from another hiring system or a company on your tracker, for you to copy. It presses
         the Verify button (it may say Confirm, Continue or Submit Code) on a code it filled only in
-        the tabs Auto Apply opens, with Submit for Me on. For jobs in your Auto Apply queue, with
-        Submit for Me on in Settings (on until you turn it off), it goes through the form&apos;s
-        steps and presses Submit without you reading it first. That includes answers AI wrote. With
-        Tick Agreement Boxes for Me on in the extension (on until you turn it off), it accepts the
-        terms, privacy, required agreement and application message boxes on the forms it fills and
-        lists each one so you can untick it. It also presses I Agree on a site&apos;s own privacy or
-        terms notice and lists that too. Installing it lets it work on every https site, because job
-        applications are on many sites; it sends nothing about a page that is not a job or an
-        application, unless you turned on Fill Verification Codes From Gmail and press the envelope
-        there, which sends that page&apos;s address to this server. You can limit its site access in
-        Chrome. It has no analytics and loads no code from the internet. When an application goes
-        in, it marks the job as Applied in your tracker.
+        the tabs Auto Apply opens, with Submit for Me on, and on Oracle&apos;s code step in a tab
+        where you pressed Fill, with Create Accounts and Sign In for Me on. For jobs in your Auto
+        Apply queue, with Submit for Me on in Settings (on until you turn it off), it goes through
+        the form&apos;s steps and presses Submit without you reading it first. That includes answers
+        AI wrote. With Tick Agreement Boxes for Me on in the extension (on until you turn it off),
+        it accepts the terms, privacy, required agreement and application message boxes on the forms
+        it fills and lists each one so you can untick it. It also presses I Agree on a site&apos;s
+        own privacy or terms notice and lists that too. Installing it lets it work on every https
+        site, because job applications are on many sites; it sends nothing about a page that is not
+        a job or an application, unless you turned on Fill Verification Codes From Gmail and press
+        the envelope there, which sends that page&apos;s address to this server. You can limit its
+        site access in Chrome. It has no analytics and loads no code from the internet. When an
+        application goes in, it marks the job as Applied in your tracker.
       </p>
       <p>
         While its panel is open on a job page, it sends that page&apos;s address and title to this

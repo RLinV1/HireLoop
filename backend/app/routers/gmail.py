@@ -314,7 +314,7 @@ async def find_code(
     earliest = datetime.datetime.now(datetime.UTC) - datetime.timedelta(minutes=14)
     since = max(body.since, earliest) - datetime.timedelta(minutes=1)
     try:
-        found = await gmail_codes.look(session, row, host, since, body.wide)
+        found = await gmail_codes.look(session, row, host, since, body.wide, body.url)
     except gmail.GmailPermissionLost as exc:
         row.can_read = False
         await session.commit()

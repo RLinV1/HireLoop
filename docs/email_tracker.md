@@ -171,20 +171,33 @@ not. It is separate
 from Suggest Stage Changes From Gmail: neither switch turns the other on.
 
 - **When Gmail is read.** No timer. Only when the extension calls
-  `POST /applicants/{id}/gmail/code`, at two times:
+  `POST /applicants/{id}/gmail/code`, at three times:
   1. HireLoop filled a Create Account form with the saved account, and that tab,
      on the same hostname, within 15 minutes, shows a code box. Every 5 seconds
      for at most 2 minutes, one code for each sign-up. A reload does not start
      the 2 minutes again. After a 5xx answer or a lost connection it waits 10
      seconds, then 20 each time, and the panel says "Still looking for your code"; a 409 or a
      429 ends it.
-  2. The user presses the envelope in the extension's top bar: one check of the
+  2. HireLoop filled Oracle's email step (`oraclecloud.com` only): the same
+     wait, one code for each step (Raymond's call, 2027-01-01).
+  3. The user presses the envelope in the extension's top bar: one check of the
      last 15 minutes (`wide`).
-- **Oracle** sends its codes from the company's own address, not Oracle's, so only the envelope finds one, and only
-  while that company is on the tracker.
+- **Oracle** sends its codes from the company's own address, not Oracle's. On a
+  page under `oraclecloud.com`, mail from the company of the tracked application
+  for that page counts as for the page (Raymond's call, 2027-01-01). For that
+  page means the posting link has exactly the same host and, where both name
+  one, the same `/sites/<site>/`. The company comes from the tracker, never the
+  request, and is matched on the sender only, never the subject
+  (`_from_company`): the sender is not a hiring system or a public mail host,
+  and its display name holds the company's name, or its host is under the
+  company's domain, or one label of its host is the company's name written
+  together or its first word (3 characters or more, not a generic word such as
+  "first" or "bank"). If those applications name two companies, none counts. Codes from
+  other tracked companies are only shown, by the envelope.
 - **What it asks Gmail for.** The first way: mail from the page's own domain or
   its hiring system's mail domains (`MAIL_OF`), since a minute before the form was
-  filled. A shared ending such as `co.uk` is never searched: it would open other
+  filled. On an Oracle page with a tracked application for it, no sender filter:
+  all received mail since then, and only a code for the page is answered. A shared ending such as `co.uk` is never searched: it would open other
   companies' emails. The envelope: all received mail of the last 15 minutes. Each check
   reads at most the 20 newest messages.
 - **Which code counts.** One tied to words such as "verification code", or alone

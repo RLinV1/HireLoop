@@ -446,12 +446,15 @@
 
   const filterOver = (el) => [...el.parentElement.children].find((c) => c.getAttribute("data-automation-id") === "click_filter" && wordsOf(c) === wordsOf(el));
 
+  const PIN_FORM = "form.pin-code-verification";
+  const ONLY_VERIFY = /^verify$/i;
+
   const VERIFY = /^(submit code|(verify|confirm|continue)( and continue| ((my|your|the) )?(code|e-?mail|account|address|email address|email code|verification code))?)$/i;
 
   function verifyButton(scope) {
     const found = [...scope.querySelectorAll("button, input[type='submit'], input[type='button'], [role='button']")]
       .filter((el) => el.getAttribute("data-automation-id") !== "click_filter")
-      .filter((el) => VERIFY.test(wordsOf(el)) && !disabled(el) && onScreen(el, { opacityProperty: true }));
+      .filter((el) => (scope.matches(PIN_FORM) ? ONLY_VERIFY : VERIFY).test(wordsOf(el)) && !disabled(el) && onScreen(el, { opacityProperty: true }));
     return found.length === 1 ? found[0] : null;
   }
 
@@ -471,7 +474,8 @@
     const custom = [...scope.querySelectorAll("[role='combobox'], [role='listbox'], [contenteditable]:not([contenteditable='false'])")]
       .filter((el) => !el.matches("input, select, textarea"));
     if (boxes.some((el) => !box.els.includes(el) && fillable(el)) || custom.some((el) => !disabled(el) && onScreen(el))
-      || scope.querySelector("input[type='file']:not(:disabled)")) return "the form asks for more than a code";
+      || scope.querySelector("input[type='file']:not(:disabled)")
+      || (scope.matches(PIN_FORM) && boxes.some((el) => el.type === "checkbox" && !el.id.startsWith("keep-signed-in")))) return "the form asks for more than a code";
     if (typing(doc, boxes)) return "you're typing in the form";
     return verifyButton(scope) ? null : "there isn't exactly one Verify button";
   }

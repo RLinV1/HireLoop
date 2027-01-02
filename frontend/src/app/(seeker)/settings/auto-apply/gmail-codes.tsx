@@ -37,7 +37,7 @@ function CodesSwitch({ status }: { status: GmailStatus }) {
       line={
         connect
           ? `${status.connected ? "Allow this" : "Connect Gmail"} in Integrations to fill the codes sites email you.`
-          : "Fills the code a site emails you when HireLoop creates your account, in Auto Apply or after you press Fill."
+          : "Fills the code a site emails you when HireLoop creates your account or fills in your email on Oracle, in Auto Apply or after you press Fill."
       }
       checked={on}
       disabled={false}

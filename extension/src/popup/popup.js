@@ -383,9 +383,12 @@ let codeView = 0;
 let codeTimer = null;
 let codeLink = null;
 
-function showCode(line = "", code = "", link = null) {
+const shortSender = (sender) => sender.slice(sender.lastIndexOf("@") + 1).replace(/>.*$/, "");
+
+function showCode(line = "", code = "", link = null, sender = "") {
   codeLink = link;
   $("code-line").textContent = line;
+  $("code-line").title = sender;
   $("code-value").textContent = code;
   $("copy-code").hidden = !code;
   $("link-host").textContent = link ? `Opens ${new URL(link).hostname}` : "";
@@ -399,8 +402,9 @@ async function drawCodeStatus() {
   const { state, sender, at } = reply.data || {};
   const left = at + CODE_STATUS_MS - Date.now();
   const line = !(left > 0) ? "" : state === "waiting" ? "Waiting for the code from Gmail" : state === "retrying" ? "Still looking for your code"
-    : state === "filled" || state === "verified" ? `Filled the code from ${sender || "Gmail"}` : "";
+    : state === "filled" || state === "verified" ? `Filled the code from ${sender ? shortSender(sender) : "Gmail"}` : "";
   $("code-status").textContent = line;
+  $("code-status").title = ["filled", "verified"].includes(state) ? sender || "" : "";
   clearTimeout(codeTimer);
   if (!line) return;
   if (!["waiting", "retrying"].includes(state) || !($("code-value").textContent || codeLink)) showCode();
@@ -429,9 +433,9 @@ $("check-code").addEventListener("click", (event) => {
     }
     if (!reply.ok) return say(reply.error, true);
     const { filled, code, sender, reason, link } = reply.data;
-    if (filled) showCode(`Filled the code from ${sender}`);
-    else if (code) showCode(`Code from ${sender}:`, code);
-    else if (link) showCode(`Here's the email from ${sender}.`, "", link);
+    if (filled) showCode(`Filled the code from ${shortSender(sender)}`, "", null, sender);
+    else if (code) showCode(`Code from ${shortSender(sender)}:`, code, null, sender);
+    else if (link) showCode(`Here's the email from ${shortSender(sender)}.`, "", link, sender);
     else showCode(NO_CODE[reason] || NO_CODE.none);
   });
 });

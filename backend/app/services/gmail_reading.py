@@ -97,6 +97,7 @@ class Tracked:
     domain: str | None
     stage: application_stage
     since: datetime.datetime
+    url: str = ""
 
 
 def available() -> bool:
@@ -220,10 +221,12 @@ async def _tracked(db: AsyncSession, applicant_id: uuid.UUID) -> list[Tracked]:
         select(
             Job_Application.job_id, typed_text(Job_Post.company_name, Job_Application.company_name),
             typed_text(Job_Post.title, Job_Application.title), typed_logo(Job_Post.company_domain),
-            Job_Application.stage, func.coalesce(Job_Application.applied_at, Job_Application.created_at))
+            Job_Application.stage, func.coalesce(Job_Application.applied_at, Job_Application.created_at),
+            Job_Post.apply_url)
         .join(Job_Post, Job_Post.id == Job_Application.job_id)
         .where(Job_Application.applicant_id == applicant_id, Job_Application.stage != application_stage.skipped))
-    return [Tracked(job_id, company or "", title or "", domain, stage, since) for job_id, company, title, domain, stage, since in rows]
+    return [Tracked(job_id, company or "", title or "", domain, stage, since, url or "")
+            for job_id, company, title, domain, stage, since, url in rows]
 
 
 async def check(db: AsyncSession, row: GmailConnection) -> int:
