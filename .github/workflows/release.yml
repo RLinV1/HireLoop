@@ -3,10 +3,11 @@ name: Release
 # Releases are grouped, not one per update (Raymond, 2026-12-12: "small
 # updates shouldn't be a whole new version"). On each push to main, Release
 # Please only opens or updates one "chore: release X.Y.Z" pull request that
-# collects every change since the last release. Once a week (and when someone
-# runs this workflow from the Actions tab) the workflow merges that pull
-# request, and a second Release Please run tags vX.Y.Z and makes the GitHub
-# Release. The Chrome extension zip is attached to it. docs/releases.md.
+# collects every change since the last release. Once a week the workflow runs
+# that pull request's checks and stops: Raymond approves each release
+# (2027-01-01) by running this workflow from the Actions tab. That run merges
+# the pull request, and a second Release Please run tags vX.Y.Z and makes the
+# GitHub Release. The Chrome extension zip is attached to it. docs/releases.md.
 
 on:
   push:
@@ -72,7 +73,8 @@ jobs:
         run: node .github/scripts/whats-new.mjs
 
       # Only on the weekly run or a manual run: a push just adds to the
-      # pending release. The open release pull request is found by its
+      # pending release. The weekly run stops after the checks; only a manual
+      # run merges. The open release pull request is found by its
       # "autorelease: pending" label, because the step above reports no pull
       # request when it had nothing new to add. A label alone is not trusted:
       # anyone with triage access can set one. The pull request must also come
@@ -81,7 +83,7 @@ jobs:
       # at the head commit read here, so nothing pushed after the check gets
       # in. Merged with this workflow's own token, so the merge starts no new
       # workflow run: the next step makes the release instead.
-      - name: Merge the release pull request
+      - name: Check the release pull request, and merge it on a manual run
         id: merge
         if: github.event_name != 'push'
         env:
@@ -103,6 +105,10 @@ jobs:
           HEAD_SHA=$(jq -r .head.sha <<<"$PR_JSON")
           BRANCH=$(jq -r .head.ref <<<"$PR_JSON")
           node .github/scripts/run-release-checks.mjs "$BRANCH" "$HEAD_SHA"
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+            echo "::notice::$TITLE (#$NUMBER) passed its checks and waits for approval. To release it, run this workflow from the Actions tab."
+            exit 0
+          fi
           for attempt in 1 2 3 4 5; do
             if gh api -X PUT "repos/${{ github.repository }}/pulls/$NUMBER/merge" \
                 -f merge_method=squash -f sha="$HEAD_SHA" \

@@ -25,11 +25,11 @@ import {
   roleValues,
   splitRoleValues,
   WORKPLACE_OPTIONS,
-  pickCities,
   pickPlaces,
   type FeedFilters,
   SORT_OPTIONS,
   sortHref,
+  statesNarrowCountries,
   type Sort,
   queryParams,
   readFilters,
@@ -38,7 +38,7 @@ import { AllFiltersPanel } from "./all-filters";
 import { useFeedTransition } from "./feed-transition";
 import { SavedSearches } from "./saved-searches";
 import type { JobFacets, JobLocationOption } from "./listings";
-import { NearCity } from "./near-city";
+import { LocationSearch } from "./location-search";
 
 /**
  * The filter row on /jobs and on /search, built from the filter parts every
@@ -157,8 +157,7 @@ function LocationFacet({
   onChange,
   near,
   miles,
-  onCities,
-  onMiles,
+  onSearch,
   className,
 }: {
   locations: Promise<JobLocationOption[]>;
@@ -166,8 +165,7 @@ function LocationFacet({
   onChange: (values: string[]) => void;
   near: string[];
   miles: number;
-  onCities: (near: string[], miles: number) => void;
-  onMiles: (miles: number) => void;
+  onSearch: (change: Partial<FeedFilters>) => void;
   className?: string;
 }) {
   const options = use(locations);
@@ -219,7 +217,13 @@ function LocationFacet({
         className="w-auto max-w-[calc(100vw-2rem)] gap-0 p-1"
       >
         <div className="p-2">
-          <NearCity near={near} miles={miles} onCities={onCities} onMiles={onMiles} />
+          <LocationSearch
+            locations={options}
+            places={values}
+            near={near}
+            miles={miles}
+            onChange={onSearch}
+          />
         </div>
         <div className="bg-border my-1 h-px" />
         <div className="flex flex-col sm:flex-row">
@@ -488,8 +492,7 @@ export function JobFilters({
         onChange={(places) => set(pickPlaces(shown, places))}
         near={shown.near}
         miles={shown.miles}
-        onCities={(near, miles) => set({ ...pickCities(shown, near), miles })}
-        onMiles={(miles) => set({ miles })}
+        onSearch={(change) => set(statesNarrowCountries({ ...shown, ...change }))}
         className={className}
       />
     ),

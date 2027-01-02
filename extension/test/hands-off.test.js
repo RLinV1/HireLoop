@@ -99,13 +99,15 @@ describe("Submit Without Review", { concurrency: 6 }, () => {
   test("without it, a queued Workday job stays on its first step", async () => {
     const r = await apply({ settings: {} });
     assert.deepEqual(r.presses, []);
-    assert.ok(r.states.includes("ready"), "the step itself was filled");
+    assert.ok(r.states.includes("needs_you") && !r.states.includes("ready"), "the step was filled, and more steps follow");
+    assert.equal(r.jobs[0].reason, "press_next");
   });
 
   test("Submit for Me off also turns it off", async () => {
     const r = await apply({ settings: { ...ON, submit_for_me: false } });
     assert.deepEqual(r.presses, []);
-    assert.ok(r.states.includes("ready"), "the step itself was filled");
+    assert.ok(r.states.includes("needs_you") && !r.states.includes("ready"), "the step was filled, and more steps follow");
+    assert.equal(r.jobs[0].reason, "press_next");
   });
 
   test("a setting turned on a moment ago counts, though the saved copy is older", async () => {
@@ -116,7 +118,8 @@ describe("Submit Without Review", { concurrency: 6 }, () => {
   test("a setting turned off a moment ago counts, though the saved copy is older", async () => {
     const r = await apply({ settings: { submit_for_me: false }, cached: ON });
     assert.deepEqual(r.presses, []);
-    assert.ok(r.states.includes("ready"), "the step itself was filled");
+    assert.ok(r.states.includes("needs_you") && !r.states.includes("ready"), "the step was filled, and more steps follow");
+    assert.equal(r.jobs[0].reason, "press_next");
   });
 
   test("a second injection while the fill runs does not cancel the queue's Submit", async () => {
@@ -215,7 +218,7 @@ describe("Oracle's email step", { concurrency: 6 }, () => {
     test(`${name}, Next is the person's`, async () => {
       const r = await apply({ ...ORACLE, ...options });
       assert.deepEqual(r.presses, []);
-      assert.ok(r.states.includes("ready"), "the step itself was filled");
+      assert.equal(r.jobs[0].reason, options.extra ? "submit_captcha" : "press_next");
     });
   }
 

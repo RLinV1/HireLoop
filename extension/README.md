@@ -919,6 +919,14 @@ storage. The code box finder is `src/content/code.js`, the wait is
   The page hides its posting's number in a script: `postingOf` in
   `background.js` reads it, so the panel and the tracker know the job. Checked
   on a real posting with made-up data, nothing sent (2026-12-31).
+  Its second step's labels hold a `<slot>` and the words sit outside the field,
+  so read labels through `labelText`, never a label's own `textContent`:
+  before, each box was an "Unlabelled field" and no agreement was ticked
+  (2027-01-01). That step fills by itself once the person presses Next.
+- A filled page that ends in Next or Continue, with no Submit, is **Press
+  Next** (`moreSteps`), never Ready: a job said Ready to Submit after the first
+  of two steps (Raymond, 2027-01-01). Auto Apply's own Workday and Oracle steps
+  stay Ready, since that is what moves them on.
 - Oracle: Escape on a **closed** list clears the picked answer, so
   `closeList` sends it only to an open one. Before that, Country and City
   were picked, wiped and still shown as filled (Raymond, 2026-12-28). Its address

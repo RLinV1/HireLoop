@@ -2,9 +2,11 @@
 
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
+const { JSDOM } = require("jsdom");
 const { compileFile, load, sampleData, worker } = require("./helpers.js");
 const { scan, allElements } = require("../src/content/scan.js");
 const fill = require("../src/content/fill.js");
+const submit = require("../src/content/submit.js");
 const smart = require("../src/content/smartrecruiters.js");
 const answers = require("../src/content/answers.js");
 const job = require("../src/content/job.js");
@@ -229,4 +231,104 @@ test("the panel asks about the posting's own address, and reads the page once", 
   result = "https://evil.example/1";
   await make()({ type: "resumes", tabId: 4, pageUrl: URL_OPEN }, 1, PANEL.url, PANEL);
   assert.equal(asked[2], URL_OPEN);
+});
+
+function questionStep(body) {
+  const dom = new JSDOM(`<!doctype html><body><main>${body}</main></body>`, { url: URL_OPEN });
+  const doc = dom.window.document;
+  const label = (id, star) => `<label slot="label" for="${id}" id="${id}-label"><spl-typography-label><span><slot name="label-content"></slot>${star ? '<span aria-hidden="true">*</span>' : ""}</span><slot name="label-suffix"></slot></spl-typography-label></label>`;
+  for (const host of doc.querySelectorAll("spl-checkbox")) {
+    host.attachShadow({ mode: "open" }).innerHTML = `${label(host.id, true)}<div><input type="checkbox" id="${host.id}" aria-required="true" aria-labelledby="${host.id}-label"></div>`;
+  }
+  for (const host of doc.querySelectorAll("spl-input")) {
+    host.attachShadow({ mode: "open" }).innerHTML = `${label(host.id)}<input type="text" id="${host.id}" aria-required="false">`;
+  }
+  for (const host of doc.querySelectorAll("spl-autocomplete")) {
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `<spl-input required id="${host.id}"><slot name="label-content" slot="label-content"></slot></spl-input><div role="listbox" id="menu-${host.id}"></div>`;
+    root.firstChild.attachShadow({ mode: "open" }).innerHTML = `${label(host.id, true)}<input type="text" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="menu-${host.id}" id="${host.id}" aria-required="true">`;
+    const input = root.firstChild.shadowRoot.querySelector("input");
+    const list = root.lastChild;
+    input.addEventListener("input", () => {
+      const words = host.dataset.options.split("|").filter((o) => o.toLowerCase().includes(input.value.toLowerCase()));
+      list.replaceChildren(...words.map((said) => {
+        const item = Object.assign(doc.createElement("spl-dropdown-item"), { textContent: said });
+        item.attachShadow({ mode: "open" }).innerHTML = '<div role="option"><slot></slot></div>';
+        item.shadowRoot.firstChild.addEventListener("click", () => {
+          host.setAttribute("value", said);
+          input.value = said;
+          list.replaceChildren();
+        });
+        return item;
+      }));
+    });
+  }
+  for (const host of doc.querySelectorAll("spl-radio-group")) {
+    host.attachShadow({ mode: "open" }).innerHTML = `${label(host.id, true)}<fieldset role="radiogroup" aria-labelledby="${host.id}-label" aria-required="true"><slot></slot></fieldset>`;
+    for (const radio of host.querySelectorAll("spl-radio")) {
+      radio.setAttribute("role", "radio");
+      radio.setAttribute("aria-checked", "false");
+      radio.attachShadow({ mode: "open" }).innerHTML = `<label><span>${radio.getAttribute("label")}</span><slot name="label-suffix"></slot></label><div></div>`;
+      radio.addEventListener("click", () => radio.setAttribute("aria-checked", "true"));
+    }
+  }
+  return doc;
+}
+
+const QUESTION_STEP = `
+  <spl-autocomplete required id="question_1" data-options="City Website|LinkedIn|Other"><span slot="label-content">How did you hear about this job?</span></spl-autocomplete>
+  <spl-input id="question_2"><span slot="label-content">Preferred first name</span></spl-input>
+  <spl-checkbox required id="question_3"><span slot="label-content">I certify that all entries are true, complete and accurate, and I agree and understand that any falsification of information herein, regardless of time of discovery, may cause forfeiture on my part to any employment in the service for the City of New York.</span></spl-checkbox>
+  <spl-checkbox required id="question_4"><div slot="label-content"><span>Please review the City of New York's <a href="#">Terms and conditions</a>. By checking this box, you will declare that you read and understand the terms and conditions.</span></div></spl-checkbox>
+  <spl-checkbox required id="question_5"><div slot="label-content"><span>I declare that I have read and agree to the privacy notice of City of New York.</span></div></spl-checkbox>`;
+
+test("the question step's labels are read through their slots", () => {
+  const found = scan(questionStep(QUESTION_STEP)).map((d) => [d.label.slice(0, 32), d.required]);
+  assert.deepEqual(found, [
+    ["How did you hear about this job?", true],
+    ["Preferred first name", false],
+    ["I certify that all entries are t", true],
+    ["Please review the City of New Yo", true],
+    ["I declare that I have read and a", true],
+  ]);
+});
+
+test("the question step ticks the terms and privacy boxes, never the truth of the answers", async () => {
+  const doc = questionStep(QUESTION_STEP);
+  const results = await fill.fillAll(scan(doc), {}, { mark: false });
+  const boxes = [...doc.querySelectorAll("spl-checkbox")].map((h) => h.shadowRoot.querySelector("input").checked);
+  assert.deepEqual(boxes, [false, true, true], JSON.stringify(results.map((r) => [r.d.label, r.status, r.reason])));
+});
+
+test("the question step's list is searched and picked", async () => {
+  const doc = questionStep(QUESTION_STEP);
+  const results = await fill.fillAll(scan(doc), { how_heard: "LinkedIn" }, { mark: false, wait: async () => {} });
+  assert.equal(doc.getElementById("question_1").getAttribute("value"), "LinkedIn", JSON.stringify(results[0]));
+  assert.equal(results[0].status, "filled");
+});
+
+test("the question step's circles are one question with its own words", async () => {
+  const doc = questionStep('<spl-radio-group required id="question_6"><span slot="label-content">Are you legally authorized to work in the United States?</span><spl-radio label="Yes"></spl-radio><spl-radio label="No"></spl-radio></spl-radio-group>');
+  const fields = scan(doc);
+  assert.deepEqual(fields.map((d) => [d.label, d.required, d.options.map((o) => o.label)]), [["Are you legally authorized to work in the United States?", true, ["Yes", "No"]]]);
+  await fill.fillAll(fields, { work_authorized_us: "yes" }, { mark: false, wait: async () => {} });
+  assert.equal(doc.querySelector("spl-radio").getAttribute("aria-checked"), "true");
+});
+
+test("the first step's Next means more steps follow; the last step's Submit does not", () => {
+  const button = (words) => `<oc-button><spl-button>${words}</spl-button></oc-button>`;
+  const page = (body) => {
+    const doc = questionStep(body);
+    for (const host of doc.querySelectorAll("spl-button")) host.attachShadow({ mode: "open" }).innerHTML = '<button type="button"><slot></slot></button>';
+    return doc;
+  };
+  assert.equal(submit.moreSteps(page(button("Add") + button("Next"))), true);
+  assert.equal(submit.moreSteps(page(button("Back") + button("Submit"))), false);
+  assert.equal(submit.moreSteps(page(button("Next") + button("Submit"))), false);
+  assert.equal(submit.moreSteps(page(button("Add"))), false);
+});
+
+test("the question step is a step of its own", () => {
+  assert.equal(smart.stepName(questionStep("<oc-nav-first-page></oc-nav-first-page>")), null);
+  assert.equal(smart.stepName(questionStep("<sr-screening-questions-form></sr-screening-questions-form>")), "questions");
 });

@@ -44,6 +44,10 @@
   /** A label element's own words, without the text of controls inside it. */
   function labelText(label) {
     const copy = label.cloneNode(true);
+    const slots = label.querySelectorAll("slot");
+    copy.querySelectorAll("slot").forEach((slot, i) => {
+      slot.textContent = slots[i].assignedNodes({ flatten: true }).map((n) => n.textContent).join(" ");
+    });
     copy.querySelectorAll("select, option, textarea, input, button, [role='listbox'], [aria-hidden='true']").forEach((n) => n.remove());
     return cleanLabel(copy.textContent || "");
   }
@@ -351,7 +355,7 @@
   }
 
   function radioSet(el) {
-    for (let n = el; n; n = n.getRootNode().host) {
+    for (let n = el; n; n = n.assignedSlot || n.getRootNode().host) {
       const set = n.closest("[role='radiogroup']");
       if (set) return set.querySelector("input[type='radio']") ? null : set;
     }

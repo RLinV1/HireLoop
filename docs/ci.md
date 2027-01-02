@@ -29,13 +29,13 @@ each one yourself.
 | Desktop app against the Compose stack (`desktop-stack.yml`) | when `desktop/**`, the seed, the auth, session or auto apply backend files, or the Compose file change | the desktop app's end-to-end tests against the Compose stack with seeded postings and a throwaway account (`desktop/CLAUDE.md`, Tests) |
 | Android app on an emulator (`android-emulator.yml`) | when `android/**`, the auth, session or auto apply backend files, or the Compose file change | the app's instrumented tests on an Android 14 emulator against the Compose stack with seeded postings and throwaway accounts (`android/CLAUDE.md`, Emulator tests) |
 | iOS app (`ios.yml`) | when `ios/**` changes | HireLoopCore's unit tests, the app's UI tests on an iPhone simulator against a stand-in API, and an unsigned `.ipa` kept as the run's artifact, on a macOS runner (`ios/CLAUDE.md`) |
-| Website tour (`website-tour.yml`) | Mondays at 09:00 UTC, before the weekly release, and by hand | every page of the built website in a real Chromium against the Compose stack, and the 80% floor below ("The website tour") |
+| Website tour (`website-tour.yml`) | Mondays at 09:00 UTC, before the weekly release checks, and by hand | every page of the built website in a real Chromium against the Compose stack, and the 80% floor below ("The website tour") |
 | Demo film (`demo-film.yml`) | a branch that changes `extension/test/browser/film/`, and by hand | films the real website and extension on made-up data, renders the demo page video and keeps it as the `film-web` artifact (`frontend/docs/demo-film.md`) |
 | Gmail notices in Mailpit (`gmail-mailpit.yml`) | when the Gmail, Auto Apply or config backend files change | sends Auto Apply's emails to a local Mailpit and reads them back |
 | Infra plan (`infra.yml`) | pull requests that change `infra/aws/**` | `terraform plan` as a pull request comment; skipped until `AWS_PLAN_ROLE_ARN` is set, and for forks |
 | Auto-merge (`auto-merge.yml`) | when Raymond opens a pull request to `main`, or marks a draft ready | turns on squash auto-merge ("Auto-merge" below) |
 | Scrape jobs (`scrape-jobs.yml`) | every 6 hours | publishes the job postings snapshot to the `job-postings` branch. Runs under `bash` with pipefail, so a script piped into `tee` still fails its step, and keeps no git credentials on disk (the repository is public; only the publish step holds a token) |
-| Release (`release.yml`) | each push to `main`, and weekly | the release pull request and GitHub Release, with the extension zip and the unsigned desktop installers for Mac, Windows and Linux attached (`docs/releases.md`) |
+| Release (`release.yml`) | each push to `main`, weekly (checks only), and by hand (releases) | the release pull request and GitHub Release, with the extension zip and the unsigned desktop installers for Mac, Windows and Linux attached (`docs/releases.md`) |
 | Deploy, Deploy (Google Cloud) | a green CI run on `main`, only in `RLinV1/HireLoop` | the live site (`infra/aws/README.md`, `infra/gcp/README.md`) |
 
 ## Test coverage: at least 80%
@@ -121,7 +121,7 @@ newer CI run on `main` has passed, is running or is waiting. That newer commit
 includes this one and deploys itself. A newer run that already failed or was
 cancelled does not count. The `newest` job in both deploy workflows does this.
 
-- It compares CI runs, not commits. The weekly release commit starts no CI, so
+- It compares CI runs, not commits. A release commit the Release workflow merges starts no CI, so
   comparing with the tip of `main` would skip a deploy that nothing replaces.
 - If the newer run fails after this deploy was skipped, nothing deploys until
   the next green run. To deploy sooner, press **Run workflow** with the commit
@@ -168,7 +168,7 @@ app against the Compose stack and Extension in Chromium start on it too, and
 GitHub holds each run for approval. Their jobs skip on `release-please--*`
 branches (`if: ${{ !startsWith(github.head_ref, 'release-please--') }}`):
 a version raise needs no desktop or extension build, and none of them is a
-required check. Before the weekly merge, `run-release-checks.mjs` approves
+required check. On the weekly run and before a release, `run-release-checks.mjs` approves
 the held runs of these three on the release commit too, without waiting for
 them, so they end as skipped. Left unapproved, they ended as failures with no
 jobs once the pull request merged (34 of the 40 Desktop app runs before
